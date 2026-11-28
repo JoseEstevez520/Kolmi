@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from ..agents import get_chat_llm, run_chat
 from ..agents.chat import run_chat_stream
+from ..agents.client import get_note_llm
 from ..agents.images import SEARCH_IMAGES_TOOL, images_tool
 from ..agents.note_pieces import apply_mends, mend_pieces
 from ..agents.openui import chat_parts
@@ -596,8 +597,10 @@ def stream_chat(ctx: Context, params: AskChatParams):
                 return reply
 
             sent = 0
+            note_llm = get_note_llm() if params.mode == "note" else None
+            llm = note_llm or get_chat_llm()
             for event in run_chat_stream(
-                get_chat_llm(),
+                llm,
                 question,
                 [] if in_note else nodes,
                 read_page=None if in_note else _read_page(client),
@@ -642,7 +645,7 @@ def stream_chat(ctx: Context, params: AskChatParams):
                 # Each piece checked as the pass checks a page's, and mended once: one that would
                 # show as code is fixed in place (`fix`), or dropped (`program` null).
                 mends = mend_pieces(
-                    get_chat_llm(), program, chat_parts(NOTE_PARTS),
+                    llm, program, chat_parts(NOTE_PARTS),
                     language=language, notes=f"{subject}{note_text or question}",
                 )
                 for mend in mends:

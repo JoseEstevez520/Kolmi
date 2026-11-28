@@ -82,16 +82,24 @@ class OpenAILLM:
     """
 
     def __init__(
-        self, *, api_key: str, base_url: str, model: str, gateway: bool = False, thinking: bool = True
+        self,
+        *,
+        api_key: str,
+        base_url: str,
+        model: str,
+        gateway: bool = False,
+        thinking: bool = True,
+        reasoning_effort: str | None = None,
     ) -> None:
         from openai import OpenAI
 
         self.model = model
         self.gateway = gateway
-        # Only DeepSeek's endpoint knows the `thinking` switch; another one would reject it.
         self._no_thinking = (
             {"thinking": {"type": "disabled"}} if not thinking and "deepseek" in base_url else None
         )
+        if reasoning_effort is not None:
+            self._no_thinking = {"reasoning_effort": reasoning_effort}
         self._client = OpenAI(api_key=api_key, base_url=base_url)
 
     def complete_json(self, system: str, user: str) -> dict[str, Any]:
@@ -303,6 +311,20 @@ def get_chat_llm() -> LLM:
         base_url=settings.llm_base_url,
         model=settings.chat_model or settings.llm_model,
         thinking=settings.chat_thinking,
+    )
+
+
+@lru_cache
+def get_note_llm() -> LLM | None:
+    settings = get_settings()
+    if not settings.note_model:
+        return None
+    return OpenAILLM(
+        api_key=settings.llm_api_key,
+        base_url=settings.llm_base_url,
+        model=settings.note_model,
+        thinking=settings.chat_thinking,
+        reasoning_effort=settings.note_reasoning_effort,
     )
 
 
