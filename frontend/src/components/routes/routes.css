@@ -111,3 +111,19 @@ html.rt-snap [data-snap] { scroll-margin-top: 3.5rem; scroll-snap-align: start; 
 /* Inside an exercise the code is tighter, so the whole exercise stays on one screen. */
 .rt-gate .rt-codeblock pre { font-size: 0.84rem; line-height: 1.5; }
 .rt-codeblock.rt-small pre { font-size: 0.8125rem; }
+
+/* The buttons of every exercise: one solid for the step that goes on, one soft for the rest. */
+.rt-btn {
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 12px; padding: 6px 14px;
+  font-size: 0.9375rem; font-weight: 500; line-height: 1.4; background: var(--color-bg-inset); color: var(--color-fg);
+  transition: opacity .15s, background-color .15s;
+}
+.rt-btn:hover:not(:disabled) { background: var(--color-surface-sunk); }
+.rt-btn:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.rt-btn:disabled { opacity: .45; cursor: not-allowed; }
+.rt-btn-solid { background: var(--color-fg); color: var(--color-bg); }
+.rt-btn-solid:hover:not(:disabled) { background: var(--color-fg); opacity: .88; }
+.rt-btn-solid:disabled { background: var(--color-bg-inset); color: var(--color-fg-muted); opacity: 1; }
+/* A choice in a list: lifts on hover, with a clear focus ring. */
+.rt-choice { transition: background-color .15s, box-shadow .15s; }
+.rt-choice:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }

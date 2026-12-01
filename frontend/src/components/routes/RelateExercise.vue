@@ -3,44 +3,54 @@ import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check } from '@lucide/vue'
 import { shuffle, useGate } from './reader.js'
+import ExFeedback from './ExFeedback.vue'
 import RText from './RText.vue'
 
-// Join each word on the left with what it means, on the right. Pick one of each.
+// Join each word on the left with what it means, on the right. Pick one of each, in either
+// order. A right match takes the word's colour on both sides, so what goes with what stays seen.
 const props = defineProps({
   pairs: { type: Array, required: true }, // [{ id, term, desc, why?, icon, color }]
 })
 const { t } = useI18n()
 const gate = useGate()
 const right = shuffle(props.pairs)
-const selected = ref(null)
+const left = ref(null) // id of the word picked
+const side = ref(null) // id of the description picked
 const matched = reactive(new Set())
-const shaking = ref('')
-const message = ref(null)
-const why = ref(false)
-const done = computed(() => matched.size)
+const shaking = ref(false)
+const message = ref('')
 
-function left(p) {
+const by = (id) => props.pairs.find((p) => p.id === id)
+const tint = (p) => ({ background: `color-mix(in oklab, var(--c) 18%, var(--color-bg))` })
+
+function pickLeft(p) {
   if (matched.has(p.id)) return
-  message.value = null
-  selected.value = p.id
+  left.value = left.value === p.id ? null : p.id
+  message.value = ''
+  settle()
 }
 function pickRight(p) {
-  if (matched.has(p.id) || !selected.value) return
-  message.value = null
-  if (selected.value === p.id) {
-    matched.add(p.id)
-    selected.value = null
-    gate.setCount(done.value)
+  if (matched.has(p.id)) return
+  side.value = side.value === p.id ? null : p.id
+  message.value = ''
+  settle()
+}
+function settle() {
+  if (!left.value || !side.value) return
+  if (left.value === side.value) {
+    matched.add(left.value)
+    gate.setCount(matched.size)
   } else {
-    const tried = props.pairs.find((x) => x.id === selected.value)
-    // It says what the picked word is not, never which word that description belongs to.
+    // It says what the word is not, never which description belongs to it.
+    const tried = by(left.value)
     message.value = tried.why || `Vuelve a mirar qué es «${tried.term}»: ese texto describe otra cosa.`
-    why.value = false
-    shaking.value = p.id
-    setTimeout(() => (shaking.value = ''), 320)
+    shaking.value = true
+    setTimeout(() => (shaking.value = false), 320)
     gate.wrong()
   }
+  left.value = side.value = null
 }
+const done = computed(() => matched.size === props.pairs.length)
 </script>
 
 <template>
@@ -51,15 +61,16 @@ function pickRight(p) {
           v-for="p in pairs"
           :key="p.id"
           type="button"
-          :class="`rt-${p.color}`"
-          class="flex items-center gap-2.5 rounded-[14px] px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-fg"
-          :style="selected === p.id || matched.has(p.id) ? { background: 'color-mix(in oklab, var(--c) 20%, var(--color-bg))' } : { background: 'var(--color-bg)' }"
-          :aria-pressed="selected === p.id"
-          @click="left(p)"
+          :class="[`rt-${p.color}`, left === p.id && 'ring-2 ring-[var(--c)]', shaking && left === null && !matched.has(p.id) && 'opacity-90']"
+          class="rt-choice flex items-center gap-2.5 rounded-[14px] px-3.5 py-2.5 text-left"
+          :style="matched.has(p.id) ? tint(p) : left === p.id ? tint(p) : { background: 'var(--color-bg)' }"
+          :aria-pressed="left === p.id"
+          :disabled="matched.has(p.id)"
+          @click="pickLeft(p)"
         >
           <span class="rt-ink"><component :is="p.icon" class="size-5" aria-hidden="true" /></span>
           <span class="flex-1 font-medium"><RText :text="p.term" /></span>
-          <Check v-if="matched.has(p.id)" class="size-4 text-success" aria-hidden="true" />
+          <Check v-if="matched.has(p.id)" class="size-4 text-success" aria-label="Unido" />
         </button>
       </div>
       <div class="grid content-start gap-2.5">
@@ -67,17 +78,17 @@ function pickRight(p) {
           v-for="p in right"
           :key="p.id"
           type="button"
-          class="rounded-[14px] bg-bg px-3.5 py-2.5 text-left transition-colors hover:bg-bg-inset focus-visible:outline-2 focus-visible:outline-fg disabled:opacity-60"
-          :class="shaking === p.id ? 'rt-shake' : ''"
+          :class="[matched.has(p.id) ? `rt-${p.color}` : '', side === p.id && 'ring-2 ring-fg', shaking && side === null && 'rt-shake']"
+          class="rt-choice rounded-[14px] px-3.5 py-2.5 text-left"
+          :style="matched.has(p.id) ? tint(p) : { background: 'var(--color-bg)' }"
+          :aria-pressed="side === p.id"
           :disabled="matched.has(p.id)"
           @click="pickRight(p)"
-        ><RText :text="p.desc" /></button>
+        >
+          <RText :text="p.desc" />
+        </button>
       </div>
     </div>
-    <div v-if="message" class="mt-3 flex flex-wrap items-center gap-2 text-label text-danger" role="status">
-      {{ t('routes.reader.noMatch') }}
-      <button type="button" class="text-fg-secondary underline underline-offset-2 hover:text-fg" @click="why = !why">{{ t('routes.reader.why') }}</button>
-      <span v-if="why" class="basis-full text-fg-secondary"><RText :text="message" /></span>
-    </div>
+    <ExFeedback class="mt-3" :kind="message ? 'bad' : done ? 'good' : ''" :text="message ? t('routes.reader.noMatch') : t('routes.reader.right')" :why="message" />
   </div>
 </template>

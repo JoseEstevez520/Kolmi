@@ -1,12 +1,15 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, ChevronRight } from '@lucide/vue'
+import { ChevronRight, Undo2 } from '@lucide/vue'
 import { shuffle, useGate } from './reader.js'
+import { firstMismatch, isAccepted } from './checks.js'
+import ExFeedback from './ExFeedback.vue'
 import RText from './RText.vue'
-import RWhy from './RWhy.vue'
 
-// Writing code with blocks: tap the pieces in order to make the line. Some pieces are traps.
+// Writing code with blocks: tap the pieces in order to make the line; tap a placed one to take it
+// out. Some pieces are traps. Keys: Backspace takes the last one off, Enter checks (with the focus
+// on the line).
 const props = defineProps({
   // [{ ask, answer: ['piece', …], alt?: [[…]], extra?: ['trap'], traps?: { trap: why }, why: string }]
   rounds: { type: Array, required: true },
@@ -20,7 +23,6 @@ const line = ref([])
 const result = ref(null) // 'good' | 'bad'
 const wrongAt = ref(-1)
 const used = computed(() => new Set(line.value.map((p) => p.id)))
-const accepted = computed(() => [round.value.answer, ...(round.value.alt || [])])
 
 function add(piece) {
   if (result.value === 'good' || used.value.has(piece.id)) return
@@ -33,21 +35,26 @@ function remove(i) {
   line.value = line.value.filter((_, k) => k !== i)
 }
 function check() {
+  if (!line.value.length || result.value === 'good') return
   const made = line.value.map((p) => p.text)
-  if (accepted.value.some((a) => a.length === made.length && a.every((x, i) => x === made[i]))) {
+  if (isAccepted(made, [round.value.answer, ...(round.value.alt || [])])) {
     result.value = 'good'
-    gate.setCount(at.value + 1)
-    return
+    return gate.setCount(at.value + 1)
   }
-  const first = made.findIndex((x, i) => x !== round.value.answer[i])
-  wrongAt.value = first < 0 ? made.length : first
+  wrongAt.value = firstMismatch(made, round.value.answer)
   result.value = 'bad'
   gate.wrong()
 }
-const reason = computed(() => {
-  const piece = line.value[wrongAt.value]?.text
-  return round.value.traps?.[piece] || round.value.why
-})
+function onKey(e) {
+  if (e.key === 'Backspace' && line.value.length) {
+    e.preventDefault()
+    remove(line.value.length - 1)
+  } else if (e.key === 'Enter' && e.target.matches?.('[data-line]')) {
+    e.preventDefault()
+    check()
+  }
+}
+const reason = computed(() => round.value.traps?.[line.value[wrongAt.value]?.text] || round.value.why)
 function next() {
   at.value += 1
   line.value = []
@@ -56,19 +63,23 @@ function next() {
 </script>
 
 <template>
-  <div data-exercise="blocks">
+  <div data-exercise="blocks" @keydown="onKey">
     <p class="!mb-3 !font-medium !text-fg"><RText :text="round.ask" /></p>
     <div
-      class="flex min-h-16 flex-wrap items-center gap-1.5 rounded-[14px] bg-bg px-3 py-3 font-mono text-ui"
+      data-line
+      tabindex="0"
+      class="flex min-h-16 flex-wrap items-center gap-1.5 rounded-[14px] bg-bg px-3 py-3 font-mono text-ui focus-visible:outline-2 focus-visible:outline-fg"
       :class="result === 'good' ? '!bg-success/15' : ''"
       aria-live="polite"
+      aria-label="Tu línea"
     >
       <button
         v-for="(p, i) in line"
         :key="p.id"
         type="button"
-        class="rt-appear rounded-lg bg-bg-muted px-2.5 py-1 hover:bg-bg-inset focus-visible:outline-2 focus-visible:outline-fg"
+        class="rt-choice rt-appear rounded-lg bg-bg-muted px-2.5 py-1 hover:bg-bg-inset"
         :class="result === 'bad' && i === wrongAt ? 'ring-2 ring-danger' : ''"
+        :disabled="result === 'good'"
         @click="remove(i)"
       >{{ p.text }}</button>
       <span v-if="result !== 'good'" class="h-6 w-2 animate-pulse rounded-sm bg-bg-inset motion-reduce:animate-none" aria-hidden="true" />
@@ -79,32 +90,17 @@ function next() {
         :key="`${at}-${p.id}`"
         type="button"
         data-piece
-        class="rounded-xl bg-bg px-3 py-1.5 font-mono text-ui transition-opacity hover:bg-bg-inset focus-visible:outline-2 focus-visible:outline-fg disabled:opacity-25"
+        class="rt-choice rounded-xl bg-bg px-3 py-1.5 font-mono text-ui hover:bg-bg-inset disabled:opacity-25"
         :disabled="used.has(p.id)"
         @click="add(p)"
       >{{ p.text }}</button>
     </div>
-    <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-label" role="status">
-      <button
-        v-if="result !== 'good'"
-        type="button"
-        data-check
-        class="rounded-xl bg-fg px-4 py-1.5 font-medium text-bg hover:opacity-90 disabled:bg-bg-inset disabled:text-fg-muted"
-        :disabled="!line.length"
-        @click="check"
-      >{{ t('routes.reader.check') }}</button>
-      <span v-if="result === 'bad'" class="text-danger">{{ t('routes.reader.pieceWrong') }}</span>
-      <RWhy v-if="result === 'bad'" :text="reason" />
-      <template v-if="result === 'good'">
-        <span class="inline-flex items-center gap-1.5 text-success"><Check class="size-4" aria-hidden="true" />{{ t('routes.reader.right') }}</span>
-        <button
-          v-if="at < rounds.length - 1"
-          type="button"
-          data-next-round
-          class="ml-auto inline-flex items-center gap-1 rounded-xl bg-fg px-3.5 py-1.5 font-medium text-bg hover:opacity-90"
-          @click="next"
-        >{{ t('routes.reader.nextRound') }}<ChevronRight class="size-4" aria-hidden="true" /></button>
+    <ExFeedback class="mt-3" :kind="result" :text="result === 'good' ? t('routes.reader.right') : t('routes.reader.pieceWrong')" :why="result === 'bad' ? reason : ''">
+      <template v-if="result !== 'good'">
+        <button type="button" data-check class="rt-btn rt-btn-solid" :disabled="!line.length" @click="check">{{ t('routes.reader.check') }}</button>
+        <button v-if="line.length" type="button" class="rt-btn" @click="remove(line.length - 1)"><Undo2 class="size-4" aria-hidden="true" />{{ t('routes.reader.undo') }}</button>
       </template>
-    </div>
+      <button v-else-if="at < rounds.length - 1" type="button" data-next-round class="rt-btn rt-btn-solid ml-auto" @click="next">{{ t('routes.reader.nextRound') }}<ChevronRight class="size-4" aria-hidden="true" /></button>
+    </ExFeedback>
   </div>
 </template>
