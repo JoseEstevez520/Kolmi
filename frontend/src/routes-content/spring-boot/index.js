@@ -11,4 +11,6 @@ export default {
   'spring-boot/p4': () => import('./java-needed/Practice.vue'),
   'spring-boot/t5': () => import('./maven/Theory.vue'),
   'spring-boot/p5': () => import('./maven/Practice.vue'),
+  'spring-boot/t6': () => import('./annotations/Theory.vue'),
+  'spring-boot/p6': () => import('./annotations/Practice.vue'),
 }

@@ -117,7 +117,7 @@ String adios() {
     [[ret]] "[[text]]";
 }`
 const writeGaps = {
-  route: { accept: ['/adios'], why: 'La ruta que se pide, empezando por la barra. Va sin tildes.', width: 10 },
+  route: { accept: ['/adios', 'adios'], why: 'La ruta que se pide, `/adios`, escrita sin tildes.', width: 10 },
   ret: { accept: ['return'], why: 'La palabra que entrega un resultado.', width: 9 },
   text: { accept: ['Hasta luego'], why: 'El texto que pide el enunciado, tal cual. Las mayúsculas cuentan.', width: 14 },
 }
@@ -134,7 +134,7 @@ const pieces = [
     ask: 'Monta la marca para que un código atienda `GET /precios`.',
     answer: ['@', 'GetMapping', '(', '"/precios"', ')'],
     extra: ['getmapping', '"precios/"'],
-    traps: { getmapping: 'Java distingue mayúsculas de minúsculas.', '"precios/"': 'La ruta empieza por la barra.' },
+    traps: { getmapping: 'Java distingue mayúsculas de minúsculas.', '"precios/"': 'Esa ruta acaba en una barra: no es `/precios`.' },
     why: 'Empieza por `@`, y la ruta va entre comillas dentro de los paréntesis.',
   },
 ]
