@@ -472,7 +472,6 @@ Same tools, same loop, another trigger.
   verify/surface how Curio counts against the class AI usage limit (#12).
 - [ ] More languages beyond English and Spanish.
 - [ ] Better interactive pieces, if pages turn out to need them.
-- [ ] **Routes** — guided courses made of topics with short theory and practice pages, sequential unlocking, exercise attempts, assistant context and an opt-in leaderboard. Apply [supabase/migrations/20261201120000_routes.sql](supabase/migrations/20261201120000_routes.sql) before deploying.
 
 ## Ideas, not committed
 
