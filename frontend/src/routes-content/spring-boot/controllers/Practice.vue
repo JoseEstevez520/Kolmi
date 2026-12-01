@@ -11,6 +11,7 @@ import LongExercise from '../../../components/routes/LongExercise.vue'
 import { mcpUrl } from '../../../lib/mcp-clients.js'
 import { longPrompt } from '../longPrompt.js'
 import RouteMapExercise from '../shared/RouteMapExercise.vue'
+import StatusLabExercise from '../shared/StatusLabExercise.vue'
 
 const pairs = [
   { id: 'controller', term: 'Controlador', icon: Route, color: 'violet', desc: 'Un bean cuyos métodos atienden peticiones', why: 'Es una clase, y Spring crea un objeto de ella.' },
@@ -84,46 +85,18 @@ const sees = [
   },
 ]
 
-const oferta = `@RestController
+const lab = `@RestController
 public class Tienda {
 
     @GetMapping("/oferta")
     String oferta() { return "Oferta"; }
+
+    @GetMapping("/contacto")
+    String contacto() { return "Contacto"; }
 }`
-const codes = [
-  {
-    ask: 'Llega `GET /Oferta`. ¿Qué código responde?',
-    code: oferta,
-    grid: 'grid-cols-4',
-    options: [
-      { text: '200', ok: false, why: 'Las mayúsculas cuentan: no es la misma ruta.' },
-      { text: '404', ok: true, why: 'Esa ruta no está en el mapa.' },
-      { text: '405', ok: false, why: 'Un `405` es cuando la ruta existe, pero no para ese método.' },
-      { text: '500', ok: false, why: 'No falla nada: simplemente no hay esa ruta.' },
-    ],
-  },
-  {
-    ask: 'Ahora `POST /oferta`.',
-    code: oferta,
-    grid: 'grid-cols-4',
-    options: [
-      { text: '200', ok: false, why: '`@GetMapping` solo atiende `GET`.' },
-      { text: '404', ok: false, why: 'La ruta sí existe, solo que para `GET`.' },
-      { text: '405', ok: true, why: 'La ruta existe, pero no para `POST`.' },
-      { text: '500', ok: false, why: 'No falla nada: la petición no corresponde a ese método.' },
-    ],
-  },
-  {
-    ask: 'Ahora `GET /oferta/`.',
-    code: oferta,
-    grid: 'grid-cols-4',
-    options: [
-      { text: '200', ok: false, why: 'La barra del final cambia la ruta.' },
-      { text: '404', ok: true, why: 'Tiene que ser exactamente `/oferta`.' },
-      { text: '405', ok: false, why: 'El método es el correcto: lo que falla es la ruta.' },
-      { text: '500', ok: false, why: 'Es solo una ruta que no está.' },
-    ],
-  },
+const labRoutes = [
+  { method: 'GET', path: '/oferta', line: 4 },
+  { method: 'GET', path: '/contacto', line: 7 },
 ]
 
 const blocks = [
@@ -235,8 +208,8 @@ const todos = [
     <PredictExercise :rounds="sees" />
   </RBlock>
 
-  <RBlock id="codes" title="¿Qué código responde?" layout="ex" gate="e5" :total="3" heading="¿Qué código responde?" kind="200, 404, 405 o 500" :icon="Compass" color="amber">
-    <PredictExercise :rounds="codes" />
+  <RBlock id="codes" title="Consigue los tres códigos" layout="ex" gate="e5" :total="3" heading="Consigue los tres códigos" kind="Prueba peticiones hasta que conteste 200, 404 y 405" :icon="Compass" color="amber">
+    <StatusLabExercise :code="lab" :routes="labRoutes" :tries="['/oferta', '/contacto', '/Oferta', '/oferta/']" />
   </RBlock>
 
   <RBlock id="blocks" title="Móntalo con piezas" layout="ex" gate="e6" :total="3" heading="Móntalo con piezas" kind="Sobran algunas" :icon="Blocks" color="green">
