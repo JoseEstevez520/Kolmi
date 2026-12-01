@@ -89,7 +89,7 @@ const left = computed(() => Math.max(0, props.total - me.count))
           <span v-if="me.done" class="ml-auto inline-flex items-center gap-1.5 text-label font-medium text-success">
             <Check class="size-4" aria-hidden="true" />{{ t('routes.reader.done') }}
           </span>
-          <span v-else-if="total > 1" class="ml-auto rounded-full bg-bg px-3 py-0.5 font-mono text-label text-fg-muted">
+          <span v-else-if="total > 1" class="ml-auto flex-none whitespace-nowrap rounded-full bg-bg px-3 py-0.5 font-mono text-label text-fg-muted">
             {{ me.count }} / {{ total }}
           </span>
         </div>

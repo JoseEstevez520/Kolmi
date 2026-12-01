@@ -95,3 +95,15 @@ html.rt-snap [data-snap] { scroll-margin-top: 3.5rem; scroll-snap-align: start; 
 .rt-gap:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
 .rt-gap-good { background: color-mix(in oklab, var(--color-success) 18%, var(--color-bg)); box-shadow: none; }
 .rt-gap-bad { background: color-mix(in oklab, var(--color-danger) 14%, var(--color-bg)); box-shadow: inset 0 -2px 0 var(--color-danger); }
+
+/* A message on a wire: it travels from one end to the other once. */
+.rt-packet {
+  position: absolute; left: 0; translate: 0 -50%; padding: 2px 9px; border-radius: 999px; white-space: nowrap;
+  font-size: 0.75rem; font-weight: 600; background: var(--c); color: #fff;
+}
+@keyframes rt-go { from { left: 0; transform: none; } to { left: 100%; transform: translateX(-100%); } }
+@keyframes rt-back { from { left: 100%; transform: translateX(-100%); } to { left: 0; transform: none; } }
+.rt-go { animation: rt-go .9s cubic-bezier(.4,0,.2,1) both; }
+.rt-back, .rt-back-once { animation: rt-back .9s cubic-bezier(.4,0,.2,1) both; }
+.rt-arrived { left: 100%; transform: translateX(-100%); opacity: .35; }
+@media (prefers-reduced-motion: reduce) { .rt-go, .rt-back, .rt-back-once { animation-duration: .01s; } }
