@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
-import RBrowser from '../../../components/routes/RBrowser.vue'
-import RCode from '../../../components/routes/RCode.vue'
-import RTerminal from '../../../components/routes/RTerminal.vue'
+import RBrowser from '../RBrowser.vue'
+import RCode from '../RCode.vue'
+import RTerminal from '../RTerminal.vue'
 
 // A whole Spring Boot web application, and what happens when it starts and gets a request.
 const props = defineProps({ step: { type: Number, required: true } })

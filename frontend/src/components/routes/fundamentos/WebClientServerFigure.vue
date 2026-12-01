@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { Server } from '@lucide/vue'
-import RBrowser from '../../../components/routes/RBrowser.vue'
-import { ChromeLogo, FirefoxLogo } from '../../../components/routes/logos.js'
+import RBrowser from '../RBrowser.vue'
+import { ChromeLogo, FirefoxLogo } from '../logos.js'
 
 // The browser on one side, the program that waits on the other, and the two messages between.
 const props = defineProps({ step: { type: Number, required: true } })

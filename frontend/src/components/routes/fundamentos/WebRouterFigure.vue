@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { Server, Unplug } from '@lucide/vue'
-import RText from '../../../components/routes/RText.vue'
+import RText from '../RText.vue'
 
 // Inside the application: a request comes in, its route picks the code, and the code makes the
 // response. Then the two ways of not getting a page.

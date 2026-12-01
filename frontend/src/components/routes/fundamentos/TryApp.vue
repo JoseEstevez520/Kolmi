@@ -2,10 +2,10 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight, Server, Unplug } from '@lucide/vue'
-import { useGate } from '../../../components/routes/reader.js'
-import { reducedMotion } from '../../../components/routes/scroll.js'
-import RBrowser from '../../../components/routes/RBrowser.vue'
-import RWhy from '../../../components/routes/RWhy.vue'
+import { useGate } from '../reader.js'
+import { reducedMotion } from '../scroll.js'
+import RBrowser from '../RBrowser.vue'
+import RWhy from '../RWhy.vue'
 
 // «Try the application»: you see what the application has and where it waits, the browser is
 // about to ask for an address, and you say what will come back. Guess right and the request
@@ -14,14 +14,11 @@ const props = defineProps({
   routes: { type: Array, required: true }, // [{ path, page }]
   port: { type: String, default: '8080' },
   rounds: { type: Array, required: true }, // [{ url, path, answer: '200'|'404'|'none', why: { guess: reason } }]
+  ask: { type: String, required: true }, // the question over the buttons
+  choices: { type: Array, required: true }, // [{ id: '200'|'404'|'none', label }]
 })
 const { t } = useI18n()
 const gate = useGate()
-const choices = [
-  { id: '200', label: 'Llega una página (200)' },
-  { id: '404', label: 'Responde 404' },
-  { id: 'none', label: 'No se puede conectar' },
-]
 const at = ref(0)
 const guess = ref(null)
 const phase = ref('ask') // ask | going | there | back
@@ -83,7 +80,7 @@ const reached = computed(() => ['there', 'back'].includes(phase.value) && round.
         </div>
       </div>
     </div>
-    <p class="!mb-2 !mt-3 !font-medium !text-fg">¿Qué pasará al abrir esa dirección?</p>
+    <p class="!mb-2 !mt-3 !font-medium !text-fg">{{ ask }}</p>
     <div class="flex flex-wrap gap-2">
       <button
         v-for="c in choices"

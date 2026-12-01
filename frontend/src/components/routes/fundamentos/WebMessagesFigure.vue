@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import RBrowser from '../../../components/routes/RBrowser.vue'
-import RCode from '../../../components/routes/RCode.vue'
+import RBrowser from '../RBrowser.vue'
+import RCode from '../RCode.vue'
 
 // What really travels: the text of a request, the text of its response, and what the browser
 // draws from it.
