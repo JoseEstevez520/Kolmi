@@ -22,7 +22,7 @@ const port = ref('8080')
       >{{ p === '8080' ? 'Sin ajuste' : `Poner ${p}` }}</button>
     </div>
     <RCode :key="`code-${port}`" :code="port === '8080' ? ' ' : `server.port=${port}`" lang="props" title="application.properties" class="rt-appear" />
-    <RTerminal :key="`log-${port}`" :lines="[{ text: `Tomcat started on port ${port} (http)`, kind: 'ok' }]" :rows="1" />
+    <RTerminal :key="`log-${port}`" :lines="[{ text: `Servidor web en el puerto ${port}`, kind: 'ok' }]" :rows="1" />
     <p class="!mb-0 text-center font-mono !text-lg">http://localhost:<b class="text-fg">{{ port }}</b>/saludo</p>
   </div>
 </template>

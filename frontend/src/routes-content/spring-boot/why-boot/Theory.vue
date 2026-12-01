@@ -12,6 +12,7 @@ import SpringFigure from './SpringFigure.vue'
 import SetupFigure from './SetupFigure.vue'
 import RunFigure from './RunFigure.vue'
 import PortFigure from './PortFigure.vue'
+import BuildFigure from './BuildFigure.vue'
 
 // «¿Por qué existe Spring Boot?»: what Java alone leaves to you, what a framework is, what
 // Spring does, what it still asked of you, and what Spring Boot settles.
@@ -36,20 +37,20 @@ const spring = [
 ]
 const setup = [
   'Spring hacía mucho, pero antes de arrancar había que **prepararlo todo**.',
-  'Un **servidor web**: la pieza que de verdad espera en el puerto y recibe las peticiones. El más conocido en Java es **Tomcat**, y se instalaba aparte.',
+  'Un **servidor web**: la pieza que de verdad espera en el puerto y recibe las peticiones. Hay que elegir uno y **instalarlo aparte**.',
   'Las **librerías** que hacían falta, cada una en una **versión** concreta (van numeradas, como Java) que encajara con las demás.',
   'Y **configurar** cada pieza: darle los ajustes que dicen cómo comportarse. Casi todos los proyectos acababan poniendo lo mismo.',
 ]
 const boot = [
   '**Spring Boot|green** es Spring con esa preparación **ya hecha**. No lo sustituye: por debajo sigue trabajando Spring.',
-  '**Servidor incluido**: Tomcat va dentro de tu aplicación. Ejecutas tu programa y ya está esperando.',
+  '**Servidor incluido**: el servidor web va dentro de tu aplicación. Ejecutas tu programa y ya está esperando.',
   '**Starters**: pides «quiero hacer una web» y llega de una vez el grupo de librerías, en versiones que encajan.',
   '**Autoconfiguración**: mira lo que has añadido y lo configura con **valores por defecto**, los que se usan si tú no dices otra cosa.',
 ]
 const run = [
   'Esto es una aplicación web **entera** con Spring Boot. Solo faltan las primeras líneas, que traen las piezas de Spring que usa.',
   'Como todo programa Java, empieza por `main`. Su única línea **arranca Spring Boot**.',
-  'Spring Boot lo configura todo y **arranca Tomcat**, que se queda esperando en el puerto **8080|cyan**.',
+  'Spring Boot lo configura todo y **arranca el servidor web**, que se queda esperando en el puerto **8080|cyan**.',
   'Las líneas con `@` son **marcas que Spring lee**. Esta le dice: cuando pidan `/saludo` con `GET`, llama a lo que hay debajo.',
   'Llega la petición y Spring llama a ese código. `return` entrega un resultado: el texto `Hola`, que viaja en la **respuesta|pink**.',
   'Las otras dos marcas dicen que esta clase arranca la aplicación y que lo que entrega su código **es** el contenido de la respuesta.',
@@ -95,6 +96,12 @@ const recap = [
   <RScene id="boot" title="Spring Boot" :says="boot" v-slot="{ step }">
     <SetupFigure :solved="step" :focus="step - 1" />
   </RScene>
+
+  <RBlock id="build" title="Cuánto te toca" layout="figure">
+    <h2 class="text-center">Cuánto te toca</h2>
+    <p class="text-center">Cambia entre las tres formas y mira qué sigue siendo tuyo.</p>
+    <BuildFigure class="mt-5" />
+  </RBlock>
 
   <RScene id="run" title="Una aplicación, arrancando" :says="run" v-slot="{ step }">
     <RunFigure :step="step" />

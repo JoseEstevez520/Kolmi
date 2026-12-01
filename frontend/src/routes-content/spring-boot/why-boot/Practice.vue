@@ -1,22 +1,19 @@
 <script setup>
-import { Blocks, Clock, Flag, Keyboard, Library, Link2, List, MailOpen, PenLine, Play, Search, Server, Settings, SlidersHorizontal, Split, Sprout } from '@lucide/vue'
+import { Flag, Link2, PenLine, Search, SlidersHorizontal, Sprout, Library, Settings, Sparkles, Package, Waypoints } from '@lucide/vue'
 import RBlock from '../../../components/routes/RBlock.vue'
 import RNext from '../../../components/routes/RNext.vue'
 import SortExercise from '../../../components/routes/SortExercise.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
-import OrderExercise from '../../../components/routes/OrderExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
-import GapsExercise from '../../../components/routes/GapsExercise.vue'
-import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
 import { SpringBootLogo, SpringLogo } from '../../../components/routes/logos.js'
 
 const chores = [
-  { text: 'Leer el texto de la petición y sacar la ruta', answer: 'done', why: 'Es igual en todas las aplicaciones web: lo hace Spring.' },
-  { text: 'Decidir qué se contesta en `/saludo`', answer: 'you', why: 'Nadie más sabe qué quiere contestar tu aplicación.' },
-  { text: 'Tener un servidor web esperando en el puerto', answer: 'done', why: 'Spring Boot lo trae dentro: Tomcat.' },
-  { text: 'Escribir el texto que verá quien visite tu página', answer: 'you', why: 'El contenido es de tu aplicación.' },
+  { text: 'Leer la petición y sacar la ruta', answer: 'done', why: 'Es igual en todas las aplicaciones web: lo hace Spring.' },
+  { text: 'Decir que la ruta `/adios` la atiende un trozo de tu código', answer: 'you', why: 'Spring llama a tu código, pero tienes que decirle cuándo.' },
+  { text: 'Tener un servidor web esperando en el puerto', answer: 'done', why: 'Spring Boot lo trae dentro de tu aplicación.' },
+  { text: 'Escribir el texto «Hasta luego»', answer: 'you', why: 'El contenido es de tu aplicación: nadie más sabe qué quieres contestar.' },
   { text: 'Elegir versiones de librerías que encajen', answer: 'done', why: 'De eso se encargan los starters.' },
-  { text: 'Decir qué ruta atiende cada trozo de tu código', answer: 'you', why: 'Spring llama a tu código, pero tienes que decirle cuándo.' },
+  { text: 'Montar la respuesta con lo que entrega tu código', answer: 'done', why: 'Spring coge lo que sale de tu código y lo envía como respuesta.' },
 ]
 const choices = [
   { id: 'done', label: 'Ya viene hecho', icon: SpringBootLogo },
@@ -26,18 +23,37 @@ const choices = [
 const pairs = [
   { id: 'lib', term: 'Biblioteca', icon: Library, color: 'blue', desc: 'Código ya escrito que tu código llama cuando quiere', why: 'En una biblioteca quien decide cuándo se usa es tu código.' },
   { id: 'fw', term: 'Framework', icon: Settings, color: 'violet', desc: 'Trae el programa montado y llama a tu código', why: 'Esta palabra nombra un tipo de ayuda en general, no una pieza concreta.' },
-  { id: 'spring', term: 'Spring', icon: SpringLogo, color: 'green', desc: 'El de Java que hace el recorrido de una petición web', why: 'Spring es el que lee la petición, llama a tu código y monta la respuesta.' },
+  { id: 'spring', term: 'Spring', icon: SpringLogo, color: 'green', desc: 'Un framework de Java que hace el recorrido de una petición web', why: 'Spring es el que lee la petición, llama a tu código y monta la respuesta.' },
   { id: 'boot', term: 'Spring Boot', icon: SpringBootLogo, color: 'green', desc: 'Spring con la preparación ya hecha', why: 'Spring Boot no hace otro recorrido: ahorra preparar Spring.' },
-  { id: 'tomcat', term: 'Tomcat', icon: Server, color: 'cyan', desc: 'El servidor web: espera en el puerto y recibe las peticiones', why: 'Tomcat es la pieza que está en el puerto.' },
+  { id: 'starter', term: 'Starter', icon: Package, color: 'cyan', desc: 'Pides un tipo de aplicación y llega el grupo de librerías, en versiones que encajan', why: 'Es la parte de Spring Boot que elige las librerías por ti.' },
+  { id: 'default', term: 'Valor por defecto', icon: Sparkles, color: 'amber', desc: 'Lo que se usa si tú no dices otra cosa', why: 'Se puede cambiar: en cuanto das otro valor, manda el tuyo.' },
 ]
 
-const startSteps = [
-  { text: 'Ejecutas el programa y se empieza por `main`', color: 'amber', icon: Play, why: 'Un programa Java empieza por `main`: nada ocurre antes.' },
-  { text: '`main` arranca Spring Boot', color: 'green', icon: SpringBootLogo, why: 'Es lo que hace la línea que hay dentro de `main`.' },
-  { text: 'Spring Boot lo configura y arranca Tomcat', color: 'green', icon: SlidersHorizontal, why: 'Solo se puede configurar cuando Spring Boot ya está en marcha.' },
-  { text: 'Tomcat espera en el puerto `8080`', color: 'cyan', icon: Clock, why: 'Para esperar, antes tiene que haber arrancado.' },
-  { text: 'Llega `GET /saludo` y Spring llama a tu código', color: 'blue', icon: Split, why: 'Una petición solo se puede recibir cuando ya hay algo esperando.' },
-  { text: 'Lo que entrega tu código viaja en la respuesta', color: 'pink', icon: MailOpen, why: 'No hay resultado hasta que tu código se ha ejecutado.' },
+const who = [
+  {
+    ask: 'Tu código llama a otro ya escrito por alguien, justo cuando lo necesita. ¿Qué es ese otro código?',
+    options: [
+      { text: 'Una biblioteca', ok: true, why: 'En una biblioteca eres tú quien la llama, cuando quieres.' },
+      { text: 'Un framework', ok: false, why: 'En un framework es al revés: él llama a tu código.' },
+      { text: 'Un valor por defecto', ok: false, why: 'Un valor por defecto es un ajuste, no código que se llama.' },
+    ],
+  },
+  {
+    ask: 'Tú solo escribes qué contesta cada ruta. No hay ninguna línea tuya que ejecute ese código: llega una petición y se ejecuta. ¿Quién lo llama?',
+    options: [
+      { text: 'El navegador', ok: false, why: 'El navegador solo envía un mensaje. No ejecuta código de tu aplicación.' },
+      { text: 'Tú, desde `main`', ok: false, why: '`main` solo arranca Spring Boot.' },
+      { text: 'El framework', ok: true, why: 'Eso es un framework: tú escribes qué, y él decide cuándo.' },
+    ],
+  },
+  {
+    ask: 'Una aplicación web necesita un servidor web, librerías en versiones que encajen y ajustes. ¿Con cuál de estas tres ayudas queda casi todo preparado?',
+    options: [
+      { text: 'Solo Java', ok: false, why: 'Con solo Java tienes que preparar y escribir todo.' },
+      { text: 'Spring', ok: false, why: 'Spring hace el recorrido de la petición, pero el servidor, las librerías y los ajustes los preparas tú.' },
+      { text: 'Spring Boot', ok: true, why: 'Trae el servidor dentro, los starters y los valores por defecto.' },
+    ],
+  },
 ]
 
 const settings = [
@@ -111,33 +127,6 @@ const reading = [
     ],
   },
 ]
-
-const write = `@GetMapping("[[route]]")
-String adios() {
-    [[ret]] "[[text]]";
-}`
-const writeGaps = {
-  route: { accept: ['/adios', 'adios'], why: 'La ruta que se pide, `/adios`, escrita sin tildes.', width: 10 },
-  ret: { accept: ['return'], why: 'La palabra que entrega un resultado.', width: 9 },
-  text: { accept: ['Hasta luego'], why: 'El texto que pide el enunciado, tal cual. Las mayúsculas cuentan.', width: 14 },
-}
-
-const pieces = [
-  {
-    ask: 'Monta la línea de `application.properties` para que la aplicación espere en el puerto `9090`.',
-    answer: ['server.port', '=', '9090'],
-    extra: ['port', ':', '8080'],
-    traps: { port: 'El ajuste tiene un nombre completo, que empieza diciendo de qué parte es.', ':': 'En este fichero el nombre y el valor se separan con otro signo.', 8080: 'Ese es el valor por defecto, y quieres otro.' },
-    why: 'La forma es `nombre=valor`.',
-  },
-  {
-    ask: 'Monta la marca para que un código atienda `GET /precios`.',
-    answer: ['@', 'GetMapping', '(', '"/precios"', ')'],
-    extra: ['getmapping', '"precios/"'],
-    traps: { getmapping: 'Java distingue mayúsculas de minúsculas.', '"precios/"': 'Esa ruta acaba en una barra: no es `/precios`.' },
-    why: 'Empieza por `@`, y la ruta va entre comillas dentro de los paréntesis.',
-  },
-]
 </script>
 
 <template>
@@ -145,20 +134,20 @@ const pieces = [
     <div class="text-center">
       <SpringBootLogo class="mx-auto mb-5 !size-16" />
       <h1>Práctica</h1>
-      <p>Siete ejercicios. Cada uno abre el siguiente.</p>
+      <p>Cinco ejercicios. Cada uno abre el siguiente.</p>
     </div>
   </RBlock>
 
-  <RBlock id="who" title="¿Quién lo hace?" layout="ex" gate="e1" :total="6" heading="¿Quién lo hace?" kind="En una aplicación con Spring Boot" :icon="Sprout" color="green">
+  <RBlock id="who" title="¿Quién lo hace?" layout="ex" gate="e1" :total="6" heading="¿Quién lo hace?" kind="Quieres que `/adios` conteste «Hasta luego»" :icon="Sprout" color="green">
     <SortExercise :items="chores" :choices="choices" />
   </RBlock>
 
-  <RBlock id="relate" title="Relaciona" layout="ex" gate="e2" :total="5" heading="Relaciona" kind="Cada palabra con lo que es" :icon="Link2" color="violet">
+  <RBlock id="relate" title="Relaciona" layout="ex" gate="e2" :total="6" heading="Relaciona" kind="Cada palabra con lo que es" :icon="Link2" color="violet">
     <RelateExercise :pairs="pairs" />
   </RBlock>
 
-  <RBlock id="order" title="Del arranque a la respuesta" layout="ex" gate="e3" :total="1" heading="Del arranque a la respuesta" kind="Ordena lo que pasa" :icon="List" color="pink">
-    <OrderExercise :steps="startSteps" explanation="`main` arranca Spring Boot, este configura y arranca Tomcat, Tomcat espera y, cuando llega una petición, Spring llama a tu código." />
+  <RBlock id="calls" title="Quién llama a quién" layout="ex" gate="e3" :total="3" heading="Quién llama a quién" kind="Tres situaciones" :icon="Waypoints" color="pink">
+    <PredictExercise :rounds="who" />
   </RBlock>
 
   <RBlock id="setting" title="¿Dónde está la aplicación?" layout="ex" gate="e4" :total="3" heading="¿Dónde está la aplicación?" kind="Mira el ajuste" :icon="SlidersHorizontal" color="cyan">
@@ -169,19 +158,11 @@ const pieces = [
     <PredictExercise :rounds="reading" />
   </RBlock>
 
-  <RBlock id="write" title="Tu primera ruta" layout="ex" gate="e6" :total="3" heading="Tu primera ruta" kind="Al pedir /adios se contesta «Hasta luego»" :icon="Keyboard" color="amber">
-    <GapsExercise :code="write" :gaps="writeGaps" />
-  </RBlock>
-
-  <RBlock id="blocks" title="Móntalo con piezas" layout="ex" gate="e7" :total="2" heading="Móntalo con piezas" kind="Sobran algunas" :icon="Blocks" color="violet">
-    <BlocksExercise :rounds="pieces" />
-  </RBlock>
-
   <RBlock id="done" title="Práctica completada" layout="center">
     <div class="text-center">
       <span class="rt-tile rt-green rt-ink mx-auto"><Flag aria-hidden="true" /></span>
       <h2>Práctica completada</h2>
-      <p>Ya sabes qué quita cada pieza y has escrito tu primera ruta.</p>
+      <p>Ya sabes qué quita cada pieza y qué sigue siendo tuyo.</p>
     </div>
     <RNext />
   </RBlock>

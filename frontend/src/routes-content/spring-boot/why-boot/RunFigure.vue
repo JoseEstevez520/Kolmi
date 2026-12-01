@@ -22,7 +22,7 @@ public class MiApp {
 const highlight = computed(() => ['', '10-12', '10-12', '5', '6-8', '1-2'][props.step])
 const log = computed(() =>
   props.step >= 2
-    ? [{ text: 'Tomcat started on port 8080 (http)', kind: 'ok' }, { text: 'Started MiApp in 1.2 seconds' }]
+    ? [{ text: 'Servidor web en el puerto 8080', kind: 'ok' }, { text: 'Started MiApp in 1.2 seconds' }]
     : [],
 )
 </script>

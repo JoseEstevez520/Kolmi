@@ -11,8 +11,8 @@ const props = defineProps({
 const cards = computed(() => [
   {
     icon: Server, title: 'Servidor web',
-    hand: ['Elegir uno, como Tomcat', 'Instalarlo aparte'],
-    boot: ['Tomcat va dentro', 'de tu aplicación'],
+    hand: ['Elegir uno', 'Instalarlo aparte'],
+    boot: ['Va dentro', 'de tu aplicación'],
   },
   {
     icon: Library, title: 'Librerías',
