@@ -310,6 +310,19 @@ export const api = {
   runPass: () => request('/pass/run', { method: 'POST' }),
 
   // Ask the hive a question; it answers from the class's own content, with the pages it used.
+  // Routes: guided courses. The server decides what is open; these only carry the calls.
+  listRoutes: () => request('/routes'),
+  getRoute: (routeId) => request(`/route?route_id=${encodeURIComponent(routeId)}`),
+  getRoutePage: (pageId) => request(`/route/page?page_id=${encodeURIComponent(pageId)}`),
+  postRouteResult: ({ pageId, exerciseId, correct, usedAssistant = false }) =>
+    request('/route/result', {
+      method: 'POST',
+      body: { page_id: pageId, exercise_id: exerciseId, correct, used_assistant: usedAssistant },
+    }),
+  completeRoutePage: (pageId) => request('/route/complete', { method: 'POST', body: { page_id: pageId } }),
+  getRouteLeaderboard: (routeId) => request(`/route/leaderboard?route_id=${encodeURIComponent(routeId)}`),
+  setLeaderboard: (enabled) => request('/profile/leaderboard', { method: 'PUT', body: { enabled } }),
+
   askChat: (question, history = [], nodeId = null, liveId = null) =>
     request('/chat', { method: 'POST', body: { question, history, node_id: nodeId, live_id: liveId } }),
 

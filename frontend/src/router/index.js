@@ -59,6 +59,11 @@ const routes = [
   // A live note, watched read-only; its author is sent back to the note they are writing.
   { path: '/live/:id(\\d+)', name: 'live-note', component: LiveNoteView, meta: { layout: 'app' } },
   { path: '/schedule', name: 'schedule', component: ScheduleView, meta: { layout: 'app' } },
+  // Routes: guided courses. The reader is a full-screen view of its own (it folds the shell).
+  { path: '/routes', name: 'routes', component: () => import('../views/RoutesHomeView.vue'), meta: { layout: 'app' } },
+  { path: '/routes/:id(\\d+)', name: 'route-index', component: () => import('../views/RouteIndexView.vue'), meta: { layout: 'app' } },
+  { path: '/routes/:id(\\d+)/leaderboard', name: 'route-leaderboard', component: () => import('../views/RouteLeaderboardView.vue'), meta: { layout: 'app' } },
+  { path: '/routes/:id(\\d+)/pages/:pageId(\\d+)', name: 'route-page', component: () => import('../views/RoutePageView.vue'), meta: { layout: 'app', page: 'route-page' } },
   { path: '/settings', name: 'settings', component: SettingsView, meta: { layout: 'app' } },
   // The admin panel is three pages under one shell (title and selector): /admin itself is the
   // content, so old links and `{ name: 'admin' }` keep working. `meta.page` keeps the shell
@@ -84,6 +89,12 @@ const routes = [
   // Development only: the sample pages of the web agent, drawn with the real renderer.
   ...(import.meta.env.DEV
     ? [
+        {
+          path: '/dev/route/:course?/:page?',
+          name: 'dev-route',
+          component: () => import('../views/DevRouteView.vue'),
+          meta: { public: true },
+        },
         {
           path: '/dev/pages',
           name: 'dev-pages',

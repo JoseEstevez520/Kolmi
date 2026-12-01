@@ -194,9 +194,11 @@ class SupabaseStore:
         return bool(rows)
 
     def nodes(self) -> list[dict[str, Any]]:
+        # The daily pass files notes into the notes tree: Route nodes are not part of it.
         return (
             self.client.table("nodes")
             .select(NODE_COLUMNS)
+            .is_("route_kind", "null")
             .order("position")
             .execute()
             .data

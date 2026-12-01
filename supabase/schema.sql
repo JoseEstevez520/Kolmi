@@ -11,6 +11,8 @@ create table if not exists profiles (
   status text not null default 'active' check (status in ('active', 'pending', 'blocked')),
   -- The profile photo's key in the public `avatars` bucket. Also in migrations/20261015120000_avatars.sql.
   avatar_path text,
+  -- Opt-in for Route leaderboards. Also in migrations/20261201120000_routes.sql.
+  leaderboard_enabled boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -25,6 +27,11 @@ create table if not exists nodes (
   color text,
   position int not null default 0,
   on_home boolean not null default false,
+  -- Set on Route nodes (hidden from the normal notes tree). Also in migrations/20261201120000_routes.sql.
+  route_kind text check (route_kind in ('route', 'group', 'topic', 'theory', 'practice')),
+  route_key text,
+  -- The text of a Route page as a JSON document; see migrations/20261202120000_route_data.sql.
+  route_data jsonb,
   content_md text not null default '',   -- Markdown, derived for the RAG
   rebuild_started_at timestamptz,
   content_web text not null default '',  -- OpenUI Lang the frontend paints
@@ -235,6 +242,37 @@ create table if not exists live_notes (
 
 create index if not exists live_notes_updated_at_idx on live_notes (updated_at desc);
 
+-- Routes: per-user page completion and exercise attempts for guided courses. Also in
+-- migrations/20261201120000_routes.sql.
+create table if not exists route_page_progress (
+  user_id uuid not null references profiles(id) on delete cascade,
+  page_id bigint not null references nodes(id) on delete cascade,
+  completed_at timestamptz not null default now(),
+  primary key (user_id, page_id)
+);
+
+create table if not exists route_exercise_results (
+  user_id uuid not null references profiles(id) on delete cascade,
+  page_id bigint not null references nodes(id) on delete cascade,
+  exercise_id text not null,
+  attempts integer not null default 0,
+  first_try boolean not null default false,
+  used_assistant boolean not null default false,
+  solved_at timestamptz,
+  primary key (user_id, page_id, exercise_id)
+);
+
+create index if not exists nodes_route_kind_idx
+  on nodes (route_kind) where route_kind is not null;
+create index if not exists nodes_route_key_idx
+  on nodes (route_key) where route_key is not null;
+create index if not exists profiles_leaderboard_enabled_idx
+  on profiles (id) where leaderboard_enabled = true and status = 'active';
+create index if not exists route_page_progress_page_id_idx
+  on route_page_progress (page_id);
+create index if not exists route_exercise_results_page_id_idx
+  on route_exercise_results (page_id);
+
 -- One question asked and its answer, so the daily cap can be counted; a student's own history
 -- too, though nothing reads it back yet.
 create table if not exists chat_messages (
@@ -374,6 +412,8 @@ alter table page_chunks enable row level security;
 alter table api_tokens enable row level security;
 alter table bug_reports enable row level security;
 alter table live_notes enable row level security;
+alter table route_page_progress enable row level security;
+alter table route_exercise_results enable row level security;
 
 -- settings is the one exception: everyone signed in reads it, only admins write it. The
 -- backend still goes through the service role.

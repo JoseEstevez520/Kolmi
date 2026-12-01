@@ -43,6 +43,10 @@ const items = computed(() => {
       { label: crumbTitle.value || t('notes.new'), to: route.path },
     ]
   }
+  // The Routes screens sit under Routes.
+  if (['routes', 'route-index', 'route-leaderboard', 'route-page'].includes(route.name)) {
+    return [home, { label: t('sidebar.routes'), to: '/routes' }]
+  }
   const screen = SCREENS[route.name]
   return screen ? [home, { label: t(screen), to: route.path }] : [home]
 })

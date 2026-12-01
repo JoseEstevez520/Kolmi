@@ -28,12 +28,27 @@ import { LOCALES, setLocale } from '../lib/i18n.js'
 import { inkOn, setInkOn } from '../lib/ink.js'
 import { motionOn, setMotionOn } from '../lib/motion.js'
 import { replayTour } from '../lib/tour.js'
+import { setLeaderboardEnabled } from '../lib/routes.js'
 
 // How the app behaves in this browser: its language, its animations and whether diagrams are
 // drawn by hand. They depend on the device, so they are kept in the browser rather than in the
 // account. One row per setting: what it is on the left, its control on the right.
 const { t, locale } = useI18n()
 const router = useRouter()
+
+// Whether this person shows in the Routes leaderboards. Saved at once; if it fails it goes back.
+const leaderboardError = ref('')
+async function toggleLeaderboard(next) {
+  const before = Boolean(profile.value?.leaderboard_enabled)
+  leaderboardError.value = ''
+  profile.value = { ...profile.value, leaderboard_enabled: next }
+  try {
+    await setLeaderboardEnabled(next)
+  } catch (e) {
+    profile.value = { ...profile.value, leaderboard_enabled: before }
+    leaderboardError.value = e.message
+  }
+}
 
 // Your account, kept on the server: the name the class sees, and leaving for good. Deleting
 // takes your notes and chat with it, not what the hive already wrote into the pages. The last
@@ -220,6 +235,19 @@ function showTourAgain() {
           <StatusText v-if="nameError" class="w-full" :text="nameError" error />
           <StatusText v-if="photoError" class="w-full" :text="photoError" error />
         </form>
+
+        <Separator />
+
+        <section class="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-5">
+          <div class="flex min-w-0 max-w-sm flex-col gap-1">
+            <h3 id="leaderboard" class="text-label font-medium text-fg">{{ t('settings.leaderboardOptIn') }}</h3>
+            <p class="text-label text-fg-secondary">{{ t('settings.leaderboardHint') }}</p>
+            <p v-if="leaderboardError" class="text-label text-fg-muted">{{ leaderboardError }}</p>
+          </div>
+          <Switch :model-value="Boolean(profile?.leaderboard_enabled)" @update:model-value="toggleLeaderboard">
+            <span class="sr-only">{{ t('settings.leaderboardOptIn') }}</span>
+          </Switch>
+        </section>
 
         <Separator />
 

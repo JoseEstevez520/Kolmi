@@ -97,9 +97,11 @@ def _tree(rows: list[dict]) -> list[dict]:
     path="/nodes",
 )
 def list_nodes(ctx: Context, params: None):
+    # Route nodes have their own module and stay out of the notes tree.
     rows = (
         ctx.client.table("nodes")
         .select(LIST_COLUMNS)
+        .is_("route_kind", "null")
         .order("position")
         .execute()
         .data
