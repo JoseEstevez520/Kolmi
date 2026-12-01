@@ -1,11 +1,10 @@
 <script setup>
-import { Blocks, Code, Compass, FileText, Flag, Keyboard, Layout, Link2, Map, Route, Search, SquareDashedMousePointer, Stethoscope } from '@lucide/vue'
+import { Blocks, Code, Compass, FileText, Flag, Layout, Link2, Map, Route, Search, SquareDashedMousePointer, Stethoscope } from '@lucide/vue'
 import RBlock from '../../../components/routes/RBlock.vue'
 import RNext from '../../../components/routes/RNext.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
 import SortExercise from '../../../components/routes/SortExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
-import GapsExercise from '../../../components/routes/GapsExercise.vue'
 import LongExercise from '../../../components/routes/LongExercise.vue'
 import { mcpUrl } from '../../../lib/mcp-clients.js'
 import { longPrompt } from '../longPrompt.js'
@@ -146,31 +145,6 @@ const labRoutes = [
   { method: 'GET', path: '/contacto', line: 7 },
 ]
 
-const write = `[[rc]]
-[[rm]]("/tienda")
-public class Tienda {
-
-    @GetMapping("/oferta")
-    String oferta() {
-        return "Oferta";
-    }
-}
-
-[[c]]
-public class Paginas {
-
-    @GetMapping("/inicio")
-    String pagina() {
-        return "[[view]]";
-    }
-}`
-const writeGaps = {
-  rc: { accept: ['@RestController'], why: 'Los métodos de `Tienda` entregan un texto, el contenido de la respuesta.', width: 17 },
-  rm: { accept: ['@RequestMapping'], why: 'La marca que pone el principio de las rutas de una clase.', width: 16 },
-  c: { accept: ['@Controller'], why: '`Paginas` devuelve el nombre de una vista.', width: 12 },
-  view: { accept: ['inicio'], why: 'El nombre de la página `templates/inicio.html`, sin más.', width: 8 },
-}
-
 const broken = [
   {
     ask: 'Dos métodos de la aplicación llevan `@GetMapping("/saludo")`. ¿Qué pasa?',
@@ -239,11 +213,7 @@ const todos = [
     <TraceExercise :code="traceCode" :memory="{ numero: 0 }" title="Lo que recuerda el único Turnos" :steps="traceSteps" />
   </RBlock>
 
-  <RBlock id="write" title="Escribe dos controladores" layout="ex" gate="e7" :total="4" heading="Escribe dos controladores" kind="Uno entrega texto, y otro una vista" :icon="Keyboard" color="violet">
-    <GapsExercise :code="write" :gaps="writeGaps" />
-  </RBlock>
-
-  <RBlock id="broken" title="Algo no va" layout="ex" gate="e8" :total="3" heading="Algo no va" kind="Encuentra qué pasa" :icon="Stethoscope" color="green">
+  <RBlock id="broken" title="Algo no va" layout="ex" gate="e7" :total="3" heading="Algo no va" kind="Encuentra qué pasa" :icon="Stethoscope" color="green">
     <PredictExercise :rounds="broken" />
   </RBlock>
 
