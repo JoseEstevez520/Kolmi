@@ -67,3 +67,31 @@ export function setLocale(locale) {
     // Private mode or blocked storage: the choice lasts until the tab closes.
   }
 }
+
+let borrowed = 0
+let beforeBorrow = null
+
+/**
+ * Show the app in `locale` for a while without saving the choice, and return the function that
+ * puts the previous language back. For content that exists in one language only (a course), so
+ * the interface around it does not speak another one. Several views can borrow at once (the new
+ * one mounts before the old one leaves): the language comes back when the last one lets go.
+ */
+export function borrowLocale(locale) {
+  if (!(locale in LOCALES)) return () => {}
+  if (borrowed === 0) beforeBorrow = currentLocale()
+  borrowed += 1
+  Object.assign(libraryLabels, LIBRARY_LABELS[locale])
+  i18n.global.locale.value = locale
+  applyToDocument(locale)
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    borrowed -= 1
+    if (borrowed > 0) return
+    Object.assign(libraryLabels, LIBRARY_LABELS[beforeBorrow])
+    i18n.global.locale.value = beforeBorrow
+    applyToDocument(beforeBorrow)
+  }
+}

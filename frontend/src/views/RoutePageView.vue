@@ -1,4 +1,6 @@
 <script setup>
+import { onBeforeUnmount as onLeaveCourseLocale } from 'vue'
+import { borrowLocale } from '../lib/i18n.js'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -12,6 +14,9 @@ import { clearRouteContext, setRouteContext } from '../lib/routeContext.js'
 import { completePage, getPage, getRoute } from '../lib/routes.js'
 import { exitZen, zen } from '../lib/zen.js'
 import { contentFor } from '../routes-content/index.js'
+
+// The course is in Spanish: the interface around it speaks Spanish too, without saving that choice.
+onLeaveCourseLocale(borrowLocale('es'))
 
 // The reader of one Route page: one block per screen, with the exercises that close what follows.
 // The page itself is a component written by hand (routes-content/); this view holds what they

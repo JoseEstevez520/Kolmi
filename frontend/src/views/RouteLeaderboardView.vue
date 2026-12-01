@@ -1,4 +1,6 @@
 <script setup>
+import { onBeforeUnmount as onLeaveCourseLocale } from 'vue'
+import { borrowLocale } from '../lib/i18n.js'
 import { ChevronLeft } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
@@ -6,6 +8,9 @@ import { useI18n } from 'vue-i18n'
 import { Avatar, Button, Callout } from 'elastic-ui'
 import PageLayout from '../components/PageLayout.vue'
 import { getLeaderboard, getRoute } from '../lib/routes.js'
+
+// The course is in Spanish: the interface around it speaks Spanish too, without saving that choice.
+onLeaveCourseLocale(borrowLocale('es'))
 
 // How the group is doing in a Route. Only people who chose to appear are here, and it is only
 // shown to someone who chose too: the server decides, this only draws what it sends.

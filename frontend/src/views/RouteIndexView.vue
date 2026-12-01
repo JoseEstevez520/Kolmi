@@ -1,4 +1,6 @@
 <script setup>
+import { onBeforeUnmount as onLeaveCourseLocale } from 'vue'
+import { borrowLocale } from '../lib/i18n.js'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -8,6 +10,9 @@ import PageLayout from '../components/PageLayout.vue'
 import { getRoute } from '../lib/routes.js'
 import { topicLook } from '../routes-content/spring-boot/topics.js'
 import '../components/routes/routes.css'
+
+// The course is in Spanish: the interface around it speaks Spanish too, without saving that choice.
+onLeaveCourseLocale(borrowLocale('es'))
 
 // One Route: its topics in order, each with its theory and practice page and whether each is
 // locked, open or done. A locked page says what it waits for.

@@ -1,4 +1,6 @@
 <script setup>
+import { onBeforeUnmount as onLeaveCourseLocale } from 'vue'
+import { borrowLocale } from '../lib/i18n.js'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button, Callout, Empty } from 'elastic-ui'
@@ -9,6 +11,9 @@ import PageCard from '../components/PageCard.vue'
 import PageLayout from '../components/PageLayout.vue'
 import { SpringBootLogo } from '../components/routes/logos.js'
 import { listRoutes } from '../lib/routes.js'
+
+// The course is in Spanish: the interface around it speaks Spanish too, without saving that choice.
+onLeaveCourseLocale(borrowLocale('es'))
 
 // The start of the module: where you left off, and every Route of the class.
 const { t } = useI18n()

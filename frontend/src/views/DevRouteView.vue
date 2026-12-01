@@ -1,4 +1,6 @@
 <script setup>
+import { onBeforeUnmount as onLeaveCourseLocale } from 'vue'
+import { borrowLocale } from '../lib/i18n.js'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { ThemeToggle } from 'elastic-ui'
@@ -9,6 +11,8 @@ import { NAV } from '../components/routes/nav.js'
 import { blockOnScreen, scrollToEl, stepKey } from '../components/routes/scroll.js'
 import { zen } from '../lib/zen.js'
 import { contentFor } from '../routes-content/index.js'
+
+onLeaveCourseLocale(borrowLocale('es'))
 
 // Development only (/dev/route/spring-boot/t1): one lesson by its key, with the bar and the
 // scroll of the real reader and no server. `?open=1` opens every gate, to look a page over.
