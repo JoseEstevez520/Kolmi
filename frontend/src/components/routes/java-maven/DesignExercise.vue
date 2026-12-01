@@ -2,10 +2,10 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight } from '@lucide/vue'
-import { shuffle, useGate } from '../../../components/routes/reader.js'
-import ExFeedback from '../../../components/routes/ExFeedback.vue'
-import RCode from '../../../components/routes/RCode.vue'
-import RText from '../../../components/routes/RText.vue'
+import { shuffle, useGate } from '../reader.js'
+import ExFeedback from '../ExFeedback.vue'
+import RCode from '../RCode.vue'
+import RText from '../RText.vue'
 
 // «Decide what is needed»: a small statement and a set of candidate pieces. You choose the ones the
 // statement needs; the program that you have chosen builds up on the right, so you can read what

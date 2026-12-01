@@ -2,19 +2,19 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, File, Folder } from '@lucide/vue'
-import { useGate } from '../../../components/routes/reader.js'
-import { useDrag } from '../../../components/routes/drag.js'
-import RText from '../../../components/routes/RText.vue'
-import RWhy from '../../../components/routes/RWhy.vue'
-import { TREE } from './tree.js'
+import { useGate } from '../reader.js'
+import { useDrag } from '../drag.js'
+import RText from '../RText.vue'
+import RWhy from '../RWhy.vue'
 
 // Where does it go? One file at a time, and the project's folders: drag the file onto one, or tap it.
 const props = defineProps({
   files: { type: Array, required: true }, // [{ name, about?, answer: folder id, why }]
+  tree: { type: Array, required: true }, // [{ id, name, depth, kind, group? }]: `group` only holds the others
 })
 const { t } = useI18n()
 const gate = useGate()
-const folders = TREE.filter((n) => n.kind === 'folder')
+const folders = computed(() => props.tree.filter((n) => n.kind === 'folder'))
 const at = ref(0)
 const wrong = ref('')
 const placed = ref([]) // [{ name, answer }]
@@ -51,8 +51,8 @@ const inside = (id) => placed.value.filter((p) => p.answer === id)
     </div>
     <div class="rounded-[14px] bg-bg p-2 font-mono text-label">
       <template v-for="n in folders" :key="n.id">
-        <!-- `src` only holds the others: nothing goes straight into it. -->
-        <div v-if="n.id === 'src'" class="flex items-center gap-2 py-1 text-fg-muted" :style="{ paddingLeft: `${n.depth * 1.1 + 0.5}rem` }"><Folder class="size-4 flex-none" aria-hidden="true" />{{ n.name }}</div>
+        <!-- A folder that only holds the others: nothing goes straight into it. -->
+        <div v-if="n.group" class="flex items-center gap-2 py-1 text-fg-muted" :style="{ paddingLeft: `${n.depth * 1.1 + 0.5}rem` }"><Folder class="size-4 flex-none" aria-hidden="true" />{{ n.name }}</div>
         <button
           v-else
           type="button"
