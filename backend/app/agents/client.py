@@ -194,7 +194,7 @@ class OpenAILLM:
                 extra_body=self._no_thinking,
             )
             text = ""
-            calls: dict[int, dict[str, str]] = {}
+            calls: dict[int, dict[str, Any]] = {}
             finish_reason: str | None = None
             for chunk in stream:
                 if not chunk.choices:
@@ -207,6 +207,10 @@ class OpenAILLM:
                 for piece in getattr(delta, "tool_calls", None) or []:
                     call = calls.setdefault(piece.index, {"id": "", "name": "", "arguments": ""})
                     call["id"] = piece.id or call["id"]
+                    # What a provider adds to a call has to go back with it: Gemini refuses the
+                    # next round without its thought signature.
+                    if extra := getattr(piece, "extra_content", None):
+                        call["extra_content"] = extra
                     if piece.function:
                         if piece.function.name and not call["name"]:
                             # Said as soon as the model picks a tool, not when its round ends.
@@ -238,6 +242,7 @@ class OpenAILLM:
                             "id": c["id"],
                             "type": "function",
                             "function": {"name": c["name"], "arguments": c["arguments"]},
+                            **({"extra_content": c["extra_content"]} if "extra_content" in c else {}),
                         }
                         for c in ordered
                     ],
