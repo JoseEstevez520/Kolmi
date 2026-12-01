@@ -2,11 +2,11 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight, FileCode2, FilePlus2 } from '@lucide/vue'
-import { useGate } from '../../../components/routes/reader.js'
-import { tokens } from '../../../components/routes/highlight.js'
-import ExFeedback from '../../../components/routes/ExFeedback.vue'
-import RText from '../../../components/routes/RText.vue'
-import RTerminal from '../../../components/routes/RTerminal.vue'
+import { useGate } from '../reader.js'
+import { tokens } from '../highlight.js'
+import ExFeedback from '../ExFeedback.vue'
+import RText from '../RText.vue'
+import RTerminal from '../RTerminal.vue'
 
 // «Compile and run»: a program, the folder it lives in and a terminal with the two orders from the
 // lesson. Nothing is explained here: you press, and what is in the folder and on the screen tells
@@ -15,7 +15,12 @@ import RTerminal from '../../../components/routes/RTerminal.vue'
 const props = defineProps({
   // [{ ask, name, lines: [{ text, bad?: fixedText }], compiled?: true, add?: { label, line }, goal: ['…'], why }]
   rounds: { type: Array, required: true },
+  // Everything the lab says, in the lesson's words; `{name}` and `{n}` go where the program's name and
+  // the line number belong. Keys: folder, goal, fix, error, noClass, ok, hasClass, missing,
+  // missingNote, stale, lineOk, fixed, edited.
+  texts: { type: Object, required: true },
 })
+const say = (key, vars = {}) => props.texts[key].replace(/\{(\w+)\}/g, (_, k) => vars[k])
 const { t } = useI18n()
 const gate = useGate()
 
@@ -52,20 +57,20 @@ function compile() {
   const cmd = { text: `javac ${name.value}.java`, kind: 'cmd' }
   const i = src.value.findIndex((l) => l.bad)
   if (i >= 0) {
-    log.value = [...log.value, cmd, { text: `${name.value}.java:${i + 1}: error: ';' expected`, kind: 'err' }]
-    note.value = 'El compilador no ha creado ningún `.class`.'
+    log.value = [...log.value, cmd, { text: say('error', { name: name.value, n: i + 1 }), kind: 'err' }]
+    note.value = say('noClass')
     return gate.wrong()
   }
   compiled.value = prints(src.value)
-  log.value = [...log.value, cmd, { text: 'Sin errores.', kind: 'ok' }]
-  note.value = `Ahora hay un \`${name.value}.class\` en la carpeta.`
+  log.value = [...log.value, cmd, { text: say('ok'), kind: 'ok' }]
+  note.value = say('hasClass', { name: name.value })
 }
 function run() {
   if (solved.value) return
   const cmd = { text: `java ${name.value}`, kind: 'cmd' }
   if (!compiled.value) {
-    log.value = [...log.value, cmd, { text: `No hay ningún ${name.value}.class que ejecutar.`, kind: 'err' }]
-    note.value = '`java` ejecuta lo que hay en el `.class`, y todavía no hay ninguno.'
+    log.value = [...log.value, cmd, { text: say('missing', { name: name.value }), kind: 'err' }]
+    note.value = say('missingNote')
     return gate.wrong()
   }
   log.value = [...log.value, cmd, ...compiled.value.map((text) => ({ text, kind: 'out' }))]
@@ -76,26 +81,26 @@ function run() {
     return gate.setCount(at.value + 1)
   }
   gate.wrong()
-  note.value = compiled.value.length ? 'Eso es lo que había en el `.class`, no lo que pide el enunciado.' : ''
+  note.value = compiled.value.length ? say('stale') : ''
 }
 function tap(i) {
   const l = src.value[i]
   if (!canFix.value) return
   if (!l.bad) {
     wrong.value = i
-    note.value = `La línea ${i + 1} está bien.`
+    note.value = say('lineOk', { n: i + 1 })
     return gate.wrong()
   }
   wrong.value = -1
   src.value = src.value.map((x, k) => (k === i ? { text: l.fixed, bad: false, fixed: '' } : x))
-  note.value = `Línea ${i + 1} arreglada. Vuelve a compilar.`
+  note.value = say('fixed', { n: i + 1 })
 }
 function add() {
   if (added.value || solved.value) return
   const a = round.value.add
   src.value = [...src.value.slice(0, -2), { text: a.line, bad: false, fixed: '' }, ...src.value.slice(-2)]
   added.value = true
-  note.value = 'Has cambiado el fichero `.java`.'
+  note.value = say('edited')
 }
 function next() {
   at.value += 1
@@ -130,11 +135,11 @@ const parts = (text) => tokens(text, 'java')
           <button v-if="round.add" type="button" data-add class="rt-btn mt-2 inline-flex items-center gap-1.5" :disabled="added || solved" @click="add">
             <FilePlus2 class="size-4" aria-hidden="true" />{{ round.add.label }}
           </button>
-          <p v-if="canFix" class="!mb-0 !mt-2 text-meta text-fg-muted">Toca una línea para arreglarla.</p>
+          <p v-if="canFix" class="!mb-0 !mt-2 text-meta text-fg-muted">{{ texts.fix }}</p>
         </div>
 
         <div class="rounded-[18px] bg-bg p-3">
-          <div class="mb-2 text-label font-semibold">Carpeta</div>
+          <div class="mb-2 text-label font-semibold">{{ texts.folder }}</div>
           <ul class="m-0 flex list-none flex-wrap gap-2 p-0 font-mono text-label">
             <li class="rt-part rt-blue px-3 py-1">{{ name }}.java</li>
             <li v-if="compiled" :key="'class'" class="rt-part rt-green rt-appear px-3 py-1">{{ name }}.class</li>
@@ -149,7 +154,7 @@ const parts = (text) => tokens(text, 'java')
         </div>
         <RTerminal :lines="log.slice(-8)" :rows="5" />
         <div class="rounded-[18px] bg-bg p-3">
-          <div class="mb-1.5 text-label font-semibold">Lo que tiene que salir</div>
+          <div class="mb-1.5 text-label font-semibold">{{ texts.goal }}</div>
           <p class="!m-0 font-mono text-label text-fg-secondary">{{ round.goal.join(' · ') }}</p>
         </div>
       </div>

@@ -1,6 +1,6 @@
 <script setup>
 import { ListChecks, MailOpen, PenLine, Split } from '@lucide/vue'
-import { SpringLogo } from '../../../components/routes/logos.js'
+import { SpringLogo } from '../logos.js'
 
 // The trip of a request with Spring: it does the common stops and calls your code in the middle.
 defineProps({ step: { type: Number, required: true } })

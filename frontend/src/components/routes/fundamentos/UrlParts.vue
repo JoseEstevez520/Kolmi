@@ -2,9 +2,9 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight } from '@lucide/vue'
-import { useGate } from '../../../components/routes/reader.js'
-import RText from '../../../components/routes/RText.vue'
-import RWhy from '../../../components/routes/RWhy.vue'
+import { useGate } from '../reader.js'
+import RText from '../RText.vue'
+import RWhy from '../RWhy.vue'
 
 // Take an address apart: a question, and the address itself to tap.
 const props = defineProps({
