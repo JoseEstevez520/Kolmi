@@ -181,6 +181,9 @@ def get_route_page(ctx: Context, params: PageIdParams):
         "title": page["title"],
         "key": page.get("route_key") or "",
         "state": states[page["id"]],
+        # The page's text as data, read only now that the page is known to be open. None for a page
+        # that is still a component of the app.
+        "blocks": rs.page_blocks(ctx.client, page["id"]),
         "exercises": [
             {
                 "exercise_id": r["exercise_id"],

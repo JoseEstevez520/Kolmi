@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { FileCode2, Monitor } from '@lucide/vue'
-import RTerminal from '../../../components/routes/RTerminal.vue'
-import { JavaLogo } from '../../../components/routes/logos.js'
+import RTerminal from '../RTerminal.vue'
+import { JavaLogo } from '../logos.js'
 
 // From the file to the screen, with the two commands that do it.
 const props = defineProps({ step: { type: Number, required: true } })

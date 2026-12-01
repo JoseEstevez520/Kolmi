@@ -30,6 +30,8 @@ create table if not exists nodes (
   -- Set on Route nodes (hidden from the normal notes tree). Also in migrations/20261201120000_routes.sql.
   route_kind text check (route_kind in ('route', 'group', 'topic', 'theory', 'practice')),
   route_key text,
+  -- The text of a Route page as a JSON document; see migrations/20261202120000_route_data.sql.
+  route_data jsonb,
   content_md text not null default '',   -- Markdown, derived for the RAG
   rebuild_started_at timestamptz,
   content_web text not null default '',  -- OpenUI Lang the frontend paints

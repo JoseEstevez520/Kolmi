@@ -13,6 +13,7 @@ A page with no file says it is not written yet.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -155,7 +156,16 @@ TOPIC_DESCRIPTIONS: dict[str, str] = {
 
 ROUTE_KEY = "spring-boot"
 NOT_WRITTEN = "Esta página aún no está escrita."
-CONTENT_DIR = Path(__file__).parent / "route_content" / ROUTE_KEY
+# Where the text of the pages is read from. Set ROUTE_CONTENT_DIR to a folder outside the repository:
+# `<dir>/<route>/t1.json` (a page as data: {"blocks": [...]}) and `t1.md` (its plain text, which the
+# assistant and the search read).
+CONTENT_DIR = Path(os.environ.get("ROUTE_CONTENT_DIR") or Path(__file__).parent / "route_content") / ROUTE_KEY
+
+
+def page_data(letter: str, n: int) -> dict | None:
+    """The page as data, if it was written that way."""
+    path = CONTENT_DIR / f"{letter}{n}.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
 def page_text(letter: str, n: int) -> str:
@@ -202,9 +212,13 @@ def main() -> None:
             )
             for kind, letter, position in (("theory", "t", 1), ("practice", "p", 2)):
                 label = "teoría" if kind == "theory" else "práctica"
+                extra = {}
+                if (data := page_data(letter, n)) is not None:
+                    extra["route_data"] = data
                 upsert(
                     f"{ROUTE_KEY}/{letter}{n}", topic_id, "page", kind, f"{topic}: {label}", position,
                     content_md=page_text(letter, n),
+                    **extra,
                 )
     print(f"Route «Spring Boot» ready: id {route_id}, {n} topics, {n * 2} pages.")
 

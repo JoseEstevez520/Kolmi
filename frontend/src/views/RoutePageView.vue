@@ -1,7 +1,7 @@
 <script setup>
 import { onBeforeUnmount as onLeaveCourseLocale } from 'vue'
 import { borrowLocale } from '../lib/i18n.js'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, markRaw, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Button, Callout } from 'elastic-ui'
@@ -13,6 +13,7 @@ import { blockOnScreen, scrollToEl, stepKey } from '../components/routes/scroll.
 import { clearRouteContext, setRouteContext } from '../lib/routeContext.js'
 import { completePage, getPage, getRoute } from '../lib/routes.js'
 import { exitZen, zen } from '../lib/zen.js'
+import RDocument from '../components/routes/RDocument.js'
 import { contentFor } from '../routes-content/index.js'
 
 // The course is in Spanish: the interface around it speaks Spanish too, without saving that choice.
@@ -49,8 +50,9 @@ async function load() {
     const solved = new Set(p.exercises.filter((e) => e.solved).map((e) => e.exercise_id))
     reader.value = createReader({ pageId: p.id, solved })
     reader.value.completed = p.state === 'done'
+    // A page written as data comes from the server; one still written as a component comes from the app.
     const loader = contentFor(p.key)
-    content.value = loader ? defineAsyncComponent(loader) : null
+    content.value = p.blocks ? markRaw(RDocument) : loader ? defineAsyncComponent(loader) : null
   } catch (e) {
     // A page that is still locked sends you back to the index, which says what it waits for.
     if (e.status === 403) return router.replace({ path: `/routes/${routeId.value}`, query: { locked: '1' } })
@@ -143,7 +145,7 @@ watch(
         :title="topic?.title || page.title"
         @go="goTo"
       />
-      <RProvide v-if="content" :key="page.id" :reader="reader"><component :is="content" /></RProvide>
+      <RProvide v-if="content" :key="page.id" :reader="reader"><component :is="content" v-bind="page.blocks ? { blocks: page.blocks } : {}" /></RProvide>
       <section v-else class="flex min-h-[60dvh] items-center justify-center px-5">
         <p class="text-fg-secondary">{{ t('routes.reader.notWritten') }}</p>
       </section>

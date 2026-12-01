@@ -1,0 +1,86 @@
+import { defineComponent, h } from 'vue'
+import BlocksExercise from './BlocksExercise.vue'
+import GapsExercise from './GapsExercise.vue'
+import OrderExercise from './OrderExercise.vue'
+import PredictExercise from './PredictExercise.vue'
+import QuizExercise from './QuizExercise.vue'
+import RBlock from './RBlock.vue'
+import RNext from './RNext.vue'
+import RScene from './RScene.vue'
+import RTerminal from './RTerminal.vue'
+import RText from './RText.vue'
+import RelateExercise from './RelateExercise.vue'
+import SortExercise from './SortExercise.vue'
+import { FIGURES } from './figures/index.js'
+import { routeIcon } from './icons.js'
+import { JavaLogo } from './logos.js'
+
+// Draws a lesson written as data. The document is a list of blocks; a block holds nodes (a
+// heading, a text, a terminal, an exercise…) and a scene shows a named figure while it says its
+// steps. Every piece is code of the app; every word, question and answer comes from the data.
+const LOGOS = { java: JavaLogo }
+const EXERCISES = {
+  quiz: QuizExercise,
+  sort: SortExercise,
+  relate: RelateExercise,
+  order: OrderExercise,
+  predict: PredictExercise,
+  gaps: GapsExercise,
+  blocks: BlocksExercise,
+}
+const align = (n) => (n.align === 'center' ? 'text-center' : '')
+const text = (s) => h(RText, { text: s })
+
+const NODES = {
+  heading: (n) => h(`h${n.level || 2}`, { class: align(n) }, n.text),
+  text: (n) => h('p', { class: [align(n), n.small ? '!text-base' : '', n.class] }, [text(n.text)]),
+  logo: (n) => h(LOGOS[n.name], { class: 'mx-auto mb-6 !size-24' }),
+  tile: (n) => h('span', { class: 'rt-tile' }, [h(routeIcon(n.icon), { class: `rt-${n.color || 'amber'} rt-ink !size-11`, 'aria-hidden': 'true' })]),
+  center: (n) => h('div', { class: 'text-center' }, (n.children || []).map(node)),
+  terminal: (n) => h(RTerminal, { lines: n.lines, rows: n.rows, class: 'mx-auto mt-5 max-w-xl' }),
+  list: (n) => h('ul', { class: 'grid gap-3' }, n.items.map((i) => h('li', { class: 'text-lg leading-relaxed text-fg-secondary' }, [text(i)]))),
+  parts: (n) =>
+    h('div', { class: 'rt-window mx-auto mt-5 max-w-2xl p-4' }, [
+      h('div', { class: 'mb-3 flex items-center gap-2 font-semibold' }, [n.logo ? h(LOGOS[n.logo], { class: 'size-7' }) : null, n.title]),
+      h(
+        'div',
+        { class: 'grid gap-3 sm:grid-cols-3' },
+        n.items.map((k, i) =>
+          h('div', { key: i, class: ['rt-part rt-appear flex flex-col items-center gap-1.5 px-3 py-4 text-center', `rt-${k.color}`], style: { animationDelay: `${i * 0.18}s` } }, [
+            h(routeIcon(k.icon), { class: 'size-7 rt-ink', 'aria-hidden': 'true' }),
+            h('span', { class: 'font-semibold' }, [text(k.name)]),
+            h('span', { class: 'text-label text-fg-secondary' }, [text(k.what)]),
+          ]),
+        ),
+      ),
+    ]),
+  next: () => h(RNext),
+}
+
+function node(n) {
+  if (NODES[n.type]) return NODES[n.type](n)
+  if (EXERCISES[n.type]) {
+    const { type, ...props } = n
+    return h(EXERCISES[type], props)
+  }
+  console.warn('Unknown node in a lesson:', n.type)
+  return null
+}
+
+function block(b) {
+  if (b.type === 'scene') {
+    const Figure = FIGURES[b.figure]
+    return h(RScene, { key: b.id, id: b.id, title: b.title, says: b.says }, { default: ({ step }) => (Figure ? h(Figure, { step }) : null) })
+  }
+  return h(
+    RBlock,
+    { key: b.id, id: b.id, title: b.title, layout: b.layout, gate: b.gate, total: b.total, heading: b.heading, kind: b.kind, icon: routeIcon(b.icon), color: b.color },
+    { default: () => (b.children || []).map(node) },
+  )
+}
+
+export default defineComponent({
+  name: 'RDocument',
+  props: { blocks: { type: Array, required: true } },
+  setup: (props) => () => props.blocks.map(block),
+})

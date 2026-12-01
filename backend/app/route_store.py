@@ -155,3 +155,11 @@ def mark_done(client, user_id: str, page_id: int) -> None:
     )
     if not already:
         client.table("route_page_progress").insert({"user_id": user_id, "page_id": page_id}).execute()
+
+
+def page_blocks(client, page_id: int) -> list[dict[str, Any]] | None:
+    """The blocks of a page written as data, or None. It is read apart from the tree so that the
+    text of a page never travels with the list of them."""
+    rows = client.table("nodes").select("route_data").eq("id", page_id).limit(1).execute().data
+    data = rows[0]["route_data"] if rows else None
+    return data.get("blocks") if isinstance(data, dict) else None

@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { Check, ChevronRight, Cpu, Monitor } from '@lucide/vue'
-import { useTicker } from '../../../components/routes/ticker.js'
-import { JavaLogo } from '../../../components/routes/logos.js'
+import { useTicker } from '../ticker.js'
+import { JavaLogo } from '../logos.js'
 
 // A program: instructions run one by one; who runs them only knows numbers; so we write in a
 // language, which then has to be translated.

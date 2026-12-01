@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import RCode from '../../../components/routes/RCode.vue'
-import RTerminal from '../../../components/routes/RTerminal.vue'
+import RCode from '../RCode.vue'
+import RTerminal from '../RTerminal.vue'
 
 // The first program, line by line, with what each line writes.
 const props = defineProps({ step: { type: Number, required: true } })
