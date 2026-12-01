@@ -54,10 +54,10 @@ const kit = [
   { icon: Library, color: 'amber', name: 'La biblioteca', what: 'código ya escrito, como `println`' },
 ]
 const options = [
-  { text: 'Tu `Hola.java`, para volver a escribir el programa pensando en Linux', ok: false, why: 'El programa no cambia de un sistema a otro: el bytecode es el mismo para todos.' },
-  { text: 'Una JVM para Linux', ok: true, why: 'La JVM de Linux entiende el mismo bytecode y lo ejecuta allí.' },
-  { text: 'Que se lo compiles otra vez a los números de su procesador', ok: false, why: 'Java no compila a los números de un procesador concreto, sino a bytecode. En cada ordenador se encarga su JVM.' },
-  { text: 'Solo el compilador `javac`', ok: false, why: '`javac` traduce un `.java` a un `.class`. Esa persona ya tiene el `.class`: le falta quien lo ejecute.' },
+  { text: 'Porque el procesador solo entiende sus propias instrucciones, que son números, y no el texto de un lenguaje', ok: true, why: 'Por eso hace falta traducir el texto antes de que el procesador pueda cumplirlo.' },
+  { text: 'Porque el texto de Java es demasiado largo para él', ok: false, why: 'El tamaño no es el problema: el procesador cumple tantas instrucciones como haga falta. Lo que no entiende es el idioma.' },
+  { text: 'Porque el procesador solo puede cumplir una instrucción', ok: false, why: 'Cumple una tras otra, de arriba abajo, todas las que haya.' },
+  { text: 'Porque Java no se puede usar con ningún sistema operativo', ok: false, why: 'Java se usa en Windows, Linux y macOS. Lo que falla es que el procesador no lee texto.' },
 ]
 const recap = [
   'Java es un **lenguaje de programación|amber**: un texto con reglas que escribes tú.',
@@ -115,7 +115,7 @@ const recap = [
   </RBlock>
 
   <RBlock id="check" title="Comprueba la idea" layout="ex" gate="q1" :total="1" heading="Comprueba la idea" kind="Una sola respuesta es la buena" :icon="CircleHelp" color="blue">
-    <QuizExercise question="Compilas `Hola.java` en un Windows y pasas el `Hola.class` a alguien con Linux. ¿Qué necesita para ejecutarlo?" :options="options" />
+    <QuizExercise question="Escribes un programa en Java y se lo das tal cual al procesador. ¿Por qué no lo entiende?" :options="options" />
   </RBlock>
 
   <RBlock id="recap" title="Lo que te llevas" layout="center">

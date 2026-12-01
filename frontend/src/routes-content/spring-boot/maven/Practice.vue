@@ -1,11 +1,10 @@
 <script setup>
-import { Archive, Blocks, Cloud, Code, FileCode2, Flag, FolderTree, HardDrive, Keyboard, Languages, Link2, List, Package, Play, Search, SquarePen, SquareTerminal, Stethoscope } from '@lucide/vue'
+import { Archive, Blocks, Cloud, Code, FileCode2, Flag, FolderTree, HardDrive, Link2, List, Package, Play, Search, SquarePen, SquareTerminal, Stethoscope } from '@lucide/vue'
 import RBlock from '../../../components/routes/RBlock.vue'
 import RNext from '../../../components/routes/RNext.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
 import OrderExercise from '../../../components/routes/OrderExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
-import GapsExercise from '../../../components/routes/GapsExercise.vue'
 import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
 import LongExercise from '../../../components/routes/LongExercise.vue'
 import { mcpUrl } from '../../../lib/mcp-clients.js'
@@ -69,9 +68,8 @@ const commands = [
 const startSteps = [
   { text: 'Escribes la dependencia en el `pom.xml`', color: 'violet', icon: SquarePen, why: 'Maven solo puede traer lo que ya está escrito en el `pom.xml`.' },
   { text: 'Ejecutas `./mvnw spring-boot:run`', color: 'blue', icon: SquareTerminal, why: 'Es lo que pone en marcha todo lo demás.' },
-  { text: 'Maven descarga lo que falta', color: 'cyan', icon: Cloud, why: 'Sin las librerías no se puede compilar tu código, que las usa.' },
-  { text: 'Compila tu código', color: 'amber', icon: Languages, why: 'Antes de ejecutar Java hay que compilarlo.' },
-  { text: 'La aplicación arranca y Tomcat espera en el `8080`', color: 'green', icon: Play, why: 'Solo se puede arrancar lo que ya está compilado.' },
+  { text: 'Maven descarga lo que falta y prepara tu código', color: 'cyan', icon: Cloud, why: 'La aplicación necesita las librerías antes de poder arrancar.' },
+  { text: 'La aplicación arranca y Tomcat espera en el `8080`', color: 'green', icon: Play, why: 'Solo arranca cuando Maven ya lo ha dejado todo listo.' },
   { text: 'Abres la dirección en el navegador', color: 'pink', icon: ChromeLogo, why: 'Para que contesten, ya tiene que haber algo esperando.' },
 ]
 
@@ -108,18 +106,42 @@ const todos = [
   'La clase `Producto`, y una ruta `/oferta` que crea uno y contesta con sus datos.',
 ]
 
-const pomCode = `<dependencies>
-    <[[open]]>
-        <[[group]]>org.springframework.boot</groupId>
-        <artifactId>[[artifact]]</artifactId>
-    </[[close]]>
-</dependencies>`
-const pomGaps = {
-  open: { accept: ['dependency'], why: 'Cada una de las que van dentro de `dependencies` tiene su etiqueta, en singular.', width: 12 },
-  group: { accept: ['groupId'], why: 'Mira cómo se cierra esa misma línea.', width: 9 },
-  artifact: { accept: ['spring-boot-starter-thymeleaf'], why: 'Es el nombre del starter, tal como sale en el enunciado.', width: 31 },
-  close: { accept: ['dependency'], why: 'Una etiqueta se cierra con el mismo nombre con el que se abrió.', width: 12 },
-}
+const pomDecisions = [
+  {
+    ask: 'El `pom.xml` pide `spring-boot-starter-web` y no escribe ninguna versión. No falla. ¿Por qué?',
+    code: `<parent>
+    <artifactId>spring-boot-starter-parent</artifactId>
+</parent>
+<dependencies>
+    <dependency>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+</dependencies>`,
+    lang: 'xml',
+    file: 'pom.xml',
+    options: [
+      { text: 'El `parent` es un `pom.xml` de Spring Boot que ya trae versiones que encajan', ok: true, why: 'El tuyo hereda de él, y ahí ya están elegidas las versiones.' },
+      { text: 'Maven usa siempre la versión más antigua', ok: false, why: 'Maven no adivina: la versión tiene que salir de algún sitio.' },
+      { text: '`java.version` dice también la versión de las librerías', ok: false, why: '`java.version` dice con qué versión de Java se compila, no la de las librerías.' },
+    ],
+  },
+  {
+    ask: 'Añades una dependencia nueva y ejecutas `./mvnw package`. La librería no está en tu ordenador. ¿De dónde sale?',
+    options: [
+      { text: 'Maven la busca en `~/.m2` y, si no está, la descarga del repositorio central y guarda una copia', ok: true, why: 'Primero el repositorio local; si no, el central, y la copia se queda en el local.' },
+      { text: 'Falla: hay que descargarla a mano antes', ok: false, why: 'Maven lee el `pom.xml` y las descarga.' },
+      { text: 'Maven la crea a partir de tu código', ok: false, why: 'Las librerías las hacen otros: Maven solo las trae.' },
+    ],
+  },
+  {
+    ask: 'En las coordenadas de tu proyecto, ¿qué dato dice **cómo se llama**?',
+    options: [
+      { text: '`groupId`', ok: false, why: 'Ese dice quién lo hace.' },
+      { text: '`artifactId`', ok: true, why: '`artifactId` es el nombre; `groupId` es quién lo hace, y `version` cuál es.' },
+      { text: '`SNAPSHOT`', ok: false, why: 'Eso va en la versión, y quiere decir «en desarrollo».' },
+    ],
+  },
+]
 
 const broken = [
   {
@@ -171,15 +193,15 @@ const broken = [
   </RBlock>
 
   <RBlock id="order" title="Hasta ver la página" layout="ex" gate="e4" :total="1" heading="Hasta ver la página" kind="Ordena los pasos" :icon="List" color="pink">
-    <OrderExercise :steps="startSteps" explanation="Se pide en el `pom.xml`, se ejecuta la orden, Maven descarga y compila, la aplicación arranca y ya se le puede pedir una página." />
+    <OrderExercise :steps="startSteps" explanation="Se pide en el `pom.xml`, se ejecuta la orden, Maven descarga lo que falta, la aplicación arranca y ya se le puede pedir una página." />
   </RBlock>
 
   <RBlock id="blocks" title="Móntalo con piezas" layout="ex" gate="e5" :total="3" heading="Móntalo con piezas" kind="Sobran algunas" :icon="Blocks" color="cyan">
     <BlocksExercise :rounds="blocks" />
   </RBlock>
 
-  <RBlock id="write" title="Pide una dependencia" layout="ex" gate="e6" :total="4" heading="Pide una dependencia" kind="Pide el starter para las páginas que se rellenan: spring-boot-starter-thymeleaf" :icon="Keyboard" color="amber">
-    <GapsExercise :code="pomCode" :gaps="pomGaps" lang="xml" title="pom.xml" />
+  <RBlock id="pom" title="Lee el pom.xml" layout="ex" gate="e6" :total="3" heading="Lee el pom.xml" kind="Qué dice y de dónde sale" :icon="FileCode2" color="amber">
+    <PredictExercise :rounds="pomDecisions" />
   </RBlock>
 
   <RBlock id="broken" title="Algo no va" layout="ex" gate="e7" :total="3" heading="Algo no va" kind="Encuentra la causa" :icon="Stethoscope" color="green">

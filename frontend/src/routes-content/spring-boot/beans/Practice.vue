@@ -8,7 +8,6 @@ import SortExercise from '../../../components/routes/SortExercise.vue'
 import OrderExercise from '../../../components/routes/OrderExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
 import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
-import GapsExercise from '../../../components/routes/GapsExercise.vue'
 import { SpringBootLogo, SpringLogo } from '../../../components/routes/logos.js'
 import ContextCard from './ContextCard.vue'
 
@@ -127,24 +126,40 @@ const blocks = [
   },
 ]
 
-const write = `[[service]]
-public class Avisador {
-    private final Mensajero mensajero;
+const decideCode = `@Service
+public class Informe { … }
 
-    public [[ctor]]([[type]] mensajero) {
-        this.mensajero = mensajero;
-    }
-}
+public class Resumen { … }
 
 @Component
-[[primary]]
-public class Sms implements Mensajero { … }`
-const writeGaps = {
-  service: { accept: ['@Service', '@Component'], why: 'Hace falta una marca que haga bean a la clase. Valen dos de las que has visto.', width: 11 },
-  ctor: { accept: ['Avisador'], why: 'Un constructor se llama como su clase.', width: 9 },
-  type: { accept: ['Mensajero'], why: 'Lo que pide: no una clase concreta, sino la interfaz.', width: 10 },
-  primary: { accept: ['@Primary'], why: 'La marca del bean que se usa si no se dice otra cosa.', width: 9 },
-}
+public class Aviso { … }`
+const decisions = [
+  {
+    ask: 'Hay dos `Mensajero`, `correo` y `sms`. Quieres usar `sms` casi siempre, y solo un sitio necesita `correo`. ¿Qué haces?',
+    options: [
+      { text: '`@Primary` en `Sms`, y `@Qualifier("correo")` donde se pide `correo`', ok: true, why: '`@Primary` es el que vale si no se dice otra cosa, y `@Qualifier` elige por nombre en el sitio que necesita el otro.' },
+      { text: '`@Primary` en los dos', ok: false, why: 'Si los dos valen por defecto, Spring vuelve a no saber cuál elegir.' },
+      { text: 'Nada: Spring elige el primero que encuentra', ok: false, why: 'Spring no adivina: con dos candidatos no arranca.' },
+    ],
+  },
+  {
+    ask: 'Spring arranca con estas clases en el paquete de la clase principal. ¿Cuál **no** será un bean?',
+    code: decideCode,
+    options: [
+      { text: '`Informe`', ok: false, why: '`@Service` la marca, así que es un bean.' },
+      { text: '`Resumen`', ok: true, why: 'No lleva marca: Spring ni la mira.' },
+      { text: '`Aviso`', ok: false, why: '`@Component` la marca, así que es un bean.' },
+    ],
+  },
+  {
+    ask: 'En código ajeno ves `@Autowired` sobre un atributo. ¿Por qué se recomienda más pedirlo por el constructor?',
+    options: [
+      { text: 'Porque así se ve lo que la clase necesita y el atributo puede ser `final`', ok: true, why: 'Sobre un atributo se esconde lo que la clase necesita, y no deja el atributo `final`.' },
+      { text: 'Porque con `@Autowired` Spring no inyecta nada', ok: false, why: 'Sí inyecta: las tres formas dan lo mismo.' },
+      { text: 'Porque el constructor evita tener que marcar la clase', ok: false, why: 'La clase se marca igual para que sea un bean.' },
+    ],
+  },
+]
 
 const broken = [
   {
@@ -207,8 +222,8 @@ const broken = [
     <BlocksExercise :rounds="blocks" />
   </RBlock>
 
-  <RBlock id="write" title="Escribe un bean" layout="ex" gate="e7" :total="4" heading="Escribe un bean" kind="Avisador pide un Mensajero, y Sms es el que se usa por defecto" :icon="Keyboard" color="violet">
-    <GapsExercise :code="write" :gaps="writeGaps" />
+  <RBlock id="decide" title="Decide tú" layout="ex" gate="e7" :total="3" heading="Decide tú" kind="Tres casos" :icon="Tag" color="violet">
+    <PredictExercise :rounds="decisions" />
   </RBlock>
 
   <RBlock id="broken" title="Algo no va" layout="ex" gate="e8" :total="3" heading="Algo no va" kind="Encuentra qué pasa" :icon="Stethoscope" color="green">
