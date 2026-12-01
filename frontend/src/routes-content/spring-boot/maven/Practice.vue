@@ -166,7 +166,7 @@ const broken = [
     <BlocksExercise :rounds="blocks" />
   </RBlock>
 
-  <RBlock id="write" title="Pide una dependencia" layout="ex" gate="e6" :total="4" heading="Pide una dependencia" kind="El starter se llama spring-boot-starter-thymeleaf" :icon="Keyboard" color="amber">
+  <RBlock id="write" title="Pide una dependencia" layout="ex" gate="e6" :total="4" heading="Pide una dependencia" kind="Pide el starter para las páginas que se rellenan: spring-boot-starter-thymeleaf" :icon="Keyboard" color="amber">
     <GapsExercise :code="pomCode" :gaps="pomGaps" lang="xml" title="pom.xml" />
   </RBlock>
 

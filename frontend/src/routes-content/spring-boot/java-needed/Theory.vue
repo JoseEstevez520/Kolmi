@@ -36,7 +36,7 @@ const objects = [
   'Cambiar uno **no toca** al otro. Una clase, y todos los objetos que quieras.',
 ]
 const methods = [
-  'Un objeto no solo guarda datos: también hace cosas. Un **método|amber** es un trozo de código con nombre, dentro de una clase. El `+` une textos.',
+  'Un objeto también hace cosas. Un **método|amber** es un trozo de código con nombre, dentro de una clase (no es el «método» de HTTP, como `GET`). El `+` une textos.',
   'Con `teclado.presentar();` lo **llamas**: se ejecuta con los datos de ese objeto.',
   'El mismo método, llamado en otro objeto, usa los datos de **ese** otro.',
   'Entre los paréntesis puede recibir datos, los **parámetros|blue**. Este recibe un `int` llamado `unidades`.',

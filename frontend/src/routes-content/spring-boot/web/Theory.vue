@@ -36,7 +36,7 @@ const messages = [
   'El navegador lee ese HTML y lo **dibuja**. Tú ves un título que dice «Hola», no las etiquetas.',
 ]
 const inside = [
-  'Dentro, tu aplicación tiene código preparado para **unas rutas concretas**. Esta tiene tres.',
+  'Dentro, tu aplicación tiene código preparado para **unas rutas concretas**. Esta tiene tres: `/`, `/saludo` y `/hora`.',
   'Llega una petición. La aplicación mira su **ruta|violet** y busca el código que le toca.',
   'Lo **ejecuta**, y lo que sale viaja en la **respuesta|pink**, con un `200`.',
   'Si piden una ruta que nadie atiende, la aplicación contesta igual, pero con un `404`: **no encontrado**.',

@@ -4,56 +4,148 @@ Run it against an instance on purpose, with the credentials in the environment:
 
     SUPABASE_URL=... SUPABASE_SERVICE_KEY=... .venv/bin/python scripts/seed_routes.py
 
-It is idempotent: nodes are found by their `route_key` and updated in place. Only topic 1 has real
-(sample) content; every other page says it is not written yet. The topic list is the one place
-to change when the course changes: the order here is the order of the Route.
+It is idempotent: nodes are found by their `route_key` and updated in place. The topic list is the
+one place to change when the course changes: the order here is the order of the Route. A page's
+text is read from `route_content/<route>/<t|p><n>.md`, the plain-text copy of its component in
+`frontend/src/routes-content/` (what the assistant and the search read), so change both together.
+A page with no file says it is not written yet.
 """
 
 from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
 from supabase import create_client
 
-# (group, [topic titles]) in the order of the Route. The groups are the ten topics of the virtual
-# classroom, plus a final one for mock exams.
+# (group, [topic titles]) in the order of the Route. The groups follow the ten units of the module,
+# each with the topics it needs first, plus a final one for mock exams.
 COURSE: list[tuple[str, list[str]]] = [
-    ("Tema 1 · Introducción", ["¿Por qué existe Spring Boot?", "Qué hace una aplicación web"]),
-    ("Tema 2 · Instalación y primer proyecto", ["El proyecto: Maven y su estructura", "Inyección de dependencias y beans"]),
-    ("Tema 3 · Controladores y vistas", ["La ruta y el controlador", "Thymeleaf y el Model", "Datos en la dirección"]),
-    ("Tema 4 · Servicios", ["El servicio", "Los scopes de un bean"]),
-    ("Tema 5 · Formularios", ["Formularios y DTO", "Validación", "Ficheros y correo"]),
-    ("Tema 6 · Modelo y repositorios", ["El modelo: records y Lombok", "El repositorio en memoria", "Streams de Java"]),
-    ("Tema 7 · Acceso a datos", ["JPA y las bases de datos", "Relaciones entre entidades", "Consultas y paginación"]),
-    ("Tema 8 · Seguridad y control de acceso", ["Spring Security: usuarios y roles", "Permisos por ruta"]),
-    ("Tema 9 · API Rest", ["Controlador REST y códigos de estado", "DTO, POST y errores"]),
-    ("Tema 10 · Producción y testing", ["Testing", "Del proyecto a producción"]),
-    ("Simulacros", ["Examen de prueba, en papel"]),
+    (
+        "Tema 1 · Introducción",
+        [
+            "¿Qué es Java?",
+            "Qué hace una aplicación web",
+            "¿Por qué existe Spring Boot?",
+        ],
+    ),
+    (
+        "Tema 2 · Instalación y primer proyecto",
+        [
+            "El Java que hace falta",
+            "El proyecto: Maven y su estructura",
+            "Anotaciones",
+            "Inyección de dependencias y beans",
+        ],
+    ),
+    (
+        "Tema 3 · Controladores y vistas",
+        [
+            "La ruta y el controlador",
+            "Thymeleaf y el Model",
+            "Datos en la dirección",
+        ],
+    ),
+    (
+        "Tema 4 · Servicios",
+        [
+            "El servicio",
+            "Errores y excepciones propias",
+            "Los scopes de un bean",
+        ],
+    ),
+    (
+        "Tema 5 · Formularios",
+        [
+            "Enviar datos: GET y POST",
+            "Records",
+            "Formularios y DTO",
+            "Validación",
+            "Ficheros y correo",
+        ],
+    ),
+    (
+        "Tema 6 · Modelo y repositorios",
+        [
+            "Lombok",
+            "El repositorio en memoria",
+            "Listas y lambdas",
+            "Streams de Java",
+        ],
+    ),
+    (
+        "Tema 7 · Acceso a datos",
+        [
+            "Tablas y SQL, lo justo",
+            "H2 y JDBC",
+            "JPA y las bases de datos",
+            "Relaciones entre entidades",
+            "Consultas y paginación",
+        ],
+    ),
+    (
+        "Tema 8 · Seguridad y control de acceso",
+        [
+            "Spring Security: usuarios y roles",
+            "Permisos por ruta",
+        ],
+    ),
+    (
+        "Tema 9 · API Rest",
+        [
+            "JSON",
+            "Controlador REST y códigos de estado",
+            "DTO, POST y errores",
+        ],
+    ),
+    (
+        "Tema 10 · Producción y testing",
+        [
+            "Testing",
+            "Del proyecto a producción",
+        ],
+    ),
+    (
+        "Simulacros",
+        [
+            "Examen de prueba, en papel",
+        ],
+    ),
 ]
 
 # One line under each topic in the index.
 TOPIC_DESCRIPTIONS: dict[str, str] = {
-    "¿Por qué existe Spring Boot?": "Qué es Java, qué necesita una web y qué resuelve Spring Boot.",
-    "Qué hace una aplicación web": "El navegador pide una página y la aplicación responde.",
-    "El proyecto: Maven y su estructura": "Dónde va cada cosa y quién trae las librerías.",
+    "¿Qué es Java?": "Qué es un programa y qué pasa entre tu texto y la pantalla.",
+    "Qué hace una aplicación web": "El navegador pide, la aplicación contesta.",
+    "¿Por qué existe Spring Boot?": "Qué te toca sin ayuda y qué te dan hecho.",
+    "El Java que hace falta": "Clase, objeto, método, constructor e interfaz.",
+    "El proyecto: Maven y su estructura": "Quién trae las librerías y dónde va cada cosa.",
+    "Anotaciones": "Las marcas con @ que lee Spring.",
     "Inyección de dependencias y beans": "Quién crea los objetos y cómo te llegan.",
     "La ruta y el controlador": "Quién atiende cada dirección.",
     "Thymeleaf y el Model": "Pasar datos a una página.",
     "Datos en la dirección": "Leer lo que viene en la URL.",
     "El servicio": "Dónde vive la lógica.",
+    "Errores y excepciones propias": "Avisar de que algo ha ido mal.",
     "Los scopes de un bean": "Cuántos objetos hay y cuánto duran.",
+    "Enviar datos: GET y POST": "Cómo viaja lo que escribe una persona.",
+    "Records": "Clases que solo llevan datos.",
     "Formularios y DTO": "Recibir lo que escribe una persona.",
     "Validación": "Comprobar los datos antes de usarlos.",
     "Ficheros y correo": "Subir archivos y enviar mensajes.",
-    "El modelo: records y Lombok": "Las clases de tus datos, con menos código.",
+    "Lombok": "Las clases de tus datos, con menos código.",
     "El repositorio en memoria": "Guardar y buscar sin base de datos.",
+    "Listas y lambdas": "Colecciones y funciones cortas.",
     "Streams de Java": "Filtrar, transformar y ordenar listas.",
+    "Tablas y SQL, lo justo": "Dónde se guardan los datos y cómo se piden.",
+    "H2 y JDBC": "Hablar con una base de datos desde Java.",
     "JPA y las bases de datos": "De objetos Java a tablas.",
     "Relaciones entre entidades": "Uno a muchos y muchos a muchos.",
     "Consultas y paginación": "Pedir justo los datos que hacen falta.",
     "Spring Security: usuarios y roles": "Quién entra y como qué.",
     "Permisos por ruta": "Qué puede ver cada rol.",
+    "JSON": "El formato en el que responde una API.",
     "Controlador REST y códigos de estado": "Responder datos en vez de páginas.",
     "DTO, POST y errores": "Recibir datos y decir qué ha fallado.",
     "Testing": "Comprobar que la aplicación hace lo que dice.",
@@ -63,53 +155,13 @@ TOPIC_DESCRIPTIONS: dict[str, str] = {
 
 ROUTE_KEY = "spring-boot"
 NOT_WRITTEN = "Esta página aún no está escrita."
+CONTENT_DIR = Path(__file__).parent / "route_content" / ROUTE_KEY
 
-# Plain-text copy of the sample pages (topic 1), for the assistant and the search.
-T1_THEORY = """# ¿Por qué existe Spring Boot?
 
-Antes de usarlo conviene saber qué problema resuelve.
-
-## Java y las aplicaciones web
-
-Java es un lenguaje para escribir programas. Una web también es un programa: se queda esperando a que un navegador le pida una página, y se la devuelve.
-
-## Lo que cualquier web necesita
-
-Escuchar las peticiones. Leer qué página piden. Elegir qué código responde. Preparar la página. Guardar y leer datos. Dejarlo todo configurado. Sin ayuda, cada proyecto tendría que escribir todo esto desde cero.
-
-## Spring: piezas ya hechas
-
-Spring es un conjunto de piezas ya hechas para esas tareas. En vez de escribirlas tú, las usas. Tu parte es lo que hace tu aplicación.
-
-## Spring Boot: listo para arrancar
-
-Spring Boot coge Spring y lo deja ya configurado, con un servidor incluido. La aplicación arranca con muy poco.
-
-## Comprueba la idea
-
-¿Para qué sirve Spring Boot? Se elige una respuesta y cada opción explica por qué es buena o no.
-
-## Lo que te llevas
-
-Java es el lenguaje con el que escribes la aplicación. Spring trae hechas las tareas que toda web necesita. Spring Boot lo deja configurado y listo para arrancar.
-"""
-
-T1_PRACTICE = """# ¿Por qué existe Spring Boot?: práctica
-
-Tres ejercicios sobre lo que acabas de ver. Cada uno abre el siguiente.
-
-## ¿Quién lo hace?
-
-Decide si cada tarea la hace Spring Boot o la escribes tú: arrancar un servidor web, decidir qué se enseña en la dirección /saludo, escuchar las peticiones del navegador, escribir el texto de tu página.
-
-## Relaciona
-
-Une cada palabra con lo que significa: Java, Spring, Spring Boot y aplicación web.
-
-## Ordena
-
-Ordena los pasos del código a una página que se ve en el navegador.
-"""
+def page_text(letter: str, n: int) -> str:
+    """The text of one page, or the note that it is not written yet."""
+    path = CONTENT_DIR / f"{letter}{n}.md"
+    return path.read_text(encoding="utf-8") if path.exists() else NOT_WRITTEN
 
 
 def main() -> None:
@@ -137,7 +189,7 @@ def main() -> None:
 
     route_id = upsert(
         ROUTE_KEY, None, "section", "route", "Spring Boot", 0,
-        description="El curso de DWCS: de qué es Spring Boot hasta una aplicación entera.",
+        description="El curso de DWCS: desde qué es Java hasta una aplicación entera.",
     )
     n = 0
     for g, (group, topics) in enumerate(COURSE, start=1):
@@ -148,14 +200,11 @@ def main() -> None:
                 f"{ROUTE_KEY}/s{n}", group_id, "section", "topic", topic, n,
                 description=TOPIC_DESCRIPTIONS[topic],
             )
-            for kind, letter, position, sample in (
-                ("theory", "t", 1, T1_THEORY),
-                ("practice", "p", 2, T1_PRACTICE),
-            ):
+            for kind, letter, position in (("theory", "t", 1), ("practice", "p", 2)):
                 label = "teoría" if kind == "theory" else "práctica"
                 upsert(
                     f"{ROUTE_KEY}/{letter}{n}", topic_id, "page", kind, f"{topic}: {label}", position,
-                    content_md=sample if n == 1 else NOT_WRITTEN,
+                    content_md=page_text(letter, n),
                 )
     print(f"Route «Spring Boot» ready: id {route_id}, {n} topics, {n * 2} pages.")
 
