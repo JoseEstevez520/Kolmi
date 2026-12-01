@@ -1,0 +1,35 @@
+import { BookOpen, Box, CircleHelp, Clock, Eye, Files, Flag, Keyboard, Layout, Link2, List, ListOrdered, PackageCheck, Play, Repeat, Replace, Route, Search, SearchCode, Send, Stethoscope, Table2, Tag, Type, Users, Workflow } from '@lucide/vue'
+import { SpringBootLogo, SpringLogo, ThymeleafLogo } from '../logos.js'
+
+// The icons the data of these lessons names (the lucide name, in kebab-case) and the logos.
+export const icons = {
+  'book-open': BookOpen,
+  box: Box,
+  'circle-help': CircleHelp,
+  clock: Clock,
+  eye: Eye,
+  files: Files,
+  flag: Flag,
+  keyboard: Keyboard,
+  layout: Layout,
+  'link-2': Link2,
+  list: List,
+  'list-ordered': ListOrdered,
+  'package-check': PackageCheck,
+  play: Play,
+  repeat: Repeat,
+  replace: Replace,
+  route: Route,
+  search: Search,
+  'search-code': SearchCode,
+  send: Send,
+  stethoscope: Stethoscope,
+  'table-2': Table2,
+  tag: Tag,
+  type: Type,
+  users: Users,
+  workflow: Workflow,
+  'logo-spring': SpringLogo,
+  'logo-spring-boot': SpringBootLogo,
+  'logo-thymeleaf': ThymeleafLogo,
+}

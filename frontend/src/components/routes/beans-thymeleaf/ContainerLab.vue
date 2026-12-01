@@ -2,10 +2,10 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight, PackageCheck } from '@lucide/vue'
-import { useGate } from '../../../components/routes/reader.js'
-import { tokens } from '../../../components/routes/highlight.js'
-import ExFeedback from '../../../components/routes/ExFeedback.vue'
-import RText from '../../../components/routes/RText.vue'
+import { useGate } from '../reader.js'
+import { tokens } from '../highlight.js'
+import ExFeedback from '../ExFeedback.vue'
+import RText from '../RText.vue'
 
 // «Be Spring»: some classes and an empty container. You decide what Spring creates next, and, when
 // the class asks for something, which bean it is given. Not every class can be created yet (what it
@@ -14,8 +14,12 @@ const props = defineProps({
   // [{ ask, why, classes: [{ name, marks: [], impl?, needs: [{ label, type, gets, because, waits }] }] }]
   // `gets` is the bean it receives, `because` says why that one, `waits` why it cannot be created before.
   rounds: { type: Array, required: true },
+  // What the exercise says; `{name}`, `{option}`, `{because}` and `{n}` are filled in.
+  // { finishFirst, unmarked, wrongGive, container, empty, create, hint }
+  texts: { type: Object, required: true },
 })
 const { t } = useI18n()
+const say = (key, vars = {}) => props.texts[key].replace(/\{(\w+)\}/g, (_, k) => vars[k])
 const gate = useGate()
 
 const at = ref(0)
@@ -65,8 +69,8 @@ function create(c) {
 }
 function choose(c) {
   if (solved.value || inside(c.name)) return
-  if (opening.value) return bad(`Termina primero de crear \`${bean(opening.value)}\`.`)
-  if (!c.marks.length) return bad(`\`${c.name}\` no lleva marca: Spring ni la mira, y no es un bean.`, c.name)
+  if (opening.value) return bad(say('finishFirst', { name: bean(opening.value) }))
+  if (!c.marks.length) return bad(say('unmarked', { name: c.name }), c.name)
   const wait = c.needs.find((n) => !inside(n.gets))
   if (wait) return bad(wait.waits, c.name)
   if (!c.needs.length) return create(c)
@@ -75,7 +79,7 @@ function choose(c) {
 }
 function give(c, option) {
   const n = c.needs[given.value.length]
-  if (option !== n.gets) return bad(`\`${option}\` no es lo que recibe: ${n.because}`)
+  if (option !== n.gets) return bad(say('wrongGive', { option, because: n.because }))
   given.value = [...given.value, option]
   msg.value = { kind: '', text: '', why: '' }
   if (given.value.length === c.needs.length) create(c)
@@ -112,18 +116,18 @@ const parts = (line) => tokens(line, 'java')
 
       <div class="grid min-w-0 items-start gap-3 md:grid-cols-2">
         <div class="rounded-[18px] bg-bg p-3">
-          <div class="mb-2 flex items-center gap-2 text-label font-semibold"><PackageCheck class="size-4" aria-hidden="true" />El contenedor</div>
+          <div class="mb-2 flex items-center gap-2 text-label font-semibold"><PackageCheck class="size-4" aria-hidden="true" />{{ texts.container }}</div>
           <ul class="m-0 grid min-h-16 list-none content-start gap-1.5 p-0" data-beans>
             <li v-for="b in container" :key="b.name" class="rt-part rt-green rt-appear px-3 py-1.5">
               <span class="font-mono text-label font-semibold">{{ b.name }}</span>
               <span v-for="g in b.got" :key="g.label" class="ml-2 inline-flex items-center gap-1 text-meta text-fg-secondary"><ChevronRight class="size-3" aria-hidden="true" />recibe <span class="font-mono">{{ g.bean }}</span></span>
             </li>
-            <li v-if="!container.length" class="text-label text-fg-muted">Vacío: Spring acaba de arrancar.</li>
+            <li v-if="!container.length" class="text-label text-fg-muted">{{ texts.empty }}</li>
           </ul>
         </div>
 
         <div v-if="active" class="rt-appear rounded-[18px] bg-bg p-3" data-wiring>
-          <p class="!mb-2 text-label font-medium">Crea <code class="rt-code">{{ bean(active.name) }}</code>. ¿Qué le pasa Spring a su constructor?</p>
+          <p class="!mb-2 text-label font-medium"><RText :text="say('create', { name: bean(active.name) })" /></p>
           <div v-for="(n, i) in active.needs" :key="n.label" class="mb-2 last:mb-0">
             <p class="!mb-1 font-mono text-meta text-fg-secondary">{{ n.label }}</p>
             <div v-if="i === given.length" class="flex flex-wrap gap-1.5">
@@ -136,7 +140,7 @@ const parts = (line) => tokens(line, 'java')
     </div>
 
     <ExFeedback class="mt-3" :kind="msg.kind" :text="msg.text" :why="msg.why">
-      <span v-if="!msg.kind" class="text-label text-fg-muted">Toca la clase que crea Spring ahora. Quedan {{ beans.length - container.length }} por crear.</span>
+      <span v-if="!msg.kind" class="text-label text-fg-muted">{{ say('hint', { n: beans.length - container.length }) }}</span>
       <button v-if="solved && !last" type="button" data-next-step class="rt-btn rt-btn-solid ml-auto inline-flex items-center gap-1" @click="next">
         {{ t('routes.reader.nextRound') }}<ChevronRight class="size-4" aria-hidden="true" />
       </button>

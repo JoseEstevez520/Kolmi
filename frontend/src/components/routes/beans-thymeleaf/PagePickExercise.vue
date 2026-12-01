@@ -2,12 +2,13 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight, X } from '@lucide/vue'
-import { useGate } from '../../../components/routes/reader.js'
-import ExFeedback from '../../../components/routes/ExFeedback.vue'
-import RCode from '../../../components/routes/RCode.vue'
-import RText from '../../../components/routes/RText.vue'
+import { useGate } from '../reader.js'
+import ExFeedback from '../ExFeedback.vue'
+import RCode from '../RCode.vue'
+import RText from '../RText.vue'
 import PageEls from './PageEls.vue'
 import { flat, modelLines, render, source } from './engine.js'
+import { toModel } from './models.js'
 
 // «Which page comes out?»: the lines that fill the Model and the template are on screen, and the
 // answers are three pages, each drawn from the same template with the data it would have if you
@@ -15,15 +16,20 @@ import { flat, modelLines, render, source } from './engine.js'
 const props = defineProps({
   // [{ ask, nodes, model, fragments?, wrong: [{ model, why }], right: 0-2 (where the right page goes), why }]
   rounds: { type: Array, required: true },
+  file: { type: String, default: '' }, // the template's file name
+  methodTitle: { type: String, default: '' },
+  noModel: { type: String, default: '' }, // what the method box says when it adds nothing
 })
 const { t } = useI18n()
 const gate = useGate()
+// The models come as lists of pairs, to keep their order.
+const rounds = props.rounds.map((r) => ({ ...r, model: toModel(r.model), wrong: r.wrong.map((w) => ({ ...w, model: toModel(w.model) })) }))
 const at = ref(0)
 const picked = ref([])
 const last = ref(null)
 const shaking = ref(-1)
 
-const round = computed(() => props.rounds[at.value])
+const round = computed(() => rounds[at.value])
 // The three pages of this round, the right one where the round says.
 const pages = computed(() => {
   const r = round.value
@@ -36,7 +42,7 @@ const pages = computed(() => {
 const solved = computed(() => picked.value.some((i) => pages.value[i].ok))
 const code = computed(() => {
   const lines = modelLines(round.value.model)
-  return lines.length ? lines.join('\n') : '// el método no añade nada al Model'
+  return lines.length ? lines.join('\n') : props.noModel
 })
 
 function pick(i) {
@@ -57,7 +63,7 @@ const state = (i) => (!picked.value.includes(i) ? '' : pages.value[i].ok ? 'good
 
 // The same page twice would not be a choice: a round is only valid when its three differ.
 if (import.meta.env?.DEV) {
-  props.rounds.forEach((r, n) => {
+  rounds.forEach((r, n) => {
     const seen = new Set([JSON.stringify(flat(render(r.nodes, r.model, r.fragments))), ...r.wrong.map((w) => JSON.stringify(flat(render(r.nodes, w.model, r.fragments))))])
     if (seen.size !== r.wrong.length + 1) console.warn(`PagePickExercise: round ${n + 1} has two equal pages`)
   })
@@ -72,8 +78,8 @@ if (import.meta.env?.DEV) {
     <div :key="at" class="rt-appear">
       <p class="!mb-3 !font-medium !text-fg"><RText :text="round.ask" /></p>
       <div class="mb-3 grid gap-2">
-        <RCode :code="code" title="El método" class="rt-small !bg-bg" />
-        <RCode :code="source(round.nodes)" lang="thymeleaf" title="oferta.html" class="rt-small !bg-bg" />
+        <RCode :code="code" :title="methodTitle" class="rt-small !bg-bg" />
+        <RCode :code="source(round.nodes)" lang="thymeleaf" :title="file" class="rt-small !bg-bg" />
       </div>
       <div class="grid gap-2 sm:grid-cols-3" role="group" :aria-label="round.ask">
         <button

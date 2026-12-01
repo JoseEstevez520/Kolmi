@@ -1,12 +1,14 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { Check, Plus, RotateCcw, Table2, X } from '@lucide/vue'
-import { useGate } from '../../../components/routes/reader.js'
-import ExFeedback from '../../../components/routes/ExFeedback.vue'
-import RCode from '../../../components/routes/RCode.vue'
-import RText from '../../../components/routes/RText.vue'
+import { useGate } from '../reader.js'
+import ExFeedback from '../ExFeedback.vue'
+import RCode from '../RCode.vue'
+import RText from '../RText.vue'
 import MiniPage from './MiniPage.vue'
 import { html, render, sourceLines } from './engine.js'
+import { meets } from './goals.js'
+import { toModel } from './models.js'
 
 // «Change the Model and see the page»: the data of the Model on one side, the template on the
 // other and the page that comes out, live. Each datum is changed with buttons (no typing), and can
@@ -14,23 +16,20 @@ import { html, render, sourceLines } from './engine.js'
 // exercise: a list of things to get on the page, each ticked the first time it is true.
 const props = defineProps({
   nodes: { type: Array, required: true },
-  model: { type: Object, required: true }, // where it starts; the type of each value says what its control is
+  model: { type: [Object, Array], required: true }, // where it starts; the type of each value says what its control is
   pool: { type: Object, default: () => ({}) }, // { name: [values it can take] }; for a list, the elements it can hold
   fragments: { type: Object, default: () => ({}) },
-  goals: { type: Array, default: () => [] }, // [{ text, met(els) }]
-  title: { type: String, default: 'oferta.html' },
+  goals: { type: Array, default: () => [] }, // [{ text, conditions }]: see goals.js
+  title: { type: String, default: '' }, // the template's file name
+  url: { type: String, default: '' },
 })
 const gate = useGate()
 
-const DEFAULT_POOL = {
-  producto: ['Teclado', 'Ratón', 'Pantalla'],
-  precio: [25, 49, 120],
-  parecidos: ['Ratón', 'Pantalla', 'Auriculares', 'Teclado'],
-}
-const options = (k) => props.pool[k] ?? DEFAULT_POOL[k] ?? []
+const options = (k) => props.pool[k] ?? []
 const kind = (v) => (typeof v === 'boolean' ? 'bool' : Array.isArray(v) ? 'list' : 'one')
 
-const values = reactive({ ...props.model })
+const start = toModel(props.model)
+const values = reactive({ ...start })
 const removed = reactive(new Set())
 const last = ref('')
 const view = ref('page') // page | html
@@ -64,7 +63,7 @@ function put(k) {
   last.value = k
 }
 function reset() {
-  Object.assign(values, props.model)
+  Object.assign(values, start)
   removed.clear()
   last.value = ''
 }
@@ -73,7 +72,7 @@ function reset() {
 const done = reactive(props.goals.map(() => false))
 watch(els, (page) => {
   props.goals.forEach((g, i) => {
-    if (!done[i] && g.met(page)) done[i] = true
+    if (!done[i] && meets(g.conditions, page)) done[i] = true
   })
   if (props.goals.length) gate.setCount(done.filter(Boolean).length)
 }, { immediate: true })
@@ -91,7 +90,7 @@ const all = computed(() => props.goals.length > 0 && done.every(Boolean))
             <button type="button" class="ml-auto inline-flex items-center gap-1 rounded-full bg-bg px-2.5 py-0.5 text-meta font-medium hover:bg-bg-inset" data-reset @click="reset"><RotateCcw class="size-3.5" aria-hidden="true" />Empezar de nuevo</button>
           </div>
           <div class="grid gap-1.5">
-            <div v-for="(v, k) in model" :key="k" class="rt-part rt-cyan !rounded-lg px-2 py-1.5" :class="[last === k && 'rt-lit', removed.has(k) && 'opacity-60']" :data-datum="k">
+            <div v-for="(v, k) in start" :key="k" class="rt-part rt-cyan !rounded-lg px-2 py-1.5" :class="[last === k && 'rt-lit', removed.has(k) && 'opacity-60']" :data-datum="k">
               <div class="flex items-center gap-2">
                 <span class="font-mono text-meta font-semibold">{{ k }}</span>
                 <button v-if="!removed.has(k)" type="button" class="ml-auto grid size-6 place-items-center rounded-full text-fg-muted hover:bg-bg hover:text-fg" :aria-label="`Quitar ${k} del Model`" :title="`Quitar ${k} del Model`" :data-drop="k" @click="drop(k)"><X class="size-4" aria-hidden="true" /></button>
@@ -101,10 +100,10 @@ const all = computed(() => props.goals.length > 0 && done.every(Boolean))
                 <button type="button" class="not-italic inline-flex items-center gap-1 rounded-full bg-bg px-2 py-0.5 font-medium text-fg hover:bg-bg-inset" :data-put="k" @click="put(k)"><Plus class="size-3.5" aria-hidden="true" />Ponerlo</button>
               </div>
               <div v-else class="mt-1 flex flex-wrap gap-1">
-                <template v-if="kind(model[k]) === 'bool'">
+                <template v-if="kind(start[k]) === 'bool'">
                   <button v-for="b in [true, false]" :key="String(b)" type="button" class="rt-btn !px-2.5 !py-0.5 font-mono !text-meta" :class="values[k] === b && '!bg-fg !text-bg'" :aria-pressed="values[k] === b" :data-value="String(b)" @click="set(k, b)">{{ b }}</button>
                 </template>
-                <template v-else-if="kind(model[k]) === 'list'">
+                <template v-else-if="kind(start[k]) === 'list'">
                   <button v-for="o in options(k)" :key="o" type="button" class="rt-btn !px-2.5 !py-0.5 font-mono !text-meta" :class="values[k].includes(o) && '!bg-fg !text-bg'" :aria-pressed="values[k].includes(o)" :data-value="o" @click="toggleIn(k, o)">{{ o }}</button>
                   <span v-if="!values[k].length" class="self-center text-meta italic text-fg-muted">lista vacía</span>
                 </template>
@@ -123,7 +122,7 @@ const all = computed(() => props.goals.length > 0 && done.every(Boolean))
           <button type="button" class="rt-btn !px-3 !py-1" :class="view === 'page' && 'rt-btn-solid'" :aria-pressed="view === 'page'" @click="view = 'page'">La página</button>
           <button type="button" class="rt-btn !px-3 !py-1" :class="view === 'html' && 'rt-btn-solid'" :aria-pressed="view === 'html'" data-view-html @click="view = 'html'">El HTML que recibe</button>
         </div>
-        <MiniPage v-if="view === 'page'" :els="els" min-h="11rem" lit />
+        <MiniPage v-if="view === 'page'" :els="els" :url="url" min-h="11rem" lit />
         <div v-else>
           <RCode :code="html(els) || ' '" lang="thymeleaf" title="Lo que llega al navegador" class="rt-small" />
           <p class="!mb-0 mt-1.5 text-center text-meta text-fg-muted">Ya no queda ninguna marca <code class="rt-code">th:</code></p>
