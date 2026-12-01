@@ -1,6 +1,6 @@
 <script setup>
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Button, Callout } from 'elastic-ui'
 import RProgress from '../components/routes/RProgress.vue'
@@ -54,9 +54,11 @@ async function load() {
 
 // Full screen: the shell folds while the page is open.
 zen.value = true
+document.documentElement.classList.add('rt-snap')
 watch(pageId, load, { immediate: true })
 onBeforeUnmount(() => {
   exitZen()
+  document.documentElement.classList.remove('rt-snap')
   clearRouteContext()
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('keydown', onKey)
@@ -90,7 +92,7 @@ function onKey(e) {
   if (e.target.closest?.('button, a, input, textarea, select, [contenteditable]')) return
   // Escape leaves full screen, unless something else took it (the chat closing).
   if (e.key === 'Escape' && zen.value && !e.defaultPrevented) return exitZen()
-  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+  const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
   if (!step) return
   const to = step > 0 ? blocks.value.findIndex((b, i) => i > current.value && b.el) : current.value - 1
   if (to >= 0) {
@@ -138,7 +140,8 @@ watch(
 </script>
 
 <template>
-  <div class="min-h-dvh">
+  <!-- The shell's own space above and below the page would leave the blocks off their snap. -->
+  <div class="-mt-4 -mb-24 min-h-dvh">
     <Callout v-if="error" type="caution" :title="t('routes.reader.loadError')" class="mx-auto mt-16 max-w-xl">
       {{ error }}
       <template #actions>
@@ -147,7 +150,6 @@ watch(
     </Callout>
     <template v-else-if="page">
       <RProgress
-        v-if="blocks.length"
         :blocks="blocks"
         :current="current"
         :open="(i) => reader.isOpen(i)"
@@ -155,7 +157,6 @@ watch(
         :title="topic?.title || page.title"
         @go="goTo"
       />
-      <RouterLink v-else :to="`/routes/${routeId}`" class="sticky top-0 block px-5 py-3 text-label text-fg-secondary hover:text-fg">← {{ t('routes.index.back') }}</RouterLink>
       <RProvide v-if="content" :key="page.id" :reader="reader"><component :is="content" /></RProvide>
       <section v-else class="flex min-h-[60dvh] items-center justify-center px-5">
         <p class="text-fg-secondary">{{ t('routes.reader.notWritten') }}</p>

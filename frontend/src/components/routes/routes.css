@@ -29,6 +29,11 @@
 .rt-flipped .rt-tag { background: color-mix(in oklab, var(--color-success) 22%, var(--color-bg)); color: var(--color-success); }
 @media (prefers-reduced-motion: reduce) { .rt-task, .rt-tag { transition: none; } }
 
+/* While a lesson is open, a scroll goes to the next block, one at a time: each fills the screen
+   under the header's row. A block taller than the screen still scrolls inside. */
+html.rt-snap { scroll-snap-type: y mandatory; }
+html.rt-snap [data-block] { scroll-snap-align: start; scroll-snap-stop: always; }
+
 @keyframes rt-shake { 0%,100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .rt-shake { animation: rt-shake .28s; }
 @media (prefers-reduced-motion: reduce) { .rt-shake { animation: none; } }

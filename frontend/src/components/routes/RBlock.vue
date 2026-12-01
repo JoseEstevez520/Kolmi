@@ -75,7 +75,7 @@ const left = computed(() => Math.max(0, props.total - me.count))
     v-if="open"
     :ref="(el) => (me.el = el)"
     :data-block="id"
-    class="rt-prose flex min-h-[calc(100dvh-8rem)] scroll-mt-16 items-center justify-center px-5 py-12"
+    class="rt-prose flex min-h-[calc(100dvh-3.5rem)] scroll-mt-14 items-center justify-center px-5 py-12"
   >
     <div :class="inner">
       <div v-if="gate" :class="`rt-${color} rt-gate rounded-[22px] bg-bg-muted p-5 sm:p-6`">
