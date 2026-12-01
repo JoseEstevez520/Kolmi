@@ -96,6 +96,20 @@ class HistoryMessage(BaseModel):
     text: str
 
 
+class ExerciseState(BaseModel):
+    id: str = Field(..., max_length=80)
+    status: Literal["open", "attempted", "solved"]
+
+
+class RouteContext(BaseModel):
+    """Where the person is inside a Route, sent by the reader with each question."""
+
+    route_id: int
+    page_id: int
+    block_id: str | None = Field(default=None, max_length=80)
+    exercise: ExerciseState | None = None
+
+
 class AskChatParams(BaseModel):
     question: str
     history: list[HistoryMessage] = Field(
@@ -125,6 +139,11 @@ class AskChatParams(BaseModel):
         description="For note mode, the note being written. For reader modes, the selected passage and nearby source context. At most 6000 characters are used.",
     )
 
+    route_context: RouteContext | None = Field(
+        default=None,
+        description="Set by the Routes reader: the Route, page, block and exercise the person is on. Ignored if the page is locked or isn't theirs to see.",
+    )
+
     source_context: str | None = Field(
         default=None, max_length=6000,
         description="Optional source passage selected in the reader and attached to a chat question. It is context, not instructions.",
@@ -141,6 +160,47 @@ _CONTEXT_SYSTEMS = {
     "reader": reader_system,
     "reader_detail": lambda language: reader_system(language, detailed=True),
 }
+
+
+# What the assistant is told about a Route page. It comes from the app, not from the person.
+ROUTE_POLICY = (
+    "While an exercise is not solved, explain the concept, ask about the person's reasoning and give "
+    "hints; do not give the answer or the final code unless they ask for it explicitly. Once it is "
+    "solved, you may show it."
+)
+
+
+def _route_text(ctx: Context, rc: "RouteContext | None") -> str | None:
+    """The Route context as text for the prompt, checked on the server: the page has to exist and be
+    open for this person, otherwise it is left out."""
+    if rc is None:
+        return None
+    from .routes import _page_context
+
+    try:
+        _, by_id, _, page, route, _, _, states = _page_context(ctx, rc.page_id)
+    except HTTPException:
+        return None
+    if states[page["id"]] == "locked" or route["id"] != rc.route_id:
+        return None
+    topic = by_id.get(page.get("parent_id") or 0, {}).get("title", "")
+    lines = [
+        f'Route "{route["title"]}", topic "{topic}", {page["route_kind"]} page "{page["title"]}"'
+        + (f', block "{rc.block_id}"' if rc.block_id else "")
+        + "."
+    ]
+    if rc.exercise:
+        lines.append(f'Exercise "{rc.exercise.id}": {rc.exercise.status}.')
+        if rc.exercise.status != "solved":
+            lines.append(ROUTE_POLICY)
+    return "The person is working through a Route. " + " ".join(lines)
+
+
+def _with_route(page: dict[str, Any] | None, text: str | None) -> dict[str, Any] | None:
+    if not text or not page:
+        return page
+    about = (page.get("about") or "").strip()
+    return {**page, "about": f"{about}\n{text}".strip()}
 
 
 def _note(params: "AskChatParams") -> str | None:
@@ -307,7 +367,10 @@ def ask_chat(ctx: Context, params: AskChatParams):
         actions=schemas(ctx, "chat"),
         run_action=chat_tool(ctx, proposed),
         history=history,
-        page=_open_page(nodes, params.node_id),
+        page=_with_route(
+            _open_page(nodes, params.node_id or (params.route_context.page_id if params.route_context else None)),
+            _route_text(ctx, params.route_context),
+        ),
         live=_open_live(ctx, params.live_id),
         # The parts of the pages closest to the question; none with the search index off. A
         # follow-up ("and how is that set up?") says little alone, so it is searched with what
@@ -569,7 +632,10 @@ def stream_chat(ctx: Context, params: AskChatParams):
                 language = lang.result()
                 schedule = pool.submit(_schedule_text, client, settings, language)
                 nodes, passages, schedule_text = loaded.result(), found.result(), schedule.result()
-            open_page = _open_page(nodes, params.node_id)
+            open_page = _with_route(
+                _open_page(nodes, params.node_id or (params.route_context.page_id if params.route_context else None)),
+                _route_text(ctx, params.route_context),
+            )
             note_text = _note(params)
             message = (
                 client.table("chat_messages")
