@@ -3,7 +3,6 @@ import json
 import pytest
 from fastapi import HTTPException
 
-from app import route_exercises
 from app import route_store as rs
 from app.actions import get_action, invoke
 from app.actions.tools import TOOL_ANSWER_CHARS, run_tool
@@ -42,44 +41,64 @@ def test_pages_are_walked_in_tree_order():
 
 # -- the long exercises' starter projects -----------------------------------------------------
 
+DEMO = {
+    "statement": "A small project.",
+    "todos": ["TODO 1: do the thing."],
+    "setup": ["Write each file."],
+    "check": "It is done when ./mvnw test passes.",
+    "files": [
+        {"path": "pom.xml", "content": "<project/>"},
+        {"path": "src/main/java/Demo.java", "content": "class Demo { }"},
+    ],
+}
 
-def _member() -> Context:
-    return Context(user_id="u1", email=None, profile={"id": "u1", "role": "student", "approved": True}, client=None)  # type: ignore[arg-type]
+
+class _Rows:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def select(self, *_):
+        return self
+
+    def eq(self, *_):
+        return self
+
+    def execute(self):
+        return type("Result", (), {"data": self.rows})()
+
+
+class _Client:
+    """A database that only knows the Route node holding the exercises."""
+
+    def __init__(self, exercises):
+        self.rows = [{"route_data": {"exercises": exercises}}]
+
+    def table(self, _name):
+        return _Rows(self.rows)
+
+
+def _member(exercises=None) -> Context:
+    client = _Client({"demo/hello": DEMO} if exercises is None else exercises)
+    return Context(user_id="u1", email=None, profile={"id": "u1", "role": "student", "approved": True}, client=client)  # type: ignore[arg-type]
 
 
 def test_an_exercise_comes_with_every_file_of_its_project():
-    found = invoke(get_action("get_route_exercise"), _member(), {"exercise": "spring-boot/primer-proyecto"})
-    paths = {f["path"] for f in found["files"]}
-    assert {
-        "pom.xml",
-        "src/main/java/com/ejemplo/tienda/TiendaApplication.java",
-        "src/main/resources/application.properties",
-        "src/test/java/com/ejemplo/tienda/TiendaTest.java",
-    } <= paths
-    assert all(f["content"] for f in found["files"])
+    found = invoke(get_action("get_route_exercise"), _member(), {"exercise": "demo/hello"})
+    assert {f["path"] for f in found["files"]} == {"pom.xml", "src/main/java/Demo.java"}
+    assert found["exercise"] == "demo/hello"
     assert found["statement"] and found["todos"] and found["setup"] and found["check"]
 
 
-@pytest.mark.parametrize("key", route_exercises.keys())
-def test_each_exercise_starts_with_its_todos_and_a_test_for_each(key):
-    found = invoke(get_action("get_route_exercise"), _member(), {"exercise": key})
-    todos = [f for f in found["files"] if f["path"].endswith(".java") and "// TODO" in f["content"]]
-    tests = next(f["content"] for f in found["files"] if f["path"].endswith("Test.java"))
-    assert todos and len(found["todos"]) == tests.count("void todo")
-    assert "./mvnw test" in found["check"]
-
-
-def test_every_exercise_fits_in_one_tool_answer():
+def test_an_exercise_fits_in_one_tool_answer():
     # A cut answer would leave the project half written.
-    for key in route_exercises.keys():
-        text = run_tool(_member(), "get_route_exercise", {"exercise": key}, "mcp")
-        assert len(text) < TOOL_ANSWER_CHARS, key
-        assert json.loads(text)["exercise"] == key
+    text = run_tool(_member(), "get_route_exercise", {"exercise": "demo/hello"}, "mcp")
+    assert len(text) < TOOL_ANSWER_CHARS
+    assert json.loads(text)["exercise"] == "demo/hello"
 
 
-@pytest.mark.parametrize("key", ["spring-boot/nope", "../..", "spring-boot/primer-proyecto/files", "/etc"])
+@pytest.mark.parametrize("key", ["demo/nope", "../..", "demo/hello/files", "/etc"])
 def test_an_unknown_exercise_says_which_there_are(key):
     with pytest.raises(HTTPException) as error:
         invoke(get_action("get_route_exercise"), _member(), {"exercise": key})
     assert error.value.status_code == 404
-    assert "spring-boot/primer-proyecto" in error.value.detail
+    assert "demo/hello" in error.value.detail

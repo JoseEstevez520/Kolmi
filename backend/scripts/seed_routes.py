@@ -1,14 +1,22 @@
-"""Create (or update) the «Spring Boot» Route: groups, topics and two pages each.
+"""Create (or update) a Route in an instance from a folder of course data kept outside the repo.
 
-Run it against an instance on purpose, with the credentials in the environment:
+Run it against an instance on purpose, with the credentials and the folder in the environment:
 
-    SUPABASE_URL=... SUPABASE_SERVICE_KEY=... .venv/bin/python scripts/seed_routes.py
+    SUPABASE_URL=... SUPABASE_SERVICE_KEY=... ROUTE_CONTENT_DIR=/path/to/course \
+        .venv/bin/python scripts/seed_routes.py [route-key]
 
-It is idempotent: nodes are found by their `route_key` and updated in place. The topic list is the
-one place to change when the course changes: the order here is the order of the Route. A page's
-text is read from `route_content/<route>/<t|p><n>.md`, the plain-text copy of its component in
-`frontend/src/routes-content/` (what the assistant and the search read), so change both together.
-A page with no file says it is not written yet.
+The folder has one subfolder per Route (`<dir>/spring-boot/`) with:
+
+- `course.json`: the Route's title and description, its groups and their topics (title and
+  description), in order. The order here is the order of the Route.
+- `t<N>.json` and `p<N>.json`: the page of topic N (theory, practice) as data, `{"blocks": [...]}`.
+- `t<N>.md` and `p<N>.md` (optional): the page's plain text, which the assistant and the search
+  read. Without it the text is taken from the data.
+- `exercises/<name>/`: a long exercise, `exercise.json` and a `files/` folder with the project.
+
+It is idempotent: nodes are found by their `route_key` and updated in place. A page with no data, or
+whose data does not hold up (see `problems`), says it is not written yet. `SEED_ONLY=t4,p4` loads
+just those pages and leaves the others as they are. Nothing of the course is in the repository.
 """
 
 from __future__ import annotations
@@ -17,173 +25,106 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
-from supabase import create_client
-
-# (group, [topic titles]) in the order of the Route. The groups follow the ten units of the module,
-# each with the topics it needs first, plus a final one for mock exams.
-COURSE: list[tuple[str, list[str]]] = [
-    (
-        "Tema 1 · Introducción",
-        [
-            "¿Qué es Java?",
-            "Qué hace una aplicación web",
-            "¿Por qué existe Spring Boot?",
-        ],
-    ),
-    (
-        "Tema 2 · Instalación y primer proyecto",
-        [
-            "El Java que hace falta",
-            "El proyecto: Maven y su estructura",
-            "Anotaciones",
-            "Inyección de dependencias y beans",
-        ],
-    ),
-    (
-        "Tema 3 · Controladores y vistas",
-        [
-            "La ruta y el controlador",
-            "Thymeleaf y el Model",
-            "Datos en la dirección",
-        ],
-    ),
-    (
-        "Tema 4 · Servicios",
-        [
-            "El servicio",
-            "Errores y excepciones propias",
-            "Los scopes de un bean",
-        ],
-    ),
-    (
-        "Tema 5 · Formularios",
-        [
-            "Enviar datos: GET y POST",
-            "Records",
-            "Formularios y DTO",
-            "Validación",
-            "Ficheros y correo",
-        ],
-    ),
-    (
-        "Tema 6 · Modelo y repositorios",
-        [
-            "Lombok",
-            "El repositorio en memoria",
-            "Listas y lambdas",
-            "Streams de Java",
-        ],
-    ),
-    (
-        "Tema 7 · Acceso a datos",
-        [
-            "Tablas y SQL, lo justo",
-            "H2 y JDBC",
-            "JPA y las bases de datos",
-            "Relaciones entre entidades",
-            "Consultas y paginación",
-        ],
-    ),
-    (
-        "Tema 8 · Seguridad y control de acceso",
-        [
-            "Spring Security: usuarios y roles",
-            "Permisos por ruta",
-        ],
-    ),
-    (
-        "Tema 9 · API Rest",
-        [
-            "JSON",
-            "Controlador REST y códigos de estado",
-            "DTO, POST y errores",
-        ],
-    ),
-    (
-        "Tema 10 · Producción y testing",
-        [
-            "Testing",
-            "Del proyecto a producción",
-        ],
-    ),
-    (
-        "Simulacros",
-        [
-            "Examen de prueba, en papel",
-        ],
-    ),
-]
-
-# One line under each topic in the index.
-TOPIC_DESCRIPTIONS: dict[str, str] = {
-    "¿Qué es Java?": "Qué es un programa y qué pasa entre tu texto y la pantalla.",
-    "Qué hace una aplicación web": "El navegador pide, la aplicación contesta.",
-    "¿Por qué existe Spring Boot?": "Qué te toca sin ayuda y qué te dan hecho.",
-    "El Java que hace falta": "Clase, objeto, método, constructor e interfaz.",
-    "El proyecto: Maven y su estructura": "Quién trae las librerías y dónde va cada cosa.",
-    "Anotaciones": "Las marcas con @ que lee Spring.",
-    "Inyección de dependencias y beans": "Quién crea los objetos y cómo te llegan.",
-    "La ruta y el controlador": "Quién atiende cada dirección.",
-    "Thymeleaf y el Model": "Pasar datos a una página.",
-    "Datos en la dirección": "Leer lo que viene en la URL.",
-    "El servicio": "Dónde vive la lógica.",
-    "Errores y excepciones propias": "Avisar de que algo ha ido mal.",
-    "Los scopes de un bean": "Cuántos objetos hay y cuánto duran.",
-    "Enviar datos: GET y POST": "Cómo viaja lo que escribe una persona.",
-    "Records": "Clases que solo llevan datos.",
-    "Formularios y DTO": "Recibir lo que escribe una persona.",
-    "Validación": "Comprobar los datos antes de usarlos.",
-    "Ficheros y correo": "Subir archivos y enviar mensajes.",
-    "Lombok": "Las clases de tus datos, con menos código.",
-    "El repositorio en memoria": "Guardar y buscar sin base de datos.",
-    "Listas y lambdas": "Colecciones y funciones cortas.",
-    "Streams de Java": "Filtrar, transformar y ordenar listas.",
-    "Tablas y SQL, lo justo": "Dónde se guardan los datos y cómo se piden.",
-    "H2 y JDBC": "Hablar con una base de datos desde Java.",
-    "JPA y las bases de datos": "De objetos Java a tablas.",
-    "Relaciones entre entidades": "Uno a muchos y muchos a muchos.",
-    "Consultas y paginación": "Pedir justo los datos que hacen falta.",
-    "Spring Security: usuarios y roles": "Quién entra y como qué.",
-    "Permisos por ruta": "Qué puede ver cada rol.",
-    "JSON": "El formato en el que responde una API.",
-    "Controlador REST y códigos de estado": "Responder datos en vez de páginas.",
-    "DTO, POST y errores": "Recibir datos y decir qué ha fallado.",
-    "Testing": "Comprobar que la aplicación hace lo que dice.",
-    "Del proyecto a producción": "Empaquetar y desplegar.",
-    "Examen de prueba, en papel": "Un simulacro como el examen.",
-}
-
-ROUTE_KEY = "spring-boot"
 NOT_WRITTEN = "Esta página aún no está escrita."
-# Where the text of the pages is read from. Set ROUTE_CONTENT_DIR to a folder outside the repository:
-# `<dir>/<route>/t1.json` (a page as data: {"blocks": [...]}) and `t1.md` (its plain text, which the
-# assistant and the search read).
-CONTENT_DIR = Path(os.environ.get("ROUTE_CONTENT_DIR") or Path(__file__).parent / "route_content") / ROUTE_KEY
-
+TEXT_KEYS = {"text", "heading", "title", "question", "statement", "why", "label", "name", "what", "term", "desc", "says"}
+SKIP_KEYS = {"piece", "code", "figure", "icon", "color", "layout", "gate", "id", "type"}
 
 # SEED_ONLY=t4,p4 loads the data of just those pages: the others keep what they have.
 ONLY = {k for k in os.environ.get("SEED_ONLY", "").split(",") if k}
 
 
-def page_data(letter: str, n: int) -> dict | None:
-    """The page as data, if it was written that way."""
-    if ONLY and f"{letter}{n}" not in ONLY:
-        return None
-    path = CONTENT_DIR / f"{letter}{n}.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+def problems(data: Any) -> list[str]:
+    """What is wrong with a page's data, in terms a person can fix. Empty if it holds up."""
+    if not isinstance(data, dict) or not isinstance(data.get("blocks"), list) or not data["blocks"]:
+        return ['the page needs {"blocks": [...]} with at least one block']
+    found: list[str] = []
+    ids: set[str] = set()
+    gates: set[str] = set()
+    for i, block in enumerate(data["blocks"]):
+        where = f"block {i + 1}"
+        if not isinstance(block, dict):
+            found.append(f"{where} is not an object")
+            continue
+        bid = block.get("id")
+        if not isinstance(bid, str) or not bid:
+            found.append(f"{where} has no id")
+        elif bid in ids:
+            found.append(f"{where}: the id {bid!r} is repeated")
+        else:
+            ids.add(bid)
+        if not isinstance(block.get("title"), str) or not block["title"]:
+            found.append(f"{where} has no title")
+        if block.get("type") == "scene":
+            says = block.get("says")
+            if not isinstance(says, list) or not says or not all(isinstance(s, str) for s in says):
+                found.append(f"{where}: a scene needs a list of sentences in `says`")
+            if not block.get("figure") and not block.get("piece"):
+                found.append(f"{where}: a scene needs a `figure` or a `piece`")
+        elif block.get("type") == "block":
+            if block.get("gate"):
+                if block["gate"] in gates:
+                    found.append(f"{where}: the exercise {block['gate']!r} is repeated")
+                gates.add(block["gate"])
+                total = block.get("total", 1)
+                if not isinstance(total, int) or total < 1:
+                    found.append(f"{where}: `total` must be a whole number from 1")
+            if not isinstance(block.get("children", []), list):
+                found.append(f"{where}: `children` must be a list")
+        else:
+            found.append(f"{where}: its type must be 'block' or 'scene'")
+    return found
 
 
-def page_text(letter: str, n: int) -> str:
-    """The text of one page, or the note that it is not written yet."""
-    path = CONTENT_DIR / f"{letter}{n}.md"
-    return path.read_text(encoding="utf-8") if path.exists() else NOT_WRITTEN
+def derive_text(data: dict[str, Any]) -> str:
+    """The plain text of a page's data, for when it has no `.md` of its own."""
+    lines: list[str] = []
+
+    def walk(value: Any, key: str = "") -> None:
+        if isinstance(value, str):
+            if key in TEXT_KEYS:
+                lines.append(value)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item, key)
+        elif isinstance(value, dict):
+            for k, v in value.items():
+                if k not in SKIP_KEYS:
+                    walk(v, k)
+
+    walk(data["blocks"])
+    return "\n\n".join(lines)
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def exercises(folder: Path, route_key: str) -> dict[str, Any]:
+    """The long exercises of a Route: each one's statement and every file of its project."""
+    found: dict[str, Any] = {}
+    for spec in sorted((folder / "exercises").glob("*/exercise.json")):
+        base = spec.parent / "files"
+        files = [
+            {"path": f.relative_to(base).as_posix(), "content": f.read_text(encoding="utf-8")}
+            for f in sorted(base.rglob("*"))
+            if f.is_file()
+        ]
+        found[f"{route_key}/{spec.parent.name}"] = {**read_json(spec), "files": files}
+    return found
 
 
 def main() -> None:
+    from supabase import create_client
+
     url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_KEY")
-    if not url or not key:
-        sys.exit("Set SUPABASE_URL and SUPABASE_SERVICE_KEY explicitly: this writes to that instance.")
+    root = os.environ.get("ROUTE_CONTENT_DIR")
+    if not url or not key or not root:
+        sys.exit("Set SUPABASE_URL, SUPABASE_SERVICE_KEY and ROUTE_CONTENT_DIR explicitly: this writes to that instance.")
+    routes = [a for a in sys.argv[1:] if not a.startswith("-")] or [
+        p.name for p in sorted(Path(root).iterdir()) if (p / "course.json").exists()
+    ]
     client = create_client(url, key)
 
     def upsert(key_: str, parent_id: int | None, kind: str, route_kind: str, title: str, position: int, **extra) -> int:
@@ -203,30 +144,43 @@ def main() -> None:
             return found[0]["id"]
         return client.table("nodes").insert(fields).execute().data[0]["id"]
 
-    route_id = upsert(
-        ROUTE_KEY, None, "section", "route", "Spring Boot", 0,
-        description="El curso de DWCS: desde qué es Java hasta una aplicación entera.",
-    )
-    n = 0
-    for g, (group, topics) in enumerate(COURSE, start=1):
-        group_id = upsert(f"{ROUTE_KEY}/g{g}", route_id, "section", "group", group, g)
-        for topic in topics:
-            n += 1
-            topic_id = upsert(
-                f"{ROUTE_KEY}/s{n}", group_id, "section", "topic", topic, n,
-                description=TOPIC_DESCRIPTIONS[topic],
-            )
-            for kind, letter, position in (("theory", "t", 1), ("practice", "p", 2)):
-                label = "teoría" if kind == "theory" else "práctica"
-                extra = {}
-                if (data := page_data(letter, n)) is not None:
-                    extra["route_data"] = data
-                upsert(
-                    f"{ROUTE_KEY}/{letter}{n}", topic_id, "page", kind, f"{topic}: {label}", position,
-                    content_md=page_text(letter, n),
-                    **extra,
+    for route_key in routes:
+        folder = Path(root) / route_key
+        head = read_json(folder / "course.json")
+        route_id = upsert(
+            route_key, None, "section", "route", head["route"]["title"], 0,
+            description=head["route"].get("description", ""),
+            route_data={"exercises": exercises(folder, route_key)},
+        )
+        n = written = 0
+        for g, group in enumerate(head["groups"], start=1):
+            group_id = upsert(f"{route_key}/g{g}", route_id, "section", "group", group["title"], g)
+            for topic in group["topics"]:
+                n += 1
+                topic_id = upsert(
+                    f"{route_key}/s{n}", group_id, "section", "topic", topic["title"], n,
+                    description=topic.get("description", ""),
                 )
-    print(f"Route «Spring Boot» ready: id {route_id}, {n} topics, {n * 2} pages.")
+                for kind, letter, position in (("theory", "t", 1), ("practice", "p", 2)):
+                    name = f"{letter}{n}"
+                    label = "teoría" if kind == "theory" else "práctica"
+                    extra: dict[str, Any] = {}
+                    path = folder / f"{name}.json"
+                    if not ONLY or name in ONLY:
+                        data = read_json(path) if path.exists() else None
+                        bad = problems(data) if data is not None else []
+                        if bad:
+                            print(f"  skipped {name}: " + "; ".join(bad))
+                        if data is not None and not bad:
+                            md = folder / f"{name}.md"
+                            extra["route_data"] = data
+                            extra["content_md"] = md.read_text(encoding="utf-8") if md.exists() else derive_text(data)
+                            written += 1
+                        else:
+                            extra["route_data"] = None
+                            extra["content_md"] = NOT_WRITTEN
+                    upsert(f"{route_key}/{name}", topic_id, "page", kind, f"{topic['title']}: {label}", position, **extra)
+        print(f"Route «{head['route']['title']}» ready: id {route_id}, {n} topics, {n * 2} pages, {written} written.")
 
 
 if __name__ == "__main__":

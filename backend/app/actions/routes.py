@@ -215,9 +215,9 @@ def get_route_page(ctx: Context, params: PageIdParams):
     path="/route/exercise",
 )
 def get_route_exercise(ctx: Context, params: ExerciseParams):
-    found = route_exercises.load(params.exercise)
+    found = route_exercises.load(ctx.client, params.exercise)
     if found is None:
-        known = ", ".join(route_exercises.keys()) or "none"
+        known = ", ".join(route_exercises.keys(ctx.client)) or "none"
         raise HTTPException(404, f"There is no exercise {params.exercise}. The exercises are: {known}.")
     return found
 
