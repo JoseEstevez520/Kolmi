@@ -1,15 +1,18 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, RotateCcw, Undo2, X } from '@lucide/vue'
 import { shuffle, useGate } from './reader.js'
 import { wrongSlots } from './checks.js'
+import { nudgeTarget, placeStep, takeStep } from './order.js'
+import { useDrag } from './drag.js'
 import ExFeedback from './ExFeedback.vue'
 import RText from './RText.vue'
 
-// Put the steps in order: they are given in the right order and shown shuffled. Tap a step to
-// put it in the next free slot, tap a placed one to take it back. When all are in, a wrong one is
-// marked and sent back by «Try again»; the ones that are right stay.
+// Put the steps in order: they are given in the right order and shown shuffled. Drag a step into a
+// slot (a placed one can be dragged to another slot, or back to the pool), or tap it to put it in
+// the next free slot and tap a placed one to take it back; Up and Down on a placed step move it.
+// When all are in, a wrong one is marked and sent back by «Try again»; the ones that are right stay.
 const props = defineProps({
   steps: { type: Array, required: true }, // [{ text, why, icon, color }] in the right order
   explanation: { type: String, default: '' },
@@ -24,20 +27,50 @@ const result = ref(null) // 'good' | 'bad'
 const full = computed(() => slots.value.every((s) => s !== null))
 const placed = (i) => slots.value.includes(i)
 
-function pick(i) {
-  if (placed(i) || full.value) return
-  const k = slots.value.indexOf(null)
-  slots.value = slots.value.map((s, n) => (n === k ? i : s))
+function changed() {
   result.value = null
   wrong.value = []
   if (full.value) check()
 }
+function put(step, k) {
+  const next = placeStep(slots.value, locked.value, step, k)
+  if (next === slots.value) return false
+  slots.value = next
+  landed.value = k
+  changed()
+  return true
+}
+function pick(i) {
+  if (drag.swallowClick() || placed(i) || full.value) return
+  put(i, slots.value.indexOf(null))
+}
 function take(k) {
-  if (result.value === 'good' || locked.value.has(k) || slots.value[k] === null) return
-  slots.value = slots.value.map((s, n) => (n === k ? null : s))
+  if (drag.swallowClick() || result.value === 'good') return
+  const next = takeStep(slots.value, locked.value, k)
+  if (next === slots.value) return
+  slots.value = next
   result.value = null
   wrong.value = []
 }
+// Up and Down on a placed step swap it with its neighbour, and the focus goes along with it.
+async function nudge(k, by) {
+  const to = nudgeTarget(slots.value, locked.value, k, by)
+  if (result.value === 'good' || to < 0 || !put(slots.value[k], to)) return
+  await nextTick()
+  root.value?.querySelector(`[data-slot="${to}"]`)?.focus()
+}
+const dragSlot = (k) => result.value !== 'good' && slots.value[k] !== null && !locked.value.has(k)
+function dropped(id, target) {
+  if (!target || result.value === 'good') return
+  const [from, n] = id.split(':')
+  const [to, m] = target.split(':')
+  const step = from === 'pool' ? Number(n) : slots.value[Number(n)]
+  if (to === 'slot') put(step, Number(m))
+  else if (from === 'slot') take(Number(n))
+}
+const drag = useDrag({ onDrop: dropped })
+const landed = ref(-1)
+const root = ref(null)
 function undo() {
   const last = slots.value.findLastIndex((s, k) => s !== null && !locked.value.has(k))
   if (last >= 0) take(last)
@@ -71,18 +104,28 @@ const why = computed(() => (result.value === 'good' ? props.explanation : props.
 </script>
 
 <template>
-  <div data-exercise="order">
+  <div ref="root" data-exercise="order">
     <ol class="grid gap-2">
-      <li v-for="(_, k) in steps" :key="k">
+      <li v-for="(_, k) in steps" :key="k" :data-drop="`slot:${k}`" class="rt-slot" :class="drag.busy && drag.over(`slot:${k}`) && !locked.has(k) && 'rt-slot-open'">
         <button
           type="button"
+          :data-slot="k"
           class="rt-choice flex min-h-11 w-full items-center gap-3 rounded-[14px] px-3 py-1.5 text-left"
           :class="[
             slots[k] !== null ? `rt-${steps[slots[k]].color} rt-tint` : 'border-2 border-dashed border-bg-inset text-fg-muted',
             wrong.includes(k) && 'ring-2 ring-danger',
+            dragSlot(k) && 'rt-drag',
+            drag.is(`slot:${k}`) && 'rt-lift',
+            landed === k && slots[k] !== null && 'rt-land',
           ]"
+          :style="drag.style(`slot:${k}`)"
+          :data-dragging="drag.is(`slot:${k}`) || undefined"
           :disabled="slots[k] === null || result === 'good' || locked.has(k)"
           :aria-label="slots[k] === null ? `${k + 1}: —` : undefined"
+          @pointerdown="dragSlot(k) && drag.begin($event, `slot:${k}`)"
+          @animationend="landed = -1"
+          @keydown.up.prevent="nudge(k, -1)"
+          @keydown.down.prevent="nudge(k, 1)"
           @click="take(k)"
         >
           <span class="grid size-6 flex-none place-items-center rounded-full bg-bg font-mono text-meta">{{ k + 1 }}</span>
@@ -96,15 +139,18 @@ const why = computed(() => (result.value === 'good' ? props.explanation : props.
         </button>
       </li>
     </ol>
-    <div v-if="result !== 'good' && !full" class="mt-3 flex min-h-[7.5rem] flex-wrap content-start gap-2" role="group" aria-label="Pasos">
+    <div v-if="result !== 'good' && !full" data-drop="pool" class="mt-3 flex min-h-[7.5rem] flex-wrap content-start gap-2 rounded-2xl transition-colors" :class="drag.busy && drag.over('pool') && 'bg-bg'" role="group" aria-label="Pasos">
       <button
         v-for="i in order"
         v-show="!placed(i)"
         :key="i"
         type="button"
         data-pool
-        :class="`rt-${steps[i].color}`"
-        class="rt-choice inline-flex items-center gap-2 rounded-xl bg-bg px-3.5 py-2 text-label hover:bg-bg-inset"
+        class="rt-choice rt-drag inline-flex items-center gap-2 rounded-xl bg-bg px-3.5 py-2 text-label hover:bg-bg-inset"
+        :class="[`rt-${steps[i].color}`, drag.is(`pool:${i}`) && 'rt-lift']"
+        :style="drag.style(`pool:${i}`)"
+        :data-dragging="drag.is(`pool:${i}`) || undefined"
+        @pointerdown="drag.begin($event, `pool:${i}`)"
         @click="pick(i)"
       >
         <span class="rt-ink"><component :is="steps[i].icon" class="size-4" aria-hidden="true" /></span><RText :text="steps[i].text" />
