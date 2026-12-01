@@ -1,7 +1,7 @@
 <script setup>
 import { onBeforeUnmount as onLeaveCourseLocale } from 'vue'
 import { borrowLocale } from '../lib/i18n.js'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, markRaw, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { ThemeToggle } from 'elastic-ui'
 import RProgress from '../components/routes/RProgress.vue'
@@ -10,6 +10,7 @@ import { createReader } from '../components/routes/reader.js'
 import { NAV } from '../components/routes/nav.js'
 import { blockOnScreen, scrollToEl, stepKey } from '../components/routes/scroll.js'
 import { zen } from '../lib/zen.js'
+import RDocument from '../components/routes/RDocument.js'
 import { contentFor } from '../routes-content/index.js'
 
 onLeaveCourseLocale(borrowLocale('es'))
@@ -18,9 +19,17 @@ onLeaveCourseLocale(borrowLocale('es'))
 // scroll of the real reader and no server. `?open=1` opens every gate, to look a page over.
 const route = useRoute()
 const key = computed(() => `${route.params.course}/${route.params.page}`)
-const keys = Array.from({ length: 12 }, (_, i) => ['t', 'p'].map((l) => `spring-boot/${l}${i + 1}`))
-  .flat()
-  .filter((k) => contentFor(k))
+// Lessons written as data come from the folder in COURSE_DIR: `<course>/<t|p><n>.json`.
+const files = import.meta.glob('@course/*/*.json', { import: 'default' })
+const dataKeys = Object.keys(files)
+  .map((f) => f.replace(/^.*\/([^/]+)\/([^/]+)\.json$/, '$1/$2'))
+  .filter((k) => !k.endsWith('/course'))
+const keys = [
+  ...Array.from({ length: 40 }, (_, i) => ['t', 'p'].map((l) => `spring-boot/${l}${i + 1}`)).flat().filter((k) => contentFor(k)),
+  ...dataKeys,
+]
+const dataFile = (k) => Object.keys(files).find((f) => f.endsWith(`/${k}.json`))
+const blocksOf = shallowRef(null)
 
 const reader = shallowRef(null)
 const content = shallowRef(null)
@@ -32,7 +41,11 @@ function load() {
   if (route.query.open) next.isOpen = () => true
   reader.value = next
   const loader = contentFor(key.value)
-  content.value = loader ? defineAsyncComponent(loader) : null
+  const file = dataFile(key.value)
+  blocksOf.value = null
+  content.value = null
+  if (loader) content.value = defineAsyncComponent(loader)
+  else if (file) files[file]().then((data) => { blocksOf.value = data.blocks; content.value = markRaw(RDocument) })
   current.value = 0
   window.scrollTo(0, 0)
 }
@@ -67,7 +80,7 @@ onBeforeUnmount(() => {
     </header>
     <div class="pt-14">
       <RProgress v-if="reader" :blocks="blocks" :current="current" :open="(i) => reader.isOpen(i)" back-to="/dev/route" :title="key" @go="(i) => scrollToEl(blocks[i]?.el)" />
-      <RProvide v-if="content" :key="key" :reader="reader"><component :is="content" /></RProvide>
+      <RProvide v-if="content" :key="key" :reader="reader"><component :is="content" v-bind="blocksOf ? { blocks: blocksOf } : {}" /></RProvide>
     </div>
   </div>
 </template>
