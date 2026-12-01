@@ -107,3 +107,6 @@ html.rt-snap [data-snap] { scroll-margin-top: 3.5rem; scroll-snap-align: start; 
 .rt-back, .rt-back-once { animation: rt-back .9s cubic-bezier(.4,0,.2,1) both; }
 .rt-arrived { left: 100%; transform: translateX(-100%); opacity: .35; }
 @media (prefers-reduced-motion: reduce) { .rt-go, .rt-back, .rt-back-once { animation-duration: .01s; } }
+
+/* Inside an exercise the code is tighter, so the whole exercise stays on one screen. */
+.rt-gate .rt-codeblock pre { font-size: 0.84rem; line-height: 1.5; }

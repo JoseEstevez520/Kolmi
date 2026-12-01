@@ -7,4 +7,6 @@ export default {
   'spring-boot/p2': () => import('./web/Practice.vue'),
   'spring-boot/t3': () => import('./why-boot/Theory.vue'),
   'spring-boot/p3': () => import('./why-boot/Practice.vue'),
+  'spring-boot/t4': () => import('./java-needed/Theory.vue'),
+  'spring-boot/p4': () => import('./java-needed/Practice.vue'),
 }
