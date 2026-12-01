@@ -1,13 +1,13 @@
 <script setup>
-import { Blocks, Box, FileCheck, Flag, Hammer, Link2, List, Plug, Search, Shapes, SquarePen, Zap } from '@lucide/vue'
+import { Box, FileCheck, Flag, Hammer, Link2, List, PencilRuler, Plug, Search, Shapes, SquarePen, Zap } from '@lucide/vue'
 import RBlock from '../../../components/routes/RBlock.vue'
 import RNext from '../../../components/routes/RNext.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
 import SortExercise from '../../../components/routes/SortExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
 import OrderExercise from '../../../components/routes/OrderExercise.vue'
-import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
 import { JavaLogo } from '../../../components/routes/logos.js'
+import DesignExercise from './DesignExercise.vue'
 
 const pairs = [
   { id: 'class', term: 'Clase', icon: Shapes, color: 'violet', desc: 'Describe qué datos tiene una cosa y qué sabe hacer', why: 'La clase es la descripción, no una cosa concreta.' },
@@ -93,27 +93,54 @@ const compiles = [
   },
 ]
 
-const blocks = [
+const piece = (kind, code, ok, why, miss) => ({ kind, code, ok, why, miss })
+const design = [
   {
-    ask: 'Crea un `Producto` en la variable `cable`. Su constructor pide nombre y precio: es un cable de `5`.',
-    answer: ['Producto', 'cable', '=', 'new', 'Producto', '(', '"Cable"', ',', '5', ')', ';'],
-    extra: ['void', 'class'],
-    traps: { void: '`void` va delante de un método que no entrega nada.', class: '`class` sirve para escribir una clase, no para crear un objeto.' },
-    why: 'Primero el tipo y el nombre de la variable; a la derecha del `=`, el `new` con sus datos en orden.',
+    ask: 'Elige las clases y las interfaces que hacen falta.',
+    statement: 'Una tienda guarda productos, cada uno con su nombre y su precio. Al terminar una compra avisa al cliente, por correo o por SMS, y tiene que poder cambiar de uno a otro sin tocar el código de quien avisa.',
+    why: 'Una clase para los datos del producto, una interfaz con lo que tienen en común el correo y el SMS, una clase por cada forma, y un `Avisador` que pide un `Mensajero` en vez de crear el suyo.',
+    pieces: [
+      piece('Clase', 'public class Producto {\n    String nombre;\n    int precio;\n}', true, 'Cada producto tiene sus datos, y de una clase se crean tantos objetos como hagan falta.', 'Los productos tienen datos propios, y eso es lo que describe una clase.'),
+      piece('Interfaz', 'public interface Mensajero {\n    void enviar(String texto);\n}', true, 'Dice qué hay que saber hacer, enviar, sin escribir cómo: así valen las dos formas.', 'Falta lo que el correo y el SMS tienen en común: una interfaz que diga que los dos saben enviar.'),
+      piece('Clase', 'public class Correo implements Mensajero {\n    public void enviar(String texto) { … }\n}', true, 'Es la forma de avisar por correo.', 'El enunciado pide avisar por correo: hace falta la clase que lo hace.'),
+      piece('Clase', 'public class Sms implements Mensajero {\n    public void enviar(String texto) { … }\n}', true, 'Es la forma de avisar por SMS.', 'El enunciado pide avisar por SMS: hace falta la clase que lo hace.'),
+      piece('Clase', 'public class Avisador {\n    public Avisador(Mensajero mensajero) { … }\n}', true, 'Pide un `Mensajero`, sea el que sea: así no hay que tocarlo para pasar de correo a SMS.', 'Falta quien avisa, y que pida un `Mensajero` para no depender de uno solo.'),
+      piece('Clase', 'public class Avisador {\n    private Correo correo = new Correo();\n}', false, 'Con `new Correo()` dentro, `Avisador` queda atado al correo: para avisar por SMS habría que cambiar su código.'),
+      piece('Clase', 'public class Mensajero {\n    public void enviar(String texto) { … }\n}', false, 'Una clase trae el código ya escrito, solo uno: no deja elegir entre correo y SMS.'),
+      piece('Interfaz', 'public interface Producto {\n    int precioDe(int unidades);\n}', false, 'Un producto tiene datos, y de una interfaz no se puede hacer `new` para crear uno.'),
+      piece('Clase', 'public class Descuento {\n    int porcentaje;\n}', false, 'El enunciado no habla de ningún descuento: sobra.'),
+    ],
   },
   {
-    ask: 'Dentro de un método `precioConEnvio`, entrega el precio más `3`.',
-    answer: ['return', 'precio', '+', '3', ';'],
-    extra: ['void', '*'],
-    traps: { void: '`void` dice que no se entrega nada, y aquí hay que entregar.', '*': 'El `*` multiplica.' },
-    why: 'Primero la palabra que entrega, después lo que se entrega, y el cierre.',
+    ask: 'Ahora, lo que lleva dentro la clase `Producto`.',
+    statement: 'Un producto tiene nombre y precio, y no puede existir sin los dos. Y hay que poder preguntarle cuánto cuestan varias unidades: el método entrega ese número.',
+    wrap: ['public class Producto {', '}'],
+    why: 'Los dos atributos, un constructor que pide los dos para que el producto nazca completo, y un método que recibe las unidades y entrega el total.',
+    pieces: [
+      piece('Atributos', 'String nombre;\nint precio;', true, 'Son los datos que tiene cada producto.', 'Faltan los datos del producto: su nombre y su precio.'),
+      piece('Constructor', 'public Producto(String nombre, int precio) {\n    this.nombre = nombre;\n    this.precio = precio;\n}', true, 'Pide los dos datos en el `new` y deja el producto listo al nacer.', 'Falta lo que obliga a dar nombre y precio al crear el producto: un constructor con los dos.'),
+      piece('Método', 'int precioDe(int unidades) {\n    return precio * unidades;\n}', true, 'Recibe las unidades como parámetro y entrega un número, con `return`.', 'Falta el método que, con unas unidades, entrega lo que cuestan.'),
+      piece('Constructor', 'public Producto() { }', false, 'Con un constructor vacío se podría hacer `new Producto()` y el producto nacería sin nombre ni precio, justo lo que no puede pasar.'),
+      piece('Constructor', 'public Producto(String nombre) {\n    this.nombre = nombre;\n}', false, 'No pide el precio: el producto podría nacer con el precio a `0`.'),
+      piece('Método', 'void precioDe(int unidades) {\n    System.out.println(precio * unidades);\n}', false, 'Con `void` no entrega nada: quien lo llama no recibe el número, solo se escribe en la pantalla.'),
+      piece('Atributos', 'int unidades;', false, 'Las unidades no son de cada producto: le llegan al método como parámetro.'),
+    ],
   },
   {
-    ask: 'Escribe la primera línea de una clase `Aviso` que cumple la interfaz `Mensajero`.',
-    answer: ['public', 'class', 'Aviso', 'implements', 'Mensajero', '{'],
-    extra: ['interface', 'new'],
-    traps: { interface: '`Aviso` es una clase: tiene el código.', new: '`new` crea objetos.' },
-    why: 'Primero se dice que es una clase y cómo se llama, y después con qué se compromete.',
+    ask: 'Y en `main`, ¿qué líneas montan el aviso?',
+    statement: 'Ya están escritos `Mensajero`, `Correo`, `Sms` y `Avisador`, que tiene un método `avisar(String texto)`. Hay que avisar por SMS de «Compra hecha».',
+    wrap: ['public static void main(String[] args) {', '}'],
+    join: '\n',
+    why: 'Se crea el `Sms`, se le pasa al `Avisador` que lo necesita, y se llama a `avisar` con el texto.',
+    pieces: [
+      piece('Línea', 'Sms sms = new Sms();', true, 'Hace falta el objeto que envía por SMS.', 'Falta crear el objeto que envía por SMS.'),
+      piece('Línea', 'Avisador avisador = new Avisador(sms);', true, 'Se le pasa lo que pide su constructor, un `Mensajero`: el `sms`.', 'Falta crear el `Avisador` y pasarle el `sms`.'),
+      piece('Línea', 'avisador.avisar("Compra hecha");', true, 'Es la llamada que hace el aviso, con el texto que pide.', 'Falta la llamada que de verdad avisa.'),
+      piece('Línea', 'Avisador avisador = new Avisador();', false, '`Avisador` solo tiene un constructor, y pide un `Mensajero`: sin él no compila.'),
+      piece('Línea', 'Mensajero mensajero = new Mensajero();', false, '`Mensajero` es una interfaz: no tiene código y no se puede hacer `new` de ella.'),
+      piece('Línea', 'Correo correo = new Correo();', false, 'Se pide avisar por SMS: el `Correo` sobra.'),
+      piece('Línea', 'avisador.avisar();', false, '`avisar` pide un texto, y aquí no se le da ninguno: no compila.'),
+    ],
   },
 ]
 
@@ -178,8 +205,8 @@ const swap = [
     <PredictExercise :rounds="compiles" />
   </RBlock>
 
-  <RBlock id="blocks" title="Móntalo con piezas" layout="ex" gate="e5" :total="3" heading="Móntalo con piezas" kind="Sobran algunas" :icon="Blocks" color="green">
-    <BlocksExercise :rounds="blocks" />
+  <RBlock id="design" title="Decide qué hace falta" layout="ex" gate="e5" :total="3" heading="Decide qué hace falta" kind="Un enunciado y las piezas posibles" :icon="PencilRuler" color="green">
+    <DesignExercise :rounds="design" />
   </RBlock>
 
   <RBlock id="start" title="Qué pasa al hacer new" layout="ex" gate="e6" :total="1" heading="Qué pasa al hacer new" kind="Ordena lo que ocurre con `new Producto(&quot;Taza&quot;, 4)`" :icon="List" color="amber">

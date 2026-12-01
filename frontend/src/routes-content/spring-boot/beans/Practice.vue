@@ -1,15 +1,15 @@
 <script setup>
 import { markRaw } from 'vue'
-import { Blocks, Box, Clock, Flag, Keyboard, Link2, List, PackageCheck, Play, Search, SearchCode, Stethoscope, Tag } from '@lucide/vue'
+import { Box, Clock, Flag, Keyboard, Link2, List, PackageCheck, Play, Search, SearchCode, Stethoscope, Tag, Workflow } from '@lucide/vue'
 import RBlock from '../../../components/routes/RBlock.vue'
 import RNext from '../../../components/routes/RNext.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
 import SortExercise from '../../../components/routes/SortExercise.vue'
 import OrderExercise from '../../../components/routes/OrderExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
-import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
 import { SpringBootLogo, SpringLogo } from '../../../components/routes/logos.js'
 import ContextCard from './ContextCard.vue'
+import ContainerLabExercise from './ContainerLabExercise.vue'
 
 const pairs = [
   { id: 'container', term: 'Contenedor', icon: Box, color: 'green', desc: 'Donde Spring guarda los objetos que crea', why: 'Es un almacén, no un objeto concreto.' },
@@ -102,27 +102,43 @@ const names = [
   },
 ]
 
-const blocks = [
+const need = (label, type, gets, because, waits) => ({ label, type, gets, because, waits })
+const spring = [
   {
-    ask: 'La primera línea de la clase `Correo`, para que sea un bean y cumpla `Mensajero`.',
-    answer: ['@Component', 'public', 'class', 'Correo', 'implements', 'Mensajero', '{'],
-    extra: ['@Override', 'new'],
-    traps: { '@Override': 'Esa marca es de un método que cumple otro, no de una clase.', new: '`new` es lo que ya no escribes: ahora crea Spring.' },
-    why: 'Primero la marca, luego la clase y por último con qué se compromete.',
+    ask: 'Hazte Spring. Estas clases están en el paquete de la clase principal y el contenedor está vacío. Crea los beans, uno a uno, en un orden que funcione.',
+    why: 'Primero lo que no pide nada, luego lo que pide lo que ya existe, y a cada uno se le pasa lo que su constructor pide. `Informe` no lleva marca: nunca llegó a ser un bean.',
+    classes: [
+      { name: 'Almacen', marks: ['@Component'], needs: [] },
+      { name: 'Correo', marks: ['@Component'], impl: 'Mensajero', needs: [] },
+      { name: 'Avisador', marks: ['@Service'], needs: [need('Mensajero mensajero', 'Mensajero', 'correo', 'el único `Mensajero` que hay es `correo`.', '`avisador` pide un `Mensajero`: el único es `correo`, que todavía no está en el contenedor.')] },
+      {
+        name: 'Tienda',
+        marks: ['@Service'],
+        needs: [
+          need('Avisador avisador', 'Avisador', 'avisador', 'el parámetro es un `Avisador`, y solo `avisador` lo es.', '`tienda` pide un `Avisador`, y todavía no está en el contenedor.'),
+          need('Almacen almacen', 'Almacen', 'almacen', 'el parámetro es un `Almacen`, y solo `almacen` lo es.', '`tienda` pide un `Almacen`, y todavía no está en el contenedor.'),
+        ],
+      },
+      { name: 'Informe', marks: [], needs: [need('Tienda tienda', 'Tienda', 'tienda', 'solo `tienda` es una `Tienda`.', '`informe` pide una `Tienda`.')] },
+    ],
   },
   {
-    ask: 'El constructor de `Avisador` que pide un `Mensajero`.',
-    answer: ['public', 'Avisador', '(', 'Mensajero', 'mensajero', ')', '{'],
-    extra: ['void', 'new'],
-    traps: { void: 'Un constructor no lleva tipo delante.', new: 'Los objetos no se crean aquí: se piden.' },
-    why: 'Se llama igual que la clase y entre paréntesis va lo que pide.',
-  },
-  {
-    ask: 'Pide el bean `sms` por su nombre.',
-    answer: ['@Qualifier', '(', '"sms"', ')'],
-    extra: ['@Primary', '"Sms"'],
-    traps: { '@Primary': '`@Primary` se pone en el bean que vale por defecto, no en quien pide.', '"Sms"': 'El nombre del bean empieza en minúscula.' },
-    why: 'La marca que elige, y entre paréntesis el nombre del bean.',
+    ask: 'Otra vez. Ahora hay dos `Mensajero`, y hay que leer bien qué recibe cada uno.',
+    why: '`avisador` recibe `sms` porque lleva `@Primary`; `informe` pide `correo` por su nombre con `@Qualifier`. Y `Resumen` sin marca se queda fuera.',
+    classes: [
+      { name: 'Correo', marks: ['@Component'], impl: 'Mensajero', needs: [] },
+      { name: 'Sms', marks: ['@Component', '@Primary'], impl: 'Mensajero', needs: [] },
+      { name: 'Avisador', marks: ['@Service'], needs: [need('Mensajero mensajero', 'Mensajero', 'sms', 'hay dos `Mensajero`, y `sms` lleva `@Primary`: es el que vale si nadie dice otra cosa.', '`avisador` pide un `Mensajero`: con dos, `@Primary` hace que reciba `sms`, y `sms` todavía no está en el contenedor.')] },
+      {
+        name: 'Informe',
+        marks: ['@Service'],
+        needs: [
+          need('Avisador avisador', 'Avisador', 'avisador', 'el parámetro es un `Avisador`, y solo `avisador` lo es.', '`informe` pide un `Avisador`, y todavía no está en el contenedor.'),
+          need('@Qualifier("correo") Mensajero mensajero', 'Mensajero', 'correo', '`@Qualifier("correo")` elige ese bean por su nombre, aunque `sms` sea el `@Primary`.', '`informe` pide el `correo` por su nombre, y todavía no está en el contenedor.'),
+        ],
+      },
+      { name: 'Resumen', marks: [], needs: [need('Informe informe', 'Informe', 'informe', 'solo `informe` es un `Informe`.', '`resumen` pide un `Informe`.')] },
+    ],
   },
 ]
 
@@ -218,8 +234,8 @@ const broken = [
     <PredictExercise :rounds="names" />
   </RBlock>
 
-  <RBlock id="blocks" title="Móntalo con piezas" layout="ex" gate="e6" :total="3" heading="Móntalo con piezas" kind="Sobran algunas" :icon="Blocks" color="blue">
-    <BlocksExercise :rounds="blocks" />
+  <RBlock id="be-spring" title="Hazte Spring" layout="ex" gate="e6" :total="2" heading="Hazte Spring" kind="Crea los beans y pasa a cada uno lo que pide" :icon="Workflow" color="blue">
+    <ContainerLabExercise :rounds="spring" />
   </RBlock>
 
   <RBlock id="decide" title="Decide tú" layout="ex" gate="e7" :total="3" heading="Decide tú" kind="Tres casos" :icon="Tag" color="violet">
