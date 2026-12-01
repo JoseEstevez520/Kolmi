@@ -25,6 +25,14 @@ const RULES = {
     ['mark', /<\/?\w+>/],
   ],
   html: [['key', /<\/?\w+>/]],
+  // A Thymeleaf template: the tags, the th: marks, and what each mark is given.
+  thymeleaf: [
+    ['comment', /<!--.*?-->/],
+    ['key', /<\/?[\w-]+/],
+    ['mark', /\bth:[\w-]+/],
+    ['string', /"[^"]*"/],
+    ['key', /\/?>/],
+  ],
   text: [],
 }
 

@@ -17,4 +17,6 @@ export default {
   'spring-boot/p7': () => import('./beans/Practice.vue'),
   'spring-boot/t8': () => import('./controllers/Theory.vue'),
   'spring-boot/p8': () => import('./controllers/Practice.vue'),
+  'spring-boot/t9': () => import('./thymeleaf/Theory.vue'),
+  'spring-boot/p9': () => import('./thymeleaf/Practice.vue'),
 }
