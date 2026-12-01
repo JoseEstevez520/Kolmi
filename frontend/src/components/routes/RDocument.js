@@ -67,11 +67,16 @@ const NODES = {
   next: () => h(RNext),
 }
 
+// The data names an icon; the exercises want the component.
+const named = (list) => (list || []).map((x) => (typeof x.icon === 'string' ? { ...x, icon: routeIcon(x.icon) } : x))
+const ICONED = { relate: 'pairs', sort: 'choices', order: 'steps' }
+
 function node(n) {
   if (NODES[n.type]) return NODES[n.type](n)
   const known = EXERCISES[n.type] || CUSTOM[n.type]
   if (known) {
     const { type, ...props } = n
+    if (ICONED[type] && EXERCISES[type]) props[ICONED[type]] = named(props[ICONED[type]])
     return h(known, props)
   }
   console.warn('Unknown node in a lesson:', n.type)
@@ -82,7 +87,7 @@ function block(b) {
   if (b.type === 'scene') {
     const Figure = FIGURES[b.figure]
     if (b.piece) return h(RScene, { key: b.id, id: b.id, title: b.title, says: b.says }, { default: ({ step }) => h(RPiece, { piece: b.piece, label: b.title, height: b.height, step }) })
-    return h(RScene, { key: b.id, id: b.id, title: b.title, says: b.says }, { default: ({ step }) => (Figure ? h(Figure, { step }) : null) })
+    return h(RScene, { key: b.id, id: b.id, title: b.title, says: b.says }, { default: ({ step }) => (Figure ? h(Figure, b.data === undefined ? { step } : { step, data: b.data }) : null) })
   }
   return h(
     RBlock,
