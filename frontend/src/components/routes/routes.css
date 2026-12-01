@@ -1,0 +1,34 @@
+/* Shared look of the Routes reader: icons and words in the figure palette, so a word is the same
+   colour in the text and in its drawing. Icons and logos stand on their own: a tinted background
+   is kept for what it tells (done, right, wrong). */
+.rt-blue { --c: #2563eb; } .rt-violet { --c: #7c3aed; } .rt-cyan { --c: #0891b2; } .rt-pink { --c: #db2777; }
+.rt-yellow { --c: #ca8a04; } .rt-honey { --c: #efa220; } .rt-grey { --c: var(--color-fg-muted); }
+.rt-green { --c: var(--color-success); } .rt-amber { --c: var(--color-warning); } .rt-red { --c: var(--color-danger); }
+.rt-tint { background: color-mix(in oklab, var(--c) 13%, var(--color-bg-subtle)); }
+.rt-ink { color: color-mix(in oklab, var(--c) 82%, var(--color-fg)); }
+.rt-w {
+  font-weight: 650; white-space: nowrap;
+  color: color-mix(in oklab, var(--c) 82%, var(--color-fg));
+}
+.rt-tile { display: flex; width: fit-content; margin-bottom: 18px; }
+.rt-tile > svg { width: 2.75rem; height: 2.75rem; }
+.rt-ico { display: grid; place-items: center; width: 32px; height: 32px; flex: none; }
+.rt-ico > svg { width: 1.75rem; height: 1.75rem; }
+.rt-pill { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; font-size: 0.875rem; font-weight: 500; }
+.rt-pill > svg { width: 16px; height: 16px; }
+.rt-prose p { margin: 0 0 0.9rem; font-size: 1.3125rem; line-height: 1.55; color: var(--color-fg-secondary); }
+.rt-prose h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 700; margin: 0 0 0.875rem; letter-spacing: -0.03em; }
+.rt-prose h2 { font-size: 2rem; line-height: 1.15; font-weight: 700; margin: 0 0 1rem; letter-spacing: -0.026em; }
+/* Inside an exercise the text is the size of a control, not of a lesson. */
+.rt-prose .rt-gate p { font-size: 1.0625rem; }
+
+.rt-tag { position: absolute; right: 12px; top: 12px; padding: 1px 9px; border-radius: 999px; font-size: 0.75rem;
+  background: color-mix(in oklab, var(--color-warning) 22%, var(--color-bg)); color: color-mix(in oklab, var(--color-warning) 80%, var(--color-fg)); }
+.rt-task, .rt-tag { transition: background .5s, color .5s; transition-delay: calc(var(--i, 0) * 130ms + 300ms); }
+.rt-task.rt-flipped { background: color-mix(in oklab, var(--color-success) 14%, var(--color-bg-subtle)); }
+.rt-flipped .rt-tag { background: color-mix(in oklab, var(--color-success) 22%, var(--color-bg)); color: var(--color-success); }
+@media (prefers-reduced-motion: reduce) { .rt-task, .rt-tag { transition: none; } }
+
+@keyframes rt-shake { 0%,100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.rt-shake { animation: rt-shake .28s; }
+@media (prefers-reduced-motion: reduce) { .rt-shake { animation: none; } }

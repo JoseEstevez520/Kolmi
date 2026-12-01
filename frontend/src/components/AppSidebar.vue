@@ -11,6 +11,7 @@ import {
   Home,
   LogOut,
   NotebookPen,
+  Route as RouteIcon,
   ScrollText,
   Settings,
   SlidersHorizontal,
@@ -41,6 +42,7 @@ const active = computed(() => {
   if (route.path.startsWith('/admin/') && route.path !== '/admin/log') return '/admin'
   // Live notes are notes: they keep the Notes tab lit.
   if (route.path.startsWith('/live')) return '/notes'
+  if (route.path.startsWith('/routes')) return '/routes'
   return route.path
 })
 
@@ -84,6 +86,7 @@ async function handleSignOut() {
       <NavTreeItem value="/notes" to="/notes" :icon="NotebookPen" :count="liveCount" data-tour="nav-notes">
         {{ t('sidebar.notes') }}
       </NavTreeItem>
+      <NavTreeItem value="/routes" to="/routes" :icon="RouteIcon">{{ t('sidebar.routes') }}</NavTreeItem>
       <NavTreeItem v-if="showSchedule" value="/schedule" to="/schedule" :icon="CalendarDays">
         {{ t('sidebar.schedule') }}
       </NavTreeItem>

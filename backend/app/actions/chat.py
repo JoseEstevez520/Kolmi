@@ -196,11 +196,14 @@ def _route_text(ctx: Context, rc: "RouteContext | None") -> str | None:
     return "The person is working through a Route. " + " ".join(lines)
 
 
-def _with_route(page: dict[str, Any] | None, text: str | None) -> dict[str, Any] | None:
+def _with_route(page: dict[str, Any] | None, rc: "RouteContext | None", text: str | None) -> dict[str, Any] | None:
     if not text or not page:
         return page
     about = (page.get("about") or "").strip()
-    return {**page, "about": f"{about}\n{text}".strip()}
+    out = {**page, "about": f"{about}\n{text}".strip()}
+    if page["id"] == rc.page_id:
+        out["route"] = f"/routes/{rc.route_id}/pages/{rc.page_id}"
+    return out
 
 
 def _note(params: "AskChatParams") -> str | None:
@@ -369,6 +372,7 @@ def ask_chat(ctx: Context, params: AskChatParams):
         history=history,
         page=_with_route(
             _open_page(nodes, params.node_id or (params.route_context.page_id if params.route_context else None)),
+            params.route_context,
             _route_text(ctx, params.route_context),
         ),
         live=_open_live(ctx, params.live_id),
@@ -634,6 +638,7 @@ def stream_chat(ctx: Context, params: AskChatParams):
                 nodes, passages, schedule_text = loaded.result(), found.result(), schedule.result()
             open_page = _with_route(
                 _open_page(nodes, params.node_id or (params.route_context.page_id if params.route_context else None)),
+                params.route_context,
                 _route_text(ctx, params.route_context),
             )
             note_text = _note(params)

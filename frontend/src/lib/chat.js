@@ -1,3 +1,4 @@
+import { routeChatExtra } from './routeContext.js'
 import { computed, ref, watch } from 'vue'
 import { api } from './api.js'
 import { ready, session } from './auth.js'
@@ -221,7 +222,7 @@ export async function send(text) {
       } else if (name === 'proposal') reply.proposals.push(withLocalState(data))
       else if (name === 'done') finished = true
       else if (name === 'error') failure = data.message || t('chat.error')
-    }, pageId, liveId, sourceContext ? { source_context: sourceContext } : {})
+    }, pageId, liveId, { ...(sourceContext ? { source_context: sourceContext } : {}), ...routeChatExtra() })
     // A stream that closes without `done` was cut on the way (a network or proxy that drops
     // long connections), not finished: say so instead of leaving a blank reply.
     if (!finished && !failure) failure = t('chat.dropped')

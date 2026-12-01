@@ -32,6 +32,35 @@ COURSE: list[tuple[str, list[str]]] = [
     ("Simulacros", ["Examen de prueba, en papel"]),
 ]
 
+# One line under each topic in the index.
+TOPIC_DESCRIPTIONS: dict[str, str] = {
+    "¿Por qué existe Spring Boot?": "Qué es Java, qué necesita una web y qué resuelve Spring Boot.",
+    "Qué hace una aplicación web": "El navegador pide una página y la aplicación responde.",
+    "El proyecto: Maven y su estructura": "Dónde va cada cosa y quién trae las librerías.",
+    "Inyección de dependencias y beans": "Quién crea los objetos y cómo te llegan.",
+    "La ruta y el controlador": "Quién atiende cada dirección.",
+    "Thymeleaf y el Model": "Pasar datos a una página.",
+    "Datos en la dirección": "Leer lo que viene en la URL.",
+    "El servicio": "Dónde vive la lógica.",
+    "Los scopes de un bean": "Cuántos objetos hay y cuánto duran.",
+    "Formularios y DTO": "Recibir lo que escribe una persona.",
+    "Validación": "Comprobar los datos antes de usarlos.",
+    "Ficheros y correo": "Subir archivos y enviar mensajes.",
+    "El modelo: records y Lombok": "Las clases de tus datos, con menos código.",
+    "El repositorio en memoria": "Guardar y buscar sin base de datos.",
+    "Streams de Java": "Filtrar, transformar y ordenar listas.",
+    "JPA y las bases de datos": "De objetos Java a tablas.",
+    "Relaciones entre entidades": "Uno a muchos y muchos a muchos.",
+    "Consultas y paginación": "Pedir justo los datos que hacen falta.",
+    "Spring Security: usuarios y roles": "Quién entra y como qué.",
+    "Permisos por ruta": "Qué puede ver cada rol.",
+    "Controlador REST y códigos de estado": "Responder datos en vez de páginas.",
+    "DTO, POST y errores": "Recibir datos y decir qué ha fallado.",
+    "Testing": "Comprobar que la aplicación hace lo que dice.",
+    "Del proyecto a producción": "Empaquetar y desplegar.",
+    "Examen de prueba, en papel": "Un simulacro como el examen.",
+}
+
 ROUTE_KEY = "spring-boot"
 NOT_WRITTEN = "Esta página aún no está escrita."
 
@@ -115,7 +144,10 @@ def main() -> None:
         group_id = upsert(f"{ROUTE_KEY}/g{g}", route_id, "section", "group", group, g)
         for topic in topics:
             n += 1
-            topic_id = upsert(f"{ROUTE_KEY}/s{n}", group_id, "section", "topic", topic, n)
+            topic_id = upsert(
+                f"{ROUTE_KEY}/s{n}", group_id, "section", "topic", topic, n,
+                description=TOPIC_DESCRIPTIONS[topic],
+            )
             for kind, letter, position, sample in (
                 ("theory", "t", 1, T1_THEORY),
                 ("practice", "p", 2, T1_PRACTICE),

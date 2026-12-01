@@ -1,0 +1,111 @@
+<script setup>
+import { computed, nextTick, provide, reactive } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Check, Lock } from '@lucide/vue'
+import { GATE, useReader } from './reader.js'
+import './routes.css'
+
+// One block of a page: it takes the screen, centred, and says how it is laid out. With `gate`
+// it is an exercise that closes what follows: the next blocks do not appear until it is done.
+const props = defineProps({
+  id: { type: String, required: true },
+  title: { type: String, required: true },
+  layout: { type: String, default: 'center' }, // center | split | figure | ex
+  gate: { type: String, default: '' }, // the exercise id that closes what follows
+  total: { type: Number, default: 1 }, // how many things to do in the exercise
+  heading: { type: String, default: '' },
+  kind: { type: String, default: '' },
+  icon: { type: [Object, Function], default: null },
+  color: { type: String, default: 'blue' },
+})
+
+const { t } = useI18n()
+const reader = useReader()
+const me = reader.register({
+  id: props.id,
+  title: props.title,
+  gate: props.gate ? { id: props.gate, total: props.total } : null,
+})
+const open = computed(() => reader.isOpen(me.index))
+const next = computed(() => reader.blocks[me.index + 1])
+
+const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+provide(
+  GATE,
+  reactive({
+    id: props.gate,
+    total: props.total,
+    done: computed(() => me.done),
+    setCount(n) {
+      me.count = Math.max(me.count, n)
+      if (me.count >= props.total) this.solve()
+    },
+    wrong() {
+      me.attempted = true
+      if (!me.done) reader.report(props.gate, false)
+    },
+    solve() {
+      if (me.done) return
+      me.done = true
+      reader.report(props.gate, true)
+      // The next block appears below; bring it into view after the feedback has been read.
+      setTimeout(async () => {
+        await nextTick()
+        next.value?.el?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' })
+      }, 1100)
+    },
+  }),
+)
+
+const inner = computed(
+  () =>
+    ({
+      center: 'w-full max-w-xl text-left',
+      split: 'grid w-full max-w-4xl items-center gap-10 md:grid-cols-2',
+      figure: 'w-full max-w-3xl',
+      ex: 'w-full max-w-2xl',
+    })[props.layout] || 'w-full max-w-xl',
+)
+const left = computed(() => Math.max(0, props.total - me.count))
+</script>
+
+<template>
+  <section
+    v-if="open"
+    :ref="(el) => (me.el = el)"
+    :data-block="id"
+    class="rt-prose flex min-h-[calc(100dvh-8rem)] scroll-mt-16 items-center justify-center px-5 py-12"
+  >
+    <div :class="inner">
+      <div v-if="gate" :class="`rt-${color} rt-gate rounded-[22px] bg-bg-muted p-5 sm:p-6`">
+        <div class="mb-3 flex items-center gap-3">
+          <span v-if="icon" class="rt-ico rt-ink"><component :is="icon" aria-hidden="true" /></span>
+          <div class="min-w-0">
+            <h2 class="!mb-0 !text-xl">{{ heading || title }}</h2>
+            <div v-if="kind" class="text-label text-fg-muted">{{ kind }}</div>
+          </div>
+          <span v-if="me.done" class="ml-auto inline-flex items-center gap-1.5 text-label font-medium text-success">
+            <Check class="size-4" aria-hidden="true" />{{ t('routes.reader.done') }}
+          </span>
+          <span v-else-if="total > 1" class="ml-auto rounded-full bg-bg px-3 py-0.5 font-mono text-label text-fg-muted">
+            {{ me.count }} / {{ total }}
+          </span>
+        </div>
+        <slot />
+        <div
+          v-if="next"
+          class="mt-4 flex items-center gap-2.5 rounded-[14px] px-4 py-3 text-label"
+          :class="me.done ? 'bg-success/15 text-fg' : 'border-2 border-dashed border-bg-inset text-fg-muted'"
+          role="status"
+        >
+          <Check v-if="me.done" class="size-4 text-success" aria-hidden="true" />
+          <Lock v-else class="size-4" aria-hidden="true" />
+          <span v-if="me.done">{{ t('routes.reader.next', { title: next.title }) }}</span>
+          <span v-else>{{ t('routes.reader.gateLeft', { n: left }) }}</span>
+        </div>
+      </div>
+      <slot v-else />
+    </div>
+  </section>
+</template>
