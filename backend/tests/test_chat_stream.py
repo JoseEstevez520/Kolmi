@@ -377,3 +377,30 @@ def test_openai_stream_requires_stop_finish_reason():
         with pytest.raises(ValueError, match="stopped early"):
             list(truncated.stream_with_tools("sys", "user", [], lambda n, a: ""))
 
+
+
+def test_a_streamed_tool_call_goes_back_with_what_the_provider_added():
+    from types import SimpleNamespace
+
+    signature = {"google": {"thought_signature": "abc"}}
+    piece = SimpleNamespace(
+        index=0,
+        id="call_1",
+        function=SimpleNamespace(name="read_page", arguments="{}"),
+        extra_content=signature,
+    )
+    rounds = iter([
+        [_chunk(tool_calls=[piece], finish_reason="tool_calls")],
+        [_chunk("done", finish_reason="stop")],
+    ])
+    sent = []
+    llm = _stream_llm([])
+
+    def create(**kwargs):
+        sent.append(list(kwargs["messages"]))
+        return iter(next(rounds))
+
+    llm._client.chat.completions.create = create
+    list(llm.stream_with_tools("sys", "user", [], lambda n, a: "page"))
+
+    assert sent[1][2]["tool_calls"][0]["extra_content"] == signature
