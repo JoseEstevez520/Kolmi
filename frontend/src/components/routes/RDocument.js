@@ -6,6 +6,7 @@ import PredictExercise from './PredictExercise.vue'
 import QuizExercise from './QuizExercise.vue'
 import RBlock from './RBlock.vue'
 import RNext from './RNext.vue'
+import RPiece from './RPiece.vue'
 import RScene from './RScene.vue'
 import RTerminal from './RTerminal.vue'
 import RText from './RText.vue'
@@ -54,6 +55,7 @@ const NODES = {
         ),
       ),
     ]),
+  piece: (n) => h(RPiece, { piece: n.code, label: n.label, height: n.height }),
   next: () => h(RNext),
 }
 
@@ -70,6 +72,7 @@ function node(n) {
 function block(b) {
   if (b.type === 'scene') {
     const Figure = FIGURES[b.figure]
+    if (b.piece) return h(RScene, { key: b.id, id: b.id, title: b.title, says: b.says }, { default: ({ step }) => h(RPiece, { piece: b.piece, label: b.title, height: b.height, step }) })
     return h(RScene, { key: b.id, id: b.id, title: b.title, says: b.says }, { default: ({ step }) => (Figure ? h(Figure, { step }) : null) })
   }
   return h(

@@ -50,7 +50,7 @@ export function useReader() {
 
 // What an exercise inside a gate calls: its progress, its mistakes and its end.
 export function useGate() {
-  return inject(GATE)
+  return inject(GATE, null)
 }
 
 export function shuffle(list) {
