@@ -1,5 +1,5 @@
 <script setup>
-import { Archive, Blocks, Cloud, FileCode2, Flag, FolderTree, HardDrive, Keyboard, Languages, Link2, List, Package, Play, Search, SquarePen, SquareTerminal, Stethoscope } from '@lucide/vue'
+import { Archive, Blocks, Cloud, Code, FileCode2, Flag, FolderTree, HardDrive, Keyboard, Languages, Link2, List, Package, Play, Search, SquarePen, SquareTerminal, Stethoscope } from '@lucide/vue'
 import RBlock from '../../../components/routes/RBlock.vue'
 import RNext from '../../../components/routes/RNext.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
@@ -7,6 +7,9 @@ import OrderExercise from '../../../components/routes/OrderExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
 import GapsExercise from '../../../components/routes/GapsExercise.vue'
 import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
+import LongExercise from '../../../components/routes/LongExercise.vue'
+import { mcpUrl } from '../../../lib/mcp-clients.js'
+import { longPrompt } from '../longPrompt.js'
 import { ChromeLogo, MavenLogo } from '../../../components/routes/logos.js'
 import TreeExercise from './TreeExercise.vue'
 
@@ -96,6 +99,15 @@ const blocks = [
   },
 ]
 
+// The long exercise: its project and full statement are in the backend (app/exercise_files), where
+// the agent reads them from.
+const prompt = longPrompt({ topic: 'El proyecto: Maven y su estructura', exercise: 'spring-boot/primer-proyecto', mcpUrl: mcpUrl() })
+const todos = [
+  'Una ruta nueva, `/saludo`.',
+  'Que la aplicación espere en el puerto `9090`.',
+  'La clase `Producto`, y una ruta `/oferta` que crea uno y contesta con sus datos.',
+]
+
 const pomCode = `<dependencies>
     <[[open]]>
         <[[group]]>org.springframework.boot</groupId>
@@ -172,6 +184,10 @@ const broken = [
 
   <RBlock id="broken" title="Algo no va" layout="ex" gate="e7" :total="3" heading="Algo no va" kind="Encuentra la causa" :icon="Stethoscope" color="green">
     <PredictExercise :rounds="broken" />
+  </RBlock>
+
+  <RBlock id="long" title="En tu ordenador" layout="ex" heading="En tu ordenador" kind="Tu primer proyecto de verdad, con tu agente. Opcional" :icon="Code" color="violet">
+    <LongExercise statement="Una tienda que solo contesta en `/`. Tu agente la monta y tú haces tres cosas." :todos="todos" :prompt="prompt" />
   </RBlock>
 
   <RBlock id="done" title="Práctica completada" layout="center">

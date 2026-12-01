@@ -205,8 +205,9 @@ export default {
       notThat: 'Not that one.',
       copyPrompt: 'Copy a prompt for your agent',
       copied: 'Copied',
+      connectAI: 'Connect your AI',
+      seePrompt: 'See the prompt',
       finished: 'I have finished',
-      promptHelp: 'Paste it into your agent, in VS Code, and work through the exercise together.',
     },
     board: {
       lead: 'How the group is doing. Everyone studies at their own pace.',

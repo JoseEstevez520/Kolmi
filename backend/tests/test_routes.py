@@ -1,4 +1,13 @@
+import json
+
+import pytest
+from fastapi import HTTPException
+
+from app import route_exercises
 from app import route_store as rs
+from app.actions import get_action, invoke
+from app.actions.tools import TOOL_ANSWER_CHARS, run_tool
+from app.auth import Context
 
 
 def _page(i, route_kind="theory"):
@@ -29,3 +38,39 @@ def test_pages_are_walked_in_tree_order():
     kids = rs.by_parent(nodes)
     assert [p["id"] for p in rs.route_pages(kids, 1)] == [5, 4, 7]
     assert rs.route_of({n["id"]: n for n in nodes}, 7)["id"] == 1
+
+
+# -- the long exercises' starter projects -----------------------------------------------------
+
+
+def _member() -> Context:
+    return Context(user_id="u1", email=None, profile={"id": "u1", "role": "student", "approved": True}, client=None)  # type: ignore[arg-type]
+
+
+def test_an_exercise_comes_with_every_file_of_its_project():
+    found = invoke(get_action("get_route_exercise"), _member(), {"exercise": "spring-boot/primer-proyecto"})
+    paths = {f["path"] for f in found["files"]}
+    assert {
+        "pom.xml",
+        "src/main/java/com/ejemplo/tienda/TiendaApplication.java",
+        "src/main/resources/application.properties",
+        "src/test/java/com/ejemplo/tienda/TiendaTest.java",
+    } <= paths
+    assert all(f["content"] for f in found["files"])
+    assert found["statement"] and found["todos"] and found["setup"] and found["check"]
+
+
+def test_every_exercise_fits_in_one_tool_answer():
+    # A cut answer would leave the project half written.
+    for key in route_exercises.keys():
+        text = run_tool(_member(), "get_route_exercise", {"exercise": key}, "mcp")
+        assert len(text) < TOOL_ANSWER_CHARS, key
+        assert json.loads(text)["exercise"] == key
+
+
+@pytest.mark.parametrize("key", ["spring-boot/nope", "../..", "spring-boot/primer-proyecto/files", "/etc"])
+def test_an_unknown_exercise_says_which_there_are(key):
+    with pytest.raises(HTTPException) as error:
+        invoke(get_action("get_route_exercise"), _member(), {"exercise": key})
+    assert error.value.status_code == 404
+    assert "spring-boot/primer-proyecto" in error.value.detail

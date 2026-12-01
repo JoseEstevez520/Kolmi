@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from ..auth import Context, forget_profile
 from ..avatars import with_avatar
+from .. import route_exercises
 from .. import route_store as rs
 from .registry import action
 
@@ -24,6 +25,15 @@ class RouteIdParams(BaseModel):
 
 class PageIdParams(BaseModel):
     page_id: int = Field(..., description="The Route page's id, from get_route.")
+
+
+class ExerciseParams(BaseModel):
+    exercise: str = Field(
+        ...,
+        min_length=1,
+        max_length=80,
+        description="The exercise's key, as the lesson's prompt gives it, e.g. spring-boot/primer-proyecto.",
+    )
 
 
 class ResultParams(BaseModel):
@@ -184,6 +194,29 @@ def get_route_page(ctx: Context, params: PageIdParams):
         "next_page_id": nxt["id"] if nxt else None,
         "next_state": states[nxt["id"]] if nxt else None,
     }
+
+
+@action(
+    name="get_route_exercise",
+    read_only=True,
+    tool=True,
+    mcp=True,
+    description=(
+        "The starter project of a long exercise of a Kolmi Route, to set up on the person's own "
+        "computer: its statement and TODOs, how to set it up, how to know it is done, and every file "
+        "with its path and content. Use it when someone asks to start an exercise from a Kolmi lesson. "
+        "Write the files exactly as they come and let the person write the TODOs themselves."
+    ),
+    params=ExerciseParams,
+    method="GET",
+    path="/route/exercise",
+)
+def get_route_exercise(ctx: Context, params: ExerciseParams):
+    found = route_exercises.load(params.exercise)
+    if found is None:
+        known = ", ".join(route_exercises.keys()) or "none"
+        raise HTTPException(404, f"There is no exercise {params.exercise}. The exercises are: {known}.")
+    return found
 
 
 @action(

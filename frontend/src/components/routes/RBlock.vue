@@ -79,7 +79,8 @@ const left = computed(() => Math.max(0, props.total - me.count))
     class="rt-prose flex min-h-[calc(100dvh-3.5rem)] scroll-mt-14 items-center justify-center px-5 py-12"
   >
     <div :class="inner">
-      <div v-if="gate" :class="`rt-${color} rt-gate rounded-[22px] bg-bg-muted p-5 sm:p-6`">
+      <!-- An exercise's card. With a heading and no gate it is optional: it closes nothing. -->
+      <div v-if="gate || heading" :class="`rt-${color} rt-gate rounded-[22px] bg-bg-muted p-5 sm:p-6`">
         <div class="mb-3 flex items-center gap-3">
           <span v-if="icon" class="rt-ico rt-ink"><component :is="icon" aria-hidden="true" /></span>
           <div class="min-w-0">
@@ -89,13 +90,13 @@ const left = computed(() => Math.max(0, props.total - me.count))
           <span v-if="me.done" class="ml-auto inline-flex items-center gap-1.5 text-label font-medium text-success">
             <Check class="size-4" aria-hidden="true" />{{ t('routes.reader.done') }}
           </span>
-          <span v-else-if="total > 1" class="ml-auto flex-none whitespace-nowrap rounded-full bg-bg px-3 py-0.5 font-mono text-label text-fg-muted">
+          <span v-else-if="gate && total > 1" class="ml-auto flex-none whitespace-nowrap rounded-full bg-bg px-3 py-0.5 font-mono text-label text-fg-muted">
             {{ me.count }} / {{ total }}
           </span>
         </div>
         <slot />
         <div
-          v-if="next"
+          v-if="gate && next"
           class="mt-4 flex items-center gap-2.5 rounded-[14px] px-4 py-3 text-label"
           :class="me.done ? 'bg-success/15 text-fg' : 'border-2 border-dashed border-bg-inset text-fg-muted'"
           role="status"

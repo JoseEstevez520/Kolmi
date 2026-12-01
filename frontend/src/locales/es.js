@@ -203,7 +203,8 @@ export default {
       copyPrompt: 'Copiar prompt para tu agente',
       copied: 'Copiado',
       finished: 'Lo he terminado',
-      promptHelp: 'Pégalo en tu agente, en VS Code, y trabajad el ejercicio juntos.',
+      connectAI: 'Conecta tu IA',
+      seePrompt: 'Ver el prompt',
     },
     board: {
       lead: 'Cómo va el grupo. Cada uno estudia a su ritmo.',

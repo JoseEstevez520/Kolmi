@@ -1,0 +1,17 @@
+{
+  "title": "Tu primer proyecto",
+  "statement": "Tienes una tienda que solo contesta en /. Hay tres cosas por hacer, marcadas con TODO.",
+  "todos": [
+    "TODO 1: al pedir /saludo se contesta «Hola desde Spring».",
+    "TODO 2: la aplicación espera en el puerto 9090.",
+    "TODO 3: crea la clase Producto, en su propio fichero, con nombre, precio, un constructor y un método precioDe(unidades). Al pedir /oferta, crea un Producto «Teclado» de precio 25 y contesta «Teclado: 75»."
+  ],
+  "setup": [
+    "Hace falta un JDK 21 o posterior. Compruébalo con `java -version` y `javac -version`.",
+    "En una carpeta nueva llamada `tienda`, escribe cada fichero de `files` en su ruta, con el contenido tal cual.",
+    "Los ficheros no incluyen el wrapper de Maven. Descárgalo del generador oficial de Spring, https://start.spring.io/starter.zip?type=maven-project&language=java&dependencies=web , descomprímelo en una carpeta temporal y copia a `tienda` solo `mvnw`, `mvnw.cmd` y la carpeta `.mvn`. Si ya hay un Maven instalado, vale `mvn wrapper:wrapper`.",
+    "En Linux o macOS, `chmod +x mvnw`. Arranca con `./mvnw spring-boot:run` (en Windows, `mvnw.cmd spring-boot:run`). La primera vez tarda porque Maven descarga las dependencias.",
+    "Comprueba que http://localhost:8080/ contesta «Tienda en marcha». Se para con Ctrl+C."
+  ],
+  "check": "Está hecho cuando `./mvnw test` pasa las cuatro pruebas. Antes de empezar pasa solo la de la portada, y es lo normal."
+}
