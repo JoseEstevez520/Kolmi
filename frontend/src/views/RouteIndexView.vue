@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Button, Callout } from 'elastic-ui'
-import { ArrowRight, Check, Lock, Trophy } from '@lucide/vue'
+import { Check, ChevronRight, Lock, Trophy } from '@lucide/vue'
 import PageLayout from '../components/PageLayout.vue'
 import { getRoute } from '../lib/routes.js'
 import { topicLook } from '../routes-content/spring-boot/topics.js'
@@ -97,7 +97,7 @@ function why(page) {
                 @click="page.state === 'locked' && why(page)"
               >
                 <Check v-if="page.state === 'done'" class="size-3.5 text-success" aria-hidden="true" />
-                <ArrowRight v-else-if="page.state === 'open'" class="size-3.5" aria-hidden="true" />
+                <ChevronRight v-else-if="page.state === 'open'" class="size-3.5" aria-hidden="true" />
                 <Lock v-else class="size-3.5" aria-hidden="true" />
                 {{ t(`routes.${page.kind}`) }}
               </component>

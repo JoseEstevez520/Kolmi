@@ -1,4 +1,5 @@
 <script setup>
+import { ChevronLeft } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -73,7 +74,7 @@ const firstTry = (e) => (e.exercise_count ? Math.round((e.first_try_count / e.ex
         </div>
       </div>
       <p class="not-prose mt-6">
-        <RouterLink :to="`/routes/${route.params.id}`" class="text-label text-fg-secondary hover:text-fg">← {{ t('routes.index.back') }}</RouterLink>
+        <RouterLink :to="`/routes/${route.params.id}`" class="inline-flex items-center gap-1 justify-self-start text-label text-fg-secondary hover:text-fg"><ChevronLeft class="size-4" aria-hidden="true" />{{ t('routes.index.back') }}</RouterLink>
       </p>
     </PageLayout>
   </main>
