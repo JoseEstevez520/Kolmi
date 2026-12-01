@@ -1,12 +1,12 @@
 <script setup>
-import { Blocks, CircleHelp, Coffee, FileCode2, Flag, Hand, Languages, Link2, List, ListOrdered, Monitor, Cpu, Sun, Wrench, UserRound } from '@lucide/vue'
+import { CircleHelp, Coffee, FileCode2, Flag, Hand, Languages, Link2, List, ListOrdered, Monitor, Cpu, SquareTerminal, Sun, Wrench, UserRound } from '@lucide/vue'
 import RBlock from '../../../components/routes/RBlock.vue'
 import RNext from '../../../components/routes/RNext.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
 import OrderExercise from '../../../components/routes/OrderExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
-import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
 import { JavaLogo } from '../../../components/routes/logos.js'
+import CompileLabExercise from './CompileLabExercise.vue'
 
 const pairs = [
   { id: 'program', term: 'Programa', icon: ListOrdered, color: 'amber', desc: 'Una lista de instrucciones que el ordenador cumple una a una', why: 'Un programa es la lista. Quien la cumple es otra cosa.' },
@@ -131,13 +131,48 @@ const decisions = [
   },
 ]
 
-const blocks = [
+const lab = [
   {
-    ask: 'Monta la instrucción que escribe `Adiós` en la pantalla.',
-    answer: ['System', '.', 'out', '.', 'println', '(', '"Adiós"', ')', ';'],
-    extra: ['Println', 'Adiós'],
-    traps: { Println: 'Java distingue mayúsculas de minúsculas.', 'Adiós': 'El texto que se escribe va entre comillas.' },
-    why: 'Mira el primer programa: empieza por `System` y los puntos separan las partes. El texto va entre paréntesis y al final se cierra la instrucción.',
+    ask: 'Tienes `Hola.java` y nada más. Consigue que salga `Hola` por la pantalla.',
+    name: 'Hola',
+    lines: [
+      { text: 'public class Hola {' },
+      { text: '    public static void main(String[] args) {' },
+      { text: '        System.out.println("Hola");' },
+      { text: '    }' },
+      { text: '}' },
+    ],
+    goal: ['Hola'],
+    why: '`java` ejecuta lo que hay en el `.class`, y el `.class` lo crea `javac`. Primero se compila y después se ejecuta.',
+  },
+  {
+    ask: 'Este programa tiene un fallo. Léelo en lo que dice el compilador, arréglalo y consigue que salga todo.',
+    name: 'Saludo',
+    lines: [
+      { text: 'public class Saludo {' },
+      { text: '    public static void main(String[] args) {' },
+      { text: '        System.out.println("Buenos días");' },
+      { text: '        System.out.println("Hasta luego")', bad: '        System.out.println("Hasta luego");' },
+      { text: '    }' },
+      { text: '}' },
+    ],
+    goal: ['Buenos días', 'Hasta luego'],
+    why: 'El error dice el fichero y la línea, y no se crea ningún `.class` hasta que el texto esté bien.',
+  },
+  {
+    ask: 'Ya lo has compilado y ejecutado una vez. Ahora quieres que salga también `Adiós`.',
+    name: 'Eco',
+    compiled: true,
+    lines: [
+      { text: 'public class Eco {' },
+      { text: '    public static void main(String[] args) {' },
+      { text: '        System.out.println("Hola");' },
+      { text: '    }' },
+      { text: '}' },
+    ],
+    add: { label: 'Añadir la línea que escribe Adiós', line: '        System.out.println("Adiós");' },
+    goal: ['Hola', 'Adiós'],
+    why: 'El `.class` se creó con el texto de antes. Cambiar el `.java` no lo cambia: hay que volver a compilar.',
   },
 ]
 </script>
@@ -171,8 +206,8 @@ const blocks = [
     <PredictExercise :rounds="decisions" />
   </RBlock>
 
-  <RBlock id="blocks" title="Móntalo con piezas" layout="ex" gate="e6" :total="1" heading="Móntalo con piezas" kind="Sobran algunas" :icon="Blocks" color="cyan">
-    <BlocksExercise :rounds="blocks" />
+  <RBlock id="lab" title="Compila y ejecuta" layout="ex" gate="e6" :total="3" heading="Compila y ejecuta" kind="Prueba las dos órdenes y mira la carpeta" :icon="SquareTerminal" color="cyan">
+    <CompileLabExercise :rounds="lab" />
   </RBlock>
 
   <RBlock id="done" title="Práctica completada" layout="center">

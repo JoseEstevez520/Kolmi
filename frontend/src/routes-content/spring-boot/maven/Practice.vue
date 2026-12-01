@@ -1,16 +1,16 @@
 <script setup>
-import { Archive, Blocks, Cloud, Code, FileCode2, Flag, FolderTree, HardDrive, Link2, List, Package, Play, Search, SquarePen, SquareTerminal, Stethoscope } from '@lucide/vue'
+import { Archive, Cloud, Code, FileCode2, Flag, FolderTree, HardDrive, Link2, List, Package, Play, Search, SquarePen, SquareTerminal, Stethoscope, Wrench } from '@lucide/vue'
 import RBlock from '../../../components/routes/RBlock.vue'
 import RNext from '../../../components/routes/RNext.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
 import OrderExercise from '../../../components/routes/OrderExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
-import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
 import LongExercise from '../../../components/routes/LongExercise.vue'
 import { mcpUrl } from '../../../lib/mcp-clients.js'
 import { longPrompt } from '../longPrompt.js'
 import { ChromeLogo, MavenLogo } from '../../../components/routes/logos.js'
 import TreeExercise from './TreeExercise.vue'
+import MavenLabExercise from './MavenLabExercise.vue'
 
 const pairs = [
   { id: 'dep', term: 'Dependencia', icon: Package, color: 'pink', desc: 'Una librería que tu proyecto necesita', why: 'Es algo que tu proyecto necesita, no un fichero tuyo.' },
@@ -73,27 +73,32 @@ const startSteps = [
   { text: 'Abres la dirección en el navegador', color: 'pink', icon: ChromeLogo, why: 'Para que contesten, ya tiene que haber algo esperando.' },
 ]
 
-const blocks = [
+const workshop = [
   {
-    ask: 'Primera línea de una clase que está en `src/main/java/com/ejemplo/tienda/`.',
-    answer: ['package', 'com.ejemplo.tienda', ';'],
-    extra: ['src.main.java', 'class'],
-    traps: { 'src.main.java': 'El paquete se cuenta desde dentro de `src/main/java`.', class: '`class` va después, al escribir la clase.' },
-    why: 'La palabra que dice el paquete, el paquete con puntos en vez de barras, y el cierre.',
+    ask: 'Acabas de bajar el proyecto: no hay `target`. Quieres tener el JAR con las menos órdenes posibles.',
+    from: {},
+    goal: 'jar',
+    best: 1,
+    why: '`package` ejecuta antes `compile` y `test`: una sola orden llega hasta el JAR.',
   },
   {
-    ask: 'Arranca la aplicación mientras programas, sin tener Maven instalado.',
-    answer: ['./mvnw', 'spring-boot:run'],
-    extra: ['mvn', 'package'],
-    traps: { mvn: '`mvn` usa el Maven instalado en el ordenador, y no hay ninguno.', package: '`package` construye el JAR, pero no arranca nada.' },
-    why: 'Primero lo que viene dentro del proyecto, y después la tarea que arranca.',
+    ask: 'Otro proyecto tuyo tiene que poder usar este JAR: tiene que estar en tu repositorio local.',
+    from: {},
+    goal: 'm2',
+    best: 1,
+    why: '`install` copia el JAR a `~/.m2`, y para llegar ahí pasa antes por todas las demás.',
   },
   {
-    ask: 'Ya has empaquetado. Ejecuta el JAR.',
-    answer: ['java', '-jar', 'target/tienda-0.0.1-SNAPSHOT.jar'],
-    extra: ['javac', 'pom.xml'],
-    traps: { javac: '`javac` compila. El JAR ya está compilado.', 'pom.xml': 'El `pom.xml` es para Maven. Aquí ejecutas el resultado.' },
-    why: 'El programa que arranca la JVM, la opción para un JAR y dónde está el fichero.',
+    ask: 'Una prueba falla y necesitas el JAR. Pruébalo y mira hasta dónde llega Maven.',
+    from: { fails: true },
+    goal: 'jar',
+    why: 'Maven se para en `test`, así que `package` no llega a ejecutarse hasta que la prueba pase.',
+  },
+  {
+    ask: 'En `target` queda un JAR del código de antes. Empieza de cero: que no quede nada de lo anterior y haya un JAR nuevo.',
+    from: { classes: true, jar: true },
+    goal: 'fresh',
+    why: '`clean` borra todo `target`, y después `package` lo vuelve a generar desde tu código.',
   },
 ]
 
@@ -196,8 +201,8 @@ const broken = [
     <OrderExercise :steps="startSteps" explanation="Se pide en el `pom.xml`, se ejecuta la orden, Maven descarga lo que falta, la aplicación arranca y ya se le puede pedir una página." />
   </RBlock>
 
-  <RBlock id="blocks" title="Móntalo con piezas" layout="ex" gate="e5" :total="3" heading="Móntalo con piezas" kind="Sobran algunas" :icon="Blocks" color="cyan">
-    <BlocksExercise :rounds="blocks" />
+  <RBlock id="workshop" title="El taller de Maven" layout="ex" gate="e5" :total="4" heading="El taller de Maven" kind="Da las órdenes y mira qué cambia" :icon="Wrench" color="cyan">
+    <MavenLabExercise :rounds="workshop" />
   </RBlock>
 
   <RBlock id="pom" title="Lee el pom.xml" layout="ex" gate="e6" :total="3" heading="Lee el pom.xml" kind="Qué dice y de dónde sale" :icon="FileCode2" color="amber">

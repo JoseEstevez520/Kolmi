@@ -1,13 +1,13 @@
 <script setup>
-import { AtSign, Blocks, FileCheck, Flag, Languages, Link2, Map, Search, Stethoscope } from '@lucide/vue'
+import { AtSign, FileCheck, Flag, Languages, Link2, Map, Search, Stethoscope, Wrench } from '@lucide/vue'
 import RBlock from '../../../components/routes/RBlock.vue'
 import RNext from '../../../components/routes/RNext.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
 import SortExercise from '../../../components/routes/SortExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
-import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
 import { SpringLogo } from '../../../components/routes/logos.js'
 import RouteMapExercise from '../shared/RouteMapExercise.vue'
+import MarksLabExercise from './MarksLabExercise.vue'
 
 const pairs = [
   { id: 'anno', term: 'Anotación', icon: AtSign, color: 'amber', desc: 'Una marca con `@` que no cambia lo que hace el código', why: 'Una anotación no hace nada por sí sola: alguien la lee.' },
@@ -93,28 +93,112 @@ const compiles = [
   judge('¿Y con este?', '@Override\n    void enviar(String texto) { }', false, 'Un método que cumple el de una interfaz se escribe con `public`.'),
 ]
 
-const blocks = [
+const get = (path) => `@GetMapping("${path}")`
+const marksLab = [
   {
-    ask: 'Marca un método para que atienda `/oferta`.',
-    answer: ['@GetMapping', '(', '"/oferta"', ')'],
-    extra: ['@Override', '"/oferta/"'],
-    traps: { '@Override': 'Esa marca la lee el compilador, no apunta rutas.', '"/oferta/"': 'Esa ruta acaba en barra, y no es `/oferta`.' },
-    why: 'El nombre de la marca y, entre paréntesis y entre comillas, la ruta.',
+    ask: 'El cliente necesita `GET /notas` y `GET /media`. Cambia lo que haga falta y arranca hasta que conteste las dos.',
+    file: 'Notas.java',
+    className: 'Notas',
+    main: 'com.ejemplo.tienda',
+    lines: [
+      'package {pkg};',
+      '',
+      '{cls}',
+      'public class Notas {',
+      '',
+      '    {m1}',
+      '    String lista() { return "Lista"; }',
+      '',
+      '    {m2}',
+      '    String media() { return "7,5"; }',
+      '}',
+    ],
+    slots: {
+      pkg: { options: ['com.ejemplo.otro', 'com.ejemplo.tienda', 'com.ejemplo.tienda.web'], start: 0 },
+      cls: { options: ['', '@RestController', '@RestControler'], start: 0 },
+      m1: { options: ['', get('/notas'), get('/lista')], start: 0 },
+      m2: { options: ['', get('/media'), get('/promedio')], start: 1 },
+    },
+    pkg: 'pkg',
+    cls: 'cls',
+    methods: [
+      { slot: 'm1', name: 'lista', returns: 'Lista' },
+      { slot: 'm2', name: 'media', returns: '7,5' },
+    ],
+    goals: [
+      { request: '/notas', expect: 'Lista' },
+      { request: '/media', expect: '7,5' },
+    ],
+    why: 'La clase tiene que estar en el paquete de la principal o en uno que cuelgue de él, llevar su marca, y cada método su ruta: el nombre del método no cuenta.',
   },
   {
-    ask: 'La misma ruta, ahora con su clave.',
-    answer: ['@GetMapping', '(', 'path', '=', '"/oferta"', ')'],
-    alt: [['@GetMapping', '(', 'value', '=', '"/oferta"', ')']],
-    extra: ['value', ':'],
-    traps: { ':': 'Entre la clave y el valor va otro signo.' },
-    why: 'La forma es `clave = valor`.',
+    ask: 'Ahora hay que leer los errores. El cliente quiere `/oferta` y `/saludo`, y que `/borrar` no se pueda pedir: tiene que dar `404`.',
+    file: 'Tienda.java',
+    className: 'Tienda',
+    main: 'com.ejemplo.tienda',
+    lines: [
+      '{cls}',
+      'public class Tienda {',
+      '',
+      '    {m1}',
+      '    String oferta() { return "Oferta"; }',
+      '',
+      '    {m2}',
+      '    String saludo() { return "Hola"; }',
+      '',
+      '    {m3}',
+      '    String borrar() { return "Borrado"; }',
+      '}',
+    ],
+    slots: {
+      cls: { options: ['', '@RestController', '@RestControler'], start: 1 },
+      m1: { options: ['', get('/oferta'), '@GetMaping("/oferta")'], start: 2 },
+      m2: { options: ['', get('/saludo'), '@Override'], start: 2 },
+      m3: { options: ['', get('/borrar')], start: 1 },
+    },
+    cls: 'cls',
+    methods: [
+      { slot: 'm1', name: 'oferta', returns: 'Oferta' },
+      { slot: 'm2', name: 'saludo', returns: 'Hola' },
+      { slot: 'm3', name: 'borrar', returns: 'Borrado' },
+    ],
+    goals: [
+      { request: '/oferta', expect: 'Oferta' },
+      { request: '/saludo', expect: 'Hola' },
+      { request: '/borrar' },
+    ],
+    why: 'Una marca mal escrita o una `@Override` sin nada que cumplir las para el compilador. Y para que algo no se pueda pedir, basta con no ponerle `@GetMapping`: Spring no lo apunta.',
   },
   {
-    ask: 'Un método que atienda `/` y también `/home`.',
-    answer: ['@GetMapping', '(', '{', '"/"', ',', '"/home"', '}', ')'],
-    extra: ['[', ']'],
-    traps: { '[': 'Los varios valores van entre llaves.', ']': 'Los varios valores van entre llaves.' },
-    why: 'Varios valores van entre llaves y separados por comas.',
+    ask: 'La portada tiene que contestar en `/` y en `/home`, y `/contacto` en la suya.',
+    file: 'Portada.java',
+    className: 'Portada',
+    main: 'com.ejemplo.tienda',
+    lines: [
+      '@RestController',
+      'public class Portada {',
+      '',
+      '    {m1}',
+      '    String inicio() { return "Portada"; }',
+      '',
+      '    {m2}',
+      '    String contacto() { return "Contacto"; }',
+      '}',
+    ],
+    slots: {
+      m1: { options: ['', get('/'), get('/home'), '@GetMapping({"/", "/home"})'], start: 1 },
+      m2: { options: ['', get('/contacto'), '@GetMapping(path = "/contacto")'], start: 0 },
+    },
+    methods: [
+      { slot: 'm1', name: 'inicio', returns: 'Portada' },
+      { slot: 'm2', name: 'contacto', returns: 'Contacto' },
+    ],
+    goals: [
+      { request: '/', expect: 'Portada' },
+      { request: '/home', expect: 'Portada' },
+      { request: '/contacto', expect: 'Contacto' },
+    ],
+    why: 'Un método puede atender varias rutas: van entre llaves, separadas por comas. Con o sin su clave, `@GetMapping("/contacto")` y `@GetMapping(path = "/contacto")` son la misma ruta.',
   },
 ]
 
@@ -216,8 +300,8 @@ const broken = [
     <RouteMapExercise note="La clase principal está en `com.ejemplo.tienda`." :files="files" :candidates="candidates" />
   </RBlock>
 
-  <RBlock id="blocks" title="Móntalo con piezas" layout="ex" gate="e6" :total="3" heading="Móntalo con piezas" kind="Sobran algunas" :icon="Blocks" color="amber">
-    <BlocksExercise :rounds="blocks" />
+  <RBlock id="marks" title="Quién lee cada marca" layout="ex" gate="e6" :total="3" heading="Quién lee cada marca" kind="Cambia las marcas, arranca y mira qué dice cada uno" :icon="Wrench" color="amber">
+    <MarksLabExercise :rounds="marksLab" />
   </RBlock>
 
   <RBlock id="which" title="¿Qué marca va?" layout="ex" gate="e7" :total="3" heading="¿Qué marca va?" kind="Qué marca pondrías en cada caso" :icon="AtSign" color="violet">
