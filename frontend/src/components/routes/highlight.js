@@ -5,7 +5,7 @@ const RULES = {
     ['comment', /\/\/.*/],
     ['string', /"(?:[^"\\]|\\.)*"/],
     ['mark', /@\w+/],
-    ['key', /\b(?:public|private|protected|class|interface|implements|extends|static|final|void|new|return|this|package|import|if|else|true|false|null)\b/],
+    ['key', /\b(?:public|private|protected|class|interface|implements|extends|static|final|void|new|return|this|package|import|if|else|throw|throws|try|catch|super|true|false|null)\b/],
     ['type', /\b(?:int|double|boolean|[A-Z]\w*)\b/],
     ['number', /\b\d+(?:\.\d+)?\b/],
   ],
