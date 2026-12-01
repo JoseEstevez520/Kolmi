@@ -60,6 +60,15 @@ def test_an_exercise_comes_with_every_file_of_its_project():
     assert found["statement"] and found["todos"] and found["setup"] and found["check"]
 
 
+@pytest.mark.parametrize("key", route_exercises.keys())
+def test_each_exercise_starts_with_its_todos_and_a_test_for_each(key):
+    found = invoke(get_action("get_route_exercise"), _member(), {"exercise": key})
+    todos = [f for f in found["files"] if f["path"].endswith(".java") and "// TODO" in f["content"]]
+    tests = next(f["content"] for f in found["files"] if f["path"].endswith("Test.java"))
+    assert todos and len(found["todos"]) == tests.count("void todo")
+    assert "./mvnw test" in found["check"]
+
+
 def test_every_exercise_fits_in_one_tool_answer():
     # A cut answer would leave the project half written.
     for key in route_exercises.keys():

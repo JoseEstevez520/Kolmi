@@ -15,4 +15,6 @@ export default {
   'spring-boot/p6': () => import('./annotations/Practice.vue'),
   'spring-boot/t7': () => import('./beans/Theory.vue'),
   'spring-boot/p7': () => import('./beans/Practice.vue'),
+  'spring-boot/t8': () => import('./controllers/Theory.vue'),
+  'spring-boot/p8': () => import('./controllers/Practice.vue'),
 }
