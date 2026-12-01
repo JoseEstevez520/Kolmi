@@ -25,6 +25,7 @@ const match = [
   '`/Oferta` no es `/oferta`: las mayúsculas cuentan. Respuesta: `404`.',
   'Tampoco es la misma `/oferta/`, con la barra del final. Otro `404`.',
   'Y la petición tiene un método, como `GET` o `POST`. `@GetMapping` solo atiende `GET`: con `POST` la ruta existe pero no para eso, y Spring responde `405`.',
+  'Y para cada ruta y método, **un solo** método. Si dos la repiten, Spring no sabe a cuál llamar: avisa de que está repetida y la aplicación **no arranca**.',
 ]
 const prefix = [
   'Si todas las rutas de una clase empiezan igual, lo escribes una vez por método.',
@@ -36,7 +37,7 @@ const returns = [
   'Con `@RestController`, lo que devuelve el método **es** el contenido de la respuesta, con un `200`. Aquí, el texto `Hola`.',
   'Con `@Controller` es distinto: lo que devuelve es el nombre de una **vista|pink**, una página de la carpeta `templates/`.',
   '`return "inicio"` envía la página `templates/inicio.html`. (Las páginas se sirven con el starter de Thymeleaf, y rellenarlas con datos es el siguiente tema.)',
-  'Si esa página no existe, no hay nada que enviar: error `500`.',
+  'Si esa página no existe, no hay nada que enviar y Spring responde `500`: el código de «algo ha fallado dentro del servidor».',
 ]
 const mid = [
   {

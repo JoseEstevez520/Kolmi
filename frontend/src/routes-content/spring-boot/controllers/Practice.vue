@@ -149,7 +149,7 @@ const broken = [
   {
     ask: 'Dos métodos de la aplicación llevan `@GetMapping("/saludo")`. ¿Qué pasa?',
     options: [
-      { text: 'No arranca: Spring no sabe cuál debe atender esa ruta', ok: true, why: 'Es lo que Spring llama un mapeo ambiguo, y lo avisa al arrancar.' },
+      { text: 'No arranca: Spring no sabe cuál debe atender esa ruta', ok: true, why: 'Spring avisa de que esa ruta está repetida y no arranca.' },
       { text: 'Arranca, y atiende el que se escribió primero', ok: false, why: 'Spring no elige por ti.' },
       { text: 'Arranca, y la ruta da `404`', ok: false, why: 'Hay dos que la atienden: el problema es justo ese.' },
     ],

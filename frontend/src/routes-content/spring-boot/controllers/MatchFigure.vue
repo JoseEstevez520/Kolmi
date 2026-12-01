@@ -9,6 +9,7 @@ const requests = [
   { line: 'GET /Oferta', code: '404', text: 'Las mayúsculas cuentan', hit: false },
   { line: 'GET /oferta/', code: '404', text: 'La barra del final también', hit: false },
   { line: 'POST /oferta', code: '405', text: 'La ruta existe, pero solo para GET', hit: false },
+  { line: 'Arrancar la aplicación', code: '✗', text: 'No arranca: la ruta está repetida', hit: false, dup: true },
 ]
 const r = computed(() => requests[props.step])
 </script>
@@ -30,7 +31,10 @@ const r = computed(() => requests[props.step])
       <div class="rt-part rt-violet rt-move grid grid-cols-[3.2rem_1fr_auto] items-center gap-3 px-3 py-3 font-mono text-label" :class="r.hit ? 'rt-lit' : ''">
         <span class="font-semibold">GET</span><span class="font-semibold">/oferta</span><span class="text-fg-secondary">oferta()</span>
       </div>
-      <p class="!mb-0 mt-3 text-label text-fg-muted">Es la única que hay.</p>
+      <div v-if="r.dup" class="rt-appear rt-part rt-red rt-move mt-2 grid grid-cols-[3.2rem_1fr_auto] items-center gap-3 px-3 py-3 font-mono text-label">
+        <span class="font-semibold">GET</span><span class="font-semibold">/oferta</span><span class="text-fg-secondary">otra()</span>
+      </div>
+      <p class="!mb-0 mt-3 text-label text-fg-muted">{{ r.dup ? 'Dos métodos para la misma ruta y el mismo método.' : 'Es la única que hay.' }}</p>
     </div>
   </div>
 </template>
