@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import RCode from '../../../components/routes/RCode.vue'
+import RCode from '../RCode.vue'
 
 // Where a mark goes: right before the thing it marks.
 const props = defineProps({ step: { type: Number, required: true } })

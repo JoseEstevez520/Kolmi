@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import RCode from '../../../components/routes/RCode.vue'
+import RCode from '../RCode.vue'
 
 // A common beginning for all the routes of a class, and the full routes it makes.
 const props = defineProps({ step: { type: Number, required: true } })

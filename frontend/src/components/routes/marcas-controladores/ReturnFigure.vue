@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { FileCode2, Folder } from '@lucide/vue'
-import RBrowser from '../../../components/routes/RBrowser.vue'
-import RCode from '../../../components/routes/RCode.vue'
+import RBrowser from '../RBrowser.vue'
+import RCode from '../RCode.vue'
 
 // What a method's return value turns into, by the mark of its class.
 const props = defineProps({ step: { type: Number, required: true } })

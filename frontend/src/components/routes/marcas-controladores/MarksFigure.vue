@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { Eye, EyeOff, Languages } from '@lucide/vue'
-import RCode from '../../../components/routes/RCode.vue'
-import { SpringLogo } from '../../../components/routes/logos.js'
+import RCode from '../RCode.vue'
+import { SpringLogo } from '../logos.js'
 
 // What an annotation is: a mark beside the code, that changes nothing by itself and that someone
 // reads.

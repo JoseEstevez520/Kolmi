@@ -2,11 +2,11 @@
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight, Send } from '@lucide/vue'
-import { useGate } from '../../../components/routes/reader.js'
-import { reducedMotion } from '../../../components/routes/scroll.js'
-import ExFeedback from '../../../components/routes/ExFeedback.vue'
-import RCode from '../../../components/routes/RCode.vue'
-import RText from '../../../components/routes/RText.vue'
+import { useGate } from '../reader.js'
+import { reducedMotion } from '../scroll.js'
+import ExFeedback from '../ExFeedback.vue'
+import RCode from '../RCode.vue'
+import RText from '../RText.vue'
 
 // «Get the three codes»: a controller on one side and, on the other, a little client where you
 // choose the method, write the address and send. What comes back depends only on the code, so you

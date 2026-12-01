@@ -2,10 +2,10 @@
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight, Languages, Play, X } from '@lucide/vue'
-import { useGate } from '../../../components/routes/reader.js'
-import ExFeedback from '../../../components/routes/ExFeedback.vue'
-import RText from '../../../components/routes/RText.vue'
-import { SpringLogo } from '../../../components/routes/logos.js'
+import { useGate } from '../reader.js'
+import ExFeedback from '../ExFeedback.vue'
+import RText from '../RText.vue'
+import { SpringLogo } from '../logos.js'
 
 // «Who reads what»: a class whose marks, and package, you can change. You start the application and
 // the two readers answer: the compiler (does it compile?) and Spring (what routes did it note?).

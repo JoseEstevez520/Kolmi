@@ -2,10 +2,10 @@
 import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, X } from '@lucide/vue'
-import { useGate } from '../../../components/routes/reader.js'
-import ExFeedback from '../../../components/routes/ExFeedback.vue'
-import RCode from '../../../components/routes/RCode.vue'
-import RText from '../../../components/routes/RText.vue'
+import { useGate } from '../reader.js'
+import ExFeedback from '../ExFeedback.vue'
+import RCode from '../RCode.vue'
+import RText from '../RText.vue'
 
 // «The map of routes»: some classes, and a list of addresses. Say which ones Spring will answer
 // and which will be a 404. The gate counts the rows that are right.

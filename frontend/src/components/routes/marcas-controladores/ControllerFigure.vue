@@ -1,6 +1,6 @@
 <script setup>
 import { Box, Globe } from '@lucide/vue'
-import RCode from '../../../components/routes/RCode.vue'
+import RCode from '../RCode.vue'
 
 // A controller: a class marked so that Spring makes a bean of it, whose marked methods are the
 // routes it answers.

@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import RCode from '../../../components/routes/RCode.vue'
-import RTerminal from '../../../components/routes/RTerminal.vue'
+import RCode from '../RCode.vue'
+import RTerminal from '../RTerminal.vue'
 
 // The compiler reads @Override, and says so when the mark is wrong.
 const props = defineProps({ step: { type: Number, required: true } })

@@ -2,9 +2,9 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight, Database } from '@lucide/vue'
-import { useGate } from '../../../components/routes/reader.js'
-import ExFeedback from '../../../components/routes/ExFeedback.vue'
-import RCode from '../../../components/routes/RCode.vue'
+import { useGate } from '../reader.js'
+import ExFeedback from '../ExFeedback.vue'
+import RCode from '../RCode.vue'
 
 // «Follow the request through the code»: a program and its memory (the values its objects keep),
 // and a queue of requests. Before each one runs you say what it answers; then the code lights up,

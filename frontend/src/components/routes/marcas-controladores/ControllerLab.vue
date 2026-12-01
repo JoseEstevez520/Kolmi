@@ -1,28 +1,23 @@
 <script setup>
 import { computed, ref } from 'vue'
-import RBrowser from '../../../components/routes/RBrowser.vue'
-import RCode from '../../../components/routes/RCode.vue'
+import RBrowser from '../RBrowser.vue'
+import RCode from '../RCode.vue'
 
-// Choose the mark of the class and what the method returns, and see what the browser gets. There
-// is a page called inicio in templates.
-const marks = ['@RestController', '@Controller']
-const returns = ['"Hola"', '"inicio"']
-const mark = ref(marks[0])
-const value = ref(returns[0])
-const code = computed(() => `${mark.value}
-public class Paginas {
-
-    @GetMapping("/p")
-    String p() {
-        return ${value.value};
-    }
-}`)
-// What comes back for each choice.
-const result = computed(() => {
-  if (mark.value === '@RestController') return { kind: 'text', text: value.value.replaceAll('"', ''), note: 'El texto, tal cual, con 200' }
-  if (value.value === '"inicio"') return { kind: 'page', text: 'Bienvenida', note: 'La página templates/inicio.html, con 200' }
-  return { kind: 'error', text: '500', note: 'No hay ninguna página llamada «Hola»' }
+// Choose the mark of the class and what the method returns, and see what the browser gets. The
+// code, the two choices and what comes back for each pair come from the lesson.
+const props = defineProps({
+  marks: { type: Array, required: true },
+  returns: { type: Array, required: true },
+  template: { type: String, required: true }, // code with {mark} and {value}
+  file: { type: String, default: '' },
+  url: { type: String, default: '' },
+  highlight: { type: String, default: '' },
+  outcomes: { type: Array, required: true }, // [{ mark, value, kind: text|page|error, text, note }]
 })
+const mark = ref(props.marks[0])
+const value = ref(props.returns[0])
+const code = computed(() => props.template.replace('{mark}', mark.value).replace('{value}', value.value))
+const result = computed(() => props.outcomes.find((o) => o.mark === mark.value && o.value === value.value) || { kind: 'text', text: '', note: '' })
 </script>
 
 <template>
@@ -36,9 +31,9 @@ const result = computed(() => {
       </div>
     </div>
     <div class="grid items-center gap-4 sm:grid-cols-[1.2fr_1fr]">
-      <RCode :code="code" title="Paginas.java" highlight="1,6" />
+      <RCode :code="code" :title="file" :highlight="highlight" />
       <div :key="`${mark}${value}`" class="rt-appear rt-blue">
-        <RBrowser url="localhost:8080/p" lit>
+        <RBrowser :url="url" lit>
           <div class="grid h-20 place-items-center text-center">
             <span v-if="result.kind === 'error'" class="text-2xl font-bold text-danger">{{ result.text }}</span>
             <span v-else class="text-2xl font-bold">{{ result.text }}</span>

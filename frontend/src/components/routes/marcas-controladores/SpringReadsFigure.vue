@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { FileCode2, Search } from '@lucide/vue'
-import { SpringLogo } from '../../../components/routes/logos.js'
+import { SpringLogo } from '../logos.js'
 
 // Spring at start-up: it walks the classes of the package, reads their marks and notes down what
 // each asks for.
