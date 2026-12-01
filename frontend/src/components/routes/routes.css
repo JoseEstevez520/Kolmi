@@ -127,3 +127,12 @@ html.rt-snap [data-snap] { scroll-margin-top: 3.5rem; scroll-snap-align: start; 
 /* A choice in a list: lifts on hover, with a clear focus ring. */
 .rt-choice { transition: background-color .15s, box-shadow .15s; }
 .rt-choice:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
+
+/* Pieces that can be dragged: lifted while held, a gap that opens where they would land. */
+.rt-drag { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.rt-lift { position: relative; z-index: 30; pointer-events: none; cursor: grabbing; box-shadow: 0 10px 24px -8px rgb(0 0 0 / .28); will-change: transform; }
+.rt-slot { transition: padding .16s ease, background-color .16s ease; border-radius: 16px; }
+.rt-slot-open { padding-block: .55rem; background: color-mix(in oklab, var(--color-fg) 7%, transparent); }
+.rt-land { animation: rt-land .22s ease-out; }
+@keyframes rt-land { from { transform: scale(.95); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rt-slot { transition: none; } .rt-land { animation: none; } .rt-lift { will-change: auto; } }

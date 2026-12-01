@@ -1,11 +1,11 @@
 <script setup>
-import { Blocks, Box, FileCheck, Flag, Hammer, Keyboard, Link2, Plug, Search, Shapes, SquarePen, Zap } from '@lucide/vue'
+import { Blocks, Box, FileCheck, Flag, Hammer, Link2, List, Plug, Search, Shapes, SquarePen, Zap } from '@lucide/vue'
 import RBlock from '../../../components/routes/RBlock.vue'
 import RNext from '../../../components/routes/RNext.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
 import SortExercise from '../../../components/routes/SortExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
-import GapsExercise from '../../../components/routes/GapsExercise.vue'
+import OrderExercise from '../../../components/routes/OrderExercise.vue'
 import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
 import { JavaLogo } from '../../../components/routes/logos.js'
 
@@ -117,51 +117,40 @@ const blocks = [
   },
 ]
 
-const book = `public class Libro {
-    [[type]] titulo;
-    int paginas;
+const startUp = [
+  { text: '`new` crea el objeto, con sus atributos todavía sin valor', color: 'violet', icon: Box, why: 'Lo primero que pasa al escribir `new` es que nace el objeto, vacío.' },
+  { text: 'Se ejecuta el constructor, con `"Taza"` y `4`', color: 'pink', icon: Hammer, why: 'El constructor se ejecuta justo al hacer `new`, cuando el objeto ya existe.' },
+  { text: '`this.nombre = nombre` guarda `"Taza"` en el objeto', color: 'amber', icon: SquarePen, why: 'Las líneas del constructor se cumplen de arriba abajo, y esta va primero.' },
+  { text: '`this.precio = precio` guarda `4` en el objeto', color: 'cyan', icon: SquarePen, why: 'Es la segunda línea del constructor.' },
+  { text: 'La variable `taza` se refiere al objeto, ya listo', color: 'green', icon: Link2, why: 'La variable recibe el objeto cuando el `new` ha terminado.' },
+]
 
-    public [[ctor]](String titulo, int paginas) {
-        [[self]].titulo = titulo;
-        this.paginas = paginas;
-    }
-
-    int minutos() {
-        [[ret]] paginas * 2;
-    }
-}`
-const bookGaps = {
-  type: { accept: ['String'], why: 'El título es un texto. Cuidado con las mayúsculas.', width: 8 },
-  ctor: { accept: ['Libro'], why: 'Un constructor se llama igual que algo que está escrito en la primera línea.', width: 7 },
-  self: { accept: ['this'], why: 'La palabra que significa «este objeto».', width: 6 },
-  ret: { accept: ['return'], why: '`minutos` dice `int` delante: tiene que entregar un número.', width: 8 },
-}
-
-const greet = `public interface Saludo {
-    String saludar(String nombre);
-}
-
-public class SaludoCorto [[impl]] Saludo {
-    @Override
-    public [[type]] saludar(String nombre) {
-        return "Hola, " [[join]] nombre;
-    }
-}
-
-public class Portero {
-    private final [[need]] saludo;
-
-    public Portero(Saludo saludo) {
-        this.saludo = [[value]];
-    }
-}`
-const greetGaps = {
-  impl: { accept: ['implements'], why: 'La palabra con la que una clase se compromete con una interfaz.', width: 12 },
-  type: { accept: ['String'], why: 'Tiene que entregar lo mismo que pide la interfaz.', width: 8 },
-  join: { accept: ['+'], why: '¿Con qué signo se unen dos textos?', width: 3 },
-  need: { accept: ['Saludo'], why: '`Portero` tiene que aceptar cualquier clase que cumpla la interfaz.', width: 13 },
-  value: { accept: ['saludo'], why: 'Guarda en el atributo lo que acaba de llegar por el parámetro.', width: 8 },
-}
+const swap = [
+  {
+    ask: '`Avisador` crea su `Correo` con `new` dentro. Quieres que avise por SMS. ¿Qué hace falta?',
+    options: [
+      { text: 'Tocar el código de `Avisador`, porque está atado a `Correo`', ok: true, why: 'Al crearlo él mismo, para cambiar de pieza hay que cambiar su código.' },
+      { text: 'Nada: `Avisador` ya se adapta solo', ok: false, why: 'Mientras escriba `new Correo()`, solo sabe usar un `Correo`.' },
+      { text: 'Solo escribir la clase `Sms`', ok: false, why: 'Tener la clase no cambia lo que `Avisador` crea.' },
+    ],
+  },
+  {
+    ask: '`Avisador` ahora pide un `Mensajero` en su constructor. ¿Qué tiene que cumplir `Sms` para que se lo pasen?',
+    options: [
+      { text: 'Implementar `Mensajero`, con su método `enviar`', ok: true, why: 'Donde se pide un `Mensajero` vale cualquier objeto cuya clase lo implemente.' },
+      { text: 'Llamarse `Correo`', ok: false, why: 'El nombre no cuenta: lo que cuenta es el compromiso con la interfaz.' },
+      { text: 'Estar escrita dentro de `Avisador`', ok: false, why: 'Cada clase va en lo suyo. `Avisador` solo pide un `Mensajero`.' },
+    ],
+  },
+  {
+    ask: 'Con `Mensajero` ya puesto, pasas de usar `Correo` a usar `Sms`. ¿Cuánto cambia el código de `Avisador`?',
+    options: [
+      { text: 'Nada: quien lo crea le pasa otra pieza', ok: true, why: '`Avisador` solo depende de la interfaz. Quién la cumple se decide fuera.' },
+      { text: 'Su constructor entero', ok: false, why: 'Sigue pidiendo un `Mensajero`, igual que antes.' },
+      { text: 'Hay que escribir otro `Avisador` para cada clase', ok: false, why: 'Con la interfaz basta uno solo.' },
+    ],
+  },
+]
 </script>
 
 <template>
@@ -193,12 +182,12 @@ const greetGaps = {
     <BlocksExercise :rounds="blocks" />
   </RBlock>
 
-  <RBlock id="book" title="Escribe una clase" layout="ex" gate="e6" :total="4" heading="Escribe una clase" kind="Un libro con título, páginas y los minutos que lleva leerlo" :icon="Keyboard" color="amber">
-    <GapsExercise :code="book" :gaps="bookGaps" title="Libro.java" />
+  <RBlock id="start" title="Qué pasa al hacer new" layout="ex" gate="e6" :total="1" heading="Qué pasa al hacer new" kind="Ordena lo que ocurre con `new Producto(&quot;Taza&quot;, 4)`" :icon="List" color="amber">
+    <OrderExercise :steps="startUp" explanation="El objeto nace, se ejecuta el constructor línea a línea y la variable se refiere al resultado." />
   </RBlock>
 
-  <RBlock id="greet" title="Una dependencia" layout="ex" gate="e7" :total="5" heading="Una dependencia" kind="Un portero que saluda con la pieza que le den" :icon="Plug" color="violet">
-    <GapsExercise :code="greet" :gaps="greetGaps" />
+  <RBlock id="swap" title="Cambia la pieza" layout="ex" gate="e7" :total="3" heading="Cambia la pieza" kind="Quién depende de quién" :icon="Plug" color="violet">
+    <PredictExercise :rounds="swap" />
   </RBlock>
 
   <RBlock id="done" title="Práctica completada" layout="center">

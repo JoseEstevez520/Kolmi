@@ -1,30 +1,26 @@
 <script setup>
-import { markRaw } from 'vue'
-import { Blocks, FileCode2, Flag, Keyboard, Languages, Laptop, Link2, List, Monitor, Package, Cpu, SquareTerminal } from '@lucide/vue'
+import { Blocks, CircleHelp, Coffee, FileCode2, Flag, Hand, Languages, Link2, List, ListOrdered, Monitor, Cpu, Sun, Wrench, UserRound } from '@lucide/vue'
 import RBlock from '../../../components/routes/RBlock.vue'
 import RNext from '../../../components/routes/RNext.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
 import OrderExercise from '../../../components/routes/OrderExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
-import GapsExercise from '../../../components/routes/GapsExercise.vue'
 import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
 import { JavaLogo } from '../../../components/routes/logos.js'
-import ComputerCard from './ComputerCard.vue'
 
 const pairs = [
-  { id: 'source', term: 'Código fuente', icon: FileCode2, color: 'amber', desc: 'El texto que escribes, en un fichero `.java`', why: 'El código fuente es lo que escribes tú, antes de traducir nada.' },
-  { id: 'javac', term: '`javac`', icon: Languages, color: 'violet', desc: 'El programa que traduce tu texto antes de ejecutarlo', why: '`javac` traduce. No ejecuta tu programa ni es un fichero.' },
-  { id: 'bytecode', term: 'Bytecode', icon: Package, color: 'pink', desc: 'El lenguaje intermedio que va dentro del `.class`', why: 'El bytecode no hace nada por sí solo: es el resultado de compilar.' },
-  { id: 'jvm', term: 'JVM', icon: Cpu, color: 'cyan', desc: 'El programa de cada ordenador que ejecuta el `.class`', why: 'La JVM trabaja al ejecutar, cuando el `.class` ya existe.' },
-  { id: 'jdk', term: 'JDK', icon: JavaLogo, color: 'amber', desc: 'Lo que instalas para programar, con todo dentro', why: 'El JDK no es una sola pieza: es todo lo que se instala junto.' },
+  { id: 'program', term: 'Programa', icon: ListOrdered, color: 'amber', desc: 'Una lista de instrucciones que el ordenador cumple una a una', why: 'Un programa es la lista. Quien la cumple es otra cosa.' },
+  { id: 'cpu', term: 'Procesador', icon: Cpu, color: 'blue', desc: 'Quien cumple las instrucciones, y solo entiende las suyas: números', why: 'El procesador cumple instrucciones; no las escribe.' },
+  { id: 'language', term: 'Lenguaje de programación', icon: Languages, color: 'violet', desc: 'Texto con palabras y reglas fijas que una persona puede leer', why: 'Es lo que se escribe para no tener que usar números.' },
+  { id: 'source', term: 'Código fuente', icon: FileCode2, color: 'pink', desc: 'El texto que escribes, en un fichero `.java`', why: 'El código fuente es lo que escribes tú.' },
+  { id: 'jdk', term: 'JDK', icon: JavaLogo, color: 'cyan', desc: 'Lo que instalas para programar, con todo dentro', why: 'El JDK no es una sola pieza: es todo lo que se instala junto.' },
 ]
 
 const steps = [
-  { text: 'Escribes el programa en `Hola.java`', color: 'amber', icon: FileCode2, why: 'Sin código fuente no hay nada que traducir.' },
-  { text: 'Escribes en la terminal `javac Hola.java`', color: 'violet', icon: SquareTerminal, why: 'El compilador necesita el fichero ya escrito, y tiene que pasar antes de ejecutar nada.' },
-  { text: 'Aparece `Hola.class`, con el bytecode', color: 'pink', icon: Package, why: 'El `.class` es lo que sale de compilar.' },
-  { text: 'Escribes `java Hola` y arranca la JVM', color: 'cyan', icon: Cpu, why: 'La JVM necesita que el `.class` ya exista.' },
-  { text: 'La JVM ejecuta el bytecode y sale `Hola`', color: 'green', icon: Monitor, why: 'El resultado solo aparece al ejecutar.' },
+  { text: '`System.out.println("Buenos días");`', color: 'amber', icon: Sun, why: 'Es lo primero que tiene que salir.' },
+  { text: '`System.out.println("Me llamo Ana");`', color: 'pink', icon: UserRound, why: 'Va después del saludo, y antes de lo demás.' },
+  { text: '`System.out.println("¿Quieres un café?");`', color: 'cyan', icon: Coffee, why: 'Sale después de que Ana se presente.' },
+  { text: '`System.out.println("Hasta luego");`', color: 'green', icon: Hand, why: 'Es lo último que tiene que salir.' },
 ]
 
 const program = (name, ...lines) => `public class ${name} {
@@ -41,84 +37,99 @@ const outputs = [
     grid: 'sm:grid-cols-3',
     mono: true,
     options: [
-      { text: 'Uno\nDos\nTres', ok: false, why: 'La JVM no ordena por lo que dice el texto: cumple las instrucciones de arriba abajo.' },
+      { text: 'Uno\nDos\nTres', ok: false, why: 'El programa no ordena por lo que dice el texto: cumple las instrucciones de arriba abajo.' },
       { text: 'Dos\nUno\nTres', ok: true, why: 'Salen en el orden en que están escritas.' },
-      { text: 'Tres\nUno\nDos', ok: false, why: 'Eso sería de abajo arriba, y las instrucciones se ejecutan de arriba abajo.' },
+      { text: 'Tres\nUno\nDos', ok: false, why: 'Eso sería de abajo arriba, y las instrucciones se cumplen de arriba abajo.' },
     ],
   },
   {
     ask: '¿Y este?',
-    file: 'Texto.java',
-    code: program('Texto', 'System.out.println("Hola");', 'System.out.println("javac Hola.java");'),
+    file: 'Cuenta.java',
+    code: program('Cuenta', 'System.out.println("2 + 2");', 'System.out.println("Fin");'),
     grid: 'sm:grid-cols-3',
     mono: true,
     options: [
-      { text: 'Hola\njavac Hola.java', ok: true, why: 'Lo que va entre comillas se escribe tal cual, aunque parezca una orden.' },
-      { text: 'Hola', ok: false, why: 'Hay dos instrucciones que escriben, así que salen dos líneas.' },
-      { text: 'Hola\n(y compila Hola.java)', ok: false, why: 'Entre comillas es solo texto: no se cumple como una orden.' },
+      { text: '2 + 2\nFin', ok: true, why: 'Lo que va entre comillas se escribe tal cual, aunque parezca una cuenta.' },
+      { text: '4\nFin', ok: false, why: 'Entre comillas no se calcula nada: sale el texto.' },
+      { text: 'Fin', ok: false, why: 'Hay dos instrucciones que escriben, así que salen dos líneas.' },
     ],
   },
   {
-    ask: 'Compilas y ejecutas este. Mira bien: ¿qué pasa?',
+    ask: 'Una más. Cuenta bien las líneas.',
+    file: 'Eco.java',
+    code: program('Eco', 'System.out.println("Hola");', 'System.out.println("Adiós");', 'System.out.println("Hola");'),
+    grid: 'sm:grid-cols-3',
+    mono: true,
+    options: [
+      { text: 'Hola\nAdiós', ok: false, why: 'Cada instrucción se cumple cuando le toca, aunque repita el texto de otra: son tres.' },
+      { text: 'Hola\nHola\nAdiós', ok: false, why: 'No se agrupan: salen en el orden en que están escritas.' },
+      { text: 'Hola\nAdiós\nHola', ok: true, why: 'Tres instrucciones, de arriba abajo.' },
+    ],
+  },
+]
+
+const faults = [
+  {
+    ask: 'Compilas este programa y sale `Dos.java:4: error: \';\' expected`. ¿Qué arreglas?',
     file: 'Dos.java',
     code: program('Dos', 'System.out.println("Primero");', 'System.out.println("Segundo")'),
-    output: [
-      { text: 'javac Dos.java', kind: 'cmd' },
-      { text: "Dos.java:4: error: ';' expected", kind: 'err' },
-    ],
     options: [
-      { text: 'Escribe `Primero` y después da un error', ok: false, why: 'El fallo se descubre al compilar, antes de ejecutar ninguna instrucción.' },
-      { text: 'No se ejecuta nada: no llega a crearse el `.class`', ok: true, why: 'Falta un `;`. Es un error de compilación, así que no hay bytecode que ejecutar.' },
-      { text: 'Escribe `Primero` y `Segundo`', ok: false, why: 'Hay una instrucción que no está cerrada, y el compilador no la completa por ti.' },
+      { text: 'Cierro con `;` la instrucción de la línea 4', ok: true, why: 'El error dice el fichero, la línea y lo que espera: un `;`. La instrucción de `"Segundo"` no está cerrada.' },
+      { text: 'Pongo comillas en `Primero`', ok: false, why: 'Ya las tiene, y el error habla de la línea 4.' },
+      { text: 'Cambio el nombre del fichero', ok: false, why: 'El fichero y la clase se llaman igual: `Dos`.' },
+    ],
+  },
+  {
+    ask: 'El compilador protesta de esta línea. ¿Qué le falta?',
+    file: 'Saludo.java',
+    code: program('Saludo', 'System.out.println(Hola);'),
+    options: [
+      { text: 'Un `;` al final', ok: false, why: 'Ya lo tiene.' },
+      { text: 'Comillas alrededor de `Hola`', ok: true, why: 'El texto que se escribe va entre comillas.' },
+      { text: 'Otra instrucción antes', ok: false, why: 'Una sola vale. Lo que falla está entre los paréntesis.' },
+    ],
+  },
+  {
+    ask: 'Este programa no compila. ¿Por qué?',
+    file: 'Fin.java',
+    code: `public class Fin {
+    public static void main(String[] args) {
+        System.out.println("Fin");
+}`,
+    options: [
+      { text: 'Falta cerrar una llave', ok: true, why: 'Cada llave que se abre se cierra, y aquí se abren dos y solo se cierra una.' },
+      { text: 'Falta el `;` de `println`', ok: false, why: 'Lo tiene, justo después de los paréntesis.' },
+      { text: 'La instrucción tendría que ir fuera de `main`', ok: false, why: '`main` es donde empieza el programa: las instrucciones van dentro.' },
     ],
   },
 ]
 
-const card = markRaw(ComputerCard)
-const machines = [
+const decisions = [
   {
-    ask: '¿Funciona?',
-    figure: card,
-    figureProps: { os: 'macOS', has: [{ text: 'JVM', kind: 'tool' }, { text: 'Hola.class', kind: 'file' }], command: 'java Hola' },
+    ask: 'Guardas el programa en `Hola.java`, pero dentro pones `public class Adios`. ¿Qué pasa con esa regla?',
     options: [
-      { text: 'Sí: sale `Hola`', ok: true, why: 'Tiene el bytecode y una JVM que lo ejecuta. Da igual dónde se compiló.' },
-      { text: 'No: el `.class` se compiló en otro ordenador', ok: false, why: 'El bytecode no depende del ordenador donde se compiló.' },
-      { text: 'No: le falta `Hola.java`', ok: false, why: 'Para ejecutar basta el `.class`. El código fuente hace falta para compilar.' },
+      { text: 'No se cumple: el fichero se llama igual que la clase, así que hay que cambiar uno de los dos', ok: true, why: 'Para la clase `Hola` el fichero es `Hola.java`. Aquí no coinciden.' },
+      { text: 'Da igual: el nombre del fichero es libre', ok: false, why: 'El fichero se llama igual que la clase que lleva dentro.' },
+      { text: 'Java cambia el nombre de la clase por ti', ok: false, why: 'Java no cambia tu código: lo lee tal cual lo escribes.' },
     ],
   },
   {
-    ask: '¿Y en este?',
-    figure: card,
-    figureProps: { os: 'Linux', has: [{ text: 'JVM', kind: 'none' }, { text: 'Hola.class', kind: 'file' }], command: 'java Hola' },
+    ask: 'Escribes `Main` con mayúscula en lugar de `main`. ¿Qué pasa?',
     options: [
-      { text: 'Sí: el `.class` ya está compilado', ok: false, why: 'Está compilado a bytecode, y el procesador no lo entiende por sí solo.' },
-      { text: 'Sí: Linux entiende el bytecode', ok: false, why: 'El sistema operativo no lo ejecuta solo. Para eso está la JVM de cada sistema.' },
-      { text: 'No: no hay quien ejecute el bytecode', ok: true, why: 'Sin JVM, el bytecode no se puede ejecutar.' },
+      { text: 'Es lo mismo: las mayúsculas no cuentan', ok: false, why: 'Java distingue mayúsculas: `Main` no es `main`.' },
+      { text: 'Ya no es el punto de entrada, porque `Main` no es `main`', ok: true, why: 'El punto de entrada se llama `main`, escrito justo así.' },
+      { text: 'El programa empieza por otra línea cualquiera', ok: false, why: 'Empieza por `main`. Si no lo encuentra, no tiene por dónde empezar.' },
     ],
   },
   {
-    ask: 'Último. Fíjate en lo que tiene y en la orden.',
-    figure: card,
-    figureProps: { os: 'Windows', has: [{ text: 'JDK', kind: 'tool' }, { text: 'Hola.java', kind: 'file' }], command: 'java Hola' },
+    ask: 'Quieres empezar a programar en Java en tu ordenador. ¿Qué instalas?',
     options: [
-      { text: 'Sí: el JDK trae la JVM', ok: false, why: 'La trae, pero con `java Hola` le pides ejecutar bytecode, y aquí solo hay código fuente.' },
-      { text: 'No: antes hay que compilar con `javac Hola.java`', ok: true, why: '`java Hola` busca el bytecode, y todavía no existe `Hola.class`.' },
-      { text: 'No: en Windows hay que escribir otro programa', ok: false, why: 'El código fuente es el mismo para todos los sistemas.' },
+      { text: 'Solo un programa para escribir texto', ok: false, why: 'Con eso escribes el código, pero te falta todo lo demás que trae el JDK.' },
+      { text: 'Una biblioteca', ok: false, why: 'Una biblioteca es código ya escrito que usa tu programa. No basta para programar.' },
+      { text: 'El JDK, que trae todo lo necesario', ok: true, why: 'El JDK es el kit completo para programar en Java.' },
     ],
   },
 ]
-
-const completion = `public class [[cls]] {
-    public static void [[main]](String[] args) {
-        System.out.[[print]]("Buenos días")[[end]]
-    }
-}`
-const completionGaps = {
-  cls: { accept: ['Saludo'], why: 'La clase se llama igual que su fichero. Mira el nombre de arriba.' },
-  main: { accept: ['main'], why: 'Es el punto de entrada, por donde empieza la JVM. Cuidado con las mayúsculas.' },
-  print: { accept: ['println'], why: 'Es lo que escribe una línea en la pantalla. Cuidado con las mayúsculas.', width: 9 },
-  end: { accept: [';'], why: '¿Con qué se cierra una instrucción?', width: 3 },
-}
 
 const blocks = [
   {
@@ -127,20 +138,6 @@ const blocks = [
     extra: ['Println', 'Adiós'],
     traps: { Println: 'Java distingue mayúsculas de minúsculas.', 'Adiós': 'El texto que se escribe va entre comillas.' },
     why: 'Mira el primer programa: empieza por `System` y los puntos separan las partes. El texto va entre paréntesis y al final se cierra la instrucción.',
-  },
-  {
-    ask: 'Ahora la orden de la terminal que **compila** `Saludo.java`.',
-    answer: ['javac', 'Saludo.java'],
-    extra: ['java', 'Saludo.class'],
-    traps: { java: '`java` ejecuta. Para traducir se usa otro programa.', 'Saludo.class': 'El `.class` es lo que sale de compilar, no lo que se compila.' },
-    why: 'Primero el programa que traduce y después el fichero que traduce.',
-  },
-  {
-    ask: 'Y la que **ejecuta** el resultado.',
-    answer: ['java', 'Saludo'],
-    extra: ['javac', 'Saludo.class'],
-    traps: { javac: '`javac` traduce, no ejecuta.', 'Saludo.class': 'Al ejecutar se escribe solo el nombre de la clase, sin `.class` detrás.' },
-    why: 'Primero el programa que arranca la JVM y después qué tiene que ejecutar.',
   },
 ]
 </script>
@@ -158,23 +155,23 @@ const blocks = [
     <RelateExercise :pairs="pairs" />
   </RBlock>
 
-  <RBlock id="order" title="Del fichero a la pantalla" layout="ex" gate="e2" :total="1" heading="Del fichero a la pantalla" kind="Ordena los pasos" :icon="List" color="pink">
-    <OrderExercise :steps="steps" explanation="Escribir, compilar, tener el `.class`, arrancar la JVM y ejecutar." />
+  <RBlock id="order" title="Instrucciones en orden" layout="ex" gate="e2" :total="1" heading="Instrucciones en orden" kind="Ordena las líneas para que salga: Buenos días, Me llamo Ana, ¿Quieres un café?, Hasta luego" :icon="List" color="pink">
+    <OrderExercise :steps="steps" explanation="El programa cumple las instrucciones de arriba abajo, así que salen en el orden en que las escribes." />
   </RBlock>
 
   <RBlock id="output" title="¿Qué sale por pantalla?" layout="ex" gate="e3" :total="3" heading="¿Qué sale por pantalla?" kind="Haz de ordenador" :icon="Monitor" color="green">
     <PredictExercise :rounds="outputs" />
   </RBlock>
 
-  <RBlock id="machines" title="¿En este ordenador funciona?" layout="ex" gate="e4" :total="3" heading="¿En este ordenador funciona?" kind="Mira qué tiene y qué se escribe" :icon="Laptop" color="blue">
-    <PredictExercise :rounds="machines" />
+  <RBlock id="faults" title="Encuentra el fallo" layout="ex" gate="e4" :total="3" heading="Encuentra el fallo" kind="Qué hay que arreglar" :icon="Wrench" color="blue">
+    <PredictExercise :rounds="faults" />
   </RBlock>
 
-  <RBlock id="write" title="Escribe lo que falta" layout="ex" gate="e5" :total="4" heading="Escribe lo que falta" kind="El programa tiene que escribir «Buenos días»" :icon="Keyboard" color="amber">
-    <GapsExercise :code="completion" :gaps="completionGaps" title="Saludo.java" />
+  <RBlock id="decide" title="¿Qué pasa si…?" layout="ex" gate="e5" :total="3" heading="¿Qué pasa si…?" kind="Tres casos" :icon="CircleHelp" color="amber">
+    <PredictExercise :rounds="decisions" />
   </RBlock>
 
-  <RBlock id="blocks" title="Móntalo con piezas" layout="ex" gate="e6" :total="3" heading="Móntalo con piezas" kind="Sobran algunas" :icon="Blocks" color="cyan">
+  <RBlock id="blocks" title="Móntalo con piezas" layout="ex" gate="e6" :total="1" heading="Móntalo con piezas" kind="Sobran algunas" :icon="Blocks" color="cyan">
     <BlocksExercise :rounds="blocks" />
   </RBlock>
 
@@ -182,7 +179,7 @@ const blocks = [
     <div class="text-center">
       <span class="rt-tile rt-green rt-ink mx-auto"><Flag aria-hidden="true" /></span>
       <h2>Práctica completada</h2>
-      <p>Ya sabes qué es Java y qué pasa entre tu texto y la pantalla.</p>
+      <p>Ya sabes qué es un programa, qué es Java y cómo se lee un error del compilador.</p>
     </div>
     <RNext />
   </RBlock>

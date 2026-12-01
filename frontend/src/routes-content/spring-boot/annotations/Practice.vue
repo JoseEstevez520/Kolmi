@@ -1,11 +1,10 @@
 <script setup>
-import { AtSign, Blocks, FileCheck, Flag, Keyboard, Languages, Link2, Map, Search, Stethoscope } from '@lucide/vue'
+import { AtSign, Blocks, FileCheck, Flag, Languages, Link2, Map, Search, Stethoscope } from '@lucide/vue'
 import RBlock from '../../../components/routes/RBlock.vue'
 import RNext from '../../../components/routes/RNext.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
 import SortExercise from '../../../components/routes/SortExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
-import GapsExercise from '../../../components/routes/GapsExercise.vue'
 import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
 import { SpringLogo } from '../../../components/routes/logos.js'
 import RouteMapExercise from '../shared/RouteMapExercise.vue'
@@ -119,19 +118,32 @@ const blocks = [
   },
 ]
 
-const tienda = `[[rc]]
-public class Tienda {
-
-    [[gm]]([[key]] = "/oferta")
-    String oferta() {
-        return "Oferta";
-    }
-}`
-const tiendaGaps = {
-  rc: { accept: ['@RestController'], why: 'La marca de la clase cuyos métodos entregan el contenido de la respuesta.', width: 17 },
-  gm: { accept: ['@GetMapping'], why: 'La marca que apunta una ruta para las peticiones `GET`.', width: 13 },
-  key: { accept: ['path', 'value'], why: 'La clave del dato: hay dos que valen.', width: 7 },
-}
+const which = [
+  {
+    ask: 'Quieres que un método atienda `GET /oferta`. ¿Qué marca le pones encima?',
+    options: [
+      { text: '`@GetMapping("/oferta")`', ok: true, why: 'Apunta la ruta y el método que la atiende.' },
+      { text: '`@Override`', ok: false, why: 'Esa la lee el compilador: dice que el método cumple el de una interfaz.' },
+      { text: '`@RestController`', ok: false, why: 'Esa marca una clase entera, no un método.' },
+    ],
+  },
+  {
+    ask: 'Quieres que la clase `Tienda` sea de las que contestan peticiones, con métodos que entregan el contenido de la respuesta. ¿Qué marca lleva la clase?',
+    options: [
+      { text: '`@GetMapping`', ok: false, why: 'Esa va en un método, con su ruta.' },
+      { text: '`@RestController`', ok: true, why: 'Marca la clase cuyos métodos entregan el contenido de la respuesta.' },
+      { text: '`@SpringBootApplication`', ok: false, why: 'Esa va en la clase principal, la que tiene `main`.' },
+    ],
+  },
+  {
+    ask: '¿Qué cambia entre `@GetMapping("/saludo")` y `@GetMapping(path = "/saludo")`?',
+    options: [
+      { text: 'Nada: es la misma ruta, la segunda con su clave', ok: true, why: 'Con o sin clave, el dato es el mismo.' },
+      { text: 'La segunda atiende otra ruta', ok: false, why: 'La ruta es `/saludo` en las dos.' },
+      { text: 'La segunda no compila', ok: false, why: 'Las dos formas están bien escritas.' },
+    ],
+  },
+]
 
 const files = [
   { name: 'Notas.java (com.ejemplo.tienda)', code: `@RestController\npublic class Notas {\n    @GetMapping("/notas")\n    String lista() { … }\n\n    @GetMapping({"/media", "/promedio"})\n    String media() { … }\n}` },
@@ -164,13 +176,14 @@ const broken = [
     ],
   },
   {
-    ask: 'Quitas `@SpringBootApplication` de la clase principal y dejas el `main`. ¿Qué pasa?',
+    ask: 'Tu clase principal está en `com.ejemplo.tienda`, y tienes un `@RestController` en `com.ejemplo.tienda.web`. `@SpringBootApplication` junta tres marcas. ¿Cuál hace que Spring lo encuentre?',
     options: [
-      { text: 'Todo sigue igual: la marca era decorativa', ok: false, why: 'Esa marca junta tres, y una es la autoconfiguración.' },
-      { text: 'No arranca: sin autoconfiguración no hay servidor web', ok: true, why: 'El servidor viene de lo que configura esa marca.' },
-      { text: 'Arranca, pero sin ninguna ruta', ok: false, why: 'Sin la marca ni siquiera hay un servidor al que pedir.' },
+      { text: 'La autoconfiguración', ok: false, why: 'Esa configura lo que has añadido con valores por defecto: no recorre las clases.' },
+      { text: 'La que recorre el paquete buscando marcas', ok: true, why: '`com.ejemplo.tienda.web` cuelga del paquete de la clase principal, y esa marca recorre el paquete.' },
+      { text: 'La que deja que esta clase añada piezas a Spring', ok: false, why: 'Esa es la tercera, y no busca clases por el paquete.' },
     ],
   },
+
 ]
 </script>
 
@@ -207,8 +220,8 @@ const broken = [
     <BlocksExercise :rounds="blocks" />
   </RBlock>
 
-  <RBlock id="write" title="Escribe las marcas" layout="ex" gate="e7" :total="3" heading="Escribe las marcas" kind="Tienda atiende /oferta y contesta «Oferta»" :icon="Keyboard" color="violet">
-    <GapsExercise :code="tienda" :gaps="tiendaGaps" title="Tienda.java" />
+  <RBlock id="which" title="¿Qué marca va?" layout="ex" gate="e7" :total="3" heading="¿Qué marca va?" kind="Qué marca pondrías en cada caso" :icon="AtSign" color="violet">
+    <PredictExercise :rounds="which" />
   </RBlock>
 
   <RBlock id="broken" title="Algo no va" layout="ex" gate="e8" :total="3" heading="Algo no va" kind="Encuentra qué pasa" :icon="Stethoscope" color="green">

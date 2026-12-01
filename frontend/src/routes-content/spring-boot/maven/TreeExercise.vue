@@ -3,11 +3,12 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, File, Folder } from '@lucide/vue'
 import { useGate } from '../../../components/routes/reader.js'
+import { useDrag } from '../../../components/routes/drag.js'
 import RText from '../../../components/routes/RText.vue'
 import RWhy from '../../../components/routes/RWhy.vue'
 import { TREE } from './tree.js'
 
-// Where does it go? One file at a time, and the project's folders to tap.
+// Where does it go? One file at a time, and the project's folders: drag the file onto one, or tap it.
 const props = defineProps({
   files: { type: Array, required: true }, // [{ name, about?, answer: folder id, why }]
 })
@@ -21,7 +22,7 @@ const file = computed(() => props.files[at.value])
 const done = computed(() => placed.value.length === props.files.length)
 
 function pick(id) {
-  if (done.value) return
+  if (done.value || drag.swallowClick()) return
   if (id !== file.value.answer) {
     wrong.value = id
     return gate.wrong()
@@ -31,13 +32,21 @@ function pick(id) {
   gate.setCount(placed.value.length)
   if (at.value < props.files.length - 1) at.value += 1
 }
+const drag = useDrag({ onDrop: (_, target) => target?.startsWith('folder:') && pick(target.slice(7)) })
 const inside = (id) => placed.value.filter((p) => p.answer === id)
 </script>
 
 <template>
   <div data-exercise="tree">
     <div v-if="!done" :key="at" class="rt-appear mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span class="inline-flex items-center gap-2 rounded-xl bg-fg px-3 py-1.5 font-mono text-label font-semibold text-bg"><File class="size-4" aria-hidden="true" />{{ file.name }}</span>
+      <span
+        class="rt-drag inline-flex items-center gap-2 rounded-xl bg-fg px-3 py-1.5 font-mono text-label font-semibold text-bg"
+        :class="drag.is('file') && 'rt-lift'"
+        :style="drag.style('file')"
+        :data-dragging="drag.is('file') || undefined"
+        data-file
+        @pointerdown="drag.begin($event, 'file')"
+      ><File class="size-4" aria-hidden="true" />{{ file.name }}</span>
       <span v-if="file.about" class="text-label text-fg-secondary"><RText :text="file.about" /></span>
     </div>
     <div class="rounded-[14px] bg-bg p-2 font-mono text-label">
@@ -49,7 +58,8 @@ const inside = (id) => placed.value.filter((p) => p.answer === id)
           type="button"
           :data-folder="n.id"
           class="flex w-full items-center gap-2 rounded-lg py-1 pr-2 text-left hover:bg-bg-muted focus-visible:outline-2 focus-visible:outline-fg"
-          :class="wrong === n.id ? 'rt-shake !bg-danger/15' : ''"
+          :data-drop="`folder:${n.id}`"
+          :class="[wrong === n.id ? 'rt-shake !bg-danger/15' : '', drag.over(`folder:${n.id}`) && '!bg-bg-inset']"
           :style="{ paddingLeft: `${n.depth * 1.1 + 0.5}rem` }"
           @click="pick(n.id)"
         >
