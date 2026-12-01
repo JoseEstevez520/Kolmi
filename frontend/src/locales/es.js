@@ -368,6 +368,9 @@ export default {
       failed: 'La IA no ha podido responder.',
     },
     write: {
+      delete: 'Borrar esta nota',
+      deleteConfirm: 'Borrar',
+      deleteCancel: 'Conservar',
       back: 'Notas',
       titleLabel: 'Título',
       titlePlaceholder: 'Sin título',
