@@ -1,5 +1,6 @@
-// «Spring Boot»: each page is a component. Only topic 1 is written; the rest are added here.
+// «Spring Boot»: each page is a component. The key is the page's `route_key` in the seed; the
+// folder is named after the topic, so reordering the course only touches this list.
 export default {
-  'spring-boot/t1': () => import('./Topic1Theory.vue'),
-  'spring-boot/p1': () => import('./Topic1Practice.vue'),
+  'spring-boot/t1': () => import('./java/Theory.vue'),
+  'spring-boot/p1': () => import('./java/Practice.vue'),
 }
