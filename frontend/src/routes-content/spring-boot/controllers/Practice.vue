@@ -5,13 +5,13 @@ import RNext from '../../../components/routes/RNext.vue'
 import RelateExercise from '../../../components/routes/RelateExercise.vue'
 import SortExercise from '../../../components/routes/SortExercise.vue'
 import PredictExercise from '../../../components/routes/PredictExercise.vue'
-import BlocksExercise from '../../../components/routes/BlocksExercise.vue'
 import GapsExercise from '../../../components/routes/GapsExercise.vue'
 import LongExercise from '../../../components/routes/LongExercise.vue'
 import { mcpUrl } from '../../../lib/mcp-clients.js'
 import { longPrompt } from '../longPrompt.js'
 import RouteMapExercise from '../shared/RouteMapExercise.vue'
 import StatusLabExercise from '../shared/StatusLabExercise.vue'
+import TraceExercise from '../shared/TraceExercise.vue'
 
 const pairs = [
   { id: 'controller', term: 'Controlador', icon: Route, color: 'violet', desc: 'Un bean cuyos métodos atienden peticiones', why: 'Es una clase, y Spring crea un objeto de ella.' },
@@ -85,6 +85,53 @@ const sees = [
   },
 ]
 
+const traceCode = `@Service
+public class Turnos {
+    private int numero = 0;
+
+    public int siguiente() {
+        numero = numero + 1;
+        return numero;
+    }
+}
+
+@RestController
+public class Cola {
+    private final Turnos turnos;
+
+    public Cola(Turnos turnos) {
+        this.turnos = turnos;
+    }
+
+    @GetMapping("/turno")
+    int turno() { return turnos.siguiente(); }
+
+    @GetMapping("/hora")
+    String hora() { return "10:15"; }
+}`
+const traceSteps = [
+  {
+    request: 'GET /turno', lines: '5-7,19-20', after: { numero: 1 }, response: '1', options: ['0', '1', '2'],
+    why: 'Spring creó un solo `Turnos` al arrancar, con `numero` en 0. La llamada lo sube a 1 y lo devuelve.',
+    wrong: { 0: 'Eso es lo que vale antes de la petición; el método lo sube antes de devolverlo.', 2: 'Es la primera petición: `numero` empezaba en 0.' },
+  },
+  {
+    request: 'GET /turno', lines: '5-7,19-20', after: { numero: 2 }, response: '2', options: ['1', '2', '3'],
+    why: 'Es el mismo `Turnos` de antes y se acuerda de su atributo: 1 más 1.',
+    wrong: { 1: 'Así sería si cada petición tuviera su propio `Turnos` nuevo, pero Spring crea un solo objeto por bean.', 3: 'Aún no se ha llamado tres veces: van dos.' },
+  },
+  {
+    request: 'GET /hora', lines: '22-23', after: {}, response: '10:15', options: ['2', '3', '10:15'],
+    why: 'Esta ruta no llama a `Turnos`, así que `numero` sigue valiendo 2.',
+    wrong: { 2: 'Ese es el valor de `numero`, pero esta ruta no lo usa: devuelve un texto fijo.', 3: 'Esta ruta no toca `Turnos`: `numero` no cambia.' },
+  },
+  {
+    request: 'GET /turno', lines: '5-7,19-20', after: { numero: 3 }, response: '3', options: ['1', '3', '4'],
+    why: '`numero` seguía en 2 y la petición `/hora` no lo cambió: ahora sube a 3.',
+    wrong: { 1: 'Nada ha empezado de cero: el objeto sigue siendo el mismo.', 4: 'Solo han llamado a `/turno` tres veces, y `/hora` no cuenta.' },
+  },
+]
+
 const lab = `@RestController
 public class Tienda {
 
@@ -97,30 +144,6 @@ public class Tienda {
 const labRoutes = [
   { method: 'GET', path: '/oferta', line: 4 },
   { method: 'GET', path: '/contacto', line: 7 },
-]
-
-const blocks = [
-  {
-    ask: 'La marca de la clase para que todas sus rutas empiecen por `/tienda`.',
-    answer: ['@RequestMapping', '(', '"/tienda"', ')'],
-    extra: ['@GetMapping', '@Controller'],
-    traps: { '@GetMapping': 'Esa marca atiende una ruta de un método; no pone un principio.', '@Controller': 'Esa marca es para clases cuyos métodos devuelven vistas.' },
-    why: 'El nombre de la marca y, entre paréntesis, el principio.',
-  },
-  {
-    ask: 'Primera línea de una clase cuyos métodos devuelven vistas.',
-    answer: ['@Controller', 'public', 'class', 'Paginas', '{'],
-    extra: ['@RestController', 'interface'],
-    traps: { '@RestController': 'Esa devuelve el contenido, no el nombre de una vista.', interface: 'Es una clase.' },
-    why: 'La marca, y después la clase.',
-  },
-  {
-    ask: 'Un método que envía la vista `inicio`.',
-    answer: ['String', 'pagina', '(', ')', '{', 'return', '"inicio"', ';', '}'],
-    extra: ['void', 'inicio'],
-    traps: { void: 'Tiene que entregar el nombre de la vista.', inicio: 'El nombre de la vista es un texto, entre comillas.' },
-    why: 'El método entrega un texto: el nombre de la vista.',
-  },
 ]
 
 const write = `[[rc]]
@@ -212,8 +235,8 @@ const todos = [
     <StatusLabExercise :code="lab" :routes="labRoutes" :tries="['/oferta', '/contacto', '/Oferta', '/oferta/']" />
   </RBlock>
 
-  <RBlock id="blocks" title="Móntalo con piezas" layout="ex" gate="e6" :total="3" heading="Móntalo con piezas" kind="Sobran algunas" :icon="Blocks" color="green">
-    <BlocksExercise :rounds="blocks" />
+  <RBlock id="trace" title="Sigue las peticiones" layout="ex" gate="e6" :total="4" heading="Sigue las peticiones" kind="Mira qué recuerda el programa entre una petición y otra" :icon="Blocks" color="green">
+    <TraceExercise :code="traceCode" :memory="{ numero: 0 }" title="Lo que recuerda el único Turnos" :steps="traceSteps" />
   </RBlock>
 
   <RBlock id="write" title="Escribe dos controladores" layout="ex" gate="e7" :total="4" heading="Escribe dos controladores" kind="Uno entrega texto, y otro una vista" :icon="Keyboard" color="violet">
