@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import RBrowser from '../../../components/routes/RBrowser.vue'
+import RBrowser from '../RBrowser.vue'
 import PageEls from './PageEls.vue'
 import { render } from './engine.js'
 
@@ -11,7 +11,7 @@ const props = defineProps({
   model: { type: Object, default: () => ({}) },
   fragments: { type: Object, default: () => ({}) },
   els: { type: Array, default: null },
-  url: { type: String, default: 'localhost:8080/oferta' },
+  url: { type: String, default: '' },
   lit: { type: Boolean, default: false },
   minH: { type: String, default: '9rem' },
   hint: { type: Boolean, default: true },

@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import RCode from '../../../components/routes/RCode.vue'
+import RCode from '../RCode.vue'
 import MiniPage from './MiniPage.vue'
 import ModelTable from './ModelTable.vue'
 import { flat, render, source } from './engine.js'
@@ -10,7 +10,7 @@ import { flat, render, source } from './engine.js'
 const props = defineProps({
   nodes: { type: Array, required: true },
   model: { type: Object, required: true },
-  title: { type: String, default: 'oferta.html' },
+  title: { type: String, default: '' },
   highlight: { type: String, default: '' }, // lines of the template to stand out
   lit: { type: Array, default: () => [] }, // Model rows to stand out
   pageLit: { type: Boolean, default: false },
@@ -19,7 +19,7 @@ const props = defineProps({
   fragments: { type: Object, default: () => ({}) },
   minH: { type: String, default: '6rem' },
   els: { type: Array, default: null }, // a page already made, instead of rendering
-  url: { type: String, default: 'localhost:8080/oferta' },
+  url: { type: String, default: '' },
 })
 const out = computed(() => props.els ?? render(props.nodes, props.model, props.fragments))
 const key = computed(() => JSON.stringify(flat(out.value)))
