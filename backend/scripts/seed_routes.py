@@ -162,8 +162,14 @@ NOT_WRITTEN = "Esta página aún no está escrita."
 CONTENT_DIR = Path(os.environ.get("ROUTE_CONTENT_DIR") or Path(__file__).parent / "route_content") / ROUTE_KEY
 
 
+# SEED_ONLY=t4,p4 loads the data of just those pages: the others keep what they have.
+ONLY = {k for k in os.environ.get("SEED_ONLY", "").split(",") if k}
+
+
 def page_data(letter: str, n: int) -> dict | None:
     """The page as data, if it was written that way."""
+    if ONLY and f"{letter}{n}" not in ONLY:
+        return None
     path = CONTENT_DIR / f"{letter}{n}.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 

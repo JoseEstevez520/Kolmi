@@ -12,13 +12,21 @@ import RTerminal from './RTerminal.vue'
 import RText from './RText.vue'
 import RelateExercise from './RelateExercise.vue'
 import SortExercise from './SortExercise.vue'
-import { FIGURES } from './figures/index.js'
 import { routeIcon } from './icons.js'
 import { JavaLogo } from './logos.js'
 
 // Draws a lesson written as data. The document is a list of blocks; a block holds nodes (a
 // heading, a text, a terminal, an exercise…) and a scene shows a named figure while it says its
 // steps. Every piece is code of the app; every word, question and answer comes from the data.
+// A lesson brings its own pieces: each file in pieces/ is one lesson's (or one family's), so adding a
+// lesson never edits another's. It exports `figures` (name -> component, for a scene) and
+// `components` (node type -> component, which gets the node's other fields as props).
+const FIGURES = {}
+const CUSTOM = {}
+for (const mod of Object.values(import.meta.glob('./pieces/*.js', { eager: true }))) {
+  Object.assign(FIGURES, mod.figures)
+  Object.assign(CUSTOM, mod.components)
+}
 const LOGOS = { java: JavaLogo }
 const EXERCISES = {
   quiz: QuizExercise,
@@ -61,9 +69,10 @@ const NODES = {
 
 function node(n) {
   if (NODES[n.type]) return NODES[n.type](n)
-  if (EXERCISES[n.type]) {
+  const known = EXERCISES[n.type] || CUSTOM[n.type]
+  if (known) {
     const { type, ...props } = n
-    return h(EXERCISES[type], props)
+    return h(known, props)
   }
   console.warn('Unknown node in a lesson:', n.type)
   return null
