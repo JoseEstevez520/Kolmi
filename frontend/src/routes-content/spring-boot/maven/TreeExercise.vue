@@ -1,0 +1,68 @@
+<script setup>
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Check, File, Folder } from '@lucide/vue'
+import { useGate } from '../../../components/routes/reader.js'
+import RText from '../../../components/routes/RText.vue'
+import RWhy from '../../../components/routes/RWhy.vue'
+import { TREE } from './tree.js'
+
+// Where does it go? One file at a time, and the project's folders to tap.
+const props = defineProps({
+  files: { type: Array, required: true }, // [{ name, about?, answer: folder id, why }]
+})
+const { t } = useI18n()
+const gate = useGate()
+const folders = TREE.filter((n) => n.kind === 'folder')
+const at = ref(0)
+const wrong = ref('')
+const placed = ref([]) // [{ name, answer }]
+const file = computed(() => props.files[at.value])
+const done = computed(() => placed.value.length === props.files.length)
+
+function pick(id) {
+  if (done.value) return
+  if (id !== file.value.answer) {
+    wrong.value = id
+    return gate.wrong()
+  }
+  wrong.value = ''
+  placed.value = [...placed.value, { name: file.value.name, answer: id }]
+  gate.setCount(placed.value.length)
+  if (at.value < props.files.length - 1) at.value += 1
+}
+const inside = (id) => placed.value.filter((p) => p.answer === id)
+</script>
+
+<template>
+  <div data-exercise="tree">
+    <div v-if="!done" :key="at" class="rt-appear mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span class="inline-flex items-center gap-2 rounded-xl bg-fg px-3 py-1.5 font-mono text-label font-semibold text-bg"><File class="size-4" aria-hidden="true" />{{ file.name }}</span>
+      <span v-if="file.about" class="text-label text-fg-secondary"><RText :text="file.about" /></span>
+    </div>
+    <div class="rounded-[14px] bg-bg p-2 font-mono text-label">
+      <template v-for="n in folders" :key="n.id">
+        <!-- `src` only holds the others: nothing goes straight into it. -->
+        <div v-if="n.id === 'src'" class="flex items-center gap-2 py-1 text-fg-muted" :style="{ paddingLeft: `${n.depth * 1.1 + 0.5}rem` }"><Folder class="size-4 flex-none" aria-hidden="true" />{{ n.name }}</div>
+        <button
+          v-else
+          type="button"
+          :data-folder="n.id"
+          class="flex w-full items-center gap-2 rounded-lg py-1 pr-2 text-left hover:bg-bg-muted focus-visible:outline-2 focus-visible:outline-fg"
+          :class="wrong === n.id ? 'rt-shake !bg-danger/15' : ''"
+          :style="{ paddingLeft: `${n.depth * 1.1 + 0.5}rem` }"
+          @click="pick(n.id)"
+        >
+          <Folder class="size-4 flex-none text-fg-muted" aria-hidden="true" />{{ n.name }}
+        </button>
+        <div v-for="f in inside(n.id)" :key="f.name" class="rt-appear flex items-center gap-2 rounded-lg bg-success/15 py-0.5" :style="{ paddingLeft: `${(n.depth + 1) * 1.1 + 0.5}rem` }">
+          <Check class="size-3.5 flex-none text-success" aria-hidden="true" />{{ f.name }}
+        </div>
+      </template>
+    </div>
+    <div v-if="wrong" :key="`${at}-${wrong}`" class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-label text-danger" role="status">
+      {{ t('routes.reader.notThat') }}
+      <RWhy :text="file.why" />
+    </div>
+  </div>
+</template>

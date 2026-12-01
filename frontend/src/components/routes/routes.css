@@ -110,3 +110,4 @@ html.rt-snap [data-snap] { scroll-margin-top: 3.5rem; scroll-snap-align: start; 
 
 /* Inside an exercise the code is tighter, so the whole exercise stays on one screen. */
 .rt-gate .rt-codeblock pre { font-size: 0.84rem; line-height: 1.5; }
+.rt-codeblock.rt-small pre { font-size: 0.8125rem; }
