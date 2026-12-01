@@ -27,6 +27,10 @@ async function load() {
 }
 onMounted(load)
 
+// The first three wear the podium's colors: gold (the app's honey), silver and bronze.
+const PODIUM = ['#efa220', '#98a2b3', '#c2763f']
+const medal = (i) => PODIUM[i] || null
+
 const entries = computed(() => board.value?.entries || [])
 const pct = (n) => (topicsTotal.value ? Math.round((n / topicsTotal.value) * 100) : 0)
 const firstTry = (e) => (e.exercise_count ? Math.round((e.first_try_count / e.exercise_count) * 100) : null)
@@ -61,14 +65,23 @@ const firstTry = (e) => (e.exercise_count ? Math.round((e.first_try_count / e.ex
           class="grid grid-cols-[2rem_minmax(8rem,1.2fr)_minmax(0,2fr)_5rem] items-center gap-3 rounded-xl px-3 py-2.5"
           :class="e.is_me ? 'bg-bg' : ''"
         >
-          <span class="text-center font-mono text-label text-fg-muted">{{ i + 1 }}</span>
+          <span
+            class="mx-auto grid size-7 place-items-center rounded-full font-mono text-label"
+            :class="medal(i) ? 'font-bold text-[#1d1d1b]' : 'text-fg-muted'"
+            :style="medal(i) ? { background: medal(i) } : null"
+          >{{ i + 1 }}</span>
           <span class="flex min-w-0 items-center gap-2.5 font-medium text-fg">
-            <Avatar :src="e.avatar_url" :name="e.name" size="sm" />
+            <span class="flex flex-none rounded-full" :style="medal(i) ? { boxShadow: `0 0 0 2px ${medal(i)}` } : null">
+              <Avatar :src="e.avatar_url" :name="e.name" size="sm" />
+            </span>
             <span class="truncate">{{ e.is_me ? t('routes.board.you') : e.name }}</span>
           </span>
-          <span>
-            <span class="block h-2.5 overflow-hidden rounded-full bg-bg-inset"><span class="block h-full rounded-full bg-fg-muted" :style="{ width: pct(e.topics_done) + '%' }" /></span>
-            <span class="mt-0.5 block text-meta text-fg-muted">{{ e.topics_done }} / {{ topicsTotal }}</span>
+          <!-- The bar and its figure share one line, so the row stays centred. -->
+          <span class="flex items-center gap-3">
+            <span class="h-2.5 flex-1 overflow-hidden rounded-full bg-bg-inset">
+              <span class="block h-full rounded-full" :class="medal(i) ? '' : 'bg-fg-muted'" :style="{ width: pct(e.topics_done) + '%', background: medal(i) }" />
+            </span>
+            <span class="w-12 flex-none text-right font-mono text-label tabular-nums text-fg-muted">{{ e.topics_done }}/{{ topicsTotal }}</span>
           </span>
           <span class="text-right font-mono text-label text-fg-secondary">{{ firstTry(e) === null ? '—' : firstTry(e) + ' %' }}</span>
         </div>
