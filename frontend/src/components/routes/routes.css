@@ -32,8 +32,66 @@
 /* While a lesson is open, a scroll goes to the next block, one at a time: each fills the screen
    under the header's row. A block taller than the screen still scrolls inside. */
 html.rt-snap { scroll-snap-type: y mandatory; }
-html.rt-snap [data-block] { scroll-snap-align: start; scroll-snap-stop: always; }
 
 @keyframes rt-shake { 0%,100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .rt-shake { animation: rt-shake .28s; }
 @media (prefers-reduced-motion: reduce) { .rt-shake { animation: none; } }
+
+/* Inline code and the words that take a concept's colour. */
+.rt-prose .rt-code {
+  font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.86em; padding: 0.08em 0.4em;
+  border-radius: 7px; background: var(--color-bg-muted); color: var(--color-fg); overflow-wrap: anywhere;
+}
+.rt-plain { color: var(--color-fg); }
+
+/* Code: the library's block, coloured, with the lines being talked about standing out. */
+.rt-codeblock pre { font-size: 0.9375rem; line-height: 1.7; }
+.rt-line { display: block; min-width: fit-content; transition: opacity .35s, background-color .35s; border-radius: 6px; }
+.rt-line-off { opacity: .32; }
+.rt-line-on { background: color-mix(in oklab, var(--color-warning) 16%, transparent); }
+.rt-tk-key { color: color-mix(in oklab, #7c3aed 80%, var(--color-fg)); font-weight: 600; }
+.rt-tk-type { color: color-mix(in oklab, #0891b2 80%, var(--color-fg)); }
+.rt-tk-string { color: color-mix(in oklab, var(--color-success) 85%, var(--color-fg)); }
+.rt-tk-number { color: color-mix(in oklab, #2563eb 80%, var(--color-fg)); }
+.rt-tk-mark { color: color-mix(in oklab, var(--color-warning) 85%, var(--color-fg)); font-weight: 600; }
+.rt-tk-comment { color: var(--color-fg-muted); font-style: italic; }
+
+/* A drawn window (terminal, browser, file tree): a soft tray with a quiet caption. */
+.rt-window { background: var(--color-bg-muted); border-radius: 18px; overflow: hidden; }
+.rt-window > figcaption { display: flex; align-items: center; gap: 8px; padding: 9px 12px 7px 14px; font-size: 0.8125rem; color: var(--color-fg-muted); }
+
+/* A part of a drawing: a soft tint of its colour, no border. */
+.rt-part { background: color-mix(in oklab, var(--c, var(--color-fg)) 13%, var(--color-bg)); border-radius: 16px; transition: background-color .4s, opacity .4s, transform .4s, box-shadow .4s; }
+.rt-faded { opacity: .22; }
+.rt-gone { opacity: 0; transform: translateY(10px); pointer-events: none; }
+.rt-lit { box-shadow: 0 0 0 2px var(--c); }
+.rt-move { transition: opacity .45s, transform .55s cubic-bezier(.4,0,.2,1), background-color .4s, color .4s, left .6s cubic-bezier(.4,0,.2,1), top .6s cubic-bezier(.4,0,.2,1), width .5s, height .5s; }
+
+@keyframes rt-appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rt-appear { animation: rt-appear .35s both; }
+
+/* A scene: as tall as its steps, with the stage held on screen while they pass. */
+.rt-scene { --h: calc(100dvh - 3.5rem); height: calc(var(--steps) * var(--h)); }
+.rt-anchor { position: absolute; left: 0; right: 0; top: calc(var(--i) * var(--h)); height: var(--h); pointer-events: none; }
+.rt-stage { position: sticky; top: 3.5rem; height: var(--h); display: flex; flex-direction: column; padding: 1.25rem 1.25rem 1rem; overflow-y: auto; }
+/* Every line of a scene shares one cell, so the figure under them never jumps. */
+.rt-says { display: grid; }
+.rt-says > p { grid-area: 1 / 1; max-width: 40rem; justify-self: center; margin: 0; transition: opacity .35s, transform .35s; }
+.rt-say-off { opacity: 0; transform: translateY(8px); pointer-events: none; }
+.rt-say-on { opacity: 1; }
+
+html.rt-snap [data-snap] { scroll-margin-top: 3.5rem; scroll-snap-align: start; scroll-snap-stop: always; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-line, .rt-part, .rt-move, .rt-says > p { transition: none; }
+  .rt-appear { animation: none; }
+}
+
+/* A gap to type in, inside code. */
+.rt-gap {
+  font: inherit; color: var(--color-fg); background: var(--color-bg-muted); border: 0; border-radius: 7px;
+  padding: 0 0.45em; margin: 1px 0; box-shadow: inset 0 -2px 0 var(--color-warning); max-width: 100%;
+}
+.rt-gap:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
+.rt-gap-good { background: color-mix(in oklab, var(--color-success) 18%, var(--color-bg)); box-shadow: none; }
+.rt-gap-bad { background: color-mix(in oklab, var(--color-danger) 14%, var(--color-bg)); box-shadow: inset 0 -2px 0 var(--color-danger); }

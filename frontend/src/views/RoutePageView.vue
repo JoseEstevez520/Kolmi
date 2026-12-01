@@ -7,6 +7,7 @@ import RProgress from '../components/routes/RProgress.vue'
 import { NAV } from '../components/routes/nav.js'
 import RProvide from '../components/routes/RProvide.vue'
 import { createReader } from '../components/routes/reader.js'
+import { blockOnScreen, scrollToEl, stepKey } from '../components/routes/scroll.js'
 import { clearRouteContext, setRouteContext } from '../lib/routeContext.js'
 import { completePage, getPage, getRoute } from '../lib/routes.js'
 import { exitZen, zen } from '../lib/zen.js'
@@ -71,34 +72,14 @@ const next = computed(() => pages.value.find((p) => p.id === page.value?.next_pa
 const nextOpen = computed(() => !!reader.value?.completed || (!!page.value && page.value.next_state !== 'locked'))
 provide(NAV, { get routeId() { return routeId.value }, next, nextOpen })
 
-// Which block is on screen: the last one whose top has gone past the upper part of the window.
 function onScroll() {
-  const line = window.innerHeight * 0.45
-  let at = 0
-  blocks.value.forEach((b, i) => {
-    if (b.el && b.el.getBoundingClientRect().top <= line) at = i
-  })
-  current.value = at
+  current.value = blockOnScreen(blocks.value)
 }
-function goTo(i) {
-  const el = blocks.value[i]?.el
-  if (!el) return
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
-}
-// Arrows move between blocks, but never take the keys from a button, a field or a link.
+const goTo = (i) => scrollToEl(blocks.value[i]?.el)
 function onKey(e) {
-  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
-  if (e.target.closest?.('button, a, input, textarea, select, [contenteditable]')) return
   // Escape leaves full screen, unless something else took it (the chat closing).
   if (e.key === 'Escape' && zen.value && !e.defaultPrevented) return exitZen()
-  const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
-  if (!step) return
-  const to = step > 0 ? blocks.value.findIndex((b, i) => i > current.value && b.el) : current.value - 1
-  if (to >= 0) {
-    e.preventDefault()
-    goTo(to)
-  }
+  stepKey(e)
 }
 window.addEventListener('scroll', onScroll, { passive: true })
 window.addEventListener('keydown', onKey)

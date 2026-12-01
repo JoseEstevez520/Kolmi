@@ -90,6 +90,12 @@ const routes = [
   ...(import.meta.env.DEV
     ? [
         {
+          path: '/dev/route/:course?/:page?',
+          name: 'dev-route',
+          component: () => import('../views/DevRouteView.vue'),
+          meta: { public: true },
+        },
+        {
           path: '/dev/pages',
           name: 'dev-pages',
           component: () => import('../views/DevPagesView.vue'),

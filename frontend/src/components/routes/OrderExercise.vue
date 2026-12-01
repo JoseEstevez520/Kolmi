@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RotateCcw } from '@lucide/vue'
 import { shuffle, useGate } from './reader.js'
+import RText from './RText.vue'
 
 // Put the steps in order: they are given in the right order and shown shuffled.
 const props = defineProps({
@@ -46,7 +47,7 @@ function reset() {
 </script>
 
 <template>
-  <div>
+  <div data-exercise="order">
     <ol class="grid gap-2">
       <li
         v-for="(_, k) in steps"
@@ -60,7 +61,7 @@ function reset() {
         <span class="grid size-6 flex-none place-items-center rounded-full bg-bg font-mono text-meta">{{ k + 1 }}</span>
         <template v-if="seq[k] !== undefined">
           <span class="rt-ink"><component :is="steps[seq[k]].icon" class="size-4" aria-hidden="true" /></span>
-          <span>{{ steps[seq[k]].text }}</span>
+          <span><RText :text="steps[seq[k]].text" /></span>
         </template>
         <span v-else>—</span>
       </li>
@@ -75,13 +76,13 @@ function reset() {
         :disabled="seq.includes(i) || result === 'good'"
         @click="pick(i)"
       >
-        <span class="rt-ink"><component :is="steps[i].icon" class="size-4" aria-hidden="true" /></span>{{ steps[i].text }}
+        <span class="rt-ink"><component :is="steps[i].icon" class="size-4" aria-hidden="true" /></span><RText :text="steps[i].text" />
       </button>
     </div>
     <div v-if="result" class="mt-3 flex flex-wrap items-center gap-2 text-label" :class="result === 'good' ? 'text-success' : 'text-danger'" role="status">
       {{ text }}
       <button v-if="explained" type="button" class="text-fg-secondary underline underline-offset-2 hover:text-fg" @click="why = !why">{{ t('routes.reader.why') }}</button>
-      <span v-if="why" class="basis-full text-fg-secondary">{{ explained }}</span>
+      <span v-if="why" class="basis-full text-fg-secondary"><RText :text="explained" /></span>
     </div>
     <button
       v-if="result !== 'good' && seq.length"

@@ -3,10 +3,11 @@ import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check } from '@lucide/vue'
 import { shuffle, useGate } from './reader.js'
+import RText from './RText.vue'
 
 // Join each word on the left with what it means, on the right. Pick one of each.
 const props = defineProps({
-  pairs: { type: Array, required: true }, // [{ id, term, desc, icon, color }]
+  pairs: { type: Array, required: true }, // [{ id, term, desc, why?, icon, color }]
 })
 const { t } = useI18n()
 const gate = useGate()
@@ -32,7 +33,8 @@ function pickRight(p) {
     gate.setCount(done.value)
   } else {
     const tried = props.pairs.find((x) => x.id === selected.value)
-    message.value = `«${p.desc}» describe a ${p.term}, no a ${tried.term}.`
+    // It says what the picked word is not, never which word that description belongs to.
+    message.value = tried.why || `Vuelve a mirar qué es «${tried.term}»: ese texto describe otra cosa.`
     why.value = false
     shaking.value = p.id
     setTimeout(() => (shaking.value = ''), 320)
@@ -42,7 +44,7 @@ function pickRight(p) {
 </script>
 
 <template>
-  <div>
+  <div data-exercise="relate">
     <div class="grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
       <div class="grid content-start gap-2.5">
         <button
@@ -56,7 +58,7 @@ function pickRight(p) {
           @click="left(p)"
         >
           <span class="rt-ink"><component :is="p.icon" class="size-5" aria-hidden="true" /></span>
-          <span class="flex-1 font-medium">{{ p.term }}</span>
+          <span class="flex-1 font-medium"><RText :text="p.term" /></span>
           <Check v-if="matched.has(p.id)" class="size-4 text-success" aria-hidden="true" />
         </button>
       </div>
@@ -69,13 +71,13 @@ function pickRight(p) {
           :class="shaking === p.id ? 'rt-shake' : ''"
           :disabled="matched.has(p.id)"
           @click="pickRight(p)"
-        >{{ p.desc }}</button>
+        ><RText :text="p.desc" /></button>
       </div>
     </div>
     <div v-if="message" class="mt-3 flex flex-wrap items-center gap-2 text-label text-danger" role="status">
       {{ t('routes.reader.noMatch') }}
       <button type="button" class="text-fg-secondary underline underline-offset-2 hover:text-fg" @click="why = !why">{{ t('routes.reader.why') }}</button>
-      <span v-if="why" class="basis-full text-fg-secondary">{{ message }}</span>
+      <span v-if="why" class="basis-full text-fg-secondary"><RText :text="message" /></span>
     </div>
   </div>
 </template>

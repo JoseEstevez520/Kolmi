@@ -22,6 +22,13 @@ const map = ref(false)
 const total = computed(() => props.blocks.length)
 const status = (b, i) => (!props.open(i) ? 'locked' : i < props.current || b.done ? 'done' : i === props.current ? 'here' : 'open')
 
+// A scene fills its segment step by step.
+function fill(b, i) {
+  const s = status(b, i)
+  if (s === 'here' && b.steps > 1 && !b.done) return `${((b.step + 1) / b.steps) * 100}%`
+  return s === 'here' || s === 'done' ? '100%' : '0%'
+}
+
 const bar = ref(null)
 const { hidden } = useIdleChrome(ref(true), bar, zen)
 hidden.value = zen.value // a page opens in full screen already, with the controls away
@@ -45,12 +52,9 @@ onBeforeUnmount(() => roomyQuery.removeEventListener('change', onRoomy))
           <Button :to="backTo" variant="ghost" size="icon" :icon="X" :aria-label="t('routes.reader.close')" :title="t('routes.reader.close')" />
         </div>
         <div class="flex min-w-0 flex-1 gap-1" aria-hidden="true">
-          <span
-            v-for="(b, i) in blocks"
-            :key="b.id"
-            class="h-1.5 flex-1 rounded-full"
-            :class="['here', 'done'].includes(status(b, i)) ? 'bg-[#efa220]' : 'bg-bg-inset'"
-          />
+          <span v-for="(b, i) in blocks" :key="b.id" class="h-1.5 flex-1 overflow-hidden rounded-full bg-bg-inset">
+            <span class="block h-full rounded-full bg-[#efa220] transition-[width] duration-300 motion-reduce:transition-none" :style="{ width: fill(b, i) }" />
+          </span>
         </div>
         <div class="flex flex-none items-center gap-1" :class="fade" :inert="hidden">
           <button

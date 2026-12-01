@@ -12,10 +12,12 @@ export function createReader({ pageId, solved }) {
   const blocks = reactive([])
   const completed = ref(false)
 
-  function register({ id, title, gate }) {
+  function register({ id, title, gate, steps = 1 }) {
     const entry = reactive({
       id,
       title,
+      steps, // how many steps a scene has, and the one it is on
+      step: 0,
       gate, // { id, total } or null
       index: blocks.length,
       done: !!gate && solved.has(gate.id),

@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { Check, X } from '@lucide/vue'
 import { useGate } from './reader.js'
+import RText from './RText.vue'
 
 // One question, one good answer. Every option explains itself when it is picked, right or not.
 const props = defineProps({
@@ -20,8 +21,8 @@ function pick(i) {
 </script>
 
 <template>
-  <div>
-    <p class="!mb-3 !font-medium">{{ question }}</p>
+  <div data-exercise="quiz">
+    <p class="!mb-3 !font-medium"><RText :text="question" /></p>
     <div class="grid gap-2">
       <button
         v-for="(o, i) in options"
@@ -34,13 +35,13 @@ function pick(i) {
       >
         <span class="flex items-center gap-3">
           <span class="grid size-6 flex-none place-items-center rounded-full text-label font-semibold" :class="opened.has(i) && o.ok ? 'bg-success text-bg' : 'bg-bg-inset'">{{ 'ABCD'[i] }}</span>
-          <span class="flex-1">{{ o.text }}</span>
+          <span class="flex-1"><RText :text="o.text" /></span>
           <template v-if="opened.has(i)">
             <Check v-if="o.ok" class="size-5 text-success" aria-hidden="true" />
             <X v-else class="size-5 text-danger" aria-hidden="true" />
           </template>
         </span>
-        <span v-if="opened.has(i)" class="mt-2 block pl-9 text-label text-fg-secondary">{{ o.why }}</span>
+        <span v-if="opened.has(i)" class="mt-2 block pl-9 text-label text-fg-secondary"><RText :text="o.why" /></span>
       </button>
     </div>
   </div>

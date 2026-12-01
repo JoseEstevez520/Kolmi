@@ -3,6 +3,7 @@ import { computed, nextTick, provide, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Lock } from '@lucide/vue'
 import { GATE, useReader } from './reader.js'
+import { scrollToEl } from './scroll.js'
 import './routes.css'
 
 // One block of a page: it takes the screen, centred, and says how it is laid out. With `gate`
@@ -10,7 +11,7 @@ import './routes.css'
 const props = defineProps({
   id: { type: String, required: true },
   title: { type: String, required: true },
-  layout: { type: String, default: 'center' }, // center | split | figure | ex
+  layout: { type: String, default: 'center' }, // center | split | figure | wide | ex
   gate: { type: String, default: '' }, // the exercise id that closes what follows
   total: { type: Number, default: 1 }, // how many things to do in the exercise
   heading: { type: String, default: '' },
@@ -28,8 +29,6 @@ const me = reader.register({
 })
 const open = computed(() => reader.isOpen(me.index))
 const next = computed(() => reader.blocks[me.index + 1])
-
-const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 provide(
   GATE,
@@ -52,7 +51,7 @@ provide(
       // The next block appears below; bring it into view after the feedback has been read.
       setTimeout(async () => {
         await nextTick()
-        next.value?.el?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' })
+        scrollToEl(next.value?.el)
       }, 1100)
     },
   }),
@@ -62,6 +61,7 @@ const inner = computed(
   () =>
     ({
       center: 'w-full max-w-xl text-left',
+      wide: 'w-full max-w-4xl',
       split: 'grid w-full max-w-4xl items-center gap-10 md:grid-cols-2',
       figure: 'w-full max-w-3xl',
       ex: 'w-full max-w-2xl',
@@ -75,6 +75,7 @@ const left = computed(() => Math.max(0, props.total - me.count))
     v-if="open"
     :ref="(el) => (me.el = el)"
     :data-block="id"
+    data-snap
     class="rt-prose flex min-h-[calc(100dvh-3.5rem)] scroll-mt-14 items-center justify-center px-5 py-12"
   >
     <div :class="inner">
