@@ -12,13 +12,14 @@ export function createReader({ pageId, solved }) {
   const blocks = reactive([])
   const completed = ref(false)
 
-  function register({ id, title, gate, steps = 1 }) {
+  function register({ id, title, gate, optional = false, steps = 1 }) {
     const entry = reactive({
       id,
       title,
       steps, // how many steps a scene has, and the one it is on
       step: 0,
       gate, // { id, total } or null
+      optional, // an exercise that is there to reinforce: it does not close what follows
       index: blocks.length,
       done: !!gate && solved.has(gate.id),
       attempted: false,
@@ -29,8 +30,9 @@ export function createReader({ pageId, solved }) {
     return entry
   }
 
-  const isOpen = (index) => blocks.slice(0, index).every((b) => !b.gate || b.done)
-  const gates = computed(() => blocks.filter((b) => b.gate))
+  const isOpen = (index) => blocks.slice(0, index).every((b) => !b.gate || b.done || b.optional)
+  // The exercises the page asks for: an optional one is done or not, and nothing waits on it.
+  const gates = computed(() => blocks.filter((b) => b.gate && !b.optional))
   const gatesDone = computed(() => gates.value.length > 0 && gates.value.every((b) => b.done))
 
   // The browser decides if it was right; the server only keeps the count. A failed send must not

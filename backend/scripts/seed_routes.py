@@ -63,6 +63,8 @@ def problems(data: Any) -> list[str]:
             if not block.get("figure") and not block.get("piece"):
                 found.append(f"{where}: a scene needs a `figure` or a `piece`")
         elif block.get("type") == "block":
+            if "optional" in block and not isinstance(block["optional"], bool):
+                found.append(f"{where}: `optional` must be true or false")
             if block.get("gate"):
                 if block["gate"] in gates:
                     found.append(f"{where}: the exercise {block['gate']!r} is repeated")

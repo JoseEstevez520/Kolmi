@@ -181,6 +181,8 @@ export default {
       blockLocked: 'Bloqueado',
       gateLeft: 'Se abre al completar ({n} por hacer)',
       gateOpen: 'Abierto',
+      optional: 'Para reforzar',
+      optionalNext: 'Puedes seguir sin hacerlo. Siguiente: {title}',
       nextPage: 'Siguiente',
       previousPage: 'Anterior',
       nextLocked: 'Se abre al terminar esta página',

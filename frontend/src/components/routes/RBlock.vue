@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, provide, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Lock } from '@lucide/vue'
+import { Check, ChevronDown, Lock } from '@lucide/vue'
 import { GATE, useReader } from './reader.js'
 import { scrollToEl } from './scroll.js'
 import './routes.css'
@@ -13,6 +13,7 @@ const props = defineProps({
   title: { type: String, required: true },
   layout: { type: String, default: 'center' }, // center | split | figure | wide | ex
   gate: { type: String, default: '' }, // the exercise id that closes what follows
+  optional: { type: Boolean, default: false }, // with a gate: it is kept and counted, but closes nothing
   total: { type: Number, default: 1 }, // how many things to do in the exercise
   heading: { type: String, default: '' },
   kind: { type: String, default: '' },
@@ -26,6 +27,7 @@ const me = reader.register({
   id: props.id,
   title: props.title,
   gate: props.gate ? { id: props.gate, total: props.total } : null,
+  optional: props.optional,
 })
 const open = computed(() => reader.isOpen(me.index))
 const next = computed(() => reader.blocks[me.index + 1])
@@ -93,17 +95,22 @@ const left = computed(() => Math.max(0, props.total - me.count))
           <span v-else-if="gate && total > 1" class="ml-auto flex-none whitespace-nowrap rounded-full bg-bg px-3 py-0.5 font-mono text-label text-fg-muted">
             {{ me.count }} / {{ total }}
           </span>
+          <span v-if="optional && !me.done" class="flex-none whitespace-nowrap rounded-full bg-bg px-3 py-0.5 text-label text-fg-secondary" :class="total > 1 ? '' : 'ml-auto'">
+            {{ t('routes.reader.optional') }}
+          </span>
         </div>
         <slot />
         <div
           v-if="gate && next"
           class="mt-4 flex items-center gap-2.5 rounded-[14px] px-4 py-3 text-label"
-          :class="me.done ? 'bg-success/15 text-fg' : 'border-2 border-dashed border-bg-inset text-fg-muted'"
+          :class="me.done ? 'bg-success/15 text-fg' : optional ? 'bg-bg text-fg-secondary' : 'border-2 border-dashed border-bg-inset text-fg-muted'"
           role="status"
         >
           <Check v-if="me.done" class="size-4 text-success" aria-hidden="true" />
+          <ChevronDown v-else-if="optional" class="size-4" aria-hidden="true" />
           <Lock v-else class="size-4" aria-hidden="true" />
           <span v-if="me.done">{{ t('routes.reader.next', { title: next.title }) }}</span>
+          <span v-else-if="optional">{{ t('routes.reader.optionalNext', { title: next.title }) }}</span>
           <span v-else>{{ t('routes.reader.gateLeft', { n: left }) }}</span>
         </div>
       </div>
