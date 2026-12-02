@@ -91,7 +91,7 @@ function block(b) {
   }
   return h(
     RBlock,
-    { key: b.id, id: b.id, title: b.title, layout: b.layout, gate: b.gate, total: b.total, heading: b.heading, kind: b.kind, icon: routeIcon(b.icon), color: b.color },
+    { key: b.id, id: b.id, title: b.title, layout: b.layout, gate: b.gate, optional: b.optional === true, total: b.total, heading: b.heading, kind: b.kind, icon: routeIcon(b.icon), color: b.color },
     { default: () => (b.children || []).map(node) },
   )
 }

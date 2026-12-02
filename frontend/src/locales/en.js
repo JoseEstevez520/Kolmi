@@ -184,6 +184,8 @@ export default {
       blockLocked: 'Locked',
       gateLeft: 'Opens when you finish ({n} to go)',
       gateOpen: 'Open',
+      optional: 'To reinforce',
+      optionalNext: 'You can go on without it. Next: {title}',
       nextPage: 'Next',
       previousPage: 'Previous',
       nextLocked: 'Opens when you finish this page',

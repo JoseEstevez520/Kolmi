@@ -32,3 +32,8 @@ def test_the_text_of_a_page_is_taken_from_its_data():
     page = _page(_block(children=[{"type": "text", "text": "Hello."}, {"type": "quiz", "question": "Why?", "options": [{"text": "Because", "ok": True, "why": "Yes."}]}]))
     text = seed.derive_text(page)
     assert "Hello." in text and "Why?" in text and "Because" in text and "Yes." in text
+
+
+def test_an_optional_exercise_says_true_or_false():
+    assert seed.problems(_page(_block("a", gate="q", optional=True))) == []
+    assert any("optional" in p for p in seed.problems(_page(_block("a", gate="q", optional="yes"))))
