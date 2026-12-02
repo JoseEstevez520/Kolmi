@@ -10,6 +10,7 @@ import { NAV } from '../components/routes/nav.js'
 import RProvide from '../components/routes/RProvide.vue'
 import { createReader } from '../components/routes/reader.js'
 import { blockOnScreen, scrollToEl, stepKey } from '../components/routes/scroll.js'
+import { routeCrumb } from '../lib/crumb.js'
 import { clearRouteContext, setRouteContext } from '../lib/routeContext.js'
 import { completePage, getPage, getRoute } from '../lib/routes.js'
 import { exitZen, zen } from '../lib/zen.js'
@@ -47,6 +48,7 @@ async function load() {
     const [p, r] = await Promise.all([getPage(pageId.value), getRoute(routeId.value)])
     page.value = p
     routeData.value = r
+    routeCrumb.value = { id: r.id, title: r.title }
     const solved = new Set(p.exercises.filter((e) => e.solved).map((e) => e.exercise_id))
     reader.value = createReader({ pageId: p.id, solved })
     reader.value.completed = p.state === 'done'

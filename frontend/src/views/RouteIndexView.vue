@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { Button, Callout } from 'elastic-ui'
 import { Check, ChevronRight, Lock, Trophy } from '@lucide/vue'
 import PageLayout from '../components/PageLayout.vue'
+import { routeCrumb } from '../lib/crumb.js'
 import { getRoute } from '../lib/routes.js'
 import { topicLook } from '../routes-content/spring-boot/topics.js'
 import '../components/routes/routes.css'
@@ -26,6 +27,7 @@ async function load() {
   error.value = ''
   try {
     data.value = await getRoute(route.params.id)
+    routeCrumb.value = { id: data.value.id, title: data.value.title }
   } catch (e) {
     error.value = e.message || t('routes.error')
   }

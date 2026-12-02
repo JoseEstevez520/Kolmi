@@ -7,6 +7,7 @@ import { useRoute, RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Avatar, Button, Callout } from 'elastic-ui'
 import PageLayout from '../components/PageLayout.vue'
+import { routeCrumb } from '../lib/crumb.js'
 import { getLeaderboard, getRoute } from '../lib/routes.js'
 
 // The course is in Spanish: the interface around it speaks Spanish too, without saving that choice.
@@ -18,6 +19,7 @@ const { t } = useI18n()
 const route = useRoute()
 const board = ref(null)
 const topicsTotal = ref(0)
+const routeTitle = ref('')
 const error = ref('')
 
 async function load() {
@@ -26,6 +28,8 @@ async function load() {
     const [b, r] = await Promise.all([getLeaderboard(route.params.id), getRoute(route.params.id)])
     board.value = b
     topicsTotal.value = r.topics.length
+    routeTitle.value = r.title
+    routeCrumb.value = { id: r.id, title: r.title }
   } catch (e) {
     error.value = e.message || t('routes.error')
   }
@@ -92,7 +96,7 @@ const firstTry = (e) => (e.exercise_count ? Math.round((e.first_try_count / e.ex
         </div>
       </div>
       <p class="not-prose mt-6">
-        <RouterLink :to="`/routes/${route.params.id}`" class="inline-flex items-center gap-1 justify-self-start text-label text-fg-secondary hover:text-fg"><ChevronLeft class="size-4" aria-hidden="true" />{{ t('routes.index.back') }}</RouterLink>
+        <RouterLink :to="`/routes/${route.params.id}`" class="inline-flex items-center gap-1 justify-self-start text-label text-fg-secondary hover:text-fg"><ChevronLeft class="size-4" aria-hidden="true" />{{ routeTitle || t('routes.index.back') }}</RouterLink>
       </p>
     </PageLayout>
   </main>
