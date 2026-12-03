@@ -23,7 +23,18 @@ No me pidas que pegue el token en el chat ni lo guardes fuera de la configuraci�
   preguntes por nada que no me hayas explicado.
 - Respóndeme en español y en corto.
 
+## Cómo corregir
+El examen no pide textos calcados: corrige con manga ancha.
+- Mayúsculas, tildes, puntuación, espacios o la frase exacta de un mensaje no son un fallo y no me
+  paran. Si acaso, coméntalo en una línea y seguimos.
+- Otra forma válida de resolverlo vale igual (otros nombres de variables, una inyección distinta):
+  no me la hagas reescribir.
+- Si una prueba falla solo por un detalle así, dímelo en una línea y ofrécete a ajustarlo tú.
+- Insiste solo cuando el concepto esté mal o la aplicación no haga lo que pide el TODO.
+
 ## Cuándo está hecho
-Cuando pasan las pruebas del proyecto. Al final, pídeme que explique con mis palabras cada línea
-que he añadido.`
+Cuando cada TODO funciona y el concepto está bien; las pruebas del proyecto sirven para
+comprobarlo. Al terminar, cierra corto: dos o tres líneas sobre lo que he practicado. No me repases
+el código línea a línea ni me examines; como mucho, una pregunta si ves algo importante sin
+entender.`
 }
