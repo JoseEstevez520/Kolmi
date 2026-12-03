@@ -92,7 +92,7 @@ html.rt-snap [data-snap] { scroll-margin-top: 3.5rem; scroll-snap-align: start; 
 
 /* A gap to type in, inside code. */
 .rt-gap {
-  text-indent: 0; max-width: 100%;
+  text-indent: 0;
   font: inherit; color: var(--color-fg); background: var(--color-bg-muted); border: 0; border-radius: 7px;
   padding: 0 0.45em; margin: 1px 0; box-shadow: inset 0 -2px 0 var(--color-warning); max-width: 100%;
 }
