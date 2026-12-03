@@ -3,6 +3,9 @@
 A Route is a section (`route_kind = 'route'`) holding topics, optionally grouped. Each topic has
 a theory page and a practice page. The pages are walked in tree order, and a page is open only
 once the one before it is done: the server decides, never the browser.
+
+A group whose `route_data` says `{"extra": true}` is off that path: its pages are always open, the
+path goes on without them and they count for no progress.
 """
 
 from __future__ import annotations
@@ -16,8 +19,9 @@ NODE_COLUMNS = "id, parent_id, kind, title, description, route_kind, route_key, 
 
 
 def route_nodes(client) -> list[dict[str, Any]]:
-    """Every Route node, in one read: there are few, and the tree is built in memory."""
-    return (
+    """Every Route node, read once and built into a tree in memory: there are few. Extra groups
+    come marked `extra`."""
+    nodes = (
         client.table("nodes")
         .select(NODE_COLUMNS)
         .not_.is_("route_kind", "null")
@@ -25,6 +29,15 @@ def route_nodes(client) -> list[dict[str, Any]]:
         .execute()
         .data
     )
+    extra = extra_groups(client)
+    return [{**n, "extra": True} if n["id"] in extra else n for n in nodes]
+
+
+def extra_groups(client) -> set[int]:
+    """The groups marked as extra. Only groups are asked for their `route_data`: a page's holds
+    its whole text."""
+    rows = client.table("nodes").select("id, route_data").eq("route_kind", "group").execute().data
+    return {r["id"] for r in rows if isinstance(r.get("route_data"), dict) and r["route_data"].get("extra") is True}
 
 
 def by_parent(nodes: Iterable[dict[str, Any]]) -> dict[int | None, list[dict[str, Any]]]:
@@ -38,27 +51,44 @@ def by_parent(nodes: Iterable[dict[str, Any]]) -> dict[int | None, list[dict[str
 
 
 def route_pages(kids: dict[int | None, list[dict[str, Any]]], route_id: int) -> list[dict[str, Any]]:
-    """The pages of a Route in the order they are walked: its tree, depth first."""
+    """The pages of a Route in tree order, depth first. Those under an extra group come marked
+    `extra`."""
     out: list[dict[str, Any]] = []
 
-    def walk(node_id: int) -> None:
+    def walk(node_id: int, extra: bool) -> None:
         for child in kids.get(node_id, []):
             if child.get("kind") == "page" and child.get("route_kind") in PAGE_KINDS:
-                out.append(child)
+                out.append({**child, "extra": True} if extra else child)
             else:
-                walk(child["id"])
+                walk(child["id"], extra or bool(child.get("extra")))
 
-    walk(route_id)
+    walk(route_id, False)
     return out
+
+
+def main_path(pages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The pages that are walked one after another and count as progress."""
+    return [p for p in pages if not p.get("extra")]
+
+
+def neighbours(pages: list[dict[str, Any]], page_id: int) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """The page before and the page after one, without crossing between the path and the extras."""
+    extra = next(bool(p.get("extra")) for p in pages if p["id"] == page_id)
+    side = [p for p in pages if bool(p.get("extra")) == extra]
+    at = next(i for i, p in enumerate(side) if p["id"] == page_id)
+    return (side[at - 1] if at > 0 else None, side[at + 1] if at + 1 < len(side) else None)
 
 
 def page_states(pages: list[dict[str, Any]], done: set[int]) -> dict[int, str]:
     """locked, open or done for each page. The first page is open; every other one opens when the
-    one before it is done."""
+    one before it is done. Extra pages are never locked, and the path is walked as if they were
+    not there."""
     states: dict[int, str] = {}
     previous_done = True
     for page in pages:
-        if page["id"] in done:
+        if page.get("extra"):
+            states[page["id"]] = "done" if page["id"] in done else "open"
+        elif page["id"] in done:
             states[page["id"]] = "done"
             previous_done = True
         elif previous_done:

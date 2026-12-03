@@ -8,7 +8,8 @@ Run it against an instance on purpose, with the credentials and the folder in th
 The folder has one subfolder per Route (`<dir>/spring-boot/`) with:
 
 - `course.json`: the Route's title and description, its groups and their topics (title and
-  description), in order. The order here is the order of the Route.
+  description), in order. The order here is the order of the Route. A group with `"extra": true` is
+  off the path: always open and outside the progress.
 - `t<N>.json` and `p<N>.json`: the page of topic N (theory, practice) as data, `{"blocks": [...]}`.
 - `t<N>.md` and `p<N>.md` (optional): the page's plain text, which the assistant and the search
   read. Without it the text is taken from the data.
@@ -117,6 +118,15 @@ def exercises(folder: Path, route_key: str) -> dict[str, Any]:
     return found
 
 
+def group_data(group: dict[str, Any]) -> dict[str, Any] | None:
+    """What a group's node keeps: whether it is off the path. A wrong value stops the seed, rather
+    than silently putting the group back on it."""
+    extra = group.get("extra", False)
+    if not isinstance(extra, bool):
+        sys.exit(f"Group «{group.get('title')}»: `extra` must be true or false.")
+    return {"extra": True} if extra else None
+
+
 def main() -> None:
     from supabase import create_client
 
@@ -156,7 +166,9 @@ def main() -> None:
         )
         n = written = 0
         for g, group in enumerate(head["groups"], start=1):
-            group_id = upsert(f"{route_key}/g{g}", route_id, "section", "group", group["title"], g)
+            group_id = upsert(
+                f"{route_key}/g{g}", route_id, "section", "group", group["title"], g, route_data=group_data(group)
+            )
             for topic in group["topics"]:
                 n += 1
                 topic_id = upsert(

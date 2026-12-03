@@ -162,6 +162,7 @@ export default {
     error: 'No se pudieron cargar las rutas.',
     retry: 'Reintentar',
     topicsCount: '{n} temas',
+    extras: 'Extras',
     pagesDone: '{done} de {total} páginas hechas',
     theory: 'Teoría',
     practice: 'Práctica',

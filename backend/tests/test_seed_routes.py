@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 spec = importlib.util.spec_from_file_location("seed_routes", Path(__file__).parent.parent / "scripts" / "seed_routes.py")
 seed = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(seed)
@@ -37,3 +39,11 @@ def test_the_text_of_a_page_is_taken_from_its_data():
 def test_an_optional_exercise_says_true_or_false():
     assert seed.problems(_page(_block("a", gate="q", optional=True))) == []
     assert any("optional" in p for p in seed.problems(_page(_block("a", gate="q", optional="yes"))))
+
+
+def test_a_group_says_whether_it_is_extra():
+    assert seed.group_data({"title": "A"}) is None
+    assert seed.group_data({"title": "A", "extra": False}) is None
+    assert seed.group_data({"title": "A", "extra": True}) == {"extra": True}
+    with pytest.raises(SystemExit):
+        seed.group_data({"title": "A", "extra": "yes"})

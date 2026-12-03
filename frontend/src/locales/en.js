@@ -165,6 +165,7 @@ export default {
     error: 'The routes could not be loaded.',
     retry: 'Try again',
     topicsCount: '{n} topics',
+    extras: 'Extras',
     pagesDone: '{done} of {total} pages done',
     theory: 'Theory',
     practice: 'Practice',
