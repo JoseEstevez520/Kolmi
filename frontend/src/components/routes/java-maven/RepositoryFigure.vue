@@ -20,7 +20,8 @@ const d = computed(() => figureData('java-maven.repository'))
     <div class="rt-part rt-cyan rt-move flex h-44 min-w-0 flex-col items-center justify-center gap-2 px-1 text-center sm:px-2" :class="step === 0 || step === 3 ? 'rt-lit' : ''">
       <HardDrive class="size-10 rt-ink" aria-hidden="true" />
       <span class="font-semibold">{{ d.local }}</span>
-      <span class="font-mono text-label text-fg-muted">{{ d.path }}</span>
+      <!-- The path breaks after a slash when its box is narrower than it. -->
+      <span class="max-w-full font-mono text-label text-fg-muted [overflow-wrap:anywhere]"><template v-for="(part, i) in String(d.path || '').split('/')" :key="i"><template v-if="i">/<wbr /></template>{{ part }}</template></span>
       <span class="rt-part rt-pink rt-move inline-flex items-center gap-1 !rounded-full px-2.5 py-0.5 text-meta font-semibold" :class="step >= 2 ? '' : 'rt-gone'"><Package class="size-3.5" aria-hidden="true" />{{ d.copy }}</span>
     </div>
     <span class="rt-move h-0.5" :class="step === 1 || step === 2 ? 'bg-fg' : 'bg-bg-inset'" />
