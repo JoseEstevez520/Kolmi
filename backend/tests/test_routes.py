@@ -214,3 +214,15 @@ def test_finishing_the_page_before_the_extras_leads_past_them():
     db = _Db(done=[21])
     assert _call("complete_route_page", db, page_id=22)["next_page_id"] == 41
     assert _call("get_route_page", db, page_id=41)["state"] == "open"
+
+
+def test_the_leaderboard_adds_up_the_path_alone():
+    db = _Db(done=[21, 22, 31, 32])
+    db.tables["profiles"] = [{"id": "u1", "name": "Ana", "avatar_path": None, "leaderboard_enabled": True, "status": "active"}]
+    db.tables["route_exercise_results"] = [
+        {"user_id": "u1", "page_id": page, "first_try": True, "solved_at": "2026-01-01"} for page in (22, 32)
+    ]
+    ctx = Context(user_id="u1", email=None, profile={"id": "u1", "role": "student", "approved": True, "leaderboard_enabled": True}, client=db)  # type: ignore[arg-type]
+    [entry] = invoke(get_action("get_route_leaderboard"), ctx, {"route_id": 1})["entries"]
+    assert (entry["topics_done"], entry["pages_done"], entry["exercise_count"], entry["first_try_count"]) == (1, 2, 1, 1)
+
