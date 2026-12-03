@@ -50,7 +50,7 @@ const width = (id) => `${props.gaps[id].width || 8}ch`
 <template>
   <form ref="root" data-exercise="gaps" @submit.prevent="check">
     <p v-if="ask" class="!mb-3 !font-medium !text-fg"><RText :text="ask" /></p>
-    <CodeBlock :code="code.replace(/\[\[\w+\]\]/g, '___')" :title="title" class="rt-codeblock !bg-bg">
+    <CodeBlock :code="code.replace(/\[\[\w+\]\]/g, '___')" :title="title" wrap class="rt-codeblock !bg-bg">
       <span v-for="(line, i) in lines" :key="i" class="rt-line">
         <template v-for="(part, k) in line" :key="k">
           <input

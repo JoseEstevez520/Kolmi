@@ -16,7 +16,7 @@ const lines = computed(() => props.code.replace(/\n$/, '').split('\n').map((l) =
 </script>
 
 <template>
-  <CodeBlock :code="code" :title="title" class="rt-codeblock w-full text-left">
+  <CodeBlock :code="code" :title="title" wrap class="rt-codeblock w-full text-left">
     <span
       v-for="(line, i) in lines"
       :key="i"
