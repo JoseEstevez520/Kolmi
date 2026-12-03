@@ -102,3 +102,127 @@ def test_an_unknown_exercise_says_which_there_are(key):
         invoke(get_action("get_route_exercise"), _member(), {"exercise": key})
     assert error.value.status_code == 404
     assert "demo/hello" in error.value.detail
+
+
+# -- extra groups -----------------------------------------------------------------------------
+
+def _node(i, parent, route_kind, position, data=None):
+    kind = "page" if route_kind in rs.PAGE_KINDS else "section"
+    return {"id": i, "parent_id": parent, "kind": kind, "route_kind": route_kind, "title": f"n{i}", "position": position, "route_data": data}
+
+
+def _course():
+    """A Route with a group on the path, an extra one in the middle and another path group after it."""
+    nodes = [_node(1, None, "route", 0)]
+    for g, (group, extra) in enumerate([(2, False), (3, True), (4, False)]):
+        topic = group * 10
+        nodes.append(_node(group, 1, "group", g, {"extra": True} if extra else None))
+        nodes.append(_node(topic, group, "topic", 1))
+        nodes.append(_node(topic + 1, topic, "theory", 1))
+        nodes.append(_node(topic + 2, topic, "practice", 2))
+    return nodes
+
+
+class _Query:
+    def __init__(self, rows):
+        self.rows = rows
+        self.not_ = self
+
+    def select(self, *_):
+        return self
+
+    def order(self, *_):
+        return self
+
+    def limit(self, *_):
+        return self
+
+    def is_(self, column, _null):
+        return self
+
+    def eq(self, column, value):
+        self.rows = [r for r in self.rows if r.get(column) == value]
+        return self
+
+    def in_(self, column, values):
+        self.rows = [r for r in self.rows if r.get(column) in values]
+        return self
+
+    def insert(self, row):
+        self.table_rows.append(row)
+        return self
+
+    def execute(self):
+        return type("Result", (), {"data": [dict(r) for r in self.rows]})()
+
+
+class _Db:
+    def __init__(self, done=()):
+        self.tables = {
+            "nodes": _course(),
+            "route_page_progress": [{"user_id": "u1", "page_id": p, "completed_at": f"2026-01-{i + 1:02}"} for i, p in enumerate(done)],
+            "route_exercise_results": [],
+        }
+
+    def table(self, name):
+        query = _Query(self.tables[name])
+        query.table_rows = self.tables[name]
+        return query
+
+
+def _call(name, db, **params):
+    ctx = Context(user_id="u1", email=None, profile={"id": "u1", "role": "student", "approved": True}, client=db)  # type: ignore[arg-type]
+    return invoke(get_action(name), ctx, params)
+
+
+def test_extra_pages_are_open_and_the_path_goes_on_without_them():
+    pages = [_page(10), {**_page(11), "extra": True}, _page(12)]
+    assert rs.page_states(pages, set()) == {10: "open", 11: "open", 12: "locked"}
+    assert rs.page_states(pages, {10}) == {10: "done", 11: "open", 12: "open"}
+    # Finishing an extra page opens nothing on the path.
+    assert rs.page_states(pages, {11}) == {10: "open", 11: "done", 12: "locked"}
+
+
+def test_the_pages_of_an_extra_group_come_marked():
+    nodes = rs.route_nodes(_Db())
+    pages = rs.route_pages(rs.by_parent(nodes), 1)
+    assert [(p["id"], bool(p.get("extra"))) for p in pages] == [(21, False), (22, False), (31, True), (32, True), (41, False), (42, False)]
+
+
+def test_extras_count_for_no_progress():
+    [route] = _call("list_routes", _Db(done=[21, 31, 32]))["routes"]
+    assert (route["pages_total"], route["pages_done"], route["topics"]) == (4, 1, 2)
+    assert (route["next_page_id"], route["last_page_id"]) == (22, 21)
+
+
+def test_a_route_says_which_topics_are_extra():
+    topics = _call("get_route", _Db(), route_id=1)["topics"]
+    assert [t["extra"] for t in topics] == [False, True, False]
+    assert [p["state"] for t in topics for p in t["pages"]] == ["open", "locked", "open", "open", "locked", "locked"]
+
+
+@pytest.mark.parametrize(
+    "page_id, prev, nxt",
+    [(22, 21, 41), (41, 22, 42), (31, None, 32), (32, 31, None)],
+)
+def test_previous_and_next_never_cross_between_the_path_and_the_extras(page_id, prev, nxt):
+    page = _call("get_route_page", _Db(done=[21, 22, 41]), page_id=page_id)
+    assert (page["prev_page_id"], page["next_page_id"]) == (prev, nxt)
+
+
+def test_finishing_the_page_before_the_extras_leads_past_them():
+    db = _Db(done=[21])
+    assert _call("complete_route_page", db, page_id=22)["next_page_id"] == 41
+    assert _call("get_route_page", db, page_id=41)["state"] == "open"
+
+
+def test_the_leaderboard_adds_up_the_path_alone():
+    db = _Db(done=[21, 22, 31, 32])
+    db.tables["profiles"] = [{"id": "u1", "name": "Ana", "avatar_path": None, "leaderboard_enabled": True, "status": "active"}]
+    db.tables["route_exercise_results"] = [
+        {"user_id": "u1", "page_id": page, "first_try": True, "solved_at": "2026-01-01"} for page in (22, 32)
+    ]
+    ctx = Context(user_id="u1", email=None, profile={"id": "u1", "role": "student", "approved": True, "leaderboard_enabled": True}, client=db)  # type: ignore[arg-type]
+    [entry] = invoke(get_action("get_route_leaderboard"), ctx, {"route_id": 1})["entries"]
+    assert (entry["topics_done"], entry["pages_done"], entry["exercise_count"], entry["first_try_count"]) == (1, 2, 1, 1)
+

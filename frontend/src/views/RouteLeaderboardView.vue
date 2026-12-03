@@ -27,7 +27,7 @@ async function load() {
   try {
     const [b, r] = await Promise.all([getLeaderboard(route.params.id), getRoute(route.params.id)])
     board.value = b
-    topicsTotal.value = r.topics.length
+    topicsTotal.value = r.topics.filter((topic) => !topic.extra).length
     routeTitle.value = r.title
     routeCrumb.value = { id: r.id, title: r.title }
   } catch (e) {

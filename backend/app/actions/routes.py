@@ -83,9 +83,9 @@ def list_routes(ctx: Context, params: None):
     done = rs.completed(ctx.client, ctx.user_id, all_ids)
     out = []
     for route in sorted(routes, key=lambda n: (n.get("position") or 0, n["id"])):
-        pages = pages_by_route[route["id"]]
-        states = rs.page_states(pages, set(done) & {p["id"] for p in pages})
-        topics = [c for c in _topics(kids, route["id"])]
+        states = rs.page_states(pages_by_route[route["id"]], set(done))
+        pages = rs.main_path(pages_by_route[route["id"]])
+        topics = [t for t in _topics(kids, route["id"]) if not t["_extra"]]
         finished = [(done[p["id"]], p["id"]) for p in pages if p["id"] in done]
         out.append(
             {
@@ -94,7 +94,7 @@ def list_routes(ctx: Context, params: None):
                 "description": route.get("description") or "",
                 "topics": len(topics),
                 "pages_total": len(pages),
-                "pages_done": sum(1 for s in states.values() if s == "done"),
+                "pages_done": len(finished),
                 "next_page_id": next((p["id"] for p in pages if states[p["id"]] == "open"), None),
                 "last_page_id": max(finished)[1] if finished else None,
             }
@@ -103,20 +103,21 @@ def list_routes(ctx: Context, params: None):
 
 
 def _topics(kids: dict[int | None, list[dict[str, Any]]], route_id: int):
-    """The topics of a Route in order, each with the name of its group, if it has one."""
+    """The topics of a Route in order, each with the name of its group, if it has one, and whether
+    that group is extra."""
     for child in kids.get(route_id, []):
         if child.get("route_kind") == "group":
             for topic in kids.get(child["id"], []):
                 if topic.get("route_kind") == "topic":
-                    yield {**topic, "_group": child["title"]}
+                    yield {**topic, "_group": child["title"], "_extra": bool(child.get("extra"))}
         elif child.get("route_kind") == "topic":
-            yield {**child, "_group": None}
+            yield {**child, "_group": None, "_extra": False}
 
 
 @action(
     name="get_route",
     read_only=True,
-    description="One Route: its topics, in order, each with its theory and practice pages and whether each is locked, open or done for this person.",
+    description="One Route: its topics, in order, each with its theory and practice pages and whether each is locked, open or done for this person. A topic marked extra is optional: always open, outside the path and its progress.",
     params=RouteIdParams,
     method="GET",
     path="/route",
@@ -137,6 +138,7 @@ def get_route(ctx: Context, params: RouteIdParams):
                 "title": topic["title"],
                 "description": topic.get("description") or "",
                 "group": topic["_group"],
+                "extra": topic["_extra"],
                 "pages": [
                     {
                         "id": p["id"],
@@ -170,9 +172,7 @@ def get_route_page(ctx: Context, params: PageIdParams):
     _, _, _, page, route, pages, _, states = _page_context(ctx, params.page_id)
     if states[page["id"]] == "locked":
         raise HTTPException(403, "This page is locked: finish the one before it first")
-    ids = [p["id"] for p in pages]
-    at = ids.index(page["id"])
-    nxt = pages[at + 1] if at + 1 < len(pages) else None
+    prev, nxt = rs.neighbours(pages, page["id"])
     return {
         "id": page["id"],
         "route_id": route["id"],
@@ -193,7 +193,7 @@ def get_route_page(ctx: Context, params: PageIdParams):
             }
             for r in rs.exercise_rows(ctx.client, ctx.user_id, page["id"])
         ],
-        "prev_page_id": pages[at - 1]["id"] if at > 0 else None,
+        "prev_page_id": prev["id"] if prev else None,
         "next_page_id": nxt["id"] if nxt else None,
         "next_state": states[nxt["id"]] if nxt else None,
     }
@@ -249,13 +249,8 @@ def complete_route_page(ctx: Context, params: PageIdParams):
     if states[page["id"]] == "locked":
         raise HTTPException(403, "This page is locked: finish the one before it first")
     rs.mark_done(ctx.client, ctx.user_id, page["id"])
-    ids = [p["id"] for p in pages]
-    at = ids.index(page["id"])
-    return {
-        "page_id": page["id"],
-        "state": "done",
-        "next_page_id": pages[at + 1]["id"] if at + 1 < len(pages) else None,
-    }
+    _, nxt = rs.neighbours(pages, page["id"])
+    return {"page_id": page["id"], "state": "done", "next_page_id": nxt["id"] if nxt else None}
 
 
 @action(
@@ -297,9 +292,8 @@ def get_route_leaderboard(ctx: Context, params: RouteIdParams):
         .execute()
         .data
     )
-    pages = rs.route_pages(kids, route["id"])
-    page_ids = [p["id"] for p in pages]
-    topics = [t for t in _topics(kids, route["id"])]
+    page_ids = [p["id"] for p in rs.main_path(rs.route_pages(kids, route["id"]))]
+    topics = [t for t in _topics(kids, route["id"]) if not t["_extra"]]
     topic_pages = {t["id"]: [p["id"] for p in rs.route_pages(kids, t["id"])] for t in topics}
     if not people or not page_ids:
         return {"enabled": True, "entries": []}
