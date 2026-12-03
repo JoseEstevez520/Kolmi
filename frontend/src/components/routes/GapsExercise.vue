@@ -43,7 +43,9 @@ function enter(id) {
   else check()
 }
 const firstBad = computed(() => order.value.find((id) => state[id] === 'bad'))
-const all = computed(() => checked.value && !firstBad.value)
+// Editing a wrong gap clears its mark: only gaps checked and right make the exercise right, so the
+// button stays until the new answer is checked.
+const all = computed(() => checked.value && order.value.every((id) => state[id] === 'good'))
 const width = (id) => `${props.gaps[id].width || 8}ch`
 </script>
 
