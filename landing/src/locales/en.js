@@ -177,6 +177,12 @@ export default {
     label: 'A note where “how git works” plus Ctrl + Enter becomes a heading, a sentence and a diagram of the four places your code goes',
   },
 
+  courses: {
+    title: 'From your notes to a course',
+    body: 'Pick your notes and Kolmi turns them into a course: every topic with its theory and its practice.\n\nThe theory builds step by step, and the exercises are made to fit the topic.',
+    label: 'Five Spring Boot notes become a route of topics; one topic’s theory opens, then the exercises of two others, each made to fit its topic',
+  },
+
   ai: {
     title: 'Your own AI, connected',
     body: 'Kolmi is also an MCP server: the AI you already use can read the class’s notes, leave notes as you, or know what you have to study.',

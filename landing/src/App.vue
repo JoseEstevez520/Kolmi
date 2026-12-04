@@ -2,6 +2,7 @@
 import { ScrollIndicator } from 'elastic-ui'
 import AiSection from './sections/AiSection.vue'
 import AskSection from './sections/AskSection.vue'
+import CoursesSection from './sections/CoursesSection.vue'
 import HeroSection from './sections/HeroSection.vue'
 import HowSection from './sections/HowSection.vue'
 import LandingFooter from './sections/LandingFooter.vue'
@@ -24,6 +25,7 @@ import WhatSection from './sections/WhatSection.vue'
       <WhatSection />
       <HowSection />
       <NoteAiSection />
+      <CoursesSection />
       <AskSection />
       <AiSection />
       <TodaySection />
