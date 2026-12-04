@@ -175,6 +175,12 @@ export default {
     label: 'Una nota donde «how git works» más Ctrl + Intro se convierte en un título, una frase y un diagrama de los cuatro sitios por los que pasa tu código',
   },
 
+  courses: {
+    title: 'De tus apuntes a un curso',
+    body: 'Elige tus apuntes y Kolmi los convierte en un curso: cada tema con su teoría y su práctica.\n\nLa teoría se construye paso a paso, y los ejercicios están hechos a medida del tema.',
+    label: 'Cinco apuntes de Spring Boot se convierten en una ruta de temas; se abre la teoría de uno y los ejercicios de otros dos, cada uno hecho a medida',
+  },
+
   ai: {
     title: 'Tu propia IA, conectada',
     body: 'Kolmi también es un servidor MCP: la IA que ya usas puede leer los apuntes de la clase, dejar notas por ti o saber qué tienes que estudiar.',

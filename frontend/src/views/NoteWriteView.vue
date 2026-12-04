@@ -2,7 +2,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { Button, Callout, FileDropZone, Input, Markdown, PopoverMorph, StatusText, TextMorph } from 'elastic-ui'
+import { Button, Callout, ConfirmButton, FileDropZone, Input, Markdown, PopoverMorph, StatusText, TextMorph } from 'elastic-ui'
 import { TriangleAlert, Maximize2, Minimize2, Paperclip, Radio, Sparkles } from '@lucide/vue'
 import FilePicker from '../components/FilePicker.vue'
 import LiveFollowers from '../components/LiveFollowers.vue'
@@ -229,6 +229,8 @@ let timer = null
 let inFlight = null
 let again = false
 let leaving = false
+// Set while the note is being deleted and after: nothing may save it again.
+let deleted = false
 
 // The note, made at the first thing that needs it: the text's first save, or a file's first
 // upload (even with nothing written). Asked twice at once, it is made once.
@@ -260,7 +262,7 @@ function save(keepalive = false) {
     again = true
     return inFlight
   }
-  if (loading.value || closed.value || error.value || (!content.value && !fileCount.value)) return
+  if (deleted || loading.value || closed.value || error.value || (!content.value && !fileCount.value)) return
   if (noteId.value != null && content.value === saved.content && hintId.value === saved.hintId) return
 
   const sent = { content: content.value, hintId: hintId.value }
@@ -289,6 +291,29 @@ function save(keepalive = false) {
     }
   })()
   return inFlight
+}
+
+// Deletes the note for good, with its files; only offered while it waits for the daily pass. A
+// save under way ends first, and so does its live session.
+async function remove() {
+  deleted = true
+  clearTimeout(timer)
+  again = false
+  try {
+    await inFlight
+    if (liveId.value != null) {
+      await api.endLiveNote({ id: liveId.value })
+      liveId.value = null
+      invalidate('live')
+    }
+    await api.deleteNote({ noteId: noteId.value })
+  } catch (e) {
+    deleted = false
+    status.value = 'error'
+    throw e
+  }
+  status.value = ''
+  router.push({ name: 'notes' })
 }
 
 // Saved a moment after the last key, not on every one.
@@ -450,6 +475,14 @@ onMounted(() => loadNodes().catch(() => {}))
             :aria-label="zen ? t('notes.write.zenExit') : t('notes.write.zen')"
             :aria-pressed="zen"
             @click="toggleZen"
+          />
+          <ConfirmButton
+            v-if="!loading && noteId != null"
+            variant="ghost"
+            :label="t('notes.write.delete')"
+            :confirm-label="t('notes.write.deleteConfirm')"
+            :cancel-label="t('notes.write.deleteCancel')"
+            :action="remove"
           />
         </div>
       </Teleport>

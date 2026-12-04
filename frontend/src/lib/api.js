@@ -203,6 +203,9 @@ export const api = {
 
   myNotes: () => request('/notes/mine'),
 
+  // Only while the note is pending; its files go with it.
+  deleteNote: ({ noteId }) => request('/notes/delete', { method: 'POST', body: { note_id: noteId } }),
+
   // Report a problem with the app; it is judged in the background. myBugReports shows where
   // each of the person's reports ended up.
   reportBug: ({ title, body, page_path, environment }) =>

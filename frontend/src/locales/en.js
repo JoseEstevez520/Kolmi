@@ -451,6 +451,9 @@ export default {
       failed: "The AI couldn't answer.",
     },
     write: {
+      delete: 'Delete this note',
+      deleteConfirm: 'Delete',
+      deleteCancel: 'Keep',
       back: 'Notes',
       titleLabel: 'Title',
       titlePlaceholder: 'Untitled',
