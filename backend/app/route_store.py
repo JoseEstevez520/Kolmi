@@ -10,9 +10,12 @@ path goes on without them and they count for no progress.
 
 from __future__ import annotations
 
+import logging
 from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any, Iterable
+
+log = logging.getLogger(__name__)
 
 PAGE_KINDS = ("theory", "practice")
 NODE_COLUMNS = "id, parent_id, kind, title, description, route_kind, route_key, position"
@@ -31,6 +34,24 @@ def route_nodes(client) -> list[dict[str, Any]]:
     )
     extra = extra_groups(client)
     return [{**n, "extra": True} if n["id"] in extra else n for n in nodes]
+
+
+def others_courses(client, user_id: str) -> set[int]:
+    """The Routes the course generator made for someone else: a generated course is its author's.
+    Empty before the course generator's migration is applied."""
+    try:
+        rows = (
+            client.table("course_runs")
+            .select("route_id")
+            .neq("user_id", user_id)
+            .not_.is_("route_id", "null")
+            .execute()
+            .data
+        )
+    except Exception as exc:  # no course_runs table yet: there are no generated courses either
+        log.debug("could not read the course runs: %s", exc)
+        return set()
+    return {r["route_id"] for r in rows if r.get("route_id")}
 
 
 def extra_groups(client) -> set[int]:

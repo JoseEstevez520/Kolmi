@@ -48,7 +48,10 @@ class LeaderboardParams(BaseModel):
 
 
 def _load(ctx: Context):
-    nodes = rs.route_nodes(ctx.client)
+    """The Route nodes this person sees: all but the courses generated for someone else. Without
+    their Route, those pages are found by no one else either (`route_of` comes back empty)."""
+    hidden = rs.others_courses(ctx.client, ctx.user_id)
+    nodes = [n for n in rs.route_nodes(ctx.client) if n["id"] not in hidden]
     return nodes, {n["id"]: n for n in nodes}, rs.by_parent(nodes)
 
 

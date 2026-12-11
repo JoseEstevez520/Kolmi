@@ -1,0 +1,267 @@
+"""A screen as the reader draws it: tidying what a model wrote, checking it can be drawn and
+reading it back as text.
+
+The model writes blocks and the nodes in them; the ids, the gates and how many things each
+exercise counts are filled in here, so it never has to keep them consistent by hand.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from ..agents import openui
+from ..agents.web import page_problems
+from ..route_content import derive_text, problems as page_data_problems
+
+TEXT_NODES = {"heading", "text", "list", "terminal", "center", "openui"}
+EXERCISES = {"quiz", "sort", "relate", "order", "predict", "gaps", "blocks"}
+COLORS = ("blue", "amber", "green", "violet", "cyan", "pink", "red")
+_GAP = re.compile(r"\[\[(\w+)\]\]")
+_STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
+
+
+def _total(node: dict[str, Any]) -> int:
+    """How many things the exercise counts before it is solved, as its component reports them."""
+    kind = node.get("type")
+    if kind == "sort":
+        return len(node.get("items") or []) or 1
+    if kind == "relate":
+        return len(node.get("pairs") or []) or 1
+    if kind in ("predict", "blocks"):
+        return len(node.get("rounds") or []) or 1
+    if kind == "gaps":
+        return len(set(_GAP.findall(str(node.get("code") or "")))) or 1
+    return 1
+
+
+def _colored(items: Any) -> Any:
+    if not isinstance(items, list):
+        return items
+    return [
+        {**item, "color": item.get("color") or COLORS[i % len(COLORS)]} if isinstance(item, dict) else item
+        for i, item in enumerate(items)
+    ]
+
+
+def _node(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict) or not isinstance(raw.get("type"), str):
+        return None
+    node = dict(raw)
+    if node["type"] == "openui":
+        node["source"] = openui.strip_fence(str(node.get("source") or ""))
+    if node["type"] == "relate":
+        node["pairs"] = _colored(node.get("pairs"))
+    if node["type"] == "order":
+        node["steps"] = _colored(node.get("steps"))
+    return node
+
+
+def normalize(data: Any) -> dict[str, Any]:
+    """The screen with ids, gates and counts filled in, and one exercise per block.
+
+    A block with several exercises is split before each one, so each closes what follows on its
+    own. A scene with nothing to show is read as a block of text.
+    """
+    raw_blocks = data.get("blocks") if isinstance(data, dict) else data
+    out: list[dict[str, Any]] = []
+    for raw in raw_blocks if isinstance(raw_blocks, list) else []:
+        if not isinstance(raw, dict):
+            continue
+        title = str(raw.get("title") or raw.get("heading") or "").strip()
+        if raw.get("type") == "scene" and (raw.get("piece") or raw.get("figure")):
+            out.append({**raw, "title": title or "·"})
+            continue
+        children = raw.get("children")
+        if raw.get("type") == "scene":
+            children = [{"type": "text", "text": s} for s in raw.get("says") or [] if isinstance(s, str)]
+        nodes = [n for n in map(_node, children if isinstance(children, list) else []) if n]
+        if not nodes:
+            continue
+        # Cut before each exercise but the first, so each block holds one.
+        groups: list[list[dict[str, Any]]] = [[]]
+        for node in nodes:
+            if node["type"] in EXERCISES and any(n["type"] in EXERCISES for n in groups[-1]):
+                groups.append([])
+            groups[-1].append(node)
+        for part, group in enumerate(groups):
+            block: dict[str, Any] = {
+                "type": "block",
+                "title": title if part == 0 or not title else f"{title} ({part + 1})",
+                "children": group,
+            }
+            exercise = next((n for n in group if n["type"] in EXERCISES), None)
+            if exercise:
+                block.update(layout="ex", heading=block["title"], total=_total(exercise))
+                if raw.get("optional") is True:
+                    block["optional"] = True
+            else:
+                block["layout"] = "wide" if any(n["type"] == "openui" for n in group) else "center"
+            out.append(block)
+    gates = 0
+    for i, block in enumerate(out, start=1):
+        block["id"] = f"b{i}"
+        if block.get("layout") == "ex":
+            gates += 1
+            block["gate"] = f"e{gates}"
+        if not block["title"]:
+            block["title"] = f"{i}"
+    return {"blocks": out}
+
+
+def _texts(value: Any) -> bool:
+    return isinstance(value, list) and bool(value) and all(isinstance(v, str) for v in value)
+
+
+def _options(options: Any, where: str) -> list[str]:
+    if not isinstance(options, list) or len(options) < 2 or not all(isinstance(o, dict) and o.get("text") for o in options):
+        return [f"{where} needs at least two options, each with a text"]
+    if not any(o.get("ok") is True for o in options):
+        return [f"{where} has no option with \"ok\": true"]
+    return []
+
+
+def node_problems(node: dict[str, Any], where: str, *, drawn: bool) -> list[str]:
+    """What stops one node from being drawn. `drawn` says whether an OpenUI source must already
+    have its figures (after the drawing model) or may still hold briefs."""
+    kind = node.get("type")
+    where = f"{where} ({kind})"
+    if kind in ("heading", "text"):
+        return [] if isinstance(node.get("text"), str) and node["text"].strip() else [f"{where} needs a text"]
+    if kind == "list":
+        return [] if _texts(node.get("items")) else [f"{where} needs items, a list of texts"]
+    if kind == "terminal":
+        lines = node.get("lines")
+        ok = isinstance(lines, list) and lines and all(isinstance(line, dict) and isinstance(line.get("text"), str) for line in lines)
+        return [] if ok else [f"{where} needs lines, each with a text"]
+    if kind == "center":
+        return []
+    if kind == "openui":
+        source = node.get("source")
+        if not isinstance(source, str) or not source.strip():
+            return [f"{where} needs a source in OpenUI Lang"]
+        found = page_problems(source) if drawn else openui.problems(source)
+        return [f"{where}: {p}" for p in found]
+    if kind == "quiz":
+        if not isinstance(node.get("question"), str) or not node["question"].strip():
+            return [f"{where} needs a question"]
+        return _options(node.get("options"), where)
+    if kind == "sort":
+        choices = node.get("choices")
+        if not isinstance(choices, list) or len(choices) < 2 or not all(isinstance(c, dict) and c.get("id") and c.get("label") for c in choices):
+            return [f"{where} needs at least two choices, each with an id and a label"]
+        ids = {c["id"] for c in choices}
+        items = node.get("items")
+        if not isinstance(items, list) or not items or not all(isinstance(i, dict) and i.get("text") for i in items):
+            return [f"{where} needs items, each with a text and an answer"]
+        wrong = [i["text"] for i in items if i.get("answer") not in ids]
+        return [f"{where}: the answer of {wrong[0]!r} is not one of the choices' ids"] if wrong else []
+    if kind == "relate":
+        pairs = node.get("pairs")
+        if not isinstance(pairs, list) or len(pairs) < 2 or not all(isinstance(p, dict) and p.get("id") and p.get("term") and p.get("desc") for p in pairs):
+            return [f"{where} needs at least two pairs, each with an id, a term and a desc"]
+        return [] if len({p["id"] for p in pairs}) == len(pairs) else [f"{where}: two pairs share an id"]
+    if kind == "order":
+        steps = node.get("steps")
+        ok = isinstance(steps, list) and len(steps) >= 2 and all(isinstance(s, dict) and s.get("text") for s in steps)
+        return [] if ok else [f"{where} needs at least two steps, each with a text"]
+    if kind == "predict":
+        rounds = node.get("rounds")
+        if not isinstance(rounds, list) or not rounds or not all(isinstance(r, dict) and r.get("ask") for r in rounds):
+            return [f"{where} needs rounds, each with an ask and options"]
+        found = []
+        for n, round_ in enumerate(rounds, start=1):
+            output = round_.get("output")
+            if output is not None and not (isinstance(output, list) and all(isinstance(o, dict) and "text" in o for o in output)):
+                found.append(f"{where}, round {n}: output is a list of lines, each {{\"text\": ...}}")
+            found += _options(round_.get("options"), f"{where}, round {n}")
+        return found
+    if kind == "gaps":
+        code = node.get("code")
+        gaps = node.get("gaps")
+        ids = _GAP.findall(code) if isinstance(code, str) else []
+        if not ids:
+            return [f"{where} needs code with at least one [[id]] gap"]
+        if not isinstance(gaps, dict):
+            return [f"{where} needs gaps, an object from each gap's id to its accepted answers"]
+        found = []
+        for gap in dict.fromkeys(ids):
+            accept = (gaps.get(gap) or {}).get("accept") if isinstance(gaps.get(gap), dict) else None
+            if not _texts(accept):
+                found.append(f"{where}: the gap [[{gap}]] needs \"accept\", a list of the answers that count")
+        return found
+    if kind == "blocks":
+        rounds = node.get("rounds")
+        ok = isinstance(rounds, list) and rounds and all(
+            isinstance(r, dict) and r.get("ask") and _texts(r.get("answer")) for r in rounds
+        )
+        return [] if ok else [f"{where} needs rounds, each with an ask and an answer (a list of pieces)"]
+    return [f"{where}: there is no node of type {kind!r}"]
+
+
+def problems(screen: dict[str, Any], *, drawn: bool = False) -> list[str]:
+    """What stops a screen from being drawn: the seed's checks, then each node's."""
+    found = page_data_problems(screen)
+    for i, block in enumerate(screen.get("blocks") or [], start=1):
+        if not isinstance(block, dict):
+            continue
+        for j, node in enumerate(block.get("children") or [], start=1):
+            if isinstance(node, dict):
+                found += node_problems(node, f"block {i}, node {j}", drawn=drawn)
+    return found
+
+
+def drop_broken(screen: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """The screen without the nodes that still can't be drawn (and the blocks left empty), and
+    what was dropped. The last resort, after the writer's retry."""
+    dropped: list[str] = []
+    blocks = []
+    for i, block in enumerate(screen.get("blocks") or [], start=1):
+        if block.get("type") != "block":
+            blocks.append(block)
+            continue
+        kept = []
+        for j, node in enumerate(block.get("children") or [], start=1):
+            found = node_problems(node, f"block {i}, node {j}", drawn=True)
+            if found:
+                dropped += found
+            else:
+                kept.append(node)
+        if kept:
+            blocks.append({**block, "children": kept})
+    return normalize({"blocks": blocks}) if blocks else {"blocks": []}, dropped
+
+
+def _without_drawings(source: str) -> str:
+    """An OpenUI source with each drawing cut to a mark, as the reviewer reads it."""
+    source = re.sub(r"<svg\b.*?</svg>", "<svg …>", source, flags=re.S | re.I)
+    return re.sub(r"<template\b.*?</(?:script|style)>(?!.*</(?:script|style)>)", "<piece …>", source, flags=re.S | re.I)
+
+
+def readable(screen: dict[str, Any]) -> str:
+    """A screen as the reviewer reads it: its data, without the drawings' markup."""
+
+    def clean(value: Any) -> Any:
+        if isinstance(value, dict):
+            out = {k: clean(v) for k, v in value.items() if k not in ("id", "gate", "layout", "total", "color", "icon")}
+            if value.get("type") == "openui":
+                out["source"] = _without_drawings(str(value.get("source") or ""))
+            return out
+        if isinstance(value, list):
+            return [clean(v) for v in value]
+        return value
+
+    return json.dumps(clean(screen.get("blocks") or []), ensure_ascii=False, indent=1)
+
+
+def plain_text(screen: dict[str, Any]) -> str:
+    """The page's plain text, for the chat and the search: the seed's, plus the strings of each
+    OpenUI source."""
+    parts = [derive_text(screen)] if screen.get("blocks") else []
+    for block in screen.get("blocks") or []:
+        for node in block.get("children") or []:
+            if isinstance(node, dict) and node.get("type") == "openui":
+                source = re.sub(r"<svg\b.*?</svg>|<template\b.*</(?:script|style)>", "", str(node.get("source") or ""), flags=re.S | re.I)
+                parts += [s.replace('\\"', '"').replace("\\n", "\n") for s in _STRING.findall(source) if len(s.split()) > 2]
+    return "\n\n".join(p for p in parts if p.strip())

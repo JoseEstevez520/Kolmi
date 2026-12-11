@@ -1,0 +1,44 @@
+# How a Kolmi course teaches
+
+A course is a short run of screens a student walks in order. Each screen gives its one idea
+the whole stage. Judge each case on its own; these are the habits that work, not a checklist.
+
+- **Start from the class.** The student's own notes and the class pages are the material. Use
+  their examples, their names and their way of saying things; add what makes the idea clearer,
+  but don't drift into a generic textbook.
+- **Concrete before abstract.** Every idea arrives with a real case: a line of code, a number,
+  a situation the student can picture. A definition alone doesn't teach.
+- **Why it exists, first.** Before how something works, the problem it solves.
+- **Exercises made for this course.** Built from the notes' own cases, not the usual generic
+  ones. Never ask about something the course hasn't shown. A few well-aimed exercises beat many:
+  each one is friction, so it has to earn its place.
+- **Each exercise stands alone.** It never needs the previous one done or remembered.
+- **Visuals are a simplified model.** A drawing shows the idea reduced to its moving parts so it
+  clicks, not a literal reconstruction of a screen or a system. If a sentence says it better, use
+  the sentence.
+- **Nothing that fills space.** No decorative progress bars, no intro that repeats the title, no
+  recap that repeats the screen, no "in this lesson you will learn".
+
+## A good screen, for reference
+
+From a Spring Boot course, on validation. The theory says the problem with a picture the student
+already knows, then the fix:
+
+```json
+{"type": "scene", "title": "Data can arrive wrong", "says": [
+  "Someone fills in the sign-up form. They leave the name empty, or a two-letter password.",
+  "If the method uses them as they come, the app saves data that's no good.",
+  "The browser can check with `required`, but that can be skipped: the request can be sent without your page.",
+  "So the server always checks. And the rules are written once, on the DTO."]}
+```
+
+And its practice asks about the class's own form, one decision per item, with the reason:
+
+```json
+{"type": "sort",
+ "choices": [{"id": "blank", "label": "@NotBlank"}, {"id": "size", "label": "@Size"}, {"id": "min", "label": "@Min"}],
+ "items": [
+   {"text": "The name is required", "answer": "blank", "why": "It's a text that can't be empty."},
+   {"text": "The password has 3 to 10 letters", "answer": "size", "why": "It measures the length."},
+   {"text": "At least one unit", "answer": "min", "why": "It's a number with a minimum."}]}
+```

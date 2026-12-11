@@ -333,6 +333,28 @@ def get_note_llm() -> LLM | None:
     )
 
 
+COURSE_AGENTS = ("config", "plan", "screens", "review", "draw")
+
+
+@lru_cache
+def get_course_llm(agent: str) -> LLM:
+    """The model of one of the course generator's agents (see `COURSE_AGENTS`): its own when it is
+    set, else the course's, else the chat's, which is the fast one, else the main one."""
+    settings = get_settings()
+    model = (
+        getattr(settings, f"course_{agent}_model")
+        or settings.course_model
+        or settings.chat_model
+        or settings.llm_model
+    )
+    return OpenAILLM(
+        api_key=settings.llm_api_key,
+        base_url=settings.llm_base_url,
+        model=model,
+        thinking=settings.course_thinking,
+    )
+
+
 @lru_cache
 def get_web_llm() -> LLM | None:
     """The web model, when one is set; otherwise the main model writes the pages."""

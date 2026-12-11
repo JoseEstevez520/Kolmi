@@ -1,0 +1,134 @@
+"""Agent 3, Screens: writes one step's screen, with the catalogue in front of it."""
+
+from __future__ import annotations
+
+import json
+import logging
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from ..agents import openui
+from ..agents.client import LLM
+from ..agents.web import draw_visuals
+from .ask import language_line
+from .content import drop_broken, normalize, problems
+from .schemas import Config, Plan, Step
+
+log = logging.getLogger(__name__)
+
+SOURCE_CHARS = 8000
+SOURCES_CHARS = 24000
+
+SYSTEM = """\
+You write one screen of a short course a student takes in Kolmi, their class's shared notebook.
+The plan gives you the course and your step's brief; the class's pages give you the material.
+Write only your step: the steps before and after it have their own screens.
+
+Answer with the screen as a JSON object, {"blocks": [...]}, in the format below.
+
+The judgement for this kind of course:
+
+"""
+
+
+@lru_cache
+def _guide() -> str:
+    format_ = (Path(__file__).parent / "screen_format.md").read_text(encoding="utf-8").strip()
+    full = openui.full_prompt()
+    catalogue = full[full.index("## What form to give each idea") :]
+    return f"{format_}\n\n{catalogue}"
+
+
+def system(skills: str) -> str:
+    return f"{SYSTEM}{skills}\n\n{_guide()}"
+
+
+def sources_text(pages: list[dict[str, Any]]) -> str:
+    """The source pages' Markdown, each cut to a fair share."""
+    parts, total = [], 0
+    for page in pages:
+        markdown = (page.get("content_md") or "").strip()[:SOURCE_CHARS]
+        if not markdown or total > SOURCES_CHARS:
+            continue
+        total += len(markdown)
+        parts.append(f"## {page.get('title')}\n\n{markdown}")
+    return "\n\n".join(parts) or "(no pages: write from what the brief says)"
+
+
+def _brief(config: Config, plan: Plan, at: int, sources: str, language: str) -> str:
+    step = plan.steps[at]
+    outline = "\n".join(f"{i + 1}. {s.title}" for i, s in enumerate(plan.steps))
+    return "\n".join(
+        [
+            language_line(language),
+            "",
+            f"Course: {plan.title}. {plan.description}",
+            f"What the student wants: {config.brief}",
+            "",
+            "The steps:",
+            outline,
+            "",
+            f"Your step, {at + 1}: {step.title}",
+            step.brief,
+            "",
+            "The class's pages it is built from:",
+            sources,
+        ]
+    )
+
+
+def write_screen(
+    llm: LLM,
+    draw_llm: LLM,
+    *,
+    system_prompt: str,
+    config: Config,
+    plan: Plan,
+    at: int,
+    sources: str,
+    language: str,
+    note: str = "",
+    previous: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """One step's screen, ready to save: {"data": {"blocks": [...]}, "dropped": [...], "tries": n}.
+
+    A screen that can't be drawn goes back once with what is wrong. Then the OpenUI visuals are
+    drawn, and whatever still can't be drawn is left out. Raises when nothing is left.
+    """
+    request = _brief(config, plan, at, sources, language)
+    if note:
+        request += (
+            f"\n\nA reviewer read the whole course and sent this screen back: {note}\n"
+            f"Your previous screen:\n{json.dumps((previous or {}).get('blocks', []), ensure_ascii=False)}"
+        )
+    screen: dict[str, Any] = {"blocks": []}
+    found: list[str] = []
+    tries = 0
+    for attempt in range(2):
+        tries += 1
+        prompt = request
+        if attempt:
+            prompt += (
+                f"\n\nYour screen cannot be drawn as it is:\n- " + "\n- ".join(found[:12])
+                + "\nAnswer again with the whole screen, fixed."
+            )
+        try:
+            screen = normalize(llm.complete_json(system_prompt, prompt))
+        except ValueError as exc:
+            found = [f"the answer was not a JSON object ({exc})"]
+            continue
+        found = problems(screen)
+        if not found:
+            break
+    for block in screen["blocks"]:
+        for node in block.get("children") or []:
+            if node.get("type") == "openui" and not openui.problems(node.get("source") or ""):
+                try:
+                    node["source"], _ = draw_visuals(draw_llm, node["source"], language=language, notes=sources)
+                except Exception as exc:  # a visual never fails the screen
+                    log.warning("could not draw the visuals of step %s: %s", at + 1, exc)
+    screen, dropped = drop_broken(screen)
+    if not screen["blocks"]:
+        raise ValueError("the screen could not be drawn: " + "; ".join((found or dropped)[:5]))
+    return {"data": screen, "dropped": dropped, "tries": tries}
