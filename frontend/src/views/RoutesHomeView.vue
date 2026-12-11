@@ -4,7 +4,7 @@ import { borrowLocale } from '../lib/i18n.js'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button, Callout, Empty } from 'elastic-ui'
-import { Route as RouteIcon } from '@lucide/vue'
+import { Plus, Route as RouteIcon } from '@lucide/vue'
 import CardGrid from '../components/CardGrid.vue'
 import CardGridSkeleton from '../components/CardGridSkeleton.vue'
 import PageCard from '../components/PageCard.vue'
@@ -51,8 +51,11 @@ const resume = computed(() => {
           <Button variant="ghost" size="sm" @click="load">{{ t('routes.retry') }}</Button>
         </template>
       </Callout>
-      <Empty v-else-if="routes.length === 0" :title="t('common.nothingHere')" :description="t('routes.empty')" :icon="RouteIcon" />
-      <template v-else>
+      <Button v-if="routes !== null" variant="outline" class="mb-10" @click="$router.push('/routes/new')">
+        <Plus class="size-4" aria-hidden="true" />{{ t('routes.new.entry') }}
+      </Button>
+      <Empty v-if="routes !== null && !error && routes.length === 0" :title="t('common.nothingHere')" :description="t('routes.empty')" :icon="RouteIcon" />
+      <template v-else-if="routes !== null && !error">
         <section v-if="resume" class="mb-10">
           <h2>{{ t('routes.continue') }}</h2>
           <PageCard
