@@ -242,17 +242,19 @@ def _without_drawings(source: str) -> str:
 def readable(screen: dict[str, Any]) -> str:
     """A screen as the reviewer reads it: its data, without the drawings' markup."""
 
-    def clean(value: Any) -> Any:
-        if isinstance(value, dict):
-            out = {k: clean(v) for k, v in value.items() if k not in ("id", "gate", "layout", "total", "color", "icon")}
-            if value.get("type") == "openui":
-                out["source"] = _without_drawings(str(value.get("source") or ""))
-            return out
-        if isinstance(value, list):
-            return [clean(v) for v in value]
-        return value
+    def clean(node: dict[str, Any]) -> dict[str, Any]:
+        if node.get("type") == "openui":
+            return {**node, "source": _without_drawings(str(node.get("source") or ""))}
+        return node
 
-    return json.dumps(clean(screen.get("blocks") or []), ensure_ascii=False, indent=1)
+    # What the app fills in on a block (its id, gate, count, layout) is left out; a node keeps
+    # all of its fields, an exercise's ids included, as they decide what counts as right.
+    blocks = [
+        {"title": b.get("title"), "children": [clean(n) for n in b.get("children") or [] if isinstance(n, dict)]}
+        if b.get("type") == "block" else b
+        for b in screen.get("blocks") or []
+    ]
+    return json.dumps(blocks, ensure_ascii=False, indent=1)
 
 
 def plain_text(screen: dict[str, Any]) -> str:

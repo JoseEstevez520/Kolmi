@@ -445,3 +445,11 @@ def test_others_courses_is_empty_before_the_migration():
             raise RuntimeError("relation course_runs does not exist")
 
     assert rs.others_courses(Broken(), "u1") == set()
+
+
+def test_the_reviewer_reads_an_exercise_with_its_ids():
+    from app.courses.content import readable
+
+    screen = normalize({"blocks": [{"title": "S", "children": [{"type": "sort", "choices": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], "items": [{"text": "x", "answer": "a"}]}]}]})
+    text = readable(screen)
+    assert '"id": "a"' in text and '"gate"' not in text

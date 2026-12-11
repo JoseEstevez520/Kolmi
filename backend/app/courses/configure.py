@@ -84,6 +84,11 @@ def run_config(
         parts += ["", "What the student asked the class's chat lately (newest first):"]
         parts += [f"- {q}" for q in questions]
     config = ask(llm, SYSTEM, "\n".join(parts), Config, fix=lambda a: _fix(a, chosen))
+    # The index shows a title with its description after a dash; a model may copy both.
+    for key in ("subject", "topic"):
+        value = getattr(config.settings, key)
+        if key in config.filled and value:
+            setattr(config.settings, key, next((t for t in titles.values() if t and value.startswith(f"{t} — ")), value))
     pages = {n["id"] for n in tree if n.get("kind") == "page"}
     config.sources = [s for s in dict.fromkeys(config.sources) if s in pages][:MAX_SOURCES]
     return config
