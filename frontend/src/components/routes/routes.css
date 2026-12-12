@@ -7,7 +7,7 @@
 .rt-tint { background: color-mix(in oklab, var(--c) 13%, var(--color-bg-subtle)); }
 .rt-ink { color: color-mix(in oklab, var(--c) 82%, var(--color-fg)); }
 .rt-w {
-  font-weight: 650; white-space: nowrap;
+  font-weight: 650;
   color: color-mix(in oklab, var(--c) 82%, var(--color-fg));
 }
 .rt-tile { display: flex; width: fit-content; margin-bottom: 18px; }

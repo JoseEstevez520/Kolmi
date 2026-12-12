@@ -19,6 +19,11 @@ brackets. This is what lets the drawing do its part: the words stay small, the p
 moving parts. A scene there is four or five sentences, because that is about what one drawing
 can follow; when an idea needs more, it is two ideas, and two scenes.
 
+**It has to read on a phone.** Many students open it on one, about 360 pixels wide. A line of code
+longer than about forty characters runs off that screen, so code is written in short lines, one
+statement each, the way the class would write it on the board. Colour marks a word or two, not a
+whole sentence.
+
 **Use the class's material.** Their notes, their examples, their names. A generic textbook case
 teaches less, because it isn't what they will meet in class or in the exam.
 
