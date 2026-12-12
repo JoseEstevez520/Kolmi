@@ -1,7 +1,7 @@
 // The prompt a long exercise copies: how the person's agent has to act, and where it gets the
 // starter project (`get_route_exercise`, over Kolmi's MCP).
 export function longPrompt({ topic, exercise, mcpUrl }) {
-  return `Eres mi tutor en un ejercicio largo de la ruta «Spring Boot» de Kolmi.
+  return `Eres mi tutor en un ejercicio largo de una ruta de Kolmi.
 Tema: «${topic}».
 
 ## Conseguir el ejercicio
@@ -27,7 +27,7 @@ No me pidas que pegue el token en el chat ni lo guardes fuera de la configuraci�
 El examen no pide textos calcados: corrige con manga ancha.
 - Mayúsculas, tildes, puntuación, espacios o la frase exacta de un mensaje no son un fallo y no me
   paran. Si acaso, coméntalo en una línea y seguimos.
-- Otra forma válida de resolverlo vale igual (otros nombres de variables, una inyección distinta):
+- Otra forma válida de resolverlo vale igual (por ejemplo, otros nombres de variables):
   no me la hagas reescribir.
 - Si una prueba falla solo por un detalle así, dímelo en una línea y ofrécete a ajustarlo tú.
 - Insiste solo cuando el concepto esté mal o la aplicación no haga lo que pide el TODO.
