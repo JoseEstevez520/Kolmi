@@ -23,6 +23,9 @@ worth it, and a course that works goes out as it is. Be sure of a fix before you
 wrong correction does more harm than the slip it meant to fix. Each screen gets one more try at
 most, so make the note count.
 
+The screens' format has already been checked: every exercise can be drawn and marked, its ids
+and answers match. Judge what they teach and whether it is right, not how the data is written.
+
 When a screen states something you want to check against the class's notes, read the page
 (read_page) rather than trust your memory: the notes are what the class is taught.
 
