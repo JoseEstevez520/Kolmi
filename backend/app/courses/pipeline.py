@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..agents.client import LLM
+from ..agents.tree import build_index
 from ..route_content import problems as route_problems
 from .configure import run_config
 from .content import plain_text
@@ -76,6 +77,7 @@ def run_course(
             notes=store.student_notes(user_id),
             questions=store.student_questions(user_id),
             language=language,
+            read_page=store.page,
         )
         stages["config"] = config.model_dump()
         skills = skills_for(config.settings.session, config.settings.focus)
@@ -89,6 +91,7 @@ def run_course(
         pages = [p for p in (store.page(s) for s in dict.fromkeys([*config.sources, *reads])) if p]
         sources = sources_text(pages)
         prompt = system(skills)
+        index = build_index(tree)
         screens: list[dict[str, Any] | None] = [None] * len(plan.steps)
         stages["screens"] = [{"title": s.title, "status": "writing"} for s in plan.steps]
         save("screens")
@@ -98,6 +101,7 @@ def run_course(
                 screen = write_screen(
                     agents.screens, agents.draw, system_prompt=prompt, config=config, plan=plan, at=at,
                     sources=sources, language=language, note=note, previous=(screens[at] or {}).get("data"),
+                    tree=tree, read_page=store.page, index=index,
                 )
                 screens[at] = screen
                 entry = {"title": plan.steps[at].title, "status": "done", "tries": screen["tries"], "dropped": screen["dropped"], "data": screen["data"]}
@@ -119,7 +123,10 @@ def run_course(
 
         save("review")
         try:
-            review = run_review(agents.review, config=config, plan=plan, screens=screens, skills=skills, language=language)
+            review = run_review(
+                agents.review, config=config, plan=plan, screens=screens, skills=skills, language=language,
+                tree=tree, read_page=store.page,
+            )
             stages["review"] = review.model_dump()
             redo = review.redo
             if redo:

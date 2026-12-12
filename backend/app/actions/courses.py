@@ -39,7 +39,9 @@ class CreateCourseParams(BaseModel):
 
 
 class RunParams(BaseModel):
-    run_id: int = Field(..., description="The run, from create_course.")
+    run_id: int | None = Field(
+        None, description="The run, from create_course. Left out, the person's own course still being made, if any."
+    )
 
 
 def agents() -> Agents:
@@ -133,13 +135,26 @@ def run_view(row: dict[str, Any], *, debug: bool = False) -> dict[str, Any]:
 @action(
     name="get_course_run",
     read_only=True,
-    description="How a course being made is going: its stage, the settings, the steps and, once done, the Route. Only the person who asked for it (or an admin) sees it; an admin also gets each stage's output.",
+    description="How a course being made is going: its stage, the settings, the steps and, once done, the Route. Without a run_id, the person's own course still being made (404 if there is none). Only the person who asked for it (or an admin) sees it; an admin also gets each stage's output.",
     params=RunParams,
     method="GET",
     path="/course/run",
 )
 def get_course_run(ctx: Context, params: RunParams):
-    rows = ctx.client.table("course_runs").select(RUN_COLUMNS).eq("id", params.run_id).limit(1).execute().data
+    if params.run_id is None:
+        # Coming back to the screen: the course this person left being made.
+        running = (
+            ctx.client.table("course_runs")
+            .select(RUN_COLUMNS)
+            .eq("user_id", ctx.user_id)
+            .eq("status", "running")
+            .order("id", desc=True)
+            .execute()
+            .data
+        )
+        rows = [r for r in running if _fresh(r)][:1]
+    else:
+        rows = ctx.client.table("course_runs").select(RUN_COLUMNS).eq("id", params.run_id).limit(1).execute().data
     admin = has_role(ctx, "admin")
     if not rows or (rows[0]["user_id"] != ctx.user_id and not admin):
         raise HTTPException(404, "There is no such course run")

@@ -19,11 +19,17 @@ helps), then decide how many mini steps the course needs and how each one teache
 explanation, a visual, an exercise, an exam-style question, or whatever fits that idea best.
 Each step is one screen the student walks through in a minute or two.
 
+A course is taken in one sitting: give it the steps what was asked needs and no more. A narrow
+question gets a few; "the whole unit" gets more, but still what fits in one go (the student can
+ask for another course). Stay on the course's subject and topic: the notes you read are there
+to build it, not to wander into what else they cover.
+
 Answer with a JSON object:
 - "title": the course's title; "description": one line on what it gives the student.
 - "steps": in order, each with a "title" and a "brief": what the screen does and how, with the
   material it needs from the notes (the cases, the code, the numbers), so its writer doesn't
-  have to guess. The writer reads only its own brief and the course's.
+  have to guess. The writer gets its own brief, the course's and the source pages, and may read
+  more, but your brief is what tells it what this screen is for.
 
 The judgement for this kind of course:
 

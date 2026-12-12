@@ -95,9 +95,17 @@ watch(
   },
 )
 
-onMounted(() => {
+onMounted(async () => {
   const id = Number(route.query.run)
-  if (id) follow(id)
+  if (id) return follow(id)
+  // Back on the screen with a course still being made: follow that one.
+  try {
+    const running = await getCourseRun()
+    router.replace({ query: { run: running.id } })
+    follow(running.id)
+  } catch {
+    // None is being made.
+  }
 })
 
 const stageAt = computed(() => {

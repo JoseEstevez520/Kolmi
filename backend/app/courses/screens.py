@@ -10,6 +10,7 @@ from typing import Any
 
 from ..agents import openui
 from ..agents.client import LLM
+from ..agents.tree import READ_PAGE_TOOL, read_page_tool
 from ..agents.web import draw_visuals
 from .ask import language_line
 from .content import drop_broken, normalize, problems
@@ -22,8 +23,9 @@ SOURCES_CHARS = 24000
 
 SYSTEM = """\
 You write one screen of a short course a student takes in Kolmi, their class's shared notebook.
-The plan gives you the course and your step's brief; the class's pages give you the material.
-Write only your step: the steps before and after it have their own screens.
+The plan gives you the course and your step's brief; the class's pages give you the material,
+and you may read any other page in the index (read_page) when your step needs it. Write only
+your step: the steps before and after it have their own screens.
 
 Answer with the screen as a JSON object, {"blocks": [...]}, in the format below.
 
@@ -90,6 +92,9 @@ def write_screen(
     language: str,
     note: str = "",
     previous: dict[str, Any] | None = None,
+    tree: list[dict[str, Any]] | None = None,
+    read_page=None,
+    index: str = "",
 ) -> dict[str, Any]:
     """One step's screen, ready to save: {"data": {"blocks": [...]}, "dropped": [...], "tries": n}.
 
@@ -97,6 +102,8 @@ def write_screen(
     drawn, and whatever still can't be drawn is left out. Raises when nothing is left.
     """
     request = _brief(config, plan, at, sources, language)
+    if read_page and index:
+        request += f"\n\nThe class's notes, as an index (read_page reads any of them):\n{index}"
     if note:
         request += (
             f"\n\nA reviewer read the whole course and sent this screen back: {note}\n"
@@ -114,7 +121,11 @@ def write_screen(
                 + "\nAnswer again with the whole screen, fixed."
             )
         try:
-            screen = normalize(llm.complete_json(system_prompt, prompt))
+            if read_page and tree is not None:
+                answer = llm.complete_with_tools(system_prompt, prompt, [READ_PAGE_TOOL], read_page_tool(tree, read_page, []))
+            else:
+                answer = llm.complete_json(system_prompt, prompt)
+            screen = normalize(answer)
         except ValueError as exc:
             found = [f"the answer was not a JSON object ({exc})"]
             continue

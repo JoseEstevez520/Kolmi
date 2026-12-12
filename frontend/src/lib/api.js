@@ -326,7 +326,7 @@ export const api = {
   getRouteLeaderboard: (routeId) => request(`/route/leaderboard?route_id=${encodeURIComponent(routeId)}`),
   // The course generator: start one and follow it.
   createCourse: ({ request: text, settings }) => request('/course/create', { method: 'POST', body: { request: text, settings } }),
-  getCourseRun: (runId) => request(`/course/run?run_id=${encodeURIComponent(runId)}`),
+  getCourseRun: (runId) => request(runId ? `/course/run?run_id=${encodeURIComponent(runId)}` : '/course/run'),
   setLeaderboard: (enabled) => request('/profile/leaderboard', { method: 'PUT', body: { enabled } }),
 
   askChat: (question, history = [], nodeId = null, liveId = null) =>

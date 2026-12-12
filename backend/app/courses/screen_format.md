@@ -37,6 +37,8 @@ Exercises. Every `why` says why that answer is the right or wrong one, in a sent
   `{"type": "predict", "rounds": [{"ask": "...", "code": "...", "lang": "java", "output": [{"text": "...", "kind": "out"}], "options": [{"text": "...", "ok": true, "why": "..."}]}]}`
 - Fill the gaps of a piece of code, `[[id]]` marking each gap, with the accepted answers:
   `{"type": "gaps", "ask": "...", "lang": "java", "code": "int total = [[a]];", "gaps": {"a": {"accept": ["0"], "why": "..."}}}`
+  A gap is a short piece the student types (a word, a value, an annotation), and "accept" lists
+  every way of writing it that is right.
 - Build a line from pieces, one or more rounds (`extra` are pieces that don't belong):
   `{"type": "blocks", "rounds": [{"ask": "...", "answer": ["piece", "piece"], "extra": ["trap"], "why": "..."}]}`
 

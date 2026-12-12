@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..agents.client import LLM
+from ..agents.tree import READ_PAGE_TOOL, build_index, read_page_tool
 from .ask import ask, language_line
 from .content import readable
 from .schemas import Config, Plan, Review
@@ -16,8 +17,14 @@ criterion: does it give them what they asked for, does each screen teach, would 
 or bored anywhere?
 
 You may send screens back to their writer, each with a short note on what to change. Send back
-only what is worth another try; a course that works goes out as it is. Each screen gets one more
-try at most, so make the note count.
+only what is clearly wrong or clearly weak (a mistake in the content, an exercise whose right
+answer isn't right, a screen that doesn't teach what its title says); a matter of taste is not
+worth it, and a course that works goes out as it is. Be sure of a fix before you ask for it: a
+wrong correction does more harm than the slip it meant to fix. Each screen gets one more try at
+most, so make the note count.
+
+When a screen states something you want to check against the class's notes, read the page
+(read_page) rather than trust your memory: the notes are what the class is taught.
 
 Answer with a JSON object: "redo", a list of {"step": its number, "note": "..."} (empty when
 nothing goes back), and "notes", a few sentences on what you thought of the course.
@@ -35,6 +42,8 @@ def run_review(
     screens: list[dict[str, Any] | None],
     skills: str,
     language: str,
+    tree: list[dict[str, Any]] | None = None,
+    read_page=None,
 ) -> Review:
     parts = [
         language_line(language),
@@ -47,7 +56,11 @@ def run_review(
         parts.append(f"# Step {n}: {step.title}")
         parts.append(readable(screen["data"]) if screen else "(this screen could not be written)")
         parts.append("")
-    review = ask(llm, SYSTEM + skills, "\n".join(parts), Review)
+    tools = {}
+    if read_page and tree is not None:
+        parts += ["The class's notes, as an index (read_page reads any of them):", build_index(tree)]
+        tools = dict(tools=[READ_PAGE_TOOL], run_tool=read_page_tool(tree, read_page, []))
+    review = ask(llm, SYSTEM + skills, "\n".join(parts), Review, **tools)
     steps = len(plan.steps)
     review.redo = [r for r in review.redo if 1 <= r.step <= steps]
     return review

@@ -45,9 +45,10 @@ const items = computed(() => {
   }
   // The Routes screens sit under Routes.
   // The list is one level; a Route is under it; its leaderboard and its pages are inside the Route.
-  if (['routes', 'route-index', 'route-leaderboard', 'route-page'].includes(route.name)) {
+  if (['routes', 'route-new', 'route-index', 'route-leaderboard', 'route-page'].includes(route.name)) {
     const list = { label: t('sidebar.routes'), to: '/routes' }
     if (route.name === 'routes') return [home, list]
+    if (route.name === 'route-new') return [home, list, { label: t('routes.new.title'), to: route.path }]
     // Only the Route that is open: a stale one from the screen just left is ignored.
     const current = String(routeCrumb.value?.id) === String(route.params.id) ? routeCrumb.value : null
     const inside = current ? [{ label: current.title, to: `/routes/${current.id}` }] : []

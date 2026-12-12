@@ -105,7 +105,8 @@ class AgentLLM:
         raise AssertionError(f"unexpected JSON call from {who}")
 
     def complete_with_tools(self, system, user, tools, run_tool) -> dict[str, Any]:
-        assert self._who(system) == "plan"
+        if self._who(system) != "plan":
+            return self.complete_json(system, user)
         self.prompts["plan"].append(user)
         for node_id in self.reads:
             run_tool("read_page", {"node_id": node_id})
@@ -433,6 +434,18 @@ def test_a_run_is_seen_only_by_its_author_or_an_admin():
     assert "stages" in invoke(get_action("get_course_run"), _ctx(client, user="u2", role="admin"), {"run_id": 1})
 
 
+def test_without_an_id_a_run_is_the_one_still_being_made():
+    client = _Client(course_runs=[
+        {"id": 1, "user_id": "u1", "status": "done", "started_at": None},
+        {"id": 2, "user_id": "u1", "status": "running", "started_at": None},
+        {"id": 3, "user_id": "u2", "status": "running", "started_at": None},
+    ])
+    assert invoke(get_action("get_course_run"), _ctx(client), {})["id"] == 2
+    with pytest.raises(HTTPException) as error:
+        invoke(get_action("get_course_run"), _ctx(client, user="u3"), {})
+    assert error.value.status_code == 404
+
+
 def test_a_generated_course_is_hidden_from_everyone_but_its_author():
     client = _Client(course_runs=[{"id": 1, "user_id": "u1", "route_id": 10}, {"id": 2, "user_id": "u2", "route_id": None}])
     assert rs.others_courses(client, "u2") == {10}
@@ -453,3 +466,27 @@ def test_the_reviewer_reads_an_exercise_with_its_ids():
     screen = normalize({"blocks": [{"title": "S", "children": [{"type": "sort", "choices": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], "items": [{"text": "x", "answer": "a"}]}]}]})
     text = readable(screen)
     assert '"id": "a"' in text and '"gate"' not in text
+
+
+class ReadingLLM(AgentLLM):
+    """Reads page 2 before answering, whichever agent it is, and keeps what the tool said."""
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.read: dict[str, str] = {}
+
+    def complete_with_tools(self, system, user, tools, run_tool):
+        who = self._who(system)
+        if who != "plan":
+            self.read[who] = run_tool("read_page", {"node_id": 2})
+        return super().complete_with_tools(system, user, tools, run_tool)
+
+
+def test_every_agent_may_read_the_class_notes():
+    llm = ReadingLLM()
+    store = FakeCourseStore()
+    run_course(store, Agents(llm, llm, llm, llm, llm), run_id=1, user_id="u1", request="beans", settings=CourseSettings())
+    assert store.runs[1]["status"] == "done"
+    assert set(llm.read) == {"config", "screens", "review"}
+    assert all(PAGES[2]["content_md"].split()[0] in text for text in llm.read.values())
+    assert "read_page reads any of them" in llm.prompts["screens"][0]

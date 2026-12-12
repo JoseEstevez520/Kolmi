@@ -6,7 +6,7 @@ import json
 from typing import Any
 
 from ..agents.client import LLM
-from ..agents.tree import build_index
+from ..agents.tree import READ_PAGE_TOOL, build_index, read_page_tool
 from .ask import ask, language_line
 from .schemas import SETTING_KEYS, Config, CourseSettings
 from .skills import FOCUSES, SESSIONS
@@ -20,12 +20,19 @@ You set up a short course a student is about to take in Kolmi, their class's sha
 
 You get what the student wrote (word for word, it may be empty), the settings they chose (null
 means "decide for me"), the index of the class's notes, and the student's own latest notes and
-questions. Work out what they want and fill in the rest.
+questions. Work out what they want and fill in the rest. You may read any page or section in
+the index (read_page) to see what it really covers before you choose.
+
+What they wrote and chose is the course; fill the rest so it fits with it (a topic chosen
+inside the subject they chose, say). Their notes and questions tell you where they are, and
+count only where they touch this course: if they ask about one subject, a doubt they had in
+another is not what this course is about.
 
 Answer with a JSON object:
 - "settings": "subject" and "topic" (a section or page title from the index when one fits, else
-  your own words), "session" (one of {", ".join(SESSIONS)}) and "focus" (one of
-  {", ".join(FOCUSES)}). Keep every setting the student chose exactly as it is.
+  your own words; the topic narrows the subject down, it doesn't repeat it), "session" (one of
+  {", ".join(SESSIONS)}) and "focus" (one of {", ".join(FOCUSES)}). Keep every setting the
+  student chose exactly as it is.
 - "sources": the ids of the pages in the index the course should be built from, most useful
   first (at most {MAX_SOURCES}).
 - "title": a short title for the course, in the student's language.
@@ -63,6 +70,7 @@ def run_config(
     notes: list[dict[str, Any]],
     questions: list[str],
     language: str,
+    read_page=None,
 ) -> Config:
     titles = {n["id"]: n.get("title") for n in tree}
     parts = [
@@ -83,7 +91,8 @@ def run_config(
     if questions:
         parts += ["", "What the student asked the class's chat lately (newest first):"]
         parts += [f"- {q}" for q in questions]
-    config = ask(llm, SYSTEM, "\n".join(parts), Config, fix=lambda a: _fix(a, chosen))
+    tools = dict(tools=[READ_PAGE_TOOL], run_tool=read_page_tool(tree, read_page, [])) if read_page else {}
+    config = ask(llm, SYSTEM, "\n".join(parts), Config, fix=lambda a: _fix(a, chosen), **tools)
     # The index shows a title with its description after a dash; a model may copy both.
     for key in ("subject", "topic"):
         value = getattr(config.settings, key)
