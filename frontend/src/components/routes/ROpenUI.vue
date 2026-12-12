@@ -1,5 +1,5 @@
 <script setup>
-import { shallowRef } from 'vue'
+import { provide, shallowRef } from 'vue'
 import { loadPageRenderer } from '../../lib/openui/load.js'
 
 // A piece of a lesson written in OpenUI Lang, with the course catalogue (catalog.js), drawn by the
@@ -9,6 +9,9 @@ defineProps({ source: { type: String, required: true } })
 const openui = shallowRef(null)
 loadPageRenderer().then((loaded) => (openui.value = loaded))
 const onErrors = (errors) => errors.length && console.warn('A lesson piece has errors:', errors)
+// A piece that fails as it runs leaves the lesson (the Artifact renderer drops it); the rest of
+// the block stays.
+provide('kolmi:piece-error', (message) => console.warn('A lesson piece could not run:', message))
 </script>
 
 <template>
