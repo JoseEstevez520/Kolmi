@@ -174,9 +174,8 @@ export default {
     new: {
       entry: 'Make a course',
       title: 'New course',
-      ask: 'Write whatever you like and Kolmi sets it up',
-      placeholder: 'E.g.: topic 3 is shaky and the exam is on Friday. I want exercises on controllers.',
-      asIs: 'Kolmi reads it as it is',
+      ask: 'What you want from the course',
+      placeholder: 'Say anything about the course',
       settings: 'Settings · optional',
       kolmiDecides: 'Kolmi decides',
       clear: 'Clear',

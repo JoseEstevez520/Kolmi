@@ -130,7 +130,7 @@ function retry() {
 <template>
   <main class="py-16">
     <PageLayout :title="t('routes.new.title')">
-      <label for="course-request" class="mb-2 block font-medium">{{ t('routes.new.ask') }}</label>
+      <label for="course-request" class="sr-only">{{ t('routes.new.ask') }}</label>
       <Textarea
         id="course-request"
         v-model="text"
@@ -139,7 +139,6 @@ function retry() {
         :disabled="locked"
         :placeholder="t('routes.new.placeholder')"
       />
-      <p class="mt-2 text-meta text-fg-muted"><span class="text-[#EFA220]" aria-hidden="true">✦</span> {{ t('routes.new.asIs') }}</p>
 
       <h2 class="!mb-2 !mt-8 text-label font-medium text-fg-muted">{{ t('routes.new.settings') }}</h2>
       <div class="grid gap-1">

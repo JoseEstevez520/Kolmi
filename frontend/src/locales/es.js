@@ -171,9 +171,8 @@ export default {
     new: {
       entry: 'Hacer un curso',
       title: 'Nuevo curso',
-      ask: 'Escribe lo que quieras y Kolmi pone los ajustes',
-      placeholder: 'Ej.: el tema 3 lo llevo flojillo y el viernes tengo examen. Quiero ejercicios de controladores.',
-      asIs: 'Lo lee Kolmi tal cual',
+      ask: 'Qué quieres del curso',
+      placeholder: 'Di lo que quieras sobre el curso',
       settings: 'Ajustes · opcional',
       kolmiDecides: 'Kolmi decide',
       clear: 'Quitar',
