@@ -40,12 +40,14 @@ const choice = (id) => props.choices.find((c) => c.id === id)
       class="rounded-2xl px-4 py-2.5 transition-colors"
       :class="state[i].ok ? 'bg-success/15' : 'bg-bg'"
     >
-      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1">
-        <span><RText :text="it.text" /></span>
+      <!-- The choices sit beside the item while both fit; long ones drop below it instead of
+           squeezing the item to a word per line. -->
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <span class="min-w-0 flex-[1_1_14rem]"><RText :text="it.text" /></span>
         <span v-if="state[i].ok" class="inline-flex items-center gap-1.5 text-label font-medium text-success">
           <Check class="size-4" aria-hidden="true" />{{ choice(it.answer).label }}
         </span>
-        <span v-else class="flex flex-wrap justify-end gap-1.5">
+        <span v-else class="ml-auto flex flex-wrap justify-end gap-1.5">
           <button
             v-for="c in choices"
             :key="c.id"
