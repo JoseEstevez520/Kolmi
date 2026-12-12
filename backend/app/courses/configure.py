@@ -26,7 +26,10 @@ the index (read_page) to see what it really covers before you choose.
 What they wrote and chose is the course; fill the rest so it fits with it (a topic chosen
 inside the subject they chose, say). Their notes and questions tell you where they are, and
 count only where they touch this course: if they ask about one subject, a doubt they had in
-another is not what this course is about.
+another is not what this course is about. A narrow question stays narrow: their other doubts
+and an exam coming up tell you how to explain it, not what else to add, unless they ask for
+those ("my doubts", "for the exam", "the whole unit"). The brief says what the course covers
+and what it leaves out.
 
 Answer with a JSON object:
 - "settings": "subject" and "topic" (a section or page title from the index when one fits, else

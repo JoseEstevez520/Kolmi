@@ -23,6 +23,15 @@ the whole stage. Judge each case on its own; these are the habits that work, not
   in the words and in the drawing. If a sentence says it better, use the sentence.
 - **Explain more than you ask.** A side idea can be told in passing; it never becomes an
   exercise, nor an option in one.
+- **A scene is a small story.** The lessons the student liked most open from what they already
+  know and a question ("You know two things… is Java enough?"), go through the problem, what was
+  tried and what was still missing, and close on one sentence that says what it all means ("A
+  web app is that: a program that waits for requests and answers each one"). When two things
+  are easy to mix up, they say so ("Something quite different: if nothing is waiting on that
+  port…").
+- **Let them touch it.** Between scenes, a small piece the student changes and watches (switch
+  between the three ways and see what is still yours; change the port) teaches what a sentence
+  can't: an Artifact in an `openui` block, with a brief of what changes.
 - **Each sentence adds one fact.** In the hand-made course a scene's sentence is about twenty
   words, nearly always with the real code or value in it, and the next one adds something new.
   Cases are told one per sentence with what happens (`/Oferta` is not `/oferta`: `404`; the
