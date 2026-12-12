@@ -46,7 +46,9 @@ can read it:
 {use_step}
 
 Keep it readable at a glance: few parts, large text, and the colour each concept has in the \
-sentences (**word|blue**) on its part of the drawing.
+sentences (**word|blue**) on its part of the drawing. The page already shows each sentence above \
+the drawing, with the scene's title and where the student is, so the piece is only the picture: \
+short labels on its parts, no sentences, title or step counter of its own.
 
 The sentences, by step:
 {says}
