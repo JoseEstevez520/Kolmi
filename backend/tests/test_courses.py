@@ -490,3 +490,13 @@ def test_every_agent_may_read_the_class_notes():
     assert set(llm.read) == {"config", "screens", "review"}
     assert all(PAGES[2]["content_md"].split()[0] in text for text in llm.read.values())
     assert "read_page reads any of them" in llm.prompts["screens"][0]
+
+
+def test_a_scene_written_inside_a_block_becomes_its_own_block():
+    screen = normalize({"blocks": [{"title": "Hook", "children": [
+        {"type": "text", "text": "Before."},
+        {"type": "scene", "says": ["A plain line."]},
+        {"type": "text", "text": "After."},
+    ]}]})
+    assert [[n["text"] for n in b["children"]] for b in screen["blocks"]] == [["Before."], ["A plain line."], ["After."]]
+    assert not problems(screen)

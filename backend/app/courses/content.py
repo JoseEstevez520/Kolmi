@@ -58,6 +58,28 @@ def _node(raw: Any) -> dict[str, Any] | None:
     return node
 
 
+def _lift_scenes(blocks: list[Any]) -> list[Any]:
+    """A scene written inside a block becomes a block of its own, where the reader draws it."""
+    out: list[Any] = []
+    for raw in blocks:
+        children = raw.get("children") if isinstance(raw, dict) else None
+        if not isinstance(children, list) or not any(isinstance(n, dict) and n.get("type") == "scene" for n in children):
+            out.append(raw)
+            continue
+        rest: list[Any] = []
+        for node in children:
+            if isinstance(node, dict) and node.get("type") == "scene":
+                if rest:
+                    out.append({**raw, "children": rest})
+                    rest = []
+                out.append({**node, "title": node.get("title") or raw.get("title")})
+            else:
+                rest.append(node)
+        if rest:
+            out.append({**raw, "children": rest})
+    return out
+
+
 def normalize(data: Any) -> dict[str, Any]:
     """The screen with ids, gates and counts filled in, and one exercise per block.
 
@@ -66,7 +88,7 @@ def normalize(data: Any) -> dict[str, Any]:
     """
     raw_blocks = data.get("blocks") if isinstance(data, dict) else data
     out: list[dict[str, Any]] = []
-    for raw in raw_blocks if isinstance(raw_blocks, list) else []:
+    for raw in _lift_scenes(raw_blocks if isinstance(raw_blocks, list) else []):
         if not isinstance(raw, dict):
             continue
         title = str(raw.get("title") or raw.get("heading") or "").strip()
@@ -197,7 +219,8 @@ def node_problems(node: dict[str, Any], where: str, *, drawn: bool) -> list[str]
             isinstance(r, dict) and r.get("ask") and _texts(r.get("answer")) for r in rounds
         )
         return [] if ok else [f"{where} needs rounds, each with an ask and an answer (a list of pieces)"]
-    return [f"{where}: there is no node of type {kind!r}"]
+    known = ", ".join(sorted(TEXT_NODES | EXERCISES))
+    return [f"{where}: there is no node of type {kind!r} (a block's nodes are {known}; a scene is a block of its own)"]
 
 
 def problems(screen: dict[str, Any], *, drawn: bool = False) -> list[str]:
