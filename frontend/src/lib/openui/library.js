@@ -355,6 +355,8 @@ function visualPlaceholder(title, controls = false) {
 }
 
 export const pageLibrary = buildLibrary(renderers)
+// A course's `openui` blocks: the course catalogue, drawn by the same renderers.
+export const courseLibrary = buildLibrary(renderers, { course: true })
 
 const parser = createParser(pageLibrary.toJSONSchema(), ROOT)
 

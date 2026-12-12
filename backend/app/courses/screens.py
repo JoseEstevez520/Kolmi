@@ -42,9 +42,7 @@ The judgement for this kind of course:
 @lru_cache
 def _guide() -> str:
     format_ = (Path(__file__).parent / "screen_format.md").read_text(encoding="utf-8").strip()
-    full = openui.full_prompt()
-    catalogue = full[full.index("## What form to give each idea") :]
-    return f"{format_}\n\n{catalogue}"
+    return f"{format_}\n\n{openui.course_prompt()}"
 
 
 def system(skills: str) -> str:

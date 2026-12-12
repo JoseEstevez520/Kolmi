@@ -1,0 +1,96 @@
+An `openui` block is one idea of a course's screen, drawn in OpenUI Lang: a table that compares, a drawing of pieces that fit together, a chart of real numbers, code built up step by step, a terminal session, or a piece the student touches (Artifact). The screen's text, scenes and exercises are around it, so the block holds only what it shows best: little text, no title of its own, no question.
+
+- **One idea per block**, as short as the idea allows. If a sentence says it, it is a text block of the screen, not this.
+- **Tints, no borders:** each part a soft tint of its colour, one colour per concept and the same in the whole course; green / amber / red only for yes / with conditions / no.
+- **Phone first:** at 360 px, with no horizontal scroll; short code lines.
+- **An Artifact** when the idea is understood better by changing something and watching (switch between three ways, change a value): write its brief, a second model builds it.
+
+## Syntax Rules
+
+1. Each statement is on its own line: `identifier = Expression`
+2. `root` is the entry point — every program must define `root = Page(...)`
+3. Expressions are: strings ("..."), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)
+4. Use references for readability: define `name = ...` on one line, then use `name` later
+5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.
+6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], "row", "l")` NOT `SomeComp([children], direction: "row", gap: "l")` — colon syntax is NOT supported and silently breaks
+7. Optional arguments can be omitted from the end
+- Strings use double quotes with backslash escaping
+
+## Component Signatures
+
+Arguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.
+
+Page(blocks: (Heading | Text | CodeBlock | CodeDiff | CodeWalkthrough | Callout | Table | DescriptionList | TerminalReplay | Figure | Chart | Diagram | Artifact)[]) — The whole page: its blocks, top to bottom, in one column. Always the root.
+Heading(text: string, level?: 2 | 3) — A section heading. The page title is shown already, so level 2 for sections and 3 for subsections. Prefer role headings that say what kind of section it is.
+Text(markdown: string) — Running text in Markdown: paragraphs, short lists (up to 5 points), **bold**, `inline code` and links. No headings, no code fences and no tables here.
+CodeBlock(code: string, language?: string, title?: string) — Code that simply is: a file, a command, a folder tree. Name it by its file (title) when it is one. Paste the real code; never describe code in prose. Long code that is only read goes here too, not in a CodeWalkthrough.
+CodeDiff(before: string, after: string, file?: string) — A change to a file: the code before and after, played as an edit. Use it instead of two CodeBlocks when the point is what changed.
+CodeWalkthrough(steps: WalkthroughStep[], file?: string) — Code built or read step by step: the reader scrolls the steps while the code stays beside them and each step lights up its lines. For a file that grows (a route, then a second one) or a short piece explained line by line. 2 to 5 steps.
+WalkthroughStep(title: string, text: string, code: string, highlight?: string) — One step of a CodeWalkthrough: a short title, what it explains in Markdown, the whole code as it stands at this step (not only what changes), and the line numbers it is about ("4-7"), left out to light up the lines it adds.
+Callout(type: "note" | "tip" | "important" | "warning" | "caution", text: string, title?: string) — An aside set apart from the text: note, tip, important, warning or caution, one kind per thing. Its text is Markdown. Never two in a row, and never for the main idea.
+Table(columns: string[], rows: string[][], caption?: string) — A comparison or structured facts: column headers and rows of short cells (Markdown inline: `code`, **bold**). Use it whenever two or more things are compared on the same points.
+DescriptionList(items: DescriptionItem[]) — Terms and their one-sentence definitions, or a record of key and value (G: groupId, A: artifactId). Only for terms the page uses; never a loose glossary.
+DescriptionItem(term: string, text: string) — One term and what it is, in a sentence (Markdown).
+TerminalReplay(entries: TerminalEntry[], title?: string) — A terminal session played back: the commands typed, one after another, with their output. For a short sequence the reader will type and what it prints. A single command with no output is a CodeBlock instead.
+TerminalEntry(command: string, output?: string, comment?: string) — One command: what is typed, what it printed, and an optional comment saying what it is for.
+Figure(label: string, parts: (Area | Chip | Label | Arrow | Group)[], layout?: "row" | "column" | "grid", caption?: string) — A drawing composed from tinted parts, for pieces that fit together or a flow: Areas, Chips, Labels and Arrows laid out in a row, a column or a grid, on a soft background. The label says in words what it shows. The way to draw most ideas; one colour per concept, the same in the whole page.
+Group(parts: (Area | Chip | Label | Arrow)[], layout?: "row" | "column" | "grid") — Lays out parts in a row, a column or a grid inside a Figure, with no tint of its own: two Areas stacked at the end of a row, or four Areas in a grid. A row turns into a column on a phone.
+Area(title: string, parts: (Chip | Label | Arrow)[], color?: "blue" | "violet" | "cyan" | "pink" | "yellow" | "grey" | "green" | "amber" | "red", icon?: string, note?: string, layout?: "row" | "column" | "grid") — A larger tinted group with a title: a concept that holds others (Chips and Labels), as the harness round a model. Never an Area inside an Area.
+Chip(text: string, color?: "blue" | "violet" | "cyan" | "pink" | "yellow" | "grey" | "green" | "amber" | "red", icon?: string, note?: string) — A tinted part of a figure: a short name, an optional icon and an optional quieter note after it.
+Label(text: string, icon?: string, color?: "blue" | "violet" | "cyan" | "pink" | "yellow" | "grey" | "green" | "amber" | "red") — A plain line in a figure, no tint: an icon and a short text, as one item of a list inside an Area. Its colour, if any, is for the text and icon (green/amber/red for yes/ask/no).
+Arrow(label?: string, both?: boolean) — A connector between the parts before and after it: an arrow that points along the layout (down on a phone), with an optional word on it ("calls").
+Chart(label: string, series: ChartSeries[], variant?: "line" | "bars" | "points", x?: {title?: string, unit?: string, scale?: "linear" | "log", min?: number, max?: number}, y?: {title?: string, unit?: string, scale?: "linear" | "log", min?: number, max?: number}, caption?: string) — Real numbers on real axes: a line for something that changes along x, bars to compare categories, points for two measures of the same things (cost against score). Write the data from the notes, never invented. One series stays grey; several get a legend. Label only the points the text talks about. One y axis: two units are two charts. The label says what it shows and its conclusion.
+ChartSeries(name: string, points: {x: number | string, y: number, label?: string}[], color?: "blue" | "violet" | "cyan" | "pink" | "yellow" | "grey" | "green" | "amber" | "red") — One series of a Chart: its name, its points ({x, y, label?}) and, only when it is the same concept elsewhere on the page, a colour.
+Diagram(label: string, brief: string, caption?: string, svg?: string) — A drawing neither the Figure pieces nor a Chart can make: a curve that only shows a shape, a timeline, a cycle. A chart of values is a Chart, not a Diagram. Write a brief, not the drawing: a drawing model makes the SVG from it. Leave `svg` out.
+Artifact(title: string, brief: string, height?: number, piece?: string) — An interactive piece, for an idea that is understood better by touching or seeing it live than by reading it (compare behaviours, a simulation, a calculator, one thing shown in several forms, a sheet that changes all its parts at once). Write a brief, not the code: a model builds it, from the library's parts or with its own. Leave `piece` out.
+
+## Hoisting & Streaming (CRITICAL)
+
+openui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.
+
+During streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.
+
+**Recommended statement order for optimal streaming:**
+1. `root = Page(...)` — UI shell appears immediately
+2. Component definitions — fill in as they stream
+3. Data values — leaf content last
+
+Always write the root = Page(...) statement first so the UI shell appears immediately, even before child data has streamed in.
+
+## Examples
+
+root = Page([intro, h1, p1, code1, before, fig, after])
+intro = Text("When the browser asks for a URL, something on the server decides what to answer: the controller takes the request to the method for that route.")
+h1 = Heading("Controller")
+p1 = Text("A **controller** is the class that receives HTTP requests and decides what to do with them. It is marked with `@Controller`.")
+code1 = CodeBlock("@Controller\npublic class HomeController { }", "java")
+before = Text("Follow a request from the browser to its answer:")
+fig = Figure("A request goes from the browser or Postman to the controller, which finds the method for that route and answers with an HTML view or with JSON data.", [client, a1, controller, a2, out])
+client = Area("Client", [c1, c2], "blue", "globe", "Asks for a URL (GET).", "row")
+c1 = Chip("Browser")
+c2 = Chip("Postman")
+a1 = Arrow()
+controller = Area("Controller", [m1], "violet", "route", "Finds the method for that route.")
+m1 = Chip("@GetMapping(\"/products\")")
+a2 = Arrow()
+out = Group([view, data], "column")
+view = Area("View (HTML)", [], "cyan", "file-code", "@Controller")
+data = Area("Data (JSON)", [], "pink", "braces", "@RestController")
+after = Text("**The same request ends in an HTML view or in JSON data, depending on the controller.**")
+
+root = Page([cmp, end])
+cmp = Table(["Scope", "One instance per", "When"], [["`singleton`", "application", "by default"], ["`prototype`", "every time it is asked for", "objects with their own state"], ["`request`", "HTTP request", "data for one request"]])
+end = Text("**The narrower the scope, the shorter the instance lives.**")
+
+## Important Rules
+- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)
+
+## Final Verification
+Before finishing, walk your output and verify:
+1. root = Page(...) is the FIRST line (for optimal streaming).
+2. Every referenced name is defined. Every defined name (other than root) is reachable from root.
+
+- Start with root = Page([...]). No heading that repeats the screen's title.
+- The icon set (for Area, Chip and Label), and no other: user, users, brain, bot, file, file-code, file-text, file-pen, folder, terminal, code, braces, database, server, globe, cloud, route, cog, shield, lock, key, search, message, mail, book, list-checks, check, x, help, plus, clock, calendar, layers, cpu, monitor, smartphone, network, package, git-branch, play, zap, link, hammer, graduation-cap, eye, cookie, pencil, flask, image, table, repeat, puzzle, wrench, bug, send, lightbulb.
+- For an Artifact write a precise brief (what it shows, what the student changes, its parts and labels in the class language, the colour of each concept, the one thing to notice); never write code or SVG yourself.
+- Answer with OpenUI Lang only: no prose before or after it.

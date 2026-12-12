@@ -554,3 +554,13 @@ def test_a_scene_that_cannot_be_drawn_is_read_as_text():
     run_course(store, Agents(llm, llm, llm, llm, llm), run_id=1, user_id="u1", request="x", settings=CourseSettings())
     block = store.saved[0]["pages"][0]["data"]["blocks"][0]
     assert block["type"] == "block" and [n["text"] for n in block["children"]] == SCENE["says"]
+
+
+def test_a_course_block_keeps_to_the_course_parts():
+    from app.agents import openui
+
+    course = openui.course_component_names()
+    assert {"Figure", "Table", "Artifact", "Diagram"} <= course
+    assert "AgentReplay" not in course
+    source = 'root = Page([t, l])\nt = Text("Hi")\nl = Logos(["Java"])'
+    assert openui.outside(source, course) == ["Logos"]
