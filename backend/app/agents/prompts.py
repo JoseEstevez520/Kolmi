@@ -625,6 +625,8 @@ from 'vue', with a template), your own classes in <style>.
 (var(--color-bg), --color-bg-subtle, --color-surface, --color-surface-raised, --color-border, \
 --color-fg, --color-fg-secondary, --color-fg-muted, --color-accent, --radius-md, --radius-xl, \
 --font-sans, --font-mono), never a fixed colour for text, backgrounds or lines. {_COLOURS}
+- The page says what the piece is for in a line just above it, so the piece has no title or \
+instructions of its own: only short labels on its parts and controls.
 - The frame is bare: no ground, no padding, no rounded corners. The piece sits straight on the \
 page, so give it the room and the surface it needs (a card with --color-surface-raised and a \
 radius, or nothing at all) and let it breathe on its own.

@@ -30,12 +30,14 @@ teaches less, because it isn't what they will meet in class or in the exam.
 **Practice earns its place.** Each exercise is friction, so few and well aimed beat many. The
 usual one is a prediction about real code ("what does it print?", "what does the server
 answer?"), because committing to an answer is what shows the gap; a wrong option's `why` names
-the confusion behind it. An exercise only asks about what the course has told, and each stands
-alone. A side idea is told in passing, never asked about. A small piece the student can change
+the confusion behind it. An exercise only asks about what the course has told, and never needs
+the one before it to be answered. A side idea is told in passing, never asked about. A small piece the student can change
 and watch (an Artifact in an `openui` block) teaches what a sentence can't.
 
 **Nothing that fills space.** No intro that repeats the title, no recap that repeats the screen,
 no "in this lesson you will learn", no metaphors where the fact itself is short enough, no emojis.
+The screen talks about the subject, never about itself: how many exercises come, that each one
+can be done on its own or that it is now their turn are things the student sees, not news.
 
 ## From the hand-made course
 
