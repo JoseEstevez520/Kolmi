@@ -163,6 +163,10 @@ def _template_problem(template: str) -> str:
     return ""
 
 
+_VUE_IMPORT = re.compile(r"import\s*\{([^}]*)\}\s*from\s*['\"]vue['\"]", re.S)
+_VUE_API = ("ref", "computed", "reactive", "watch", "watchEffect", "onMounted", "onBeforeUnmount", "onUnmounted", "nextTick", "shallowRef", "toRef", "toRefs", "defineComponent")
+
+
 def _piece_problem(piece: str) -> str:
     """What stops a piece running on the sandbox runtime, or "" when nothing does."""
     open_tpl = re.search(r"<template(\s[^>]*)?>", piece, re.I)
@@ -193,6 +197,11 @@ def _piece_problem(piece: str) -> str:
             return f'it imports from "{source}": only vue and @joseestevez/vue-elastic-ui'
     for line in _ANY_IMPORT.findall(_NAMED_IMPORT.sub("", body)):
         return f"only named imports work ({line.strip()})"
+    # The runtime gives a piece nothing it doesn't import: a `ref(` with no import stops it.
+    imported = {n.strip().split(" as ")[-1].strip() for names in _VUE_IMPORT.findall(body) for n in names.split(",")}
+    for name in _VUE_API:
+        if re.search(rf"(?<![\w.]){name}\s*\(", body) and name not in imported and not re.search(rf"\b(function|const|let|var)\s+{name}\b", body):
+            return f"it uses {name}() without importing it: add it to import {{ ... }} from 'vue'"
     return ""
 
 
