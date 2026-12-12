@@ -18,6 +18,19 @@ written as plain text, x² + 3·x or √(x² + 1), never LaTeX.
 - `{"type": "list", "items": ["...", "..."]}`
 - `{"type": "terminal", "lines": [{"text": "mvn test", "kind": "cmd"}, {"text": "BUILD SUCCESS", "kind": "ok"}]}` (kind: cmd, out, ok, err)
 
+## A scene
+
+The way an idea is best told here: a block of its own, where a few sentences come one per
+scroll while a drawing stays on screen and changes with each. Give it the sentences and a brief
+of the drawing, step by step; a drawing model makes the figure from it.
+
+`{"type": "scene", "title": "...", "says": ["...", "...", "..."], "visual": "What the drawing shows at the start and what each sentence changes in it."}`
+
+Each sentence reads on its own, about twenty words, and says what the drawing then shows. A
+scene sits in `blocks` next to the other blocks, never inside one.
+
+## Other blocks
+
 A richer piece of theory or a visual, as a page in OpenUI Lang (the catalogue below): code with
 its explanation, a table, a comparison, steps, a chart, a diagram. The source starts with
 `root = Page([...])`.

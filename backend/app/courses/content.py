@@ -14,6 +14,7 @@ from typing import Any
 from ..agents import openui
 from ..agents.web import page_problems
 from ..route_content import derive_text, problems as page_data_problems
+from .scenes import as_text, pending
 
 TEXT_NODES = {"heading", "text", "list", "terminal", "center", "openui"}
 EXERCISES = {"quiz", "sort", "relate", "order", "predict", "gaps", "blocks"}
@@ -94,7 +95,9 @@ def normalize(data: Any) -> dict[str, Any]:
         if not isinstance(raw, dict):
             continue
         title = str(raw.get("title") or raw.get("heading") or "").strip()
-        if raw.get("type") == "scene" and (raw.get("piece") or raw.get("figure")):
+        visual = raw.get("visual")
+        if raw.get("type") == "scene" and (raw.get("piece") or raw.get("figure") or (isinstance(visual, str) and visual.strip())):
+            # Drawn by now, or to be drawn from its brief (scenes.py).
             out.append({**raw, "title": title or "·"})
             continue
         children = raw.get("children")
@@ -229,7 +232,11 @@ def node_problems(node: dict[str, Any], where: str, *, drawn: bool) -> list[str]
 
 
 def problems(screen: dict[str, Any], *, drawn: bool = False) -> list[str]:
-    """What stops a screen from being drawn: the seed's checks, then each node's."""
+    """What stops a screen from being drawn: the seed's checks, then each node's. Before the
+    drawing, a scene may still hold only the brief of its figure."""
+    blocks = screen.get("blocks") if isinstance(screen.get("blocks"), list) else None
+    if blocks is not None and not drawn:
+        screen = {**screen, "blocks": [{**b, "piece": "…"} if isinstance(b, dict) and pending(b) and b.get("visual") else b for b in blocks]}
     found = page_data_problems(screen)
     for i, block in enumerate(screen.get("blocks") or [], start=1):
         if not isinstance(block, dict):
@@ -246,6 +253,8 @@ def drop_broken(screen: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     dropped: list[str] = []
     blocks = []
     for i, block in enumerate(screen.get("blocks") or [], start=1):
+        if block.get("type") == "scene" and pending(block):
+            block = as_text(block)
         if block.get("type") != "block":
             blocks.append(block)
             continue
@@ -279,7 +288,8 @@ def readable(screen: dict[str, Any]) -> str:
     # all of its fields, an exercise's ids included, as they decide what counts as right.
     blocks = [
         {"title": b.get("title"), "children": [clean(n) for n in b.get("children") or [] if isinstance(n, dict)]}
-        if b.get("type") == "block" else b
+        if b.get("type") == "block"
+        else {k: v for k, v in b.items() if k in ("type", "title", "says", "visual")}
         for b in screen.get("blocks") or []
     ]
     return json.dumps(blocks, ensure_ascii=False, indent=1)

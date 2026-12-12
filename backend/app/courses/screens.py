@@ -14,6 +14,7 @@ from ..agents.tree import READ_PAGE_TOOL, read_page_tool
 from ..agents.web import draw_visuals
 from .ask import language_line
 from .content import drop_broken, normalize, problems
+from .scenes import HEIGHT, draw_scene, pending
 from .schemas import Config, Plan, Step
 
 log = logging.getLogger(__name__)
@@ -25,7 +26,9 @@ SYSTEM = """\
 You write one screen of a short course a student takes in Kolmi, their class's shared notebook.
 The plan gives you the course and your step's brief; the class's pages give you the material,
 and you may read any other page in the index (read_page) when your step needs it. Write only
-your step: the steps before and after it have their own screens.
+your step: the steps before and after it have their own screens. An idea with moving parts is
+best told as a scene, then checked with an exercise that uses what was just said and nothing
+that wasn't. Each `why` says what to look at, not only which answer is right.
 
 Answer with the screen as a JSON object, {"blocks": [...]}, in the format below.
 
@@ -139,6 +142,15 @@ def write_screen(
                     node["source"], _ = draw_visuals(draw_llm, node["source"], language=language, notes=sources)
                 except Exception as exc:  # a visual never fails the screen
                     log.warning("could not draw the visuals of step %s: %s", at + 1, exc)
+    for block in screen["blocks"]:
+        if pending(block):
+            try:
+                piece = draw_scene(draw_llm, block, language=language, notes=sources)
+            except Exception as exc:  # the scene is read as text instead
+                log.warning("could not draw a scene of step %s: %s", at + 1, exc)
+                piece = ""
+            if piece:
+                block.update(piece=piece, height=block.get("height") or HEIGHT)
     screen, dropped = drop_broken(screen)
     if not screen["blocks"]:
         raise ValueError("the screen could not be drawn: " + "; ".join((found or dropped)[:5]))

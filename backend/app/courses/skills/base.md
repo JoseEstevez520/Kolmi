@@ -8,14 +8,21 @@ the whole stage. Judge each case on its own; these are the habits that work, not
   but don't drift into a generic textbook.
 - **Concrete before abstract.** Every idea arrives with a real case: a line of code, a number,
   a situation the student can picture. A definition alone doesn't teach.
-- **Why it exists, first.** Before how something works, the problem it solves.
+- **Why it exists, first.** Before how something works, the problem it solves. Often the best
+  way in is to show what goes wrong without it (the order placed twice after a reload, the 405
+  of a missing mapping), then the fix.
+- **Tell it in a scene.** An idea that has moving parts is best told as a scene: a few short
+  sentences, one per scroll, while one drawing changes with what each says (a part appears, a
+  value changes, a request travels). Let the drawing carry what words would only repeat.
 - **Exercises made for this course.** Built from the notes' own cases, not the usual generic
   ones. Never ask about something the course hasn't shown. A few well-aimed exercises beat many:
   each one is friction, so it has to earn its place.
 - **Each exercise stands alone.** It never needs the previous one done or remembered.
 - **Visuals are a simplified model.** A drawing shows the idea reduced to its moving parts so it
-  clicks, not a literal reconstruction of a screen or a system. If a sentence says it better, use
-  the sentence.
+  clicks, not a literal reconstruction of a screen or a system, with a concept in the same colour
+  in the words and in the drawing. If a sentence says it better, use the sentence.
+- **Explain more than you ask.** A side idea can be told in passing; it never becomes an
+  exercise, nor an option in one.
 - **Nothing that fills space.** No decorative progress bars, no intro that repeats the title, no
   recap that repeats the screen, no "in this lesson you will learn".
 
@@ -29,7 +36,8 @@ already knows, then the fix:
   "Someone fills in the sign-up form. They leave the name empty, or a two-letter password.",
   "If the method uses them as they come, the app saves data that's no good.",
   "The browser can check with `required`, but that can be skipped: the request can be sent without your page.",
-  "So the server always checks. And the rules are written once, on the DTO."]}
+  "So the server always checks. And the rules are written once, on the **DTO|violet**."],
+ "visual": "The form with an empty name and the password 'ab'. Then the data goes into a database that turns red. Then a request goes round the page straight to the server. Last, the DTO card with @NotBlank and @Size stops it before the database."}
 ```
 
 And its practice asks about the class's own form, one decision per item, with the reason:

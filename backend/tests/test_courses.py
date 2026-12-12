@@ -508,3 +508,34 @@ def test_latex_sends_a_screen_back_but_does_not_drop_it():
     assert not problems(screen, drawn=True)
     plain = normalize({"blocks": [{"title": "Price", "children": [{"type": "text", "text": "It costs $5 and $6."}]}]})
     assert not problems(plain)
+
+
+SCENE = {"type": "scene", "title": "A request", "says": ["The browser asks.", "The server answers."], "visual": "A browser, then an arrow back."}
+PIECE = (
+    "<template><div>{{ step }}</div></template><script>import { ref, onMounted } from 'vue'\n"
+    "export default { setup() { const step = ref(0); return { step } } }</script>"
+)
+
+
+class SceneLLM(AgentLLM):
+    def complete_text(self, system, user):
+        self.prompts["draw"].append(user)
+        return PIECE if "figure of a scene" in user else super().complete_text(system, user)
+
+
+def test_a_scene_with_a_brief_gets_its_figure_drawn():
+    llm = SceneLLM(screens=[{"blocks": [SCENE]}])
+    store = FakeCourseStore()
+    run_course(store, Agents(llm, llm, llm, llm, llm), run_id=1, user_id="u1", request="x", settings=CourseSettings())
+    page = store.saved[0]["pages"][0]["data"]["blocks"][0]
+    assert page["type"] == "scene" and page["piece"] == PIECE and page["says"] == SCENE["says"]
+    assert "kolmi:props" in llm.prompts["draw"][0] and "1. The server answers." in llm.prompts["draw"][0]
+    assert not route_problems(store.saved[0]["pages"][0]["data"])
+
+
+def test_a_scene_that_cannot_be_drawn_is_read_as_text():
+    llm = AgentLLM(screens=[{"blocks": [SCENE]}])  # its drawing model only answers with an svg
+    store = FakeCourseStore()
+    run_course(store, Agents(llm, llm, llm, llm, llm), run_id=1, user_id="u1", request="x", settings=CourseSettings())
+    block = store.saved[0]["pages"][0]["data"]["blocks"][0]
+    assert block["type"] == "block" and [n["text"] for n in block["children"]] == SCENE["says"]
