@@ -23,6 +23,9 @@ the whole stage. Judge each case on its own; these are the habits that work, not
   in the words and in the drawing. If a sentence says it better, use the sentence.
 - **Explain more than you ask.** A side idea can be told in passing; it never becomes an
   exercise, nor an option in one.
+- **A little at a time.** In a good course a text is a sentence or two, about twenty words; a
+  picture or a piece of code comes with a line or two, not a paragraph. When an idea needs more,
+  it is a scene or another screen, not a longer text.
 - **Nothing that fills space.** No decorative progress bars, no intro that repeats the title, no
   recap that repeats the screen, no "in this lesson you will learn".
 

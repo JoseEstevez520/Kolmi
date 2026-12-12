@@ -628,6 +628,8 @@ from 'vue', with a template), your own classes in <style>.
 - The frame is bare: no ground, no padding, no rounded corners. The piece sits straight on the \
 page, so give it the room and the surface it needs (a card with --color-surface-raised and a \
 radius, or nothing at all) and let it breathe on its own.
+- Depth and grouping come from tints, never from lines: each part a soft tint of its colour, no \
+borders of your own, no coloured side bar on a card, no shadows, no box inside a box.
 - Plain elements (button, input) come unstyled: use the library's Button, Input and the like, or \
 style them yourself. Utility classes available without writing CSS: flex, grid, gap-*, p-*, m-*, items-*, justify-*, grid-cols-*, \
 sm:grid-cols-*, text-ui, text-label, text-meta, text-fg, text-fg-secondary, text-fg-muted, \
