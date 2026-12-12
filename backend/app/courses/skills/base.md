@@ -23,6 +23,17 @@ the whole stage. Judge each case on its own; these are the habits that work, not
   in the words and in the drawing. If a sentence says it better, use the sentence.
 - **Explain more than you ask.** A side idea can be told in passing; it never becomes an
   exercise, nor an option in one.
+- **Each sentence adds one fact.** In the hand-made course a scene's sentence is about twenty
+  words, nearly always with the real code or value in it, and the next one adds something new.
+  Cases are told one per sentence with what happens (`/Oferta` is not `/oferta`: `404`; the
+  trailing slash: another `404`; `POST` on a `@GetMapping`: `405`).
+- **Plain words.** A new word gets its meaning in a few words the first time, in brackets if
+  that is shortest ("the terminal (the window where you type commands)"). Say the fact itself
+  rather than a metaphor for it; no emojis. Colour marks a concept where it first appears, not
+  every mention.
+- **Predicting is the usual check.** "What does it show?", "what does the server answer?",
+  "something's wrong: what?": the student commits to an answer about real code, then sees why.
+  A wrong option's `why` names the confusion behind it.
 - **A little at a time.** In a good course a text is a sentence or two, about twenty words; a
   picture or a piece of code comes with a line or two, not a paragraph. When an idea needs more,
   it is a scene or another screen, not a longer text.

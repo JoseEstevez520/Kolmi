@@ -20,13 +20,15 @@ from .schemas import Config, Plan
 log = logging.getLogger(__name__)
 
 SOURCE_CHARS = 8000
+BRIEF_CHARS = 400  # of each other step's brief, in a screen's outline
 SOURCES_CHARS = 24000
 
 SYSTEM = """\
 You write one screen of a short course a student takes in Kolmi, their class's shared notebook.
 The plan gives you the course and your step's brief; the class's pages give you the material,
 and you may read any other page in the index (read_page) when your step needs it. Write only
-your step: the steps before and after it have their own screens. An idea with moving parts is
+your step: the steps before and after it have their own screens, and what the earlier ones told
+the student already knows, so build on it instead of telling it again. An idea with moving parts is
 best told as a scene, then checked with an exercise that uses what was just said and nothing
 that wasn't. Each `why` says what to look at, not only which answer is right.
 
@@ -63,7 +65,12 @@ def sources_text(pages: list[dict[str, Any]]) -> str:
 
 def _brief(config: Config, plan: Plan, at: int, sources: str, language: str) -> str:
     step = plan.steps[at]
-    outline = "\n".join(f"{i + 1}. {s.title}" for i, s in enumerate(plan.steps))
+    # Every step's brief, so a screen builds on what the earlier ones told instead of telling it
+    # again: the screens are written at the same time and never see each other.
+    outline = "\n".join(
+        f"{i + 1}. {s.title}" + ("" if i == at else f": {s.brief[:BRIEF_CHARS]}")
+        for i, s in enumerate(plan.steps)
+    )
     return "\n".join(
         [
             language_line(language),
