@@ -128,7 +128,15 @@ def run_course(
                 tree=tree, read_page=store.page,
             )
             stages["review"] = review.model_dump()
-            redo = review.redo
+            # Leaving a screen out is the reviewer's call, but the course always keeps one.
+            drop = {d - 1 for d in review.drop if 0 < d <= len(screens) and screens[d - 1]}
+            if len([s for s in screens if s]) > len(drop):
+                for at in drop:
+                    screens[at] = None
+                    stages["screens"][at] = {**stages["screens"][at], "status": "dropped"}
+            else:
+                drop = set()
+            redo = [r for r in review.redo if r.step - 1 not in drop]
             if redo:
                 save("review")
                 with ThreadPoolExecutor(max_workers=workers) as pool:

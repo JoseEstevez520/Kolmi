@@ -73,7 +73,9 @@ class Redo(BaseModel):
 
 
 class Review(BaseModel):
-    """Stage 4: the screens to send back, each with a short note, and what the reviewer thought."""
+    """Stage 4: the screens to send back, each with a short note, the ones to leave out, and what
+    the reviewer thought."""
 
     redo: list[Redo] = Field(default_factory=list)
+    drop: list[int] = Field(default_factory=list)
     notes: str = ""

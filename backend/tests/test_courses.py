@@ -313,6 +313,21 @@ def test_the_reviewer_sends_a_screen_back_once_with_its_note():
     assert len(store.runs[7]["stages"]["review"]["redo"]) == 1
 
 
+def test_the_reviewer_may_leave_a_screen_out():
+    llm = AgentLLM(review={"redo": [{"step": 2, "note": "x"}], "drop": [2], "notes": "Step 2 is off topic."})
+    final, store = run(llm)
+    assert final["status"] == "done"
+    assert len(llm.prompts["screens"]) == 2  # a dropped screen is not rewritten
+    assert [s["status"] for s in store.runs[7]["stages"]["screens"]] == ["done", "dropped"]
+    assert [p["title"] for p in store.saved[0]["pages"]] == ["What a bean is"]
+
+
+def test_the_reviewer_cannot_leave_the_course_empty():
+    final, store = run(AgentLLM(review={"redo": [], "drop": [1, 2], "notes": "No."}))
+    assert final["status"] == "done"
+    assert len(store.saved[0]["pages"]) == 2
+
+
 def test_a_failed_review_still_saves_the_course():
     final, store = run(AgentLLM(review=ValueError("boom")))
     assert final["status"] == "done"

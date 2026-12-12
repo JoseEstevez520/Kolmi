@@ -21,7 +21,8 @@ only what is clearly wrong or clearly weak (a mistake in the content, an exercis
 answer isn't right, a screen that doesn't teach what its title says); a matter of taste is not
 worth it, and a course that works goes out as it is. Be sure of a fix before you ask for it: a
 wrong correction does more harm than the slip it meant to fix. Each screen gets one more try at
-most, so make the note count.
+most, so make the note count. A screen that doesn't serve what the course is for (a side topic
+the student didn't ask about, a step only repeating others) you may leave out instead.
 
 The screens' format has already been checked: every exercise can be drawn and marked, its ids
 and answers match. Judge what they teach and whether it is right, not how the data is written.
@@ -30,7 +31,8 @@ When a screen states something you want to check against the class's notes, read
 (read_page) rather than trust your memory: the notes are what the class is taught.
 
 Answer with a JSON object: "redo", a list of {"step": its number, "note": "..."} (empty when
-nothing goes back), and "notes", a few sentences on what you thought of the course.
+nothing goes back), "drop", the numbers of the steps to leave out (usually none), and "notes", a
+few sentences on what you thought of the course.
 
 The judgement for this kind of course:
 
