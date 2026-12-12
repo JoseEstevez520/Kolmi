@@ -13,7 +13,8 @@ from typing import Any
 
 from ..agents import openui
 from ..agents.web import page_problems
-from ..route_content import derive_text, problems as page_data_problems
+from ..route_content import derive_text
+from ..route_content import problems as page_data_problems
 from .scenes import as_text, pending
 
 TEXT_NODES = {"heading", "text", "list", "terminal", "center", "openui"}
@@ -272,8 +273,8 @@ def drop_broken(screen: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
 
 def _without_drawings(source: str) -> str:
     """An OpenUI source with each drawing cut to a mark, as the reviewer reads it."""
-    source = re.sub(r"<svg\b.*?</svg>", "<svg …>", source, flags=re.S | re.I)
-    return re.sub(r"<template\b.*?</(?:script|style)>(?!.*</(?:script|style)>)", "<piece …>", source, flags=re.S | re.I)
+    source = re.sub(r"<svg\b.*?</svg>", "<svg …>", source, flags=re.DOTALL | re.IGNORECASE)
+    return re.sub(r"<template\b.*?</(?:script|style)>(?!.*</(?:script|style)>)", "<piece …>", source, flags=re.DOTALL | re.IGNORECASE)
 
 
 def readable(screen: dict[str, Any]) -> str:
@@ -302,6 +303,6 @@ def plain_text(screen: dict[str, Any]) -> str:
     for block in screen.get("blocks") or []:
         for node in block.get("children") or []:
             if isinstance(node, dict) and node.get("type") == "openui":
-                source = re.sub(r"<svg\b.*?</svg>|<template\b.*</(?:script|style)>", "", str(node.get("source") or ""), flags=re.S | re.I)
+                source = re.sub(r"<svg\b.*?</svg>|<template\b.*</(?:script|style)>", "", str(node.get("source") or ""), flags=re.DOTALL | re.IGNORECASE)
                 parts += [s.replace('\\"', '"').replace("\\n", "\n") for s in _STRING.findall(source) if len(s.split()) > 2]
     return "\n\n".join(p for p in parts if p.strip())

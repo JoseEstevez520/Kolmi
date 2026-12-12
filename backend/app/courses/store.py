@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from ..class_settings import class_language
@@ -83,7 +83,7 @@ class SupabaseCourseStore:
 
     def update_run(self, run_id: int, **fields: Any) -> None:
         if fields.get("status") in ("done", "failed"):
-            fields["finished_at"] = datetime.now(timezone.utc).isoformat()
+            fields["finished_at"] = datetime.now(UTC).isoformat()
         self.client.table("course_runs").update(fields).eq("id", run_id).execute()
 
     def _insert(self, **fields: Any) -> int:

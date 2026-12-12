@@ -15,7 +15,7 @@ from ..agents.web import draw_visuals
 from .ask import language_line
 from .content import drop_broken, normalize, problems
 from .scenes import HEIGHT, draw_scene, pending
-from .schemas import Config, Plan, Step
+from .schemas import Config, Plan
 
 log = logging.getLogger(__name__)
 
@@ -120,7 +120,7 @@ def write_screen(
         prompt = request
         if attempt:
             prompt += (
-                f"\n\nYour screen cannot be drawn as it is:\n- " + "\n- ".join(found[:12])
+                "\n\nYour screen cannot be drawn as it is:\n- " + "\n- ".join(found[:12])
                 + "\nAnswer again with the whole screen, fixed."
             )
         try:

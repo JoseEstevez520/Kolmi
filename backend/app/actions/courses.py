@@ -8,7 +8,7 @@ list shows it only to them.
 from __future__ import annotations
 
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException
@@ -60,7 +60,7 @@ def _fresh(row: dict[str, Any]) -> bool:
     if not started:
         return True
     when = datetime.fromisoformat(str(started).replace("Z", "+00:00"))
-    return datetime.now(timezone.utc) - when < timedelta(minutes=STALE_MINUTES)
+    return datetime.now(UTC) - when < timedelta(minutes=STALE_MINUTES)
 
 
 @action(

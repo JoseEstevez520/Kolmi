@@ -243,7 +243,7 @@ def test_skills_have_a_file_for_every_session_and_focus():
         for focus in FOCUSES:
             text = skills_for(session, focus)
             assert text.startswith("# How a Kolmi course teaches")
-            assert f"# Session:" in text and "# Focus:" in text
+            assert "# Session:" in text and "# Focus:" in text
 
 
 # -- the chain --------------------------------------------------------------------------------

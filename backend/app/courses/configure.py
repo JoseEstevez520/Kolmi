@@ -91,7 +91,7 @@ def run_config(
     if questions:
         parts += ["", "What the student asked the class's chat lately (newest first):"]
         parts += [f"- {q}" for q in questions]
-    tools = dict(tools=[READ_PAGE_TOOL], run_tool=read_page_tool(tree, read_page, [])) if read_page else {}
+    tools = {"tools": [READ_PAGE_TOOL], "run_tool": read_page_tool(tree, read_page, [])} if read_page else {}
     config = ask(llm, SYSTEM, "\n".join(parts), Config, fix=lambda a: _fix(a, chosen), **tools)
     # The index shows a title with its description after a dash; a model may copy both.
     for key in ("subject", "topic"):

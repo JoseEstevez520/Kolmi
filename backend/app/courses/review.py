@@ -62,7 +62,7 @@ def run_review(
     tools = {}
     if read_page and tree is not None:
         parts += ["The class's notes, as an index (read_page reads any of them):", build_index(tree)]
-        tools = dict(tools=[READ_PAGE_TOOL], run_tool=read_page_tool(tree, read_page, []))
+        tools = {"tools": [READ_PAGE_TOOL], "run_tool": read_page_tool(tree, read_page, [])}
     review = ask(llm, SYSTEM + skills, "\n".join(parts), Review, **tools)
     steps = len(plan.steps)
     review.redo = [r for r in review.redo if 1 <= r.step <= steps]
