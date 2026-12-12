@@ -20,6 +20,8 @@ EXERCISES = {"quiz", "sort", "relate", "order", "predict", "gaps", "blocks"}
 COLORS = ("blue", "amber", "green", "violet", "cyan", "pink", "red")
 _GAP = re.compile(r"\[\[(\w+)\]\]")
 _STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
+# LaTeX the reader would show as it is: a command or a braced power inside dollars.
+_LATEX = re.compile(r"\$[^$\n]*(?:\\[a-zA-Z]+|[\^_]\{)[^$\n]*\$")
 
 
 def _total(node: dict[str, Any]) -> int:
@@ -149,6 +151,9 @@ def node_problems(node: dict[str, Any], where: str, *, drawn: bool) -> list[str]
     have its figures (after the drawing model) or may still hold briefs."""
     kind = node.get("type")
     where = f"{where} ({kind})"
+    if not drawn and kind != "openui" and _LATEX.search(json.dumps(node, ensure_ascii=False).replace("\\\\", "\\")):
+        # Not a reason to drop the node later: raw LaTeX reads worse, but it still reads.
+        return [f"{where}: nothing draws LaTeX here; write the formula as plain text (x², √(x+1), ½, 3·x)"]
     if kind in ("heading", "text"):
         return [] if isinstance(node.get("text"), str) and node["text"].strip() else [f"{where} needs a text"]
     if kind == "list":

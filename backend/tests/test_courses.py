@@ -500,3 +500,11 @@ def test_a_scene_written_inside_a_block_becomes_its_own_block():
     ]}]})
     assert [[n["text"] for n in b["children"]] for b in screen["blocks"]] == [["Before."], ["A plain line."], ["After."]]
     assert not problems(screen)
+
+
+def test_latex_sends_a_screen_back_but_does_not_drop_it():
+    screen = normalize({"blocks": [{"title": "Chain", "children": [{"type": "text", "text": "So $u^{1/2} \\to \\tfrac{1}{2}u^{-1/2}$."}]}]})
+    assert any("LaTeX" in p for p in problems(screen))
+    assert not problems(screen, drawn=True)
+    plain = normalize({"blocks": [{"title": "Price", "children": [{"type": "text", "text": "It costs $5 and $6."}]}]})
+    assert not problems(plain)

@@ -76,6 +76,8 @@ test('gaps: spaces at the ends and doubled ones do not count, case does', () => 
   assert.equal(gapRight('Println', ['println']), false)
   assert.equal(gapRight('Hasta   luego', ['Hasta luego']), true)
   assert.equal(gapRight('', ['x']), false)
+  assert.equal(gapRight('8(2x + 7)^3', ['8(2x+7)^3']), true)
+  assert.equal(gapRight('Hastaluego', ['Hasta luego']), false)
   assert.equal(gapRight(undefined, ['x']), false)
   assert.equal(gapRight('9090', /^\d{4}$/), true)
   assert.deepEqual(splitGaps('a [[x]] b [[y]]'), [{ text: 'a ' }, { gap: 'x' }, { text: ' b ' }, { gap: 'y' }])

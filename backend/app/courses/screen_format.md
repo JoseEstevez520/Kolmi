@@ -10,7 +10,8 @@ each exercise in a block of its own; the app counts the attempts and the progres
 ## What a block can hold
 
 Text, written with two marks: `code` and **a word** that stands out (**word|blue** gives it a
-colour: blue, amber, green, red, violet, cyan, pink).
+colour: blue, amber, green, red, violet, cyan, pink). Nothing else is drawn: a formula is
+written as plain text, x² + 3·x or √(x² + 1), never LaTeX.
 
 - `{"type": "heading", "text": "...", "level": 2}`
 - `{"type": "text", "text": "..."}`
