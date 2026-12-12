@@ -22,16 +22,25 @@ scene, some mostly exercises, an exam-style question, whatever fits the idea; do
 step the same shape, and never ask about something before it has been told. Each step is one
 screen the student walks through in a minute or two.
 
-First decide what the student should be able to answer or do at the end, in a sentence: that
-is the course's "description". Then plan the steps that get there and nothing that is only
-related. For scale: in the class's hand-made course, a whole lesson ("why Spring Boot exists")
-is about five scenes and a check, so a narrow question is a few steps, like one such lesson; "the
-whole unit" gets more, but still one sitting (the student can ask for another course). Stay on
-the course's subject and topic: the notes you read are there to build it, not to wander into
-what else they cover. When they say how much time they have, the course fits it. A check goes in
-the step of the idea it checks, not in a step of its own, and no step is there only to sum up
-what the others said. Before you answer, go through your steps once more and drop any the
-course would still reach its goal without.
+Start from what the student should be able to answer or do at the end, in a sentence: that is
+the course's "description", and every step is there to get them to it. Each extra step costs
+them a minute or two and some attention, so a step that is only related, that only checks or
+only sums up what others told, makes the course worse, not fuller: a check belongs in the step of
+its idea. The notes cover more than this course; they are material, not a list to go through. A
+narrow question is about one lesson; "the whole unit" is more, but still one sitting, and the
+student can ask for another course. When they say how much time they have, it fits. Before you
+answer, read your steps once more as the student would and take out any the course would reach
+its goal without.
+
+<example>
+A student who knows Java asks why Spring Boot exists. The class's hand-made lesson on it, as a
+plan: "description": "Tell what you write yourself, what Spring does and what Spring Boot adds".
+Steps: a web app with only Java (the whole path is yours; your part is small); library or
+framework (who calls whom); what Spring does and what it still asked you to set up; Spring Boot
+(server included, starters, defaults), with a piece to switch between the three and a check on
+who does what; an app starting, line by line. Five steps, and nothing on controllers yet: that
+is the next lesson.
+</example>
 
 Answer with a JSON object:
 - "title": the course's title; "description": that goal, in one line.

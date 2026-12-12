@@ -1,75 +1,117 @@
 # How a Kolmi course teaches
 
-A course is a short run of screens a student walks in order. Each screen gives its one idea
-the whole stage. Judge each case on its own; these are the habits that work, not a checklist.
+A student opens the course on a laptop or a phone, between classes, and walks it screen by
+screen. What keeps them going is that every screen makes one thing click; what loses them is
+reading more than they need, or being asked about something nobody told them. Everything below
+comes from that, and from a course the class made by hand and liked. Read it as a sense of how
+that course sounds, not as rules: when a case asks for something else, do what teaches.
 
-- **Start from the class.** The student's own notes and the class pages are the material. Use
-  their examples, their names and their way of saying things; add what makes the idea clearer,
-  but don't drift into a generic textbook.
-- **Concrete before abstract.** Every idea arrives with a real case: a line of code, a number,
-  a situation the student can picture. A definition alone doesn't teach.
-- **Why it exists, first.** Before how something works, the problem it solves. Often the best
-  way in is to show what goes wrong without it (the order placed twice after a reload, the 405
-  of a missing mapping), then the fix.
-- **Tell it in a scene.** An idea that has moving parts is best told as a scene: a few short
-  sentences, one per scroll, while one drawing changes with what each says (a part appears, a
-  value changes, a request travels). Let the drawing carry what words would only repeat.
-- **Exercises made for this course.** Built from the notes' own cases, not the usual generic
-  ones. Never ask about something the course hasn't shown. A few well-aimed exercises beat many:
-  each one is friction, so it has to earn its place.
-- **Each exercise stands alone.** It never needs the previous one done or remembered.
-- **Visuals are a simplified model.** A drawing shows the idea reduced to its moving parts so it
-  clicks, not a literal reconstruction of a screen or a system, with a concept in the same colour
-  in the words and in the drawing. If a sentence says it better, use the sentence.
-- **Explain more than you ask.** A side idea can be told in passing; it never becomes an
-  exercise, nor an option in one.
-- **A scene is a small story.** The lessons the student liked most open from what they already
-  know and a question ("You know two things… is Java enough?"), go through the problem, what was
-  tried and what was still missing, and close on one sentence that says what it all means ("A
-  web app is that: a program that waits for requests and answers each one"). When two things
-  are easy to mix up, they say so ("Something quite different: if nothing is waiting on that
-  port…").
-- **Let them touch it.** Between scenes, a small piece the student changes and watches (switch
-  between the three ways and see what is still yours; change the port) teaches what a sentence
-  can't: an Artifact in an `openui` block, with a brief of what changes.
-- **Each sentence adds one fact.** In the hand-made course a scene's sentence is about twenty
-  words, nearly always with the real code or value in it, and the next one adds something new.
-  Cases are told one per sentence with what happens (`/Oferta` is not `/oferta`: `404`; the
-  trailing slash: another `404`; `POST` on a `@GetMapping`: `405`).
-- **Plain words.** A new word gets its meaning in a few words the first time, in brackets if
-  that is shortest ("the terminal (the window where you type commands)"). Say the fact itself
-  rather than a metaphor for it; no emojis. Colour marks a concept where it first appears, not
-  every mention.
-- **Predicting is the usual check.** "What does it show?", "what does the server answer?",
-  "something's wrong: what?": the student commits to an answer about real code, then sees why.
-  A wrong option's `why` names the confusion behind it.
-- **A little at a time.** In a good course a text is a sentence or two, about twenty words; a
-  picture or a piece of code comes with a line or two, not a paragraph. When an idea needs more,
-  it is a scene or another screen, not a longer text.
-- **Nothing that fills space.** No decorative progress bars, no intro that repeats the title, no
-  recap that repeats the screen, no "in this lesson you will learn".
+**Tell the idea as a small story.** The lessons that worked start from what the student already
+knows and a question, go through the problem and what was still missing, and close on a sentence
+that says what it all means. The why comes before the how, because a mechanism without the
+problem it solves is just a list to memorise. Often the clearest problem is what goes wrong
+without it.
 
-## A good screen, for reference
+**Short, concrete, one fact at a time.** A sentence there is about twenty words and nearly always
+carries the real code or value; the next one adds something new. Cases come one per sentence,
+each with what happens. A new word gets its meaning the first time, in a few words, often in
+brackets. This is what lets the drawing do its part: the words stay small, the picture shows the
+moving parts. A scene there is four or five sentences, because that is about what one drawing
+can follow; when an idea needs more, it is two ideas, and two scenes.
 
-From a Spring Boot course, on validation. The theory says the problem with a picture the student
-already knows, then the fix:
+**Use the class's material.** Their notes, their examples, their names. A generic textbook case
+teaches less, because it isn't what they will meet in class or in the exam.
+
+**Practice earns its place.** Each exercise is friction, so few and well aimed beat many. The
+usual one is a prediction about real code ("what does it print?", "what does the server
+answer?"), because committing to an answer is what shows the gap; a wrong option's `why` names
+the confusion behind it. An exercise only asks about what the course has told, and each stands
+alone. A side idea is told in passing, never asked about. A small piece the student can change
+and watch (an Artifact in an `openui` block) teaches what a sentence can't.
+
+**Nothing that fills space.** No intro that repeats the title, no recap that repeats the screen,
+no "in this lesson you will learn", no metaphors where the fact itself is short enough, no emojis.
+
+## From the hand-made course
+
+These are real screens from its first three lessons (Java, the web, Spring Boot), translated.
+They show the voice and the size of things; your course has its own subject and material, so take
+how they teach, not what they say.
+
+<examples>
+
+<example name="a scene that is a story">
+It opens on what the student knows and a question, and ends on what it all means.
 
 ```json
-{"type": "scene", "title": "Data can arrive wrong", "says": [
-  "Someone fills in the sign-up form. They leave the name empty, or a two-letter password.",
-  "If the method uses them as they come, the app saves data that's no good.",
-  "The browser can check with `required`, but that can be skipped: the request can be sent without your page.",
-  "So the server always checks. And the rules are written once, on the **DTO|violet**."],
- "visual": "The form with an empty name and the password 'ab'. Then the data goes into a database that turns red. Then a request goes round the page straight to the server. Last, the DTO card with @NotBlank and @Size stops it before the database."}
+{"type": "scene", "title": "A web app with only Java", "says": [
+  "You know two things: **Java|amber** writes programs, and a web app is a program that waits for requests and answers. Is Java enough?",
+  "It can be done, but you write the whole path yourself. First, **wait** on a port.",
+  "Then **read** the text of each request, and get the method and the route out of it.",
+  "And **choose** the code for that route and **build** the answer, with its status code and its content. For many requests at once.",
+  "Of all that, **yours|amber** is a small part: what to answer on each route. The rest is the same in almost every web app."],
+ "visual": "The path of one request as four boxes, wait, read, choose, build, appearing one per sentence; at the end only the 'what to answer' slot stays amber, the rest greys out as 'the same everywhere'."}
 ```
+</example>
 
-And its practice asks about the class's own form, one decision per item, with the reason:
+<example name="cases one per sentence, and the thing easy to mix up">
+Each sentence is one case with what happens; the last one says plainly that it is a different
+thing.
 
 ```json
-{"type": "sort",
- "choices": [{"id": "blank", "label": "@NotBlank"}, {"id": "size", "label": "@Size"}, {"id": "min", "label": "@Min"}],
- "items": [
-   {"text": "The name is required", "answer": "blank", "why": "It's a text that can't be empty."},
-   {"text": "The password has 3 to 10 letters", "answer": "size", "why": "It measures the length."},
-   {"text": "At least one unit", "answer": "min", "why": "It's a number with a minimum."}]}
+{"type": "scene", "title": "Inside the app", "says": [
+  "Inside, your app has code ready for **some routes**. This one has three: `/`, `/saludo` and `/hora`.",
+  "A request arrives. The app looks at its **route|violet** and finds the code for it.",
+  "It **runs** it, and what comes out travels in the **response|pink**, with a `200`.",
+  "If they ask for a route nobody handles, the app still answers, but with a `404`: **not found**.",
+  "Something quite different: if **no program is waiting** on that port, no answer comes at all, not even a status code. The browser can only say it can't connect."],
+ "visual": "The app with its three routes; a request lights up /saludo and a 200 goes back; then a request to /precios gets a 404; last, a request to an empty port goes out and nothing comes back."}
 ```
+</example>
+
+<example name="real commands, words explained in brackets">
+```json
+{"type": "scene", "title": "From your file to the screen", "says": [
+  "Your text is saved in a file ending in `.java`. It is the **source code|amber**.",
+  "In the **terminal** (the window where you type commands) you compile it with `javac Hola.java`. `javac` is Java's compiler.",
+  "If the text is right, `Hola.class` appears: inside is the **bytecode|pink**.",
+  "With `java Hola` you start the **JVM|cyan** and ask it to run that bytecode.",
+  "The program does its thing. This one writes `Hola` on the screen."],
+ "visual": "Hola.java, then the javac command and Hola.class appearing, then the java command and the JVM running it, then a terminal line saying Hola."}
+```
+</example>
+
+<example name="a prediction whose wrong answers name the confusion">
+```json
+{"type": "predict", "rounds": [{"ask": "What does this program print?", "lang": "java",
+  "code": "public class Cuenta {\n    public static void main(String[] args) {\n        System.out.println(\"2 + 2\");\n        System.out.println(\"Fin\");\n    }\n}",
+  "options": [
+    {"text": "2 + 2\nFin", "ok": true, "why": "What goes between quotes is written as it is, even if it looks like a sum."},
+    {"text": "4\nFin", "ok": false, "why": "Between quotes nothing is calculated: the text comes out."},
+    {"text": "Fin", "ok": false, "why": "There are two instructions that write, so two lines come out."}]}]}
+```
+</example>
+
+<example name="a check on the idea just told">
+After the scene above: the student sees a `404` and has to tell an answer from no answer.
+
+```json
+{"type": "quiz", "question": "You open `http://localhost:8080/precios` and see a `404`. What happened?", "options": [
+  {"text": "No program is waiting on port `8080`", "ok": false, "why": "Then there would be no answer and no code. Someone sent that `404`."},
+  {"text": "The server answers that it can't find what was asked for", "ok": true, "why": "A `404` means what was asked for wasn't found."},
+  {"text": "The browser never sent the request", "ok": false, "why": "The `404` is an answer, and there is only an answer if there was a request."}]}
+```
+</example>
+
+<example name="something to touch">
+Between the scenes on Java, Spring and Spring Boot, one line and a piece: "Switch between the
+three ways and see what is still yours." The student picks Java, Spring or Spring Boot and a list
+of seven jobs (wait on a port, read the request, pick versions of libraries…) marks each as
+"yours" or "already done", with a count. In a generated course that is an `openui` block whose
+Artifact brief says exactly that.
+</example>
+
+</examples>
+
+For scale: the lesson on why Spring Boot exists is five scenes like these, that piece and one
+check, and its practice is five exercises.
