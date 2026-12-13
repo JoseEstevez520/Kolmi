@@ -17,7 +17,8 @@ Surface = Literal["chat", "mcp"]
 # Read-only tools the in-app chat is not given. Its prompt already carries the tree index and the
 # passages closest to the question, so these only cost it a round; and it can't write a starter
 # project on anyone's computer. The MCP still offers them.
-CHAT_LEFT_OUT = frozenset({"list_nodes", "search_pages", "get_route_exercise"})
+# Making a course takes minutes and has its own screen; the chat doesn't start one (yet).
+CHAT_LEFT_OUT = frozenset({"list_nodes", "search_pages", "get_route_exercise", "create_course", "get_course_run"})
 
 
 def offered(ctx: Context, surface: Surface) -> list[Action]:
