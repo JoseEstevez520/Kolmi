@@ -16,7 +16,6 @@ export default {
   nav: {
     label: 'Sections',
     how: 'How it works',
-    chat: 'Chat',
     ai: 'Your AI',
     code: 'Code',
     switchLocale: 'Leer en español',
@@ -87,8 +86,7 @@ export default {
   what: {
     title: 'What is Kolmi?',
     body: [
-      'Every class ends up with the same mess. The notes sit in chats, personal drives and photos of the whiteboard.\n\nTwo people wrote the same thing down differently, nobody knows which version is right, and what you need before the exam is in someone else’s notebook.',
-      'In Kolmi everyone leaves what they have, in their own words and in no particular format. Each night the hive reads what is new and judges every note: it joins it with what the class already has, strips names and private data and drops what adds nothing. What is left becomes the class’s pages, laid out like a study guide, with a diagram where an idea has parts and a table or chart where the numbers matter. The raw note stays private.',
+      'Kolmi is a web app where the whole class keeps its notes. Everyone writes however they like, and each night an AI turns the notes into clean pages the class can read, ask about and study from.',
     ],
     scope: 'Kolmi is for one class. Each class runs its own copy, with its own data. An admin is a student who looks after the class; there is no teacher account.',
   },
@@ -120,25 +118,6 @@ export default {
     },
   },
 
-  ask: {
-    title: 'Ask the notes',
-    body: 'The chat answers from the class’s own pages, not from what a model remembers.\n\nIt finds the passages closest to your question, answers with them and says which pages it used.\n\nAsk for a table or the steps of a procedure and it draws one.',
-    label: 'A made-up conversation: a question answered from the notes, with its sources, and a note the chat proposes to make, waiting for a confirmation',
-    question: 'What do the notes say about bean scopes?',
-    answer: 'A scope decides when Spring creates a bean and how long it is reused. Most beans are `singleton`, one for the whole app. Use `request` when the bean holds state for a single request.',
-    sources: 'Sources: Bean scopes',
-    request: 'Make a note that the exam covers up to unit 4.',
-    reply: 'Here is the note. Nothing is saved until you confirm it.',
-    proposal: {
-      label: 'Create a note',
-      done: 'Created a note',
-      args: { Title: 'Exam', Text: 'The exam covers up to unit 4.' },
-      result: 'Note sent. Tonight the hive reads it.',
-    },
-    caption: 'A made-up conversation. The card works, with nothing behind it.',
-    acts: 'The chat can act, but never on its own. Anything that changes something comes back as a card showing what would change, and it happens when you confirm. A student can leave and edit their own notes this way. An admin can also move pages, edit the timetable and look after the class’s people. It can report a problem with the app too. An admin turns the chat on and sets a daily limit per student.',
-  },
-
   noteAi: {
     title: 'The AI in a note',
     body: 'The AI in a note helps you write your notes in class, where the topic is usually new.\n\nPress [[Ctrl]] + [[Enter]] on a line, or select some text and click [[@sparkles]].\n\nA question becomes notes on it, in its place. A line of your own stays, and the piece that shows it goes under it.',
@@ -167,6 +146,7 @@ export default {
 
   today: {
     title: 'Around the notes',
+    chat: { title: 'Ask the notes', text: 'Ask the class’s pages in a chat. It says which ones it used and shows you any change first.' },
     items: [
       { title: 'Live notes', text: 'Share what you write in class, and the rest follow it live.' },
       { title: 'Downloads', text: 'Any section as Markdown, for other uses such as NotebookLM.' },

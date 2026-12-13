@@ -6,8 +6,8 @@ import { useCopy } from '../i18n.js'
 const props = defineProps({ locale: { type: String, required: true } })
 const copy = useCopy(props.locale)
 
-// "What is Kolmi?": the before and after first, as the README opens with it, then the problem
-// and the idea in words. The scene (HiveScene) is an island, passed in the `scene` slot.
+// "What is Kolmi?": the before and after, in the scene (HiveScene, an island passed in the `scene`
+// slot), then what Kolmi does in two sentences. Not the problem (Jose didn't like that text).
 </script>
 
 <template>

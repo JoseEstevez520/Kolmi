@@ -4,7 +4,6 @@
 // that move or answer a click are islands (`client:*`), passed into their section's slot.
 import { copyFor, OG_LOCALE, otherLocale, PATHS, SITE_URL } from '../i18n.js'
 import AiSection from '../sections/AiSection.vue'
-import AskSection from '../sections/AskSection.vue'
 import CoursesSection from '../sections/CoursesSection.vue'
 import HeroSection from '../sections/HeroSection.vue'
 import HowSection from '../sections/HowSection.vue'
@@ -16,7 +15,6 @@ import TodaySection from '../sections/TodaySection.vue'
 import WhatSection from '../sections/WhatSection.vue'
 import HiveScene from '../components/HiveScene.vue'
 import AiTerminal from '../islands/AiTerminal.vue'
-import AskChat from '../islands/AskChat.vue'
 import CurioCard from '../islands/CurioCard.vue'
 import PageScroll from '../islands/PageScroll.vue'
 import SocialLinks from '../islands/SocialLinks.vue'
@@ -113,9 +111,6 @@ const jsonLd = {
         <HowSection locale={locale} />
         <NoteAiSection locale={locale} />
         <CoursesSection locale={locale} />
-        <AskSection locale={locale}>
-          <AskChat slot="chat" client:visible locale={locale} />
-        </AskSection>
         <AiSection locale={locale}>
           <AiTerminal slot="terminal" client:visible locale={locale} />
         </AiSection>

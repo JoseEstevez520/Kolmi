@@ -14,7 +14,6 @@ export default {
   nav: {
     label: 'Secciones',
     how: 'Cómo funciona',
-    chat: 'Chat',
     ai: 'Tu IA',
     code: 'Código',
     switchLocale: 'Read in English',
@@ -85,8 +84,7 @@ export default {
   what: {
     title: '¿Qué es Kolmi?',
     body: [
-      'Todas las clases acaban igual. Los apuntes están en chats, en carpetas en la nube y en fotos de la pizarra.\n\nDos personas apuntaron lo mismo de forma distinta, nadie sabe qué versión es la buena, y lo que necesitas antes del examen está en el cuaderno de otro.',
-      'En Kolmi cada uno deja lo que tiene, con sus palabras y sin formato. Cada noche la colmena lee lo nuevo y juzga cada nota: la junta con lo que la clase ya tiene, quita nombres y datos privados y descarta lo que no aporta. Lo que queda se convierte en las páginas de la clase, organizadas como una guía de estudio, con un diagrama donde una idea tiene partes y una tabla o gráfica donde importan los números. La nota en bruto sigue siendo privada.',
+      'Kolmi es una aplicación web donde toda la clase guarda sus apuntes. Cada uno escribe como quiera y cada noche una IA convierte los apuntes en páginas limpias que la clase puede leer, consultar y estudiar.',
     ],
     scope: 'Kolmi es para una clase. Cada clase lleva su propia copia, con sus propios datos. Un admin es un estudiante que cuida de la clase; no hay cuenta de profesor.',
   },
@@ -118,25 +116,6 @@ export default {
     },
   },
 
-  ask: {
-    title: 'Pregunta a los apuntes',
-    body: 'El chat responde con las páginas de la clase, no con lo que un modelo recuerda.\n\nBusca los pasajes más cercanos a tu pregunta, responde con ellos y dice qué páginas usó.\n\nSi pides una tabla o los pasos de un procedimiento, la dibuja.',
-    label: 'Una conversación inventada: una pregunta respondida con los apuntes, con sus fuentes, y una nota que el chat propone crear, a la espera de confirmación',
-    question: '¿Qué dicen los apuntes sobre los scopes de un bean?',
-    answer: 'Un scope decide cuándo crea Spring un bean y cuánto tiempo se reutiliza. Casi todos son `singleton`, uno para toda la aplicación. Usa `request` cuando el bean guarda estado de una sola petición.',
-    sources: 'Fuentes: Scopes de un bean',
-    request: 'Apunta que el examen llega hasta la unidad 4.',
-    reply: 'Aquí tienes la nota. No se guarda nada hasta que la confirmes.',
-    proposal: {
-      label: 'Crear una nota',
-      done: 'Nota creada',
-      args: { Título: 'Examen', Texto: 'El examen llega hasta la unidad 4.' },
-      result: 'Nota enviada. Esta noche la colmena la lee.',
-    },
-    caption: 'Una conversación inventada. La tarjeta funciona, sin nada detrás.',
-    acts: 'El chat puede actuar, pero nunca por su cuenta. Todo lo que cambia algo vuelve como una tarjeta que enseña qué cambiaría, y ocurre cuando lo confirmas. Un estudiante puede dejar y editar sus notas así. Un admin además puede mover páginas, editar el horario y cuidar de la gente de la clase. También puede avisar de un problema de la app. Un admin enciende el chat y fija un límite diario por estudiante.',
-  },
-
   noteAi: {
     title: 'La IA en una nota',
     body: 'La IA en una nota te ayuda a escribir tus apuntes en clase, cuando el tema suele ser nuevo.\n\nPulsa [[Ctrl]] + [[Intro]] en una línea, o selecciona un texto y pulsa [[@sparkles]].\n\nUna pregunta se convierte en apuntes sobre ella, en su sitio. Una línea tuya se queda, y debajo aparece la pieza que la muestra.',
@@ -165,6 +144,7 @@ export default {
 
   today: {
     title: 'Alrededor de los apuntes',
+    chat: { title: 'Pregunta a los apuntes', text: 'Pregunta a las páginas de la clase en un chat. Dice cuáles usó y te enseña antes cualquier cambio.' },
     items: [
       { title: 'Apuntes en directo', text: 'Comparte lo que escribes en clase y el resto lo sigue al momento.' },
       { title: 'Descargas', text: 'Cualquier sección en Markdown, para otros usos como NotebookLM.' },
