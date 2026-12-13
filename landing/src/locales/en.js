@@ -137,7 +137,6 @@ export default {
     more: 'and many more',
     terminal: {
       title: '~/biology — your AI',
-      status: 'kolmi connected',
       question: 'what’s on Friday’s exam?',
       tool: 'kolmi (MCP) · searching your syllabus',
       answer: ['Unit 3 is in: photosynthesis and chlorophyll.', 'Question 3 is a sure thing: the teacher said so.'],

@@ -135,7 +135,6 @@ export default {
     more: 'y muchas más',
     terminal: {
       title: '~/biologia — tu IA',
-      status: 'kolmi conectado',
       question: '¿qué entra en el examen del viernes?',
       tool: 'kolmi (MCP) · buscando en tu temario',
       answer: ['Entra el tema 3: fotosíntesis y clorofila.', 'La pregunta 3 cae seguro: lo dijo el profe.'],

@@ -4,6 +4,9 @@ import { useCopy } from '../i18n.js'
 
 // Your AI, in a terminal window of its own, in "Your own AI, connected". The conversation comes in
 // line by line once the section is in view, hence an island; the text is in the built page anyway.
+// It is drawn as the page's other cards are, filled and without outlines (Jose, 2026-12-13: the
+// borders didn't belong on his page): the same surface as the MCP card beside it, the three Mac
+// buttons and the folder on top, nothing else.
 const props = defineProps({ locale: { type: String, required: true } })
 const copy = useCopy(props.locale)
 
@@ -39,7 +42,6 @@ onBeforeUnmount(() => {
     <div class="bar" aria-hidden="true">
       <span class="dot red" /><span class="dot yellow" /><span class="dot green" />
       <span class="where">{{ copy.ai.terminal.title }}</span>
-      <span class="status">{{ copy.ai.terminal.status }}</span>
     </div>
     <div class="body" aria-hidden="true">
       <p class="ln q" :class="{ in: shown >= 1 }">{{ copy.ai.terminal.question }}</p>
@@ -54,10 +56,8 @@ onBeforeUnmount(() => {
 .term {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
   border-radius: 1.8rem;
-  background: var(--color-surface-raised);
+  background: var(--color-bg-subtle);
   font-family: var(--font-mono);
   font-size: 0.85rem;
   line-height: 1.7;
@@ -66,16 +66,14 @@ onBeforeUnmount(() => {
 .bar {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.85rem 1.1rem;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-subtle);
+  gap: 0.4rem;
+  padding: 1.15rem 1.5rem 0;
   font-size: 0.75rem;
-  color: var(--color-fg-muted);
+  color: var(--color-fg-faint);
 }
 .dot {
-  width: 0.72rem;
-  height: 0.72rem;
+  width: 0.65rem;
+  height: 0.65rem;
   border-radius: 999px;
 }
 .red {
@@ -88,18 +86,14 @@ onBeforeUnmount(() => {
   background: #28c840;
 }
 .where {
-  margin-left: 0.6rem;
-}
-.status {
-  margin-left: auto;
-  color: var(--color-success);
-}
-.status::before {
-  content: '● ';
+  margin-left: 0.7rem;
 }
 .body {
   flex: 1;
-  padding: 1.3rem 1.4rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1.25rem 1.5rem 1.75rem;
 }
 .ln {
   margin: 0;
