@@ -10,6 +10,7 @@ from typing import Any
 from ..class_settings import FALLBACK_LANGUAGE
 from . import openui
 from .client import LLM
+from .piece_run import run_problems
 from .prompts import language_line, tree_lines, visual_system
 
 log = logging.getLogger(__name__)
@@ -205,8 +206,10 @@ def _piece_problem(piece: str) -> str:
     return ""
 
 
-def _problem(kind: str, answer: str) -> tuple[str, str]:
-    """The usable drawing in `answer` and, when there is none, what is wrong with it."""
+def _problem(kind: str, answer: str, steps: int = 1) -> tuple[str, str]:
+    """The usable drawing in `answer` and, when there is none, what is wrong with it. A piece is
+    also run (`piece_run`), through its `steps` when it follows a scene: one that throws as it
+    runs is no use to the student, however well it reads."""
     text = openui.strip_fence(answer)
     match = (_SVG if kind == "svg" else _PIECE).search(text)
     if not match:
@@ -230,6 +233,10 @@ def _problem(kind: str, answer: str) -> tuple[str, str]:
             return "", problem
     if _OUTSIDE.search(drawing):
         return "", "it loads something from outside (a src or href to another site)"
+    if kind != "svg":
+        thrown = run_problems(drawing, steps)
+        if thrown:
+            return "", "it fails as it runs: " + "; ".join(thrown)
     # Usable, but worth one more try.
     return drawing, _overlap(drawing) if kind == "svg" else ""
 
@@ -339,7 +346,7 @@ def _overlap(svg: str) -> str:
 
 
 def _draw(
-    llm: LLM, kind: str, brief: str, label: str, notes: str, language: str
+    llm: LLM, kind: str, brief: str, label: str, notes: str, language: str, steps: int = 1
 ) -> tuple[str, str]:
     """One drawing from its brief, with one retry; returns it, or "" and why not.
 
@@ -358,7 +365,7 @@ def _draw(
         except Exception as exc:  # one retry, then the block is dropped
             problem = f"the call failed: {exc}"
             continue
-        drawing, problem = _problem(kind, answer)
+        drawing, problem = _problem(kind, answer, steps)
         if drawing and not problem:
             return drawing, ""
         usable = drawing or usable
