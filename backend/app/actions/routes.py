@@ -13,6 +13,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from ..auth import Context, forget_profile
+from ..config import get_settings
 from ..avatars import with_avatar
 from .. import route_exercises
 from .. import route_store as rs
@@ -64,7 +65,7 @@ def _page_context(ctx: Context, page_id: int):
         raise HTTPException(404, "Page not found")
     pages = rs.route_pages(kids, route["id"])
     done = rs.completed(ctx.client, ctx.user_id, [p["id"] for p in pages])
-    states = rs.page_states(pages, set(done))
+    states = rs.page_states(pages, set(done), unlock_all=get_settings().routes_unlock_all)
     return nodes, by_id, kids, page, route, pages, done, states
 
 
@@ -83,7 +84,7 @@ def list_routes(ctx: Context, params: None):
     done = rs.completed(ctx.client, ctx.user_id, all_ids)
     out = []
     for route in sorted(routes, key=lambda n: (n.get("position") or 0, n["id"])):
-        states = rs.page_states(pages_by_route[route["id"]], set(done))
+        states = rs.page_states(pages_by_route[route["id"]], set(done), unlock_all=get_settings().routes_unlock_all)
         pages = rs.main_path(pages_by_route[route["id"]])
         topics = [t for t in _topics(kids, route["id"]) if not t["_extra"]]
         finished = [(done[p["id"]], p["id"]) for p in pages if p["id"] in done]
@@ -129,7 +130,7 @@ def get_route(ctx: Context, params: RouteIdParams):
         raise HTTPException(404, "Route not found")
     pages = rs.route_pages(kids, route["id"])
     done = rs.completed(ctx.client, ctx.user_id, [p["id"] for p in pages])
-    states = rs.page_states(pages, set(done))
+    states = rs.page_states(pages, set(done), unlock_all=get_settings().routes_unlock_all)
     topics = []
     for topic in _topics(kids, route["id"]):
         topics.append(
