@@ -41,9 +41,7 @@ function onKey(e) {
 
 <template>
   <div data-exercise="predict" @keydown="onKey">
-    <div v-if="rounds.length > 1" class="mb-2 flex items-center gap-1.5" aria-hidden="true">
-      <span v-for="(_, n) in rounds" :key="n" class="h-1.5 rounded-full transition-all duration-300" :class="n < at || (n === at && solved) ? 'w-6 bg-success' : n === at ? 'w-6 bg-fg' : 'w-3 bg-bg-inset'" />
-    </div>
+    <!-- Which round it is goes on the exercise's own count (RBlock's «1 / 3»). -->
     <div :key="at" class="rt-appear">
       <p class="!mb-3 !font-medium !text-fg"><RText :text="round.ask" /></p>
       <!-- A drawing made for the exercise. -->
