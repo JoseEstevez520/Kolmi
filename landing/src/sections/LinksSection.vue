@@ -15,7 +15,7 @@ import { copy } from '../i18n.js'
 const curioOpen = ref(true) // open from the start, already explained (Jose: "que venga hecho")
 
 const LOGOS = {
-  curio: '/ecosystem/curio.png',
+  curio: '/ecosystem/curio-blob.png',
   elastic: '/ecosystem/elastic-ui.png',
   skillnet: '/ecosystem/skillnet.png',
 }
