@@ -185,26 +185,23 @@ export default {
 
   ai: {
     title: 'Your own AI, connected',
-    body: 'Kolmi is also an MCP server: the AI you already use can read the class’s notes, leave notes as you, or know what you have to study.',
-    label: 'Moodle and a GitHub repo are read by your AI assistant, which leaves notes in Kolmi',
-    material: 'Your material',
-    moodle: 'Moodle',
-    repo: 'GitHub repo',
-    reads: 'reads',
-    assistant: 'your AI',
-    leaves: 'leaves',
-    notes: 'notes in Kolmi',
-    connect: 'In Settings, under **Connect your AI**, you create a token (shown once) and copy the command for your client. For Claude Code:',
-    command: 'claude mcp add --transport http kolmi <url> --header "Authorization: Bearer <token>"',
-    limits: 'There are instructions for Claude Code, Gemini CLI and Codex CLI, and for any other client that takes a bearer token. Chat apps whose connectors need an OAuth sign-in are not supported yet. Reading is free. Your AI acts with your role, and anything that changes something asks you first.',
+    body: 'Kolmi has an MCP server: ask your AI about the class’s notes.',
+    visual: 'Kolmi connects over MCP to Claude, Gemini, Cursor, GitHub Copilot and many more',
+    more: 'and many more',
+    terminal: {
+      title: '~/biology — your AI',
+      status: 'kolmi connected',
+      question: 'what’s on Friday’s exam?',
+      tool: 'kolmi (MCP) · searching your syllabus',
+      answer: ['Unit 3 is in: photosynthesis and chlorophyll.', 'Question 3 is a sure thing: the teacher said so.'],
+    },
   },
 
   today: {
     title: 'Around the notes',
     items: [
       { title: 'Live notes', text: 'Share what you write in class, and the rest follow it live.' },
-      { title: 'The timetable', text: 'The class’s week on one screen.' },
-      { title: 'Downloads', text: 'Any section as Markdown, ready for NotebookLM.' },
+      { title: 'Downloads', text: 'Any section as Markdown, for other uses such as NotebookLM.' },
       { title: 'The AI log', text: 'What each pass read and what it changed.' },
     ],
   },
@@ -238,7 +235,29 @@ export default {
   ecosystem: {
     title: 'Ecosystem',
     items: [
-      { title: 'elastic-ui', text: 'The component library the web is built with.', href: 'https://github.com/JoseEstevez520/elastic-ui' },
+      {
+        scene: 'curio',
+        title: 'Curio',
+        text: 'The reading companion that explains words and phrases in place, in context.',
+        href: 'https://github.com/JoseEstevez520/curio',
+        before: 'Kolmi has ',
+        after: ' built in.',
+        kind: 'noun',
+        link: 'See it on GitHub',
+        hint: 'Click the word',
+      },
+      {
+        scene: 'elastic',
+        title: 'elastic-ui',
+        text: 'A Vue component library whose parts transform in place: a button becomes its dialog.',
+        href: 'https://github.com/JoseEstevez520/elastic-ui',
+      },
+      {
+        scene: 'skillnet',
+        title: 'SkillNet',
+        text: 'Where it all started.\n\nIt turns what you want to teach into courses, tutors and materials.\n\nKolmi’s philosophy and several of its ideas come from it, like turning your notes into a course.',
+        href: 'https://github.com/ANFAIA/SkillNet',
+      },
     ],
   },
 

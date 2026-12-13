@@ -183,26 +183,23 @@ export default {
 
   ai: {
     title: 'Tu propia IA, conectada',
-    body: 'Kolmi también es un servidor MCP: la IA que ya usas puede leer los apuntes de la clase, dejar notas por ti o saber qué tienes que estudiar.',
-    label: 'Tu asistente de IA lee Moodle y un repo de GitHub, y deja notas en Kolmi',
-    material: 'Tu material',
-    moodle: 'Moodle',
-    repo: 'repo de GitHub',
-    reads: 'lee',
-    assistant: 'tu IA',
-    leaves: 'deja',
-    notes: 'notas en Kolmi',
-    connect: 'En Ajustes, en **Conecta tu IA**, creas un token (se ve una sola vez) y copias el comando para tu cliente. Para Claude Code:',
-    command: 'claude mcp add --transport http kolmi <url> --header "Authorization: Bearer <token>"',
-    limits: 'Hay instrucciones para Claude Code, Gemini CLI y Codex CLI, y para cualquier otro cliente que acepte un token de portador. Las apps de chat cuyos conectores piden iniciar sesión con OAuth aún no se admiten. Leer es libre. Tu IA actúa con tu rol, y todo lo que cambia algo te lo pregunta antes.',
+    body: 'Kolmi tiene un servidor MCP: pregúntale a tu IA por los apuntes de la clase.',
+    visual: 'Kolmi se conecta por MCP con Claude, Gemini, Cursor, GitHub Copilot y muchas más',
+    more: 'y muchas más',
+    terminal: {
+      title: '~/biologia — tu IA',
+      status: 'kolmi conectado',
+      question: '¿qué entra en el examen del viernes?',
+      tool: 'kolmi (MCP) · buscando en tu temario',
+      answer: ['Entra el tema 3: fotosíntesis y clorofila.', 'La pregunta 3 cae seguro: lo dijo el profe.'],
+    },
   },
 
   today: {
     title: 'Alrededor de los apuntes',
     items: [
       { title: 'Apuntes en directo', text: 'Comparte lo que escribes en clase y el resto lo sigue al momento.' },
-      { title: 'El horario', text: 'La semana de la clase en una pantalla.' },
-      { title: 'Descargas', text: 'Cualquier sección en Markdown, lista para NotebookLM.' },
+      { title: 'Descargas', text: 'Cualquier sección en Markdown, para otros usos como NotebookLM.' },
       { title: 'El registro de la IA', text: 'Qué leyó cada pasada y qué cambió.' },
     ],
   },
@@ -236,7 +233,29 @@ export default {
   ecosystem: {
     title: 'Ecosistema',
     items: [
-      { title: 'elastic-ui', text: 'La librería de componentes con la que está hecha la web.', href: 'https://github.com/JoseEstevez520/elastic-ui' },
+      {
+        scene: 'curio',
+        title: 'Curio',
+        text: 'El lector que te explica palabras y frases ahí mismo, en su contexto.',
+        href: 'https://github.com/JoseEstevez520/curio',
+        before: 'Kolmi lleva dentro a ',
+        after: '.',
+        kind: 'nombre',
+        link: 'Ver en GitHub',
+        hint: 'Pulsa la palabra',
+      },
+      {
+        scene: 'elastic',
+        title: 'elastic-ui',
+        text: 'Una librería de componentes para Vue en la que cada pieza se transforma: un botón se vuelve su diálogo.',
+        href: 'https://github.com/JoseEstevez520/elastic-ui',
+      },
+      {
+        scene: 'skillnet',
+        title: 'SkillNet',
+        text: 'Donde empezó todo.\n\nConvierte lo que quieres enseñar en cursos, tutores y materiales.\n\nDe ahí vienen la filosofía de Kolmi y varias de sus ideas, como sacar un curso de tus apuntes.',
+        href: 'https://github.com/ANFAIA/SkillNet',
+      },
     ],
   },
 
