@@ -174,9 +174,8 @@ export default {
     new: {
       entry: 'Make a course',
       title: 'New course',
-      ask: 'What you want from the course',
       placeholder: 'Say anything about the course',
-      settings: 'Settings · optional',
+      notes: 'Notes',
       clear: 'Clear',
       make: 'Make course',
       error: 'The course could not be asked for.',

@@ -171,9 +171,8 @@ export default {
     new: {
       entry: 'Hacer un curso',
       title: 'Nuevo curso',
-      ask: 'Qué quieres del curso',
       placeholder: 'Di lo que quieras sobre el curso',
-      settings: 'Ajustes · opcional',
+      notes: 'Notas',
       clear: 'Quitar',
       make: 'Hacer curso',
       error: 'No se pudo pedir el curso.',
