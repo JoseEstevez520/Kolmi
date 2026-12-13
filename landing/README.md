@@ -57,9 +57,10 @@ library its labels (`useCopy` in `src/i18n.js`).
 
 Spanish at `/` and English at `/en/`, one page each (`src/pages/`). Each carries its canonical
 URL, `hreflang` alternates (`es`, `en`, `x-default` on Spanish) and `og:locale`, and the language
-switch is a link to the other page. Nothing picks the language from the browser: no redirect and
-no saved choice, so the same URL always gives the same page, to a person and to a crawler, and
-search engines send each reader to their language through the `hreflang` links.
+switch is a link to the other page. A small script in the `<head>` opens the visitor's language
+before the page paints: the one they picked with the switch (saved as `kolmi.locale`, the app's
+key), else Spanish for a Spanish browser and English for any other. Crawlers are skipped, so each
+URL keeps one language for search engines, which send readers to theirs through `hreflang`.
 
 ## Search engines and AIs
 
