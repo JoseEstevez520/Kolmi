@@ -57,6 +57,27 @@ const jsonLd = {
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Sends people to their language before the page paints: the one they picked (the app's
+      `kolmi.locale` key, saved by the switch), else Spanish for a Spanish browser and English for
+      any other. Crawlers are left alone so each URL keeps its own language for search engines.
+    -->
+    <script is:inline define:vars={{ current: locale, paths: PATHS }}>
+      (function () {
+        var KEY = 'kolmi.locale'
+        document.addEventListener('click', function (event) {
+          var link = event.target.closest && event.target.closest('a[hreflang]')
+          if (!link || !(link.hreflang in paths)) return
+          try { localStorage.setItem(KEY, link.hreflang) } catch (e) {}
+        })
+        if (/bot|crawl|spider|slurp|preview|lighthouse/i.test(navigator.userAgent)) return
+        var saved = null
+        try { saved = localStorage.getItem(KEY) } catch (e) {}
+        var lang = (navigator.languages && navigator.languages[0]) || navigator.language || ''
+        var wanted = saved in paths ? saved : lang.toLowerCase().indexOf('es') === 0 ? 'es' : 'en'
+        if (wanted !== current) location.replace(paths[wanted] + location.search + location.hash)
+      })()
+    </script>
     <title>{copy.meta.title}</title>
     <meta name="description" content={copy.meta.description} />
     <link rel="canonical" href={url} />
