@@ -7,4 +7,5 @@ WORKDIR /app/landing
 RUN npm ci && npm run build
 
 FROM nginx:1.27-alpine
+COPY deploy/landing.nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/landing/dist /usr/share/nginx/html

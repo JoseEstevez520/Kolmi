@@ -8,6 +8,7 @@ const blob = `${repo}/blob/main`
 export default {
   meta: {
     title: 'Kolmi · Learn as a hive',
+    imageAlt: 'The Kolmi logo with its name, on the honey gradient, with the slogan Learn as a hive.',
     description:
       'Kolmi is where a class keeps its notes together: everyone leaves theirs, and every night an AI turns them into shared pages the class can read and ask questions of.',
   },

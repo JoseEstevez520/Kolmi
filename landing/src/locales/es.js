@@ -6,6 +6,7 @@ const blob = `${repo}/blob/main`
 export default {
   meta: {
     title: 'Kolmi · Aprende en colmena',
+    imageAlt: 'El logo de Kolmi junto al nombre, sobre el degradado de miel, con el lema Learn as a hive.',
     description:
       'Kolmi es donde una clase junta sus apuntes: cada uno deja los suyos y, cada noche, una IA los convierte en páginas compartidas que la clase puede leer y a las que puede preguntar.',
   },

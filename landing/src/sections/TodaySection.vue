@@ -2,7 +2,10 @@
 import { Download, Radio, ScrollText } from '@lucide/vue'
 import { Card, CardDescription, CardHeader, CardTitle } from 'elastic-ui'
 import LandingSection from '../components/LandingSection.vue'
-import { copy } from '../i18n.js'
+import { useCopy } from '../i18n.js'
+
+const props = defineProps({ locale: { type: String, required: true } })
+const copy = useCopy(props.locale)
 
 // What else is in the app, as a few small cards with their icon, so the section is scanned
 // rather than read. The icons follow the items' order in the locales.

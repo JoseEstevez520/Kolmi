@@ -13,7 +13,10 @@ import {
   Status,
 } from 'elastic-ui'
 import RichText from '../components/RichText.vue'
-import { copy } from '../i18n.js'
+import { useCopy } from '../i18n.js'
+
+const props = defineProps({ locale: { type: String, required: true } })
+const copy = useCopy(props.locale)
 
 // The README's before-and-after image, made of the app's own parts: the two notes as the Notes
 // screen shows them, and the page the nightly pass wrote from them. As the README's image: the

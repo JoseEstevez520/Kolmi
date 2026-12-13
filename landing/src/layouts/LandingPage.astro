@@ -1,0 +1,115 @@
+---
+// The landing in one language. Spanish lives at `/` and English at `/en/`; each page is complete
+// HTML at build time. The sections are Vue components rendered here with no JavaScript; the parts
+// that move or answer a click are islands (`client:*`), passed into their section's slot.
+import { copyFor, OG_LOCALE, otherLocale, PATHS, SITE_URL } from '../i18n.js'
+import AiSection from '../sections/AiSection.vue'
+import AskSection from '../sections/AskSection.vue'
+import CoursesSection from '../sections/CoursesSection.vue'
+import HeroSection from '../sections/HeroSection.vue'
+import HowSection from '../sections/HowSection.vue'
+import LandingFooter from '../sections/LandingFooter.vue'
+import LandingHeader from '../sections/LandingHeader.vue'
+import LinksSection from '../sections/LinksSection.vue'
+import NoteAiSection from '../sections/NoteAiSection.vue'
+import TodaySection from '../sections/TodaySection.vue'
+import WhatSection from '../sections/WhatSection.vue'
+import HiveScene from '../components/HiveScene.vue'
+import AiTerminal from '../islands/AiTerminal.vue'
+import AskChat from '../islands/AskChat.vue'
+import CurioCard from '../islands/CurioCard.vue'
+import HowReplay from '../islands/HowReplay.vue'
+import PageScroll from '../islands/PageScroll.vue'
+import SocialLinks from '../islands/SocialLinks.vue'
+import '../style.css'
+
+interface Props {
+  locale: 'es' | 'en'
+}
+
+const { locale } = Astro.props
+const copy = copyFor(locale)
+const other = otherLocale(locale)
+const url = `${SITE_URL}${PATHS[locale]}`
+const image = `${SITE_URL}/og.png?v=2`
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Kolmi',
+  url: `${SITE_URL}/`,
+  description: copy.meta.description,
+  applicationCategory: 'EducationalApplication',
+  operatingSystem: 'Web',
+  inLanguage: ['es', 'en'],
+  isAccessibleForFree: true,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+  license: 'https://opensource.org/licenses/MIT',
+  image,
+  sameAs: ['https://github.com/JoseEstevez520/Kolmi'],
+}
+---
+
+<!doctype html>
+<html lang={locale} data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{copy.meta.title}</title>
+    <meta name="description" content={copy.meta.description} />
+    <link rel="canonical" href={url} />
+    <link rel="alternate" hreflang="es" href={`${SITE_URL}${PATHS.es}`} />
+    <link rel="alternate" hreflang="en" href={`${SITE_URL}${PATHS.en}`} />
+    <link rel="alternate" hreflang="x-default" href={`${SITE_URL}${PATHS.es}`} />
+    <meta name="theme-color" content="#f5f5f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={url} />
+    <meta property="og:site_name" content="Kolmi" />
+    <meta property="og:title" content={copy.meta.title} />
+    <meta property="og:description" content={copy.meta.description} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={copy.meta.imageAlt} />
+    <meta property="og:locale" content={OG_LOCALE[locale]} />
+    <meta property="og:locale:alternate" content={OG_LOCALE[other]} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="describedby" type="text/markdown" href="/llms.txt" />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <script is:inline defer src="https://stats.kolmi.es/script.js" data-website-id="258bd301-9b11-4a68-aa72-0e734442328b"></script>
+  </head>
+  <body>
+    <div id="top">
+      <LandingHeader client:idle locale={locale} />
+      <main>
+        <HeroSection locale={locale} />
+        <WhatSection locale={locale}>
+          <HiveScene slot="scene" client:visible locale={locale} />
+        </WhatSection>
+        <HowSection locale={locale}>
+          <HowReplay slot="replay" client:visible locale={locale} />
+        </HowSection>
+        <NoteAiSection locale={locale} />
+        <CoursesSection locale={locale} />
+        <AskSection locale={locale}>
+          <AskChat slot="chat" client:visible locale={locale} />
+        </AskSection>
+        <AiSection locale={locale}>
+          <AiTerminal slot="terminal" client:visible locale={locale} />
+        </AiSection>
+        <TodaySection locale={locale} />
+        <LinksSection locale={locale}>
+          <CurioCard slot="curio" client:visible locale={locale} />
+        </LinksSection>
+      </main>
+      <LandingFooter locale={locale}>
+        <SocialLinks slot="links" client:media="(min-width: 640px)" locale={locale} />
+      </LandingFooter>
+      <PageScroll client:idle />
+    </div>
+  </body>
+</html>

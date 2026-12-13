@@ -1,34 +1,20 @@
 <script setup>
-import { computed } from 'vue'
-import { LayoutTemplate, NotebookPen, ShieldCheck } from '@lucide/vue'
-import {
-  AgentReplay,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from 'elastic-ui'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'elastic-ui'
 import LandingSection from '../components/LandingSection.vue'
 import RichParas from '../components/RichParas.vue'
-import { copy } from '../i18n.js'
+import { useCopy } from '../i18n.js'
 
-// How the pass works, shown as a session rather than boxes and arrows (USAGE 9): a made-up,
-// shortened replay of the night that turned the two notes above into the page. AgentReplay
-// brings its own aurora, the one that follows the work. Then the README's table.
-const ICONS = { gatekeeper: ShieldCheck, notes: NotebookPen, web: LayoutTemplate }
-
-const events = computed(() =>
-  copy.value.how.events.map((event) => (event.icon ? { ...event, icon: ICONS[event.icon] } : event)),
-)
+// How the pass works: the replay (a made-up, shortened night, in the `replay` slot, an island) and
+// then the README's table. The text and the table are plain HTML, so they are in the built page.
+const props = defineProps({ locale: { type: String, required: true } })
+const copy = useCopy(props.locale)
 </script>
 
 <template>
   <LandingSection id="how" :title="copy.how.title">
     <RichParas :text="copy.how.body" />
 
-    <AgentReplay :events="events" :intro="copy.how.intro" />
+    <slot name="replay" />
 
     <Table :aria-label="copy.how.table.label">
       <TableHeader>

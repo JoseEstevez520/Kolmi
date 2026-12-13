@@ -2,11 +2,14 @@
 import { Button, Logo, StickyHeader } from 'elastic-ui'
 import { siGithub } from 'simple-icons'
 import LocaleToggle from '../components/LocaleToggle.vue'
-import { copy } from '../i18n.js'
+import { useCopy } from '../i18n.js'
 
 // The landing's bar: a page without a sidebar that wants a quiet bar (USAGE 15), held at the
 // top over a blur. The links fold away on a phone; the language, the code and the theme stay.
 // At the top it is clear, the hero's honey right through it, and veiled once the page moves.
+// An island (StickyHeader watches the scroll), so it takes its language as a prop.
+const props = defineProps({ locale: { type: String, required: true } })
+const copy = useCopy(props.locale)
 </script>
 
 <template>
@@ -23,7 +26,7 @@ import { copy } from '../i18n.js'
     <Button variant="ghost" size="sm" href="#ai">{{ copy.nav.ai }}</Button>
 
     <template #actions>
-      <LocaleToggle />
+      <LocaleToggle :locale="props.locale" />
       <!-- A ghost button as the rest of the bar: the same grey, no tray of the brand's colour. -->
       <Button variant="ghost" size="sm" :href="copy.links.repo" :aria-label="`${copy.nav.code}: GitHub`">
         <Logo :icon="siGithub" mono alt="" />

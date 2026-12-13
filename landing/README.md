@@ -41,31 +41,54 @@ The tokens at the top of `src/style.css` are a copy of `frontend/src/style.css`'
 step. The library's Spanish labels are not copied: they are read from the app's
 `frontend/src/locales/elastic-ui.es.js`.
 
+## How it is built
+
+[Astro](https://astro.build) with `@astrojs/vue`, reusing the Vue components in `src/sections/`
+and `src/components/`. Every page is rendered to HTML at build time, so the text is in the page
+for crawlers and AIs that run no JavaScript. The sections ship no JavaScript; only the parts that
+move or answer a click are islands, in `src/islands/` plus `HiveScene`, each passed into its
+section's slot in `src/layouts/LandingPage.astro` and hydrated with the lightest `client:*` that
+works: the header and the scroll indicator when the browser is idle, the scenes when they come
+into view, the footer's links only where there is a pointer to open them. `src/vue-app.js`
+installs elastic-ui in every Vue app; each root takes the page's language as a prop and gives the
+library its labels (`useCopy` in `src/i18n.js`).
+
+## Languages
+
+Spanish at `/` and English at `/en/`, one page each (`src/pages/`). Each carries its canonical
+URL, `hreflang` alternates (`es`, `en`, `x-default` on Spanish) and `og:locale`, and the language
+switch is a link to the other page. Nothing picks the language from the browser: no redirect and
+no saved choice, so the same URL always gives the same page, to a person and to a crawler, and
+search engines send each reader to their language through the `hreflang` links.
+
 ## Search engines and AIs
 
-The page is drawn by JavaScript, and most AI crawlers don't run it, so what they read is the
-`<head>` of `index.html` and the files in `public/`: the canonical URL, the Open Graph tags and
-their image (`og.png`, the logo and slogan on the honey aurora, 1200×630), the JSON-LD, `robots.txt`,
-`sitemap.xml` and `llms.txt` (the project in Markdown, from the README, as llmstxt.org lays it
-out). When the README changes what Kolmi is or does, update `llms.txt` in the same commit.
+Besides the page itself, crawlers read the `<head>` (`src/layouts/LandingPage.astro`) and the
+files in `public/`: the canonical URL, the Open Graph tags and their image (`og.png`, the logo
+and slogan on the honey aurora, 1200×630), the JSON-LD, `robots.txt`, `sitemap.xml` (both pages,
+with their alternates) and `llms.txt` (the project in Markdown, from the README, as llmstxt.org
+lays it out). When the README changes what Kolmi is or does, update `llms.txt` in the same
+commit.
 
 ## Run it
 
 ```bash
 cd landing
 npm install
-npm run dev      # on :5173
+npm run dev      # on :4321
 npm run build    # a static site in dist/
 ```
 
-It installs elastic-ui from the app's packed copy, `../frontend/vendor/`. When the app bumps the
+Astro needs Node 22.23.4 or later. It installs elastic-ui from the app's packed copy, `../frontend/vendor/`. When the app bumps the
 library, bump `package.json` here too.
 
 ## Deploy it
 
-`npm run build` gives a static folder, `dist/`, that any web server can serve. Where yours runs
+`npm run build` gives a static folder, `dist/`, that any web server can serve, as long as it
+answers `/en/` with `en/index.html`. `deploy/landing.Dockerfile` builds it and serves it with
+nginx (`deploy/landing.nginx.conf`). Where yours runs
 (the server, the domain, the certificate) is personal setup and goes in `LOCAL.md`, never here.
 
-Visits are counted by the script in `index.html`, which points at a self-hosted Umami: no cookies,
+Visits are counted by the script in `src/layouts/LandingPage.astro`, which points at a self-hosted Umami: no cookies,
 no personal data. Its explanation lives here, not in a comment there: the built page ships its
 comments, and to a crawler that runs no JavaScript they are most of what the page says.
