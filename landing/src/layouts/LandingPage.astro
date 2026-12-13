@@ -18,7 +18,6 @@ import HiveScene from '../components/HiveScene.vue'
 import AiTerminal from '../islands/AiTerminal.vue'
 import AskChat from '../islands/AskChat.vue'
 import CurioCard from '../islands/CurioCard.vue'
-import HowReplay from '../islands/HowReplay.vue'
 import PageScroll from '../islands/PageScroll.vue'
 import SocialLinks from '../islands/SocialLinks.vue'
 import '../style.css'
@@ -111,9 +110,7 @@ const jsonLd = {
         <WhatSection locale={locale}>
           <HiveScene slot="scene" client:visible locale={locale} />
         </WhatSection>
-        <HowSection locale={locale}>
-          <HowReplay slot="replay" client:visible locale={locale} />
-        </HowSection>
+        <HowSection locale={locale} />
         <NoteAiSection locale={locale} />
         <CoursesSection locale={locale} />
         <AskSection locale={locale}>

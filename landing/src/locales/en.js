@@ -95,61 +95,28 @@ export default {
 
   how: {
     title: 'How it works',
-    body: 'A team of agents runs once a day, on the schedule an admin sets.\n\nThe [[@shield gatekeeper]] reads each new note, strips names and private data, discards what adds nothing and decides which page it belongs to. The reason for each decision is kept in the AI log.\n\nThe [[@notebook notes agent]] writes what the gatekeeper lets through, and the [[@layout web agent]] lays it out as a page.',
-    lead: 'Watch one pass take the two notes from above. It is a made-up session, shortened.',
-    intro: 'At night the pass wakes up and takes what is new.',
-    events: [
-      {
-        kind: 'prompt',
-        text: 'Nightly pass · 2 new notes',
-        note: 'Nobody presses anything: a schedule wakes the pass.',
-      },
-      {
-        kind: 'step',
-        icon: 'gatekeeper',
-        running: 'Gatekeeper reading 2 new notes',
-        done: 'Gatekeeper read 2 notes',
-        output:
-          'Same topic: CI/CD.\nNo names or private data.\nNothing to discard.\nGoes to: Deployment › CI/CD with GitHub Actions and Docker',
-        duration: 1800,
-        note: 'The gatekeeper goes first: the raw notes never reach the other two.',
-      },
-      {
-        kind: 'step',
-        icon: 'notes',
-        running: 'Notes agent writing the topic',
-        done: 'Notes agent wrote the topic',
-        duration: 1600,
-        note: 'Two notes become one explanation, in the house style.',
-      },
-      {
-        kind: 'step',
-        icon: 'web',
-        running: 'Web agent laying out the page',
-        done: 'Web agent updated the page',
-        diff: {
-          file: 'ci-cd.md',
-          before: '# CI/CD with GitHub Actions and Docker\n',
-          after:
-            '# CI/CD with GitHub Actions and Docker\n\nEvery push triggers GitHub Actions…\n\n<Diagram: push → tests → build → registry → server>\n\n**The whole path runs by itself after each push.**\n',
-        },
-        duration: 1800,
-        note: 'The page gets a diagram, because the idea has parts.',
-      },
-      {
-        kind: 'answer',
-        text: 'Done: 1 page updated from 2 notes. The raw notes stay on the server.',
-        note: 'Only the summary goes out.',
-      },
+    lead: 'A team of agents runs once a day, on the schedule an admin sets.',
+    logLabel: "Last night's pass, step by step",
+    log: [
+      { time: '03:00', what: 'The pass starts', detail: '4 new notes. Nobody presses anything.' },
+      { time: '03:01', what: 'The [[@shield gatekeeper]] reads them', detail: 'Strips a phone number and sends them to CI/CD.' },
+      { time: '03:02', what: 'The [[@notebook notes agent]] writes the topic', detail: 'Four notes, one explanation.' },
+      { time: '03:04', what: 'The [[@layout web agent]] lays out the page', detail: 'With a diagram of the pipeline.' },
+      { time: '03:05', what: '1 page updated', detail: 'CI/CD with GitHub Actions and Docker' },
     ],
-    table: {
-      label: 'A raw note and a shared page compared',
-      head: ['', 'Raw note', 'Shared page'],
-      rows: [
-        ['Who sees it', 'its author and the admins, until the pass takes it', 'the whole class'],
-        ['What it looks like', 'free text and files', 'organized, with diagrams, tables, charts and interactive pieces'],
-        ['Names and private data', 'whatever you wrote', 'stripped'],
+    raw: {
+      title: 'Raw note',
+      notes: [
+        { by: 'Ana', text: 'github actions runs the tests on every push' },
+        { by: 'Leo', text: 'if they pass → docker image to the registry' },
+        { by: 'Ana', text: 'the server pulls it from there' },
+        { by: 'Leo', text: 'tests fail = nothing deployed', cut: 'my phone 6xx…' },
       ],
+      sees: 'You and the admins see it.',
+    },
+    page: {
+      title: 'Shared page',
+      sees: 'The whole class sees it, with no names or private data.',
     },
   },
 

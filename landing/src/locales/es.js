@@ -93,61 +93,28 @@ export default {
 
   how: {
     title: 'Cómo funciona',
-    body: 'Un equipo de agentes trabaja una vez al día, con el horario que fija un admin.\n\nEl [[@shield portero]] lee cada nota nueva, quita nombres y datos privados, descarta lo que no aporta y decide a qué página va. El motivo de cada decisión queda en el registro de la IA.\n\nEl [[@notebook agente de notas]] escribe lo que el portero deja pasar, y el [[@layout agente web]] la maqueta como página.',
-    lead: 'Mira una pasada con las dos notas de arriba. Es una sesión inventada y resumida.',
-    intro: 'De noche la pasada se despierta y recoge lo nuevo.',
-    events: [
-      {
-        kind: 'prompt',
-        text: 'Pasada nocturna · 2 notas nuevas',
-        note: 'Nadie pulsa nada: la pasada la despierta un horario.',
-      },
-      {
-        kind: 'step',
-        icon: 'gatekeeper',
-        running: 'El portero lee 2 notas nuevas',
-        done: 'El portero leyó 2 notas',
-        output:
-          'Mismo tema: CI/CD.\nSin nombres ni datos privados.\nNada que descartar.\nVa a: Despliegue › CI/CD con GitHub Actions y Docker',
-        duration: 1800,
-        note: 'El portero va primero: las notas en bruto nunca llegan a los otros dos.',
-      },
-      {
-        kind: 'step',
-        icon: 'notes',
-        running: 'El agente de notas escribe el tema',
-        done: 'El agente de notas escribió el tema',
-        duration: 1600,
-        note: 'Dos notas se vuelven una explicación, con el estilo de la casa.',
-      },
-      {
-        kind: 'step',
-        icon: 'web',
-        running: 'El agente web maqueta la página',
-        done: 'El agente web actualizó la página',
-        diff: {
-          file: 'ci-cd.md',
-          before: '# CI/CD con GitHub Actions y Docker\n',
-          after:
-            '# CI/CD con GitHub Actions y Docker\n\nCada push dispara GitHub Actions…\n\n<Diagrama: push → tests → build → registry → servidor>\n\n**Todo el camino se hace solo tras cada push.**\n',
-        },
-        duration: 1800,
-        note: 'La página lleva un diagrama, porque la idea tiene partes.',
-      },
-      {
-        kind: 'answer',
-        text: 'Hecho: 1 página actualizada con 2 notas. Las notas en bruto se quedan en el servidor.',
-        note: 'Solo sale el resumen.',
-      },
+    lead: 'Un equipo de agentes trabaja una vez al día, con el horario que fija un admin.',
+    logLabel: 'La pasada de anoche, paso a paso',
+    log: [
+      { time: '03:00', what: 'Empieza la pasada', detail: '4 notas nuevas. Nadie pulsa nada.' },
+      { time: '03:01', what: 'El [[@shield portero]] las lee', detail: 'Quita un teléfono y las manda a CI/CD.' },
+      { time: '03:02', what: 'El [[@notebook agente de notas]] escribe el tema', detail: 'Cuatro notas, una explicación.' },
+      { time: '03:04', what: 'El [[@layout agente web]] maqueta la página', detail: 'Con un diagrama del pipeline.' },
+      { time: '03:05', what: '1 página actualizada', detail: 'CI/CD con GitHub Actions y Docker' },
     ],
-    table: {
-      label: 'Una nota en bruto y una página compartida, comparadas',
-      head: ['', 'Nota en bruto', 'Página compartida'],
-      rows: [
-        ['Quién la ve', 'su autor y los admins, hasta que la pasada la recoge', 'toda la clase'],
-        ['Cómo es', 'texto libre y archivos', 'organizada, con diagramas, tablas, gráficas y piezas interactivas'],
-        ['Nombres y datos privados', 'lo que hayas escrito', 'eliminados'],
+    raw: {
+      title: 'Nota en bruto',
+      notes: [
+        { by: 'Ana', text: 'github actions pasa los tests en cada push' },
+        { by: 'Leo', text: 'si pasan → imagen de docker al registry' },
+        { by: 'Ana', text: 'el servidor la baja de ahí' },
+        { by: 'Leo', text: 'si fallan no se despliega nada', cut: 'mi móvil 6xx…' },
       ],
+      sees: 'La ves tú y los admins.',
+    },
+    page: {
+      title: 'Página compartida',
+      sees: 'La ve toda la clase, sin nombres ni datos privados.',
     },
   },
 
