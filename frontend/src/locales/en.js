@@ -177,7 +177,6 @@ export default {
       ask: 'What you want from the course',
       placeholder: 'Say anything about the course',
       settings: 'Settings · optional',
-      kolmiDecides: 'Kolmi decides',
       clear: 'Clear',
       make: 'Make course',
       error: 'The course could not be asked for.',

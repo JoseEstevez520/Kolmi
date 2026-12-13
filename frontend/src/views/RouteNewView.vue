@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, Callout, PopoverMorph, PopoverMorphItem, Status, Steps, StepsItem, Textarea } from 'elastic-ui'
-import { X } from '@lucide/vue'
+import { ChevronDown, X } from '@lucide/vue'
 import PageLayout from '../components/PageLayout.vue'
 import { loadNodes, nodes } from '../lib/content.js'
 import { createCourse, getCourseRun } from '../lib/routes.js'
@@ -154,7 +154,13 @@ function retry() {
             :label="t(`routes.new.rows.${row.key}`)"
           >
             <template #trigger>
-              <span :class="shown[row.key] ? 'text-fg' : 'text-fg-muted'">{{ shown[row.key] ? label(row.key, shown[row.key]) : t('routes.new.kolmiDecides') }}</span>
+              <!-- Left empty, a setting is Kolmi's to fill: only the select's own chevron says it
+                   can be chosen. -->
+              <span class="inline-flex items-center gap-1.5">
+                <span class="sr-only">{{ t(`routes.new.rows.${row.key}`) }}</span>
+                <span v-if="shown[row.key]" class="text-fg">{{ label(row.key, shown[row.key]) }}</span>
+                <ChevronDown class="size-4 text-fg-muted" aria-hidden="true" />
+              </span>
             </template>
             <PopoverMorphItem v-for="option in row.options" :key="option" @select="choose(row.key, option)">
               {{ label(row.key, option) }}
@@ -164,7 +170,6 @@ function retry() {
             <template v-if="shown[row.key]">
               <span v-if="filled.has(row.key)" aria-hidden="true">✦ </span>{{ label(row.key, shown[row.key]) }}
             </template>
-            <template v-else>{{ t('routes.new.kolmiDecides') }}</template>
           </span>
           <Button
             v-if="!locked && chosen[row.key]"

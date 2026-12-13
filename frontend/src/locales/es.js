@@ -174,7 +174,6 @@ export default {
       ask: 'Qué quieres del curso',
       placeholder: 'Di lo que quieras sobre el curso',
       settings: 'Ajustes · opcional',
-      kolmiDecides: 'Kolmi decide',
       clear: 'Quitar',
       make: 'Hacer curso',
       error: 'No se pudo pedir el curso.',
