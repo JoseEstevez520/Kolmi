@@ -1,7 +1,10 @@
 <script setup>
 import LandingSection from '../components/LandingSection.vue'
 import RichParas from '../components/RichParas.vue'
-import { copy } from '../i18n.js'
+import { useCopy } from '../i18n.js'
+
+const props = defineProps({ locale: { type: String, required: true } })
+const copy = useCopy(props.locale)
 
 // Notes to a course: a sentence on what it is, then the video (studio profile `demos`,
 // `kolmi-curso`). The video is made, not recorded: five notes become a route of topics, one

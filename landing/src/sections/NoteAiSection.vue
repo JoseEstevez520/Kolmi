@@ -1,7 +1,10 @@
 <script setup>
 import LandingSection from '../components/LandingSection.vue'
 import RichParas from '../components/RichParas.vue'
-import { copy } from '../i18n.js'
+import { useCopy } from '../i18n.js'
+
+const props = defineProps({ locale: { type: String, required: true } })
+const copy = useCopy(props.locale)
 
 // The AI in a note: a sentence on what it is, then the real thing on video (Jose, 2026-11-22: the
 // git video "mola más" than the drawn scene): "how git works" + Ctrl+Enter becomes a heading, a

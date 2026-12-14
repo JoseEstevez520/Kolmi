@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -6,7 +7,13 @@ from fastapi import HTTPException
 from app import route_store as rs
 from app.actions import get_action, invoke
 from app.actions.tools import TOOL_ANSWER_CHARS, run_tool
+from app.actions import routes as route_actions
 from app.auth import Context
+
+
+@pytest.fixture(autouse=True)
+def _locked_routes(monkeypatch):
+    monkeypatch.setattr(route_actions, "get_settings", lambda: SimpleNamespace(routes_unlock_all=False))
 
 
 def _page(i, route_kind="theory"):
@@ -226,3 +233,7 @@ def test_the_leaderboard_adds_up_the_path_alone():
     [entry] = invoke(get_action("get_route_leaderboard"), ctx, {"route_id": 1})["entries"]
     assert (entry["topics_done"], entry["pages_done"], entry["exercise_count"], entry["first_try_count"]) == (1, 2, 1, 1)
 
+
+def test_unlock_all_opens_every_undone_page():
+    pages = [_page(10), _page(11, "practice"), _page(12)]
+    assert rs.page_states(pages, {10}, unlock_all=True) == {10: "done", 11: "open", 12: "open"}

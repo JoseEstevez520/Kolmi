@@ -100,14 +100,14 @@ def neighbours(pages: list[dict[str, Any]], page_id: int) -> tuple[dict[str, Any
     return (side[at - 1] if at > 0 else None, side[at + 1] if at + 1 < len(side) else None)
 
 
-def page_states(pages: list[dict[str, Any]], done: set[int]) -> dict[int, str]:
+def page_states(pages: list[dict[str, Any]], done: set[int], unlock_all: bool = False) -> dict[int, str]:
     """locked, open or done for each page. The first page is open; every other one opens when the
     one before it is done. Extra pages are never locked, and the path is walked as if they were
-    not there."""
+    not there. When unlock_all is True, every page on the path is open unless already done."""
     states: dict[int, str] = {}
     previous_done = True
     for page in pages:
-        if page.get("extra"):
+        if unlock_all or page.get("extra"):
             states[page["id"]] = "done" if page["id"] in done else "open"
         elif page["id"] in done:
             states[page["id"]] = "done"

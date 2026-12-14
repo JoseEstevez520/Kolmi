@@ -1,7 +1,10 @@
 <script setup>
 import { Aurora, Button, Logo } from 'elastic-ui'
 import { siGithub } from 'simple-icons'
-import { copy } from '../i18n.js'
+import { useCopy } from '../i18n.js'
+
+const props = defineProps({ locale: { type: String, required: true } })
+const copy = useCopy(props.locale)
 
 // The first screen, laid out as the class invitation (docs/brand-visuals.md): the honey aurora
 // fills it and one centred column sits on top, with no card and no second surface. It starts

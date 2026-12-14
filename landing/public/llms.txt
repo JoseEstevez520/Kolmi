@@ -8,7 +8,7 @@ The nightly pass is a team of agents that runs once a day, on the schedule an ad
 
 Each class runs its own instance, with its own Supabase project and server. Nothing is shared between classes and the keys stay in that instance's `.env`. There is no multitenancy and no teacher account: an admin is a student who looks after the class.
 
-Status: in development. The nightly pass, the chat, the MCP server and live notes are built; a forum and OAuth sign-in for chat apps come next.
+Status: in development. The nightly pass, the chat, the MCP server (with OAuth sign-in for chat apps) and live notes are built; a forum comes next.
 
 ## Website
 

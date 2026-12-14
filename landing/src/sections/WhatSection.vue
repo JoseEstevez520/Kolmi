@@ -1,16 +1,18 @@
 <script setup>
 import LandingSection from '../components/LandingSection.vue'
-import HiveScene from '../components/HiveScene.vue'
 import RichParas from '../components/RichParas.vue'
-import { copy } from '../i18n.js'
+import { useCopy } from '../i18n.js'
 
-// "What is Kolmi?": the before and after first, as the README opens with it, then the problem
-// and the idea in words.
+const props = defineProps({ locale: { type: String, required: true } })
+const copy = useCopy(props.locale)
+
+// "What is Kolmi?": the before and after, in the scene (HiveScene, an island passed in the `scene`
+// slot), then what Kolmi does in two sentences. Not the problem (Jose didn't like that text).
 </script>
 
 <template>
   <LandingSection id="what" :title="copy.what.title">
-    <HiveScene />
+    <slot name="scene" />
     <RichParas :text="copy.what.body[0]" />
   </LandingSection>
 </template>
