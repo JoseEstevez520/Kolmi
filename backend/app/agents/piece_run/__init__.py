@@ -16,12 +16,14 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from functools import lru_cache
 from pathlib import Path
 
 HERE = Path(__file__).parent
 TIMEOUT_MS = 2000
 MAX_STEPS = 12
+_engine_lock = threading.Lock()
 
 _IMPORT = re.compile(r"""^\s*import\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]\s*;?""", re.M)
 _EXPORT = re.compile(r"\bexport\s+default\b")
@@ -59,6 +61,12 @@ def _program(piece: str) -> tuple[str, str] | None:
 def run_problems(piece: str, steps: int = 1) -> list[str]:
     """What throws when the piece is mounted, sent each of its `steps` and touched; empty when
     nothing does, or when it can't be run here."""
+    # MiniRacer's V8 isolates can crash when used concurrently in one process.
+    with _engine_lock:
+        return _run_problems(piece, steps)
+
+
+def _run_problems(piece: str, steps: int) -> list[str]:
     try:
         from py_mini_racer import MiniRacer
     except ImportError:
