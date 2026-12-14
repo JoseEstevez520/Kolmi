@@ -491,3 +491,12 @@ Same tools, same loop, another trigger.
 
 - Export the notes to PDF.
 - Link a topic to NotebookLM, so a section's notes can be studied there too.
+- **More classic ML around the models** — small places where a learned piece could beat
+  asking the general model: group near-duplicate student notes by embedding before the pass
+  (it also shows what the class struggles with); rerank the RAG's top-k with a hybrid
+  BM25-plus-vector search, measured with the existing retrieval eval; a small model for the
+  verifiable OpenUI Lang sub-tasks (writing a piece from its brief, mending a broken one) with
+  the parser as reward, OUI-1's self-training recipe; and keeping acceptance signals (admin
+  edits, discarded notes, repeated Ctrl+Enter) as the dataset any of that would need. Routing
+  stays a cascade (fast model, escalate when validation fails) until real failures justify a
+  learned router; the model that writes content stays a general one.
