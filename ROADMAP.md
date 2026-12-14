@@ -491,12 +491,39 @@ Same tools, same loop, another trigger.
 
 - Export the notes to PDF.
 - Link a topic to NotebookLM, so a section's notes can be studied there too.
-- **More classic ML around the models** — small places where a learned piece could beat
-  asking the general model: group near-duplicate student notes by embedding before the pass
-  (it also shows what the class struggles with); rerank the RAG's top-k with a hybrid
-  BM25-plus-vector search, measured with the existing retrieval eval; a small model for the
-  verifiable OpenUI Lang sub-tasks (writing a piece from its brief, mending a broken one) with
-  the parser as reward, OUI-1's self-training recipe; and keeping acceptance signals (admin
-  edits, discarded notes, repeated Ctrl+Enter) as the dataset any of that would need. Routing
-  stays a cascade (fast model, escalate when validation fails) until real failures justify a
-  learned router; the model that writes content stays a general one.
+- **Model-based improvements** — where a small trained model, embeddings or a classifier
+  head could beat asking the general LLM, as an option to revisit once there are evals and
+  traces, never before. The general model keeps the content and the judgment; a learned
+  piece only takes the narrow, frequent or verifiable part.
+  - **Ctrl+Enter, a purpose-built model**: an efficient model (around 4-8B active, no long
+    chain of thought) fine-tuned to write OpenUI Lang, with a LoRA adapter rather than a full
+    fine-tune. `%%ask`/`%%complete` is learned as the answer's own first line in the same
+    fine-tune, not as a separate regression head over frozen hidden states (it would see the
+    line alone, add a pass, and could contradict the text written after it). The parser gives
+    a verifiable reward: generate, validate, repair from the errors, keep what parses and
+    train on it, the OUI-1 self-training recipe. Best targets are the verifiable pieces: writing
+    a piece from its brief and mending a broken one; the teaching content stays with the
+    general model. One adapter for the product, not one per class: dozens of traces per class
+    are not a dataset, so the class's catalogue, language and style stay in the prompt.
+  - **Where heads and classifiers fit**: decisions made before generating, where they save a
+    call or a token — prefiltering noise or clear duplicates in the gatekeeper, routing cheap
+    versus strong model, maybe whether a note needs an image search. Not for decisions the
+    generative model already makes with full context, and not for judgment that depends on
+    reading pages or understanding intent; a probe on frozen hidden states also drifts when
+    the base model changes.
+  - **Without training**: cluster near-duplicate student notes by embedding similarity before
+    the pass (it also shows what the class struggles with), and rerank the RAG's top-k with a
+    hybrid BM25-plus-vector search, measured with the existing retrieval eval.
+  - **Course generation, its settings first**: `subject`, `topic` and `sources` are selection
+    over the class tree, so embeddings over titles and descriptions can shortlist candidates;
+    `session` (`exam`/`review`/`from_scratch`) and `focus` (`theory`/`balanced`/`practice`)
+    are closed enums, a small classifier or plain rules with a default; `title` is a template.
+    Only `brief` keeps the LLM, because it is judgment about what the student wants and a
+    narrow doubt staying narrow. The screens stage is the course's candidate for a small
+    fine-tuned model later, since every screen is checked by code (Route schemas, OpenUI
+    parser) and so has an automatic reward.
+  - **What it needs**: acceptance signals saved from day one (admin edits, discarded notes,
+    repeated Ctrl+Enter, mended pieces) as the dataset, and an eval per target before any
+    model is chosen. Routing stays a cascade (fast model, escalate when validation fails)
+    until real failures justify a learned router; `COURSE_<AGENT>_MODEL` and `NOTE_MODEL`
+    already pick a cheaper model without code.
