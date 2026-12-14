@@ -6,6 +6,7 @@ import PredictExercise from './PredictExercise.vue'
 import QuizExercise from './QuizExercise.vue'
 import RBlock from './RBlock.vue'
 import RNext from './RNext.vue'
+import ROpenUI from './ROpenUI.vue'
 import RPiece from './RPiece.vue'
 import RScene from './RScene.vue'
 import RTerminal from './RTerminal.vue'
@@ -64,6 +65,8 @@ const NODES = {
       ),
     ]),
   piece: (n) => h(RPiece, { piece: n.code, label: n.label, height: n.height }),
+  // Theory or a visual written in the page catalogue (OpenUI Lang), as the course generator does.
+  openui: (n) => h(ROpenUI, { source: n.source }),
   next: () => h(RNext),
 }
 

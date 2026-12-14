@@ -40,6 +40,18 @@ class Settings(BaseSettings):
     # as it always was; off, DeepSeek answers without the reasoning it bills as output.
     llm_thinking: bool = True
 
+    # The course generator (app/courses): a model for each of its four agents, on the same
+    # endpoint and key, and the one that draws its visuals. Each empty one falls back to
+    # `course_model`, then to the chat's model (the fast one), then to `llm_model`.
+    course_model: str = ""
+    course_config_model: str = ""
+    course_plan_model: str = ""
+    course_screens_model: str = ""
+    course_review_model: str = ""
+    course_draw_model: str = ""
+    # Whether those models reason first (DeepSeek's `thinking`). Off: cheaper and faster.
+    course_thinking: bool = False
+
     # The web model, optional: it writes the pages as OpenUI Lang, and when it fails, or isn't
     # set, the model above writes them instead. Any OpenAI-compatible endpoint. web_prompt is
     # "full" (the whole catalogue) or "gateway" for an endpoint that builds the prompt from a

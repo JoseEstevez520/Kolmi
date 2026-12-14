@@ -9,4 +9,7 @@ export const library = buildLibrary(
   new Proxy({}, { get: () => stub }),
 )
 
+// The course catalogue, for the course writer's prompt (scripts/page-prompt.mjs).
+export const courseLibrary = buildLibrary(new Proxy({}, { get: () => stub }), { course: true })
+
 export { promptOptions }

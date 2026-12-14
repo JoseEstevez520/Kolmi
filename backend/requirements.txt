@@ -9,3 +9,4 @@ markdown-it-py
 ddgs
 mcp>=2.3,<3
 pypdf>=5,<7
+mini-racer>=0.14,<0.15

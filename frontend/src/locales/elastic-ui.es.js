@@ -124,4 +124,13 @@ export default {
   chartKeys: 'Usa las flechas para leer cada valor',
   series: 'Serie',
   name: 'Nombre',
+  answerRight: 'Correcto',
+  answerWrong: 'No es esta',
+  check: 'Comprobar',
+  allRight: 'Bien.',
+  gap: 'Hueco {n}',
+  gapWrong: 'Revisa el hueco {n}.',
+  gapsWrong: 'Revisa {count} huecos.',
+  stepWrong: 'El paso {n} no va ahí.',
+  stepsWrong: '{count} pasos no van ahí.',
 }

@@ -273,6 +273,25 @@ create index if not exists route_page_progress_page_id_idx
 create index if not exists route_exercise_results_page_id_idx
   on route_exercise_results (page_id);
 
+-- The course generator's runs: what each agent produced and the Route it made. Also in
+-- migrations/20261211120000_course_runs.sql.
+create table if not exists course_runs (
+  id bigserial primary key,
+  user_id uuid not null references profiles(id) on delete cascade,
+  status text not null default 'running' check (status in ('running', 'done', 'failed')),
+  stage text not null default 'config',
+  request text not null default '',
+  settings jsonb not null default '{}'::jsonb,
+  stages jsonb not null default '{}'::jsonb,
+  route_id bigint references nodes(id) on delete set null,
+  error text,
+  started_at timestamptz not null default now(),
+  finished_at timestamptz
+);
+
+create index if not exists course_runs_user_id_idx on course_runs (user_id, started_at desc);
+create index if not exists course_runs_route_id_idx on course_runs (route_id) where route_id is not null;
+
 -- One question asked and its answer, so the daily cap can be counted; a student's own history
 -- too, though nothing reads it back yet.
 create table if not exists chat_messages (
@@ -407,6 +426,7 @@ alter table settings enable row level security;
 alter table files enable row level security;
 alter table schedule_events enable row level security;
 alter table chat_messages enable row level security;
+alter table course_runs enable row level security;
 alter table chat_proposals enable row level security;
 alter table page_chunks enable row level security;
 alter table api_tokens enable row level security;

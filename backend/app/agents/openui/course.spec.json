@@ -1,0 +1,901 @@
+{
+  "root": "Page",
+  "components": {
+    "Page": {
+      "signature": "Page(blocks: (Heading | Text | CodeBlock | CodeDiff | CodeWalkthrough | Callout | Table | DescriptionList | TerminalReplay | Figure | Chart | Diagram | Artifact)[])",
+      "description": "The whole page: its blocks, top to bottom, in one column. Always the root."
+    },
+    "Heading": {
+      "signature": "Heading(text: string, level?: 2 | 3)",
+      "description": "A section heading. The page title is shown already, so level 2 for sections and 3 for subsections. Prefer role headings that say what kind of section it is."
+    },
+    "Text": {
+      "signature": "Text(markdown: string)",
+      "description": "Running text in Markdown: paragraphs, short lists (up to 5 points), **bold**, `inline code` and links. No headings, no code fences and no tables here."
+    },
+    "CodeBlock": {
+      "signature": "CodeBlock(code: string, language?: string, title?: string)",
+      "description": "Code that simply is: a file, a command, a folder tree. Name it by its file (title) when it is one. Paste the real code; never describe code in prose. Long code that is only read goes here too, not in a CodeWalkthrough."
+    },
+    "CodeDiff": {
+      "signature": "CodeDiff(before: string, after: string, file?: string)",
+      "description": "A change to a file: the code before and after, played as an edit. Use it instead of two CodeBlocks when the point is what changed."
+    },
+    "CodeWalkthrough": {
+      "signature": "CodeWalkthrough(steps: WalkthroughStep[], file?: string)",
+      "description": "Code built or read step by step: the reader scrolls the steps while the code stays beside them and each step lights up its lines. For a file that grows (a route, then a second one) or a short piece explained line by line. 2 to 5 steps."
+    },
+    "WalkthroughStep": {
+      "signature": "WalkthroughStep(title: string, text: string, code: string, highlight?: string)",
+      "description": "One step of a CodeWalkthrough: a short title, what it explains in Markdown, the whole code as it stands at this step (not only what changes), and the line numbers it is about (\"4-7\"), left out to light up the lines it adds."
+    },
+    "Callout": {
+      "signature": "Callout(type: \"note\" | \"tip\" | \"important\" | \"warning\" | \"caution\", text: string, title?: string)",
+      "description": "An aside set apart from the text: note, tip, important, warning or caution, one kind per thing. Its text is Markdown. Never two in a row, and never for the main idea."
+    },
+    "Table": {
+      "signature": "Table(columns: string[], rows: string[][], caption?: string)",
+      "description": "A comparison or structured facts: column headers and rows of short cells (Markdown inline: `code`, **bold**). Use it whenever two or more things are compared on the same points."
+    },
+    "DescriptionList": {
+      "signature": "DescriptionList(items: DescriptionItem[])",
+      "description": "Terms and their one-sentence definitions, or a record of key and value (G: groupId, A: artifactId). Only for terms the page uses; never a loose glossary."
+    },
+    "DescriptionItem": {
+      "signature": "DescriptionItem(term: string, text: string)",
+      "description": "One term and what it is, in a sentence (Markdown)."
+    },
+    "TerminalReplay": {
+      "signature": "TerminalReplay(entries: TerminalEntry[], title?: string)",
+      "description": "A terminal session played back: the commands typed, one after another, with their output. For a short sequence the reader will type and what it prints. A single command with no output is a CodeBlock instead."
+    },
+    "TerminalEntry": {
+      "signature": "TerminalEntry(command: string, output?: string, comment?: string)",
+      "description": "One command: what is typed, what it printed, and an optional comment saying what it is for."
+    },
+    "Figure": {
+      "signature": "Figure(label: string, parts: (Area | Chip | Label | Arrow | Group)[], layout?: \"row\" | \"column\" | \"grid\", caption?: string)",
+      "description": "A drawing composed from tinted parts, for pieces that fit together or a flow: Areas, Chips, Labels and Arrows laid out in a row, a column or a grid, on a soft background. The label says in words what it shows. The way to draw most ideas; one colour per concept, the same in the whole page."
+    },
+    "Group": {
+      "signature": "Group(parts: (Area | Chip | Label | Arrow)[], layout?: \"row\" | \"column\" | \"grid\")",
+      "description": "Lays out parts in a row, a column or a grid inside a Figure, with no tint of its own: two Areas stacked at the end of a row, or four Areas in a grid. A row turns into a column on a phone."
+    },
+    "Area": {
+      "signature": "Area(title: string, parts: (Chip | Label | Arrow)[], color?: \"blue\" | \"violet\" | \"cyan\" | \"pink\" | \"yellow\" | \"grey\" | \"green\" | \"amber\" | \"red\", icon?: string, note?: string, layout?: \"row\" | \"column\" | \"grid\")",
+      "description": "A larger tinted group with a title: a concept that holds others (Chips and Labels), as the harness round a model. Never an Area inside an Area."
+    },
+    "Chip": {
+      "signature": "Chip(text: string, color?: \"blue\" | \"violet\" | \"cyan\" | \"pink\" | \"yellow\" | \"grey\" | \"green\" | \"amber\" | \"red\", icon?: string, note?: string)",
+      "description": "A tinted part of a figure: a short name, an optional icon and an optional quieter note after it."
+    },
+    "Label": {
+      "signature": "Label(text: string, icon?: string, color?: \"blue\" | \"violet\" | \"cyan\" | \"pink\" | \"yellow\" | \"grey\" | \"green\" | \"amber\" | \"red\")",
+      "description": "A plain line in a figure, no tint: an icon and a short text, as one item of a list inside an Area. Its colour, if any, is for the text and icon (green/amber/red for yes/ask/no)."
+    },
+    "Arrow": {
+      "signature": "Arrow(label?: string, both?: boolean)",
+      "description": "A connector between the parts before and after it: an arrow that points along the layout (down on a phone), with an optional word on it (\"calls\")."
+    },
+    "Chart": {
+      "signature": "Chart(label: string, series: ChartSeries[], variant?: \"line\" | \"bars\" | \"points\", x?: {title?: string, unit?: string, scale?: \"linear\" | \"log\", min?: number, max?: number}, y?: {title?: string, unit?: string, scale?: \"linear\" | \"log\", min?: number, max?: number}, caption?: string)",
+      "description": "Real numbers on real axes: a line for something that changes along x, bars to compare categories, points for two measures of the same things (cost against score). Write the data from the notes, never invented. One series stays grey; several get a legend. Label only the points the text talks about. One y axis: two units are two charts. The label says what it shows and its conclusion."
+    },
+    "ChartSeries": {
+      "signature": "ChartSeries(name: string, points: {x: number | string, y: number, label?: string}[], color?: \"blue\" | \"violet\" | \"cyan\" | \"pink\" | \"yellow\" | \"grey\" | \"green\" | \"amber\" | \"red\")",
+      "description": "One series of a Chart: its name, its points ({x, y, label?}) and, only when it is the same concept elsewhere on the page, a colour."
+    },
+    "Diagram": {
+      "signature": "Diagram(label: string, brief: string, caption?: string, svg?: string)",
+      "description": "A drawing neither the Figure pieces nor a Chart can make: a curve that only shows a shape, a timeline, a cycle. A chart of values is a Chart, not a Diagram. Write a brief, not the drawing: a drawing model makes the SVG from it. Leave `svg` out."
+    },
+    "Artifact": {
+      "signature": "Artifact(title: string, brief: string, height?: number, piece?: string)",
+      "description": "An interactive piece, for an idea that is understood better by touching or seeing it live than by reading it (compare behaviours, a simulation, a calculator, one thing shown in several forms, a sheet that changes all its parts at once). Write a brief, not the code: a model builds it, from the library's parts or with its own. Leave `piece` out."
+    }
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "Page": {
+        "$ref": "#/$defs/Page"
+      },
+      "Heading": {
+        "$ref": "#/$defs/Heading"
+      },
+      "Text": {
+        "$ref": "#/$defs/Text"
+      },
+      "CodeBlock": {
+        "$ref": "#/$defs/CodeBlock"
+      },
+      "CodeDiff": {
+        "$ref": "#/$defs/CodeDiff"
+      },
+      "CodeWalkthrough": {
+        "$ref": "#/$defs/CodeWalkthrough"
+      },
+      "WalkthroughStep": {
+        "$ref": "#/$defs/WalkthroughStep"
+      },
+      "Callout": {
+        "$ref": "#/$defs/Callout"
+      },
+      "Table": {
+        "$ref": "#/$defs/Table"
+      },
+      "DescriptionList": {
+        "$ref": "#/$defs/DescriptionList"
+      },
+      "DescriptionItem": {
+        "$ref": "#/$defs/DescriptionItem"
+      },
+      "TerminalReplay": {
+        "$ref": "#/$defs/TerminalReplay"
+      },
+      "TerminalEntry": {
+        "$ref": "#/$defs/TerminalEntry"
+      },
+      "Figure": {
+        "$ref": "#/$defs/Figure"
+      },
+      "Group": {
+        "$ref": "#/$defs/Group"
+      },
+      "Area": {
+        "$ref": "#/$defs/Area"
+      },
+      "Chip": {
+        "$ref": "#/$defs/Chip"
+      },
+      "Label": {
+        "$ref": "#/$defs/Label"
+      },
+      "Arrow": {
+        "$ref": "#/$defs/Arrow"
+      },
+      "Chart": {
+        "$ref": "#/$defs/Chart"
+      },
+      "ChartSeries": {
+        "$ref": "#/$defs/ChartSeries"
+      },
+      "Diagram": {
+        "$ref": "#/$defs/Diagram"
+      },
+      "Artifact": {
+        "$ref": "#/$defs/Artifact"
+      }
+    },
+    "required": [
+      "Page",
+      "Heading",
+      "Text",
+      "CodeBlock",
+      "CodeDiff",
+      "CodeWalkthrough",
+      "WalkthroughStep",
+      "Callout",
+      "Table",
+      "DescriptionList",
+      "DescriptionItem",
+      "TerminalReplay",
+      "TerminalEntry",
+      "Figure",
+      "Group",
+      "Area",
+      "Chip",
+      "Label",
+      "Arrow",
+      "Chart",
+      "ChartSeries",
+      "Diagram",
+      "Artifact"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "Page": {
+        "type": "object",
+        "properties": {
+          "blocks": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Heading"
+                },
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "$ref": "#/$defs/CodeBlock"
+                },
+                {
+                  "$ref": "#/$defs/CodeDiff"
+                },
+                {
+                  "$ref": "#/$defs/CodeWalkthrough"
+                },
+                {
+                  "$ref": "#/$defs/Callout"
+                },
+                {
+                  "$ref": "#/$defs/Table"
+                },
+                {
+                  "$ref": "#/$defs/DescriptionList"
+                },
+                {
+                  "$ref": "#/$defs/TerminalReplay"
+                },
+                {
+                  "$ref": "#/$defs/Figure"
+                },
+                {
+                  "$ref": "#/$defs/Chart"
+                },
+                {
+                  "$ref": "#/$defs/Diagram"
+                },
+                {
+                  "$ref": "#/$defs/Artifact"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "blocks"
+        ],
+        "additionalProperties": false,
+        "description": "The whole page: its blocks, top to bottom, in one column. Always the root."
+      },
+      "Heading": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 2
+              },
+              {
+                "type": "number",
+                "const": 3
+              }
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A section heading. The page title is shown already, so level 2 for sections and 3 for subsections. Prefer role headings that say what kind of section it is."
+      },
+      "Text": {
+        "type": "object",
+        "properties": {
+          "markdown": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
+        ],
+        "additionalProperties": false,
+        "description": "Running text in Markdown: paragraphs, short lists (up to 5 points), **bold**, `inline code` and links. No headings, no code fences and no tables here."
+      },
+      "CodeBlock": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false,
+        "description": "Code that simply is: a file, a command, a folder tree. Name it by its file (title) when it is one. Paste the real code; never describe code in prose. Long code that is only read goes here too, not in a CodeWalkthrough."
+      },
+      "CodeDiff": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before",
+          "after"
+        ],
+        "additionalProperties": false,
+        "description": "A change to a file: the code before and after, played as an edit. Use it instead of two CodeBlocks when the point is what changed."
+      },
+      "CodeWalkthrough": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/WalkthroughStep"
+            }
+          },
+          "file": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "additionalProperties": false,
+        "description": "Code built or read step by step: the reader scrolls the steps while the code stays beside them and each step lights up its lines. For a file that grows (a route, then a second one) or a short piece explained line by line. 2 to 5 steps."
+      },
+      "WalkthroughStep": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "highlight": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text",
+          "code"
+        ],
+        "additionalProperties": false,
+        "description": "One step of a CodeWalkthrough: a short title, what it explains in Markdown, the whole code as it stands at this step (not only what changes), and the line numbers it is about (\"4-7\"), left out to light up the lines it adds."
+      },
+      "Callout": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "note",
+              "tip",
+              "important",
+              "warning",
+              "caution"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "An aside set apart from the text: note, tip, important, warning or caution, one kind per thing. Its text is Markdown. Never two in a row, and never for the main idea."
+      },
+      "Table": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "caption": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "A comparison or structured facts: column headers and rows of short cells (Markdown inline: `code`, **bold**). Use it whenever two or more things are compared on the same points."
+      },
+      "DescriptionList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/DescriptionItem"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "Terms and their one-sentence definitions, or a record of key and value (G: groupId, A: artifactId). Only for terms the page uses; never a loose glossary."
+      },
+      "DescriptionItem": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "One term and what it is, in a sentence (Markdown)."
+      },
+      "TerminalReplay": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/TerminalEntry"
+            }
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "additionalProperties": false,
+        "description": "A terminal session played back: the commands typed, one after another, with their output. For a short sequence the reader will type and what it prints. A single command with no output is a CodeBlock instead."
+      },
+      "TerminalEntry": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command"
+        ],
+        "additionalProperties": false,
+        "description": "One command: what is typed, what it printed, and an optional comment saying what it is for."
+      },
+      "Figure": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Area"
+                },
+                {
+                  "$ref": "#/$defs/Chip"
+                },
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "$ref": "#/$defs/Arrow"
+                },
+                {
+                  "$ref": "#/$defs/Group"
+                }
+              ]
+            }
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "row",
+              "column",
+              "grid"
+            ]
+          },
+          "caption": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "parts"
+        ],
+        "additionalProperties": false,
+        "description": "A drawing composed from tinted parts, for pieces that fit together or a flow: Areas, Chips, Labels and Arrows laid out in a row, a column or a grid, on a soft background. The label says in words what it shows. The way to draw most ideas; one colour per concept, the same in the whole page."
+      },
+      "Area": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Chip"
+                },
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "$ref": "#/$defs/Arrow"
+                }
+              ]
+            }
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "blue",
+              "violet",
+              "cyan",
+              "pink",
+              "yellow",
+              "grey",
+              "green",
+              "amber",
+              "red"
+            ]
+          },
+          "icon": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "row",
+              "column",
+              "grid"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "parts"
+        ],
+        "additionalProperties": false,
+        "description": "A larger tinted group with a title: a concept that holds others (Chips and Labels), as the harness round a model. Never an Area inside an Area."
+      },
+      "Chip": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "blue",
+              "violet",
+              "cyan",
+              "pink",
+              "yellow",
+              "grey",
+              "green",
+              "amber",
+              "red"
+            ]
+          },
+          "icon": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A tinted part of a figure: a short name, an optional icon and an optional quieter note after it."
+      },
+      "Label": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "blue",
+              "violet",
+              "cyan",
+              "pink",
+              "yellow",
+              "grey",
+              "green",
+              "amber",
+              "red"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A plain line in a figure, no tint: an icon and a short text, as one item of a list inside an Area. Its colour, if any, is for the text and icon (green/amber/red for yes/ask/no)."
+      },
+      "Arrow": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "both": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A connector between the parts before and after it: an arrow that points along the layout (down on a phone), with an optional word on it (\"calls\")."
+      },
+      "Group": {
+        "type": "object",
+        "properties": {
+          "parts": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Area"
+                },
+                {
+                  "$ref": "#/$defs/Chip"
+                },
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "$ref": "#/$defs/Arrow"
+                }
+              ]
+            }
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "row",
+              "column",
+              "grid"
+            ]
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "additionalProperties": false,
+        "description": "Lays out parts in a row, a column or a grid inside a Figure, with no tint of its own: two Areas stacked at the end of a row, or four Areas in a grid. A row turns into a column on a phone."
+      },
+      "Chart": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ChartSeries"
+            }
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "line",
+              "bars",
+              "points"
+            ]
+          },
+          "x": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "unit": {
+                "type": "string"
+              },
+              "scale": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "log"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          },
+          "y": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "unit": {
+                "type": "string"
+              },
+              "scale": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "log"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          },
+          "caption": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "series"
+        ],
+        "additionalProperties": false,
+        "description": "Real numbers on real axes: a line for something that changes along x, bars to compare categories, points for two measures of the same things (cost against score). Write the data from the notes, never invented. One series stays grey; several get a legend. Label only the points the text talks about. One y axis: two units are two charts. The label says what it shows and its conclusion."
+      },
+      "ChartSeries": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "y": {
+                  "type": "number"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "blue",
+              "violet",
+              "cyan",
+              "pink",
+              "yellow",
+              "grey",
+              "green",
+              "amber",
+              "red"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "points"
+        ],
+        "additionalProperties": false,
+        "description": "One series of a Chart: its name, its points ({x, y, label?}) and, only when it is the same concept elsewhere on the page, a colour."
+      },
+      "Diagram": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "brief": {
+            "type": "string"
+          },
+          "caption": {
+            "type": "string"
+          },
+          "svg": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "brief"
+        ],
+        "additionalProperties": false,
+        "description": "A drawing neither the Figure pieces nor a Chart can make: a curve that only shows a shape, a timeline, a cycle. A chart of values is a Chart, not a Diagram. Write a brief, not the drawing: a drawing model makes the SVG from it. Leave `svg` out."
+      },
+      "Artifact": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "brief": {
+            "type": "string"
+          },
+          "height": {
+            "type": "number"
+          },
+          "piece": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "brief"
+        ],
+        "additionalProperties": false,
+        "description": "An interactive piece, for an idea that is understood better by touching or seeing it live than by reading it (compare behaviours, a simulation, a calculator, one thing shown in several forms, a sheet that changes all its parts at once). Write a brief, not the code: a model builds it, from the library's parts or with its own. Leave `piece` out."
+      }
+    }
+  }
+}

@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import { useReader } from './reader.js'
-import { HEADER_PX, scrollToEl, stepBy } from './scroll.js'
+import { HEADER_PX, stepBy } from './scroll.js'
 import RText from './RText.vue'
 import './routes.css'
 
@@ -20,7 +20,6 @@ const me = reader.register({ id: props.id, title: props.title, gate: null, steps
 const open = computed(() => reader.isOpen(me.index))
 const step = ref(0)
 const root = ref(null)
-const anchors = ref([])
 
 watch(step, (s) => (me.step = s))
 watch(root, (el) => (me.el = el))
@@ -42,7 +41,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', onScroll)
 })
 
-const goStep = (i) => scrollToEl(anchors.value[i])
 </script>
 
 <template>
@@ -50,7 +48,6 @@ const goStep = (i) => scrollToEl(anchors.value[i])
     <div
       v-for="(_, i) in says"
       :key="i"
-      :ref="(el) => (anchors[i] = el)"
       data-snap
       class="rt-anchor"
       :style="{ '--i': i }"
@@ -68,23 +65,13 @@ const goStep = (i) => scrollToEl(anchors.value[i])
           <div class="w-full"><slot :step="step" /></div>
         </div>
       </div>
-      <nav class="flex flex-none items-center justify-center gap-3">
-        <span class="flex items-center gap-1.5">
-          <button
-            v-for="(_, i) in says"
-            :key="i"
-            type="button"
-            class="h-2 rounded-full transition-all duration-300 focus-visible:outline-2 focus-visible:outline-fg"
-            :class="i === step ? 'w-6 bg-fg' : 'w-2 bg-bg-inset hover:bg-fg-muted'"
-            :aria-label="`${title}: ${i + 1} / ${says.length}`"
-            :aria-current="i === step ? 'step' : undefined"
-            @click="goStep(i)"
-          />
-        </span>
+      <!-- Where the scene is goes on the reader's bar above, whose segment fills step by step;
+           here only the way on. -->
+      <nav class="flex flex-none items-center justify-center">
         <button
           type="button"
           class="grid size-9 place-items-center rounded-full bg-bg-muted hover:bg-bg-inset focus-visible:outline-2 focus-visible:outline-fg"
-          aria-label="Siguiente"
+          :aria-label="`Siguiente (${step + 1} / ${says.length})`"
           @click="stepBy(1)"
         ><ChevronDown class="size-5" aria-hidden="true" /></button>
       </nav>

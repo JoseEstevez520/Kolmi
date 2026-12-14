@@ -7,7 +7,7 @@
 .rt-tint { background: color-mix(in oklab, var(--c) 13%, var(--color-bg-subtle)); }
 .rt-ink { color: color-mix(in oklab, var(--c) 82%, var(--color-fg)); }
 .rt-w {
-  font-weight: 650; white-space: nowrap;
+  font-weight: 650;
   color: color-mix(in oklab, var(--c) 82%, var(--color-fg));
 }
 .rt-tile { display: flex; width: fit-content; margin-bottom: 18px; }
@@ -140,3 +140,6 @@ html.rt-snap [data-snap] { scroll-margin-top: 3.5rem; scroll-snap-align: start; 
 .rt-land { animation: rt-land .22s ease-out; }
 @keyframes rt-land { from { transform: scale(.95); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .rt-slot { transition: none; } .rt-land { animation: none; } .rt-lift { will-change: auto; } }
+
+/* The library's Quiz inside an exercise's card: its options are trays of the page's own tone. */
+[data-exercise] { --quiz-option-bg: var(--color-bg); }

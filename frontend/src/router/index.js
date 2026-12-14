@@ -61,6 +61,7 @@ const routes = [
   { path: '/schedule', name: 'schedule', component: ScheduleView, meta: { layout: 'app' } },
   // Routes: guided courses. The reader is a full-screen view of its own (it folds the shell).
   { path: '/routes', name: 'routes', component: () => import('../views/RoutesHomeView.vue'), meta: { layout: 'app' } },
+  { path: '/routes/new', name: 'route-new', component: () => import('../views/RouteNewView.vue'), meta: { layout: 'app' } },
   { path: '/routes/:id(\\d+)', name: 'route-index', component: () => import('../views/RouteIndexView.vue'), meta: { layout: 'app' } },
   { path: '/routes/:id(\\d+)/leaderboard', name: 'route-leaderboard', component: () => import('../views/RouteLeaderboardView.vue'), meta: { layout: 'app' } },
   { path: '/routes/:id(\\d+)/pages/:pageId(\\d+)', name: 'route-page', component: () => import('../views/RoutePageView.vue'), meta: { layout: 'app', page: 'route-page' } },

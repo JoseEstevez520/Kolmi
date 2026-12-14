@@ -290,6 +290,14 @@ Same tools, same loop, another trigger.
   duplicate, how many people reported it. The chat can also report a problem and, for an admin,
   list, file and discard reports, each with a card to confirm (web and chat only, not the MCP).
   Left: the daily cap in the admin panel, and a preview of its own for the report's card.
+- [x] **A course made for one student** — at `/routes/new` a student says what they want to
+  study (free text, plus optional subject, topic, session and focus) and four agents in a row
+  (settings, plan, screens, review), each with its own skills, turn it into a Route only they
+  see. Screens mix Route exercises, OpenUI theory and scenes whose drawing follows each sentence;
+  every agent may read the class's pages. Apply
+  `supabase/migrations/20261211120000_course_runs.sql` before deploying; `COURSE_MODEL` (or
+  `COURSE_<AGENT>_MODEL`) picks the model, the chat's by default. Left: offer it to the chat and
+  the MCP.
 - [ ] **A forum** — one shared space for the class (not per page: a class is small, scattered
   threads get no traffic), for doubts and requests alike, not just notes. Kolmi is a participant
   in it, not a separate bolted-on checker: a role ("you are Kolmi, you help this class"), given

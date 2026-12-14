@@ -30,12 +30,18 @@ function onMessage(e) {
   else if (event === 'solved') gate.setCount(gate.total)
 }
 onMounted(() => window.addEventListener('message', onMessage))
+// A drawing that fails as it runs leaves the page: the scene's sentences still tell the idea.
+const broken = ref(false)
+function onError(message) {
+  console.warn('A lesson piece could not run:', message)
+  broken.value = true
+}
 onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 watch(() => props.step, tell)
 </script>
 
 <template>
-  <div ref="root">
-    <SandboxFrame :piece="piece" :runtime="sandboxRuntime" :label="label" :height="height" bare />
+  <div v-if="!broken" ref="root">
+    <SandboxFrame :piece="piece" :runtime="sandboxRuntime" :label="label" :height="height" bare @error="onError" />
   </div>
 </template>
