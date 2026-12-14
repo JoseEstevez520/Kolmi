@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { copy } from '../i18n.js'
+import { copyFor } from '../i18n.js'
 
 // A small artifact inside the joint page (Jose, 2026-11-21: "cúrratelo más interfaz… con hasta
 // artefacto"): the CI/CD pipeline the notes describe, as something you can try. A switch says
@@ -10,9 +10,12 @@ import { copy } from '../i18n.js'
 const STEP_MS = 420
 
 // It is always laid out (so the page around it keeps its size) and starts running when `active`.
-const props = defineProps({ active: { type: Boolean, default: true } })
+const props = defineProps({
+  locale: { type: String, required: true },
+  active: { type: Boolean, default: true },
+})
 
-const a = computed(() => copy.value.hive.artifact)
+const a = computed(() => copyFor(props.locale).hive.artifact)
 const failing = ref(false)
 const at = ref(-1) // the last step reached
 const done = ref(false)

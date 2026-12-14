@@ -1,7 +1,7 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ArrowDown } from '@lucide/vue'
-import { copy } from '../i18n.js'
+import { useCopy } from '../i18n.js'
 import PipelineArtifact from './PipelineArtifact.vue'
 
 // What the night pass does (Jose, 2026-11-21): notes from two students, not neatly laid out, as
@@ -21,8 +21,11 @@ const LOOSE = [
   { x: 16, r: -0.8, w: 86 },
 ]
 
-const notes = computed(() => copy.value.hive.notes)
-const shownNotes = computed(() => notes.value.length)
+// An island of its own (it watches the page to start the artifact), so it takes its language as a prop.
+const props = defineProps({ locale: { type: String, required: true } })
+const copy = useCopy(props.locale)
+const notes = copy.hive.notes
+const shownNotes = notes.length
 const pageOn = true
 const parts = 5 // title, line, flow, points, foot: all shown
 const seen = ref(false) // the artifact runs once the scene is in view
@@ -76,7 +79,7 @@ onBeforeUnmount(() => observer?.disconnect())
         <p class="part line" :class="{ in: parts >= 2 }">{{ copy.hive.page.line }}</p>
         <!-- The artifact: the pipeline the notes describe, to try. -->
         <div class="part" :class="{ in: parts >= 3 }">
-          <PipelineArtifact :active="seen" />
+          <PipelineArtifact :locale="locale" :active="seen" />
         </div>
         <ul class="part points" :class="{ in: parts >= 4 }">
           <li v-for="(p, i) in copy.hive.page.points" :key="i">{{ p }}</li>

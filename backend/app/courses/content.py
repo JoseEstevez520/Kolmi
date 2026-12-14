@@ -173,6 +173,9 @@ def node_problems(node: dict[str, Any], where: str, *, drawn: bool) -> list[str]
         if not isinstance(source, str) or not source.strip():
             return [f"{where} needs a source in OpenUI Lang"]
         found = page_problems(source) if drawn else openui.problems(source)
+        if not found:
+            course = openui.course_component_names()
+            found = [f"{name} is not one of a course's parts; use one of {', '.join(sorted(course))}" for name in openui.outside(source, course)]
         return [f"{where}: {p}" for p in found]
     if kind == "quiz":
         if not isinstance(node.get("question"), str) or not node["question"].strip():

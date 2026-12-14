@@ -85,7 +85,7 @@ def draw_scene(llm: LLM, block: dict[str, Any], *, language: str, notes: str = "
         says="\n".join(f"{i}. {s}" for i, s in enumerate(says)),
         visual=str(block.get("visual") or "").strip(),
     )
-    piece, problem = _draw(llm, "piece", brief, str(block.get("title") or ""), notes, language)
+    piece, problem = _draw(llm, "piece", brief, str(block.get("title") or ""), notes, language, steps=len(says))
     if problem and not piece:
         log.warning("scene %r not drawn: %s", block.get("title"), problem)
     return piece

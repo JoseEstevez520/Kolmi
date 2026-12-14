@@ -8,6 +8,7 @@ export function loadPageRenderer() {
     .then(([lang, library]) => ({
       Renderer: lang.Renderer,
       pageLibrary: library.pageLibrary,
+      courseLibrary: library.courseLibrary,
       canRender: library.canRender,
     }))
     .catch((error) => {

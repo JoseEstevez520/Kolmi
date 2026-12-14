@@ -1,58 +1,35 @@
-import { computed, reactive, ref } from 'vue'
-import { defaultLabels } from 'elastic-ui'
+import { defaultLabels, provideLabels } from 'elastic-ui'
 import en from './locales/en.js'
 import es from './locales/es.js'
 import esLibrary from '../../frontend/src/locales/elastic-ui.es.js'
 
-// The landing's two languages, each by its own name (what the switch shows). The texts are
-// plain objects rather than vue-i18n messages: they carry code and commands, whose `@` and `{`
-// would read as message syntax.
-export const LOCALES = { en: 'English', es: 'Español' }
+// Each language is a page of its own: Spanish at `/`, English at `/en/`. Nothing here reads the
+// browser or the document, so the built HTML is the same for every visitor and the crawlers read
+// the text of the page they asked for.
+export const SITE_URL = 'https://kolmi.es'
+export const DEFAULT_LOCALE = 'es'
+export const PATHS = { es: '/', en: '/en/' }
+export const LANGUAGE_NAMES = { es: 'Español', en: 'English' }
+export const OG_LOCALE = { es: 'es_ES', en: 'en_US' }
 
 const MESSAGES = { en, es }
 const LIBRARY_LABELS = { en: defaultLabels, es: esLibrary }
-// The app's key, so a visitor who picked a language in the app keeps it here.
-const STORAGE_KEY = 'kolmi.locale'
 
-function savedLocale() {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY)
-    return value && value in LOCALES ? value : null
-  } catch {
-    return null
-  }
+export function otherLocale(locale) {
+  return locale === 'es' ? 'en' : 'es'
 }
 
-// A Spanish browser (es, es-ES, es-MX…) gets Spanish; anything else, English.
-function browserLocale() {
-  const lang = navigator.languages?.[0] || navigator.language || ''
-  return lang.toLowerCase().startsWith('es') ? 'es' : 'en'
+/** The texts of a language, for code that only reads them (the head, the switch). */
+export function copyFor(locale) {
+  return MESSAGES[locale]
 }
 
-export const locale = ref(savedLocale() || browserLocale())
-
-/** The current language's texts. */
-export const copy = computed(() => MESSAGES[locale.value])
-
-// The labels elastic-ui is installed with, reactive so its parts follow a switch in place.
-export const libraryLabels = reactive({ ...LIBRARY_LABELS[locale.value] })
-
-function applyToDocument() {
-  document.documentElement.lang = locale.value
-  document.title = copy.value.meta.title
-  document.querySelector('meta[name="description"]')?.setAttribute('content', copy.value.meta.description)
-}
-
-applyToDocument()
-
-export function setLocale(next) {
-  if (!(next in LOCALES) || next === locale.value) return
-  Object.assign(libraryLabels, LIBRARY_LABELS[next])
-  locale.value = next
-  applyToDocument()
-  try {
-    localStorage.setItem(STORAGE_KEY, next)
-  } catch {
-    // Private mode or blocked storage: the choice lasts until the tab closes.
-  }
+/**
+ * The texts of a language, for a component's root. It also gives elastic-ui's parts below it
+ * their labels in that language. Each Vue root is its own app when it is rendered, so every root
+ * calls this with the locale it was given.
+ */
+export function useCopy(locale) {
+  provideLabels(LIBRARY_LABELS[locale])
+  return MESSAGES[locale]
 }

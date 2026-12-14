@@ -4,8 +4,8 @@ import { borrowLocale } from '../lib/i18n.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, Callout, PopoverMorph, PopoverMorphItem, Status, Steps, StepsItem, Textarea } from 'elastic-ui'
-import { X } from '@lucide/vue'
+import { Button, Callout, Field, PopoverMorph, PopoverMorphItem, Status, Steps, StepsItem, Textarea } from 'elastic-ui'
+import { ChevronDown, X } from '@lucide/vue'
 import PageLayout from '../components/PageLayout.vue'
 import { loadNodes, nodes } from '../lib/content.js'
 import { createCourse, getCourseRun } from '../lib/routes.js'
@@ -130,31 +130,38 @@ function retry() {
 <template>
   <main class="py-16">
     <PageLayout :title="t('routes.new.title')">
-      <label for="course-request" class="sr-only">{{ t('routes.new.ask') }}</label>
-      <Textarea
-        id="course-request"
-        v-model="text"
-        rows="5"
-        maxlength="4000"
-        :disabled="locked"
-        :placeholder="t('routes.new.placeholder')"
-      />
+      <Field :label="t('routes.new.notes')">
+        <Textarea
+          v-model="text"
+          rows="5"
+          maxlength="4000"
+          :disabled="locked"
+          :placeholder="t('routes.new.placeholder')"
+        />
+      </Field>
 
-      <h2 class="!mb-2 !mt-8 text-label font-medium text-fg-muted">{{ t('routes.new.settings') }}</h2>
-      <div class="grid gap-1">
-        <div v-for="row in rows" :key="row.key" class="flex min-h-11 items-center gap-3">
-          <span class="w-28 flex-none text-fg-secondary">{{ t(`routes.new.rows.${row.key}`) }}</span>
+      <!-- Settings as a settings list: the name on the left, the value at the end, and the room
+           for clearing it kept, so choosing one doesn't move the row. -->
+      <div class="mt-6 grid gap-1">
+        <div v-for="row in rows" :key="row.key" class="flex min-h-11 items-center gap-2">
+          <span class="flex-1 text-fg-secondary">{{ t(`routes.new.rows.${row.key}`) }}</span>
           <PopoverMorph
             v-if="!locked"
             role="menu"
             variant="ghost"
             size="sm"
-            align="start"
+            align="end"
             shrink
             :label="t(`routes.new.rows.${row.key}`)"
           >
             <template #trigger>
-              <span :class="shown[row.key] ? 'text-fg' : 'text-fg-muted'">{{ shown[row.key] ? label(row.key, shown[row.key]) : t('routes.new.kolmiDecides') }}</span>
+              <!-- Left empty, a setting is Kolmi's to fill: only the select's own chevron says it
+                   can be chosen. -->
+              <span class="inline-flex items-center gap-1.5">
+                <span class="sr-only">{{ t(`routes.new.rows.${row.key}`) }}</span>
+                <span v-if="shown[row.key]" class="text-fg">{{ label(row.key, shown[row.key]) }}</span>
+                <ChevronDown class="size-4 text-fg-muted" aria-hidden="true" />
+              </span>
             </template>
             <PopoverMorphItem v-for="option in row.options" :key="option" @select="choose(row.key, option)">
               {{ label(row.key, option) }}
@@ -164,7 +171,6 @@ function retry() {
             <template v-if="shown[row.key]">
               <span v-if="filled.has(row.key)" aria-hidden="true">✦ </span>{{ label(row.key, shown[row.key]) }}
             </template>
-            <template v-else>{{ t('routes.new.kolmiDecides') }}</template>
           </span>
           <Button
             v-if="!locked && chosen[row.key]"
@@ -176,6 +182,7 @@ function retry() {
           >
             <X class="size-4" aria-hidden="true" />
           </Button>
+          <span v-else-if="!locked" class="size-10 flex-none" aria-hidden="true" />
         </div>
       </div>
 

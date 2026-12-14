@@ -1,4 +1,4 @@
-import { h, inject } from 'vue'
+import { h, inject, ref } from 'vue'
 import {
   Accordion,
   AccordionContent,
@@ -319,11 +319,25 @@ export const renderers = {
   // While the server builds the component from its brief, a placeholder shows its title and shape.
   Artifact: renderer(({ title = '', brief = '', height, piece }, _, streaming, onPieceError) => {
     const common = { label: title, height: Number(height) > 0 ? Number(height) : undefined, bare: true, onError: onPieceError }
-    if (hasPiece(piece)) return h(SandboxFrame, { ...common, piece, runtime: sandboxRuntime })
+    if (hasPiece(piece)) return h(PieceFrame, { ...common, piece, runtime: sandboxRuntime })
     const html = !/^\s*<template[\s>]/i.test(piece ?? '') ? piece || (/^\s*<(!doctype|html)/i.test(brief) ? brief : '') : ''
     if (html && (!streaming || /<\/(html|body|script|div)>\s*$/i.test(html))) return h(SandboxFrame, { ...common, html })
     return streaming ? visualPlaceholder(title, true) : null
   }),
+}
+
+// A piece that fails as it runs goes from the page instead of showing its error; whoever is
+// listening (a page that asks for it to be redrawn) is told.
+const PieceFrame = {
+  inheritAttrs: false,
+  setup(_, { attrs }) {
+    const broken = ref(false)
+    const onError = (message) => {
+      broken.value = true
+      attrs.onError?.(message)
+    }
+    return () => (broken.value ? null : h(SandboxFrame, { ...attrs, onError }))
+  },
 }
 
 const hasPiece = (piece) =>
@@ -355,6 +369,8 @@ function visualPlaceholder(title, controls = false) {
 }
 
 export const pageLibrary = buildLibrary(renderers)
+// A course's `openui` blocks: the course catalogue, drawn by the same renderers.
+export const courseLibrary = buildLibrary(renderers, { course: true })
 
 const parser = createParser(pageLibrary.toJSONSchema(), ROOT)
 

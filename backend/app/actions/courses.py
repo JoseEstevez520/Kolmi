@@ -67,11 +67,15 @@ def _fresh(row: dict[str, Any]) -> bool:
     name="create_course",
     description=(
         "Make a short course (a Route) for the person from what they ask for and the class's notes. "
-        "It runs in the background and answers at once with the run's id; get_course_run follows it. "
-        "One at a time per person."
+        "Pass their words as they are in `request`; leave each setting null for Kolmi to decide. "
+        "It runs in the background (a few minutes) and answers at once with the run's id; "
+        "get_course_run follows it. One at a time per person: a second one while the first is "
+        "being made is refused with 409."
     ),
     params=CreateCourseParams,
     path="/course/create",
+    tool=True,
+    mcp=True,
 )
 def create_course(ctx: Context, params: CreateCourseParams):
     running = (
@@ -135,6 +139,8 @@ def run_view(row: dict[str, Any], *, debug: bool = False) -> dict[str, Any]:
 @action(
     name="get_course_run",
     read_only=True,
+    tool=True,
+    mcp=True,
     description="How a course being made is going: its stage, the settings, the steps and, once done, the Route. Without a run_id, the person's own course still being made (404 if there is none). Only the person who asked for it (or an admin) sees it; an admin also gets each stage's output.",
     params=RunParams,
     method="GET",

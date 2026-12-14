@@ -89,8 +89,20 @@ const color = z
 const icon = z.string().optional().describe('An icon name from the icon set')
 const layout = z.enum(['row', 'column', 'grid']).optional()
 
-/** Build the catalogue's library with a renderer for each component, by name. */
-export function buildLibrary(renderers, { chat = false } = {}) {
+// The course catalogue: the parts a course's `openui` blocks may use, the ones a lesson needs
+// again and again (text, code, a table, a drawing with tinted parts, a chart, a terminal), and a
+// Diagram and an Artifact, drawn from a brief, for whatever none of them can show. A course's exercises and scenes are blocks of its
+// own screen format, drawn with the library's learning parts, so they are not here.
+export const COURSE_BLOCKS = [
+  'Heading', 'Text', 'CodeBlock', 'CodeDiff', 'CodeWalkthrough', 'Callout', 'Table',
+  'DescriptionList', 'TerminalReplay', 'Figure', 'Chart', 'Diagram', 'Artifact',
+]
+
+/**
+ * Build the catalogue's library with a renderer for each component, by name: the page's (the
+ * default), the chat's (`chat`) or a course's (`course`).
+ */
+export function buildLibrary(renderers, { chat = false, course = false } = {}) {
   const component = (name, props) =>
     defineComponent({ name, props, description: DESCRIPTIONS[name], component: renderers[name] })
 
@@ -378,6 +390,19 @@ export function buildLibrary(renderers, { chat = false } = {}) {
   ])
 
   const Page = component('Page', z.object({ blocks: z.array(Block) }))
+
+  if (course) {
+    const parts = { Heading, Text, CodeBlock, CodeDiff, CodeWalkthrough, Callout, Table, DescriptionList, TerminalReplay, Figure, Chart, Diagram, Artifact }
+    const CoursePage = component('Page', z.object({ blocks: z.array(z.union(COURSE_BLOCKS.map((n) => parts[n].ref))) }))
+    return createLibrary({
+      root: ROOT,
+      components: [
+        CoursePage, Heading, Text, CodeBlock, CodeDiff, CodeWalkthrough, WalkthroughStep, Callout, Table,
+        DescriptionList, DescriptionItem, TerminalReplay, TerminalEntry, Figure, Group, Area, Chip, Label,
+        Arrow, Chart, ChartSeries, Diagram, Artifact,
+      ],
+    })
+  }
 
   // The answer catalogue also serves notes, whose Artifact briefs are drawn after streaming.
   const Sources = component(

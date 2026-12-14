@@ -555,6 +555,11 @@ def test_a_valid_piece_passes():
     assert _problem("piece", f"```vue\n{PIECE}\n```") == (PIECE, "")
 
 
+def test_a_piece_that_uses_ref_without_importing_it_is_sent_back():
+    piece = PIECE.replace("import { ref } from 'vue'\n", "")
+    assert "uses ref() without importing it" in _problem("piece", f"```vue\n{piece}\n```")[1]
+
+
 def test_a_script_setup_piece_is_sent_back_once():
     setup = "<template><Button>Ask</Button></template>\n<script setup>\nimport { ref } from 'vue'\n</script>"
     llm = ScriptedLLM([SVG, setup, PIECE])

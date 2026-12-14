@@ -1,17 +1,14 @@
 <script setup>
-import { computed } from 'vue'
-import { Aurora, Button, IconLink, IconLinks, Logo } from 'elastic-ui'
-import { siGithub, siX } from 'simple-icons'
+import { Aurora, Button, Logo } from 'elastic-ui'
+import { siGithub } from 'simple-icons'
 import LocaleToggle from '../components/LocaleToggle.vue'
-import { copy } from '../i18n.js'
-import { linkedin } from '../linkedin.js'
+import { useCopy } from '../i18n.js'
+import { socialsFor } from '../socials.js'
 
-// Read when drawn, as the texts follow the chosen language.
-const socials = computed(() => [
-  { icon: siGithub, label: 'JoseEstevez520', href: copy.value.links.github },
-  { icon: siX, label: '@JoseEstevez520', href: copy.value.links.x },
-  { icon: linkedin, label: 'Jose Estévez', href: copy.value.links.linkedin },
-])
+const props = defineProps({ locale: { type: String, required: true } })
+const copy = useCopy(props.locale)
+
+const socials = socialsFor(copy)
 
 // The page ends where it began, in honey: the call again, the slogan, how to reach me (GitHub, X and
 // LinkedIn, as the contact links of my portfolio) and the licence.
@@ -41,11 +38,9 @@ const socials = computed(() => [
       </div>
       <div class="flex flex-col items-center gap-3">
         <p class="text-fg-secondary">{{ copy.footer.contact }}</p>
-        <!-- My links: the icon alone, opening into its name when pointed at, with no tray (as the
-             people in my portfolio's posts). -->
-        <IconLinks variant="ghost" :label="copy.footer.contact" class="hidden sm:flex">
-          <IconLink v-for="link in socials" :key="link.href" :icon="link.icon" :label="link.label" :href="link.href" />
-        </IconLinks>
+        <!-- My links: the icon alone, opening into its name when pointed at (an island, SocialLinks,
+             passed in the `links` slot). -->
+        <slot name="links" />
         <!-- On a phone there is no pointer to open them, so the row would show every name and wrap
              (Jose, 2026-11-23): there, just the three marks in a line. -->
         <nav class="flex gap-3 sm:hidden" :aria-label="copy.footer.contact">
@@ -57,7 +52,7 @@ const socials = computed(() => [
       <div class="flex flex-col items-center gap-1 text-sm text-fg-secondary">
         <a :href="copy.links.license" class="underline-offset-2 hover:underline">{{ copy.footer.license }}</a>
       </div>
-      <LocaleToggle />
+      <LocaleToggle :locale="props.locale" />
     </Aurora>
   </footer>
 </template>

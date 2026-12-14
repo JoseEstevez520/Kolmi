@@ -625,6 +625,8 @@ from 'vue', with a template), your own classes in <style>.
 (var(--color-bg), --color-bg-subtle, --color-surface, --color-surface-raised, --color-border, \
 --color-fg, --color-fg-secondary, --color-fg-muted, --color-accent, --radius-md, --radius-xl, \
 --font-sans, --font-mono), never a fixed colour for text, backgrounds or lines. {_COLOURS}
+- The page says what the piece is for in a line just above it, so the piece has no title or \
+instructions of its own: only short labels on its parts and controls.
 - The frame is bare: no ground, no padding, no rounded corners. The piece sits straight on the \
 page, so give it the room and the surface it needs (a card with --color-surface-raised and a \
 radius, or nothing at all) and let it breathe on its own.
@@ -634,7 +636,8 @@ borders of your own, no coloured side bar on a card, no shadows, no box inside a
 style them yourself. Utility classes available without writing CSS: flex, grid, gap-*, p-*, m-*, items-*, justify-*, grid-cols-*, \
 sm:grid-cols-*, text-ui, text-label, text-meta, text-fg, text-fg-secondary, text-fg-muted, \
 font-semibold, tabular-nums.
-- It fits any width from 340 to 720px and reads in light and dark.
+- It fits any width from 340 to 720px and reads in light and dark. At 340px nothing scrolls \
+sideways: a long line of code wraps (white-space: pre-wrap) and a row of parts stacks.
 - Everything the template reads exists from the first render: start the state on a real item (the first option, a number), never on null or an empty object, and return from setup() every name the template uses.
 - Text keeps 4.5:1 against what is behind it in light and in dark: use --color-fg and --color-fg-secondary, --color-fg-muted only for small labels, and a concept colour as a text colour only on its own tint, never straight on the page.
 - It shows something before it is touched, and touching it changes something the reader can see. \

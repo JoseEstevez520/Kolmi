@@ -136,3 +136,26 @@ answer = AgentAnswer("Done. POST /products answers 400 when the name is missing.
 end2 = Text("**With a harness, the agent does it in your project, and you see every step.**")`,
   ],
 }
+
+// How a course's `openui` block is written (backend/app/courses): one idea of a screen, drawn
+// with the course catalogue. The screen around it, with its scenes and exercises, has its own
+// format and guide; this is only the block.
+const COURSE_BLOCK = `An \`openui\` block is one idea of a course's screen, drawn in OpenUI Lang: a table that compares, a drawing of pieces that fit together, a chart of real numbers, code built up step by step, a terminal session, or a piece the student touches (Artifact). The screen's text, scenes and exercises are around it, so the block holds only what it shows best: little text, no title of its own, no question.
+
+- **One idea per block**, as short as the idea allows. If a sentence says it, it is a text block of the screen, not this.
+- **Tints, no borders:** each part a soft tint of its colour, one colour per concept and the same in the whole course; green / amber / red only for yes / with conditions / no.
+- **Phone first:** at 360 px, with no horizontal scroll; short code lines.
+- **An Artifact** when the idea is understood better by changing something and watching (switch between three ways, change a value): write its brief, a second model builds it.`
+
+export const coursePromptOptions = {
+  preamble: COURSE_BLOCK,
+  additionalRules: [
+    'Start with root = Page([...]). No heading that repeats the screen\'s title.',
+    `The icon set (for Area, Chip and Label), and no other: ${ICON_NAMES.join(', ')}.`,
+    'For an Artifact write a precise brief (what it shows, what the student changes, its parts and labels in the class language, the colour of each concept, the one thing to notice); never write code or SVG yourself.',
+    'Answer with OpenUI Lang only: no prose before or after it.',
+  ],
+  examples: [promptOptions.examples[1], `root = Page([cmp, end])
+cmp = Table(["Scope", "One instance per", "When"], [["\`singleton\`", "application", "by default"], ["\`prototype\`", "every time it is asked for", "objects with their own state"], ["\`request\`", "HTTP request", "data for one request"]])
+end = Text("**The narrower the scope, the shorter the instance lives.**")`],
+}

@@ -6,6 +6,7 @@ const blob = `${repo}/blob/main`
 export default {
   meta: {
     title: 'Kolmi · Aprende en colmena',
+    imageAlt: 'El logo de Kolmi junto al nombre, sobre el degradado de miel, con el lema Learn as a hive.',
     description:
       'Kolmi es donde una clase junta sus apuntes: cada uno deja los suyos y, cada noche, una IA los convierte en páginas compartidas que la clase puede leer y a las que puede preguntar.',
   },
@@ -13,7 +14,6 @@ export default {
   nav: {
     label: 'Secciones',
     how: 'Cómo funciona',
-    chat: 'Chat',
     ai: 'Tu IA',
     code: 'Código',
     switchLocale: 'Read in English',
@@ -84,89 +84,36 @@ export default {
   what: {
     title: '¿Qué es Kolmi?',
     body: [
-      'Todas las clases acaban igual. Los apuntes están en chats, en carpetas en la nube y en fotos de la pizarra.\n\nDos personas apuntaron lo mismo de forma distinta, nadie sabe qué versión es la buena, y lo que necesitas antes del examen está en el cuaderno de otro.',
-      'En Kolmi cada uno deja lo que tiene, con sus palabras y sin formato. Cada noche la colmena lee lo nuevo y juzga cada nota: la junta con lo que la clase ya tiene, quita nombres y datos privados y descarta lo que no aporta. Lo que queda se convierte en las páginas de la clase, organizadas como una guía de estudio, con un diagrama donde una idea tiene partes y una tabla o gráfica donde importan los números. La nota en bruto sigue siendo privada.',
+      'Kolmi es una aplicación web donde toda la clase guarda sus apuntes. Cada uno escribe como quiera y cada noche una IA convierte los apuntes en páginas limpias que la clase puede leer, consultar y estudiar.',
     ],
     scope: 'Kolmi es para una clase. Cada clase lleva su propia copia, con sus propios datos. Un admin es un estudiante que cuida de la clase; no hay cuenta de profesor.',
   },
 
   how: {
     title: 'Cómo funciona',
-    body: 'Un equipo de agentes trabaja una vez al día, con el horario que fija un admin.\n\nEl [[@shield portero]] lee cada nota nueva, quita nombres y datos privados, descarta lo que no aporta y decide a qué página va. El motivo de cada decisión queda en el registro de la IA.\n\nEl [[@notebook agente de notas]] escribe lo que el portero deja pasar, y el [[@layout agente web]] la maqueta como página.',
-    lead: 'Mira una pasada con las dos notas de arriba. Es una sesión inventada y resumida.',
-    intro: 'De noche la pasada se despierta y recoge lo nuevo.',
-    events: [
-      {
-        kind: 'prompt',
-        text: 'Pasada nocturna · 2 notas nuevas',
-        note: 'Nadie pulsa nada: la pasada la despierta un horario.',
-      },
-      {
-        kind: 'step',
-        icon: 'gatekeeper',
-        running: 'El portero lee 2 notas nuevas',
-        done: 'El portero leyó 2 notas',
-        output:
-          'Mismo tema: CI/CD.\nSin nombres ni datos privados.\nNada que descartar.\nVa a: Despliegue › CI/CD con GitHub Actions y Docker',
-        duration: 1800,
-        note: 'El portero va primero: las notas en bruto nunca llegan a los otros dos.',
-      },
-      {
-        kind: 'step',
-        icon: 'notes',
-        running: 'El agente de notas escribe el tema',
-        done: 'El agente de notas escribió el tema',
-        duration: 1600,
-        note: 'Dos notas se vuelven una explicación, con el estilo de la casa.',
-      },
-      {
-        kind: 'step',
-        icon: 'web',
-        running: 'El agente web maqueta la página',
-        done: 'El agente web actualizó la página',
-        diff: {
-          file: 'ci-cd.md',
-          before: '# CI/CD con GitHub Actions y Docker\n',
-          after:
-            '# CI/CD con GitHub Actions y Docker\n\nCada push dispara GitHub Actions…\n\n<Diagrama: push → tests → build → registry → servidor>\n\n**Todo el camino se hace solo tras cada push.**\n',
-        },
-        duration: 1800,
-        note: 'La página lleva un diagrama, porque la idea tiene partes.',
-      },
-      {
-        kind: 'answer',
-        text: 'Hecho: 1 página actualizada con 2 notas. Las notas en bruto se quedan en el servidor.',
-        note: 'Solo sale el resumen.',
-      },
+    lead: 'Un equipo de agentes trabaja una vez al día, con el horario que fija un admin.',
+    logLabel: 'La pasada de anoche, paso a paso',
+    log: [
+      { time: '03:00', what: 'Empieza la pasada', detail: '4 notas nuevas. Nadie pulsa nada.' },
+      { time: '03:01', what: 'El [[@shield portero]] las lee', detail: 'Quita un teléfono y las manda a CI/CD.' },
+      { time: '03:02', what: 'El [[@notebook agente de notas]] escribe el tema', detail: 'Cuatro notas, una explicación.' },
+      { time: '03:04', what: 'El [[@layout agente web]] maqueta la página', detail: 'Con un diagrama del pipeline.' },
+      { time: '03:05', what: '1 página actualizada', detail: 'CI/CD con GitHub Actions y Docker' },
     ],
-    table: {
-      label: 'Una nota en bruto y una página compartida, comparadas',
-      head: ['', 'Nota en bruto', 'Página compartida'],
-      rows: [
-        ['Quién la ve', 'su autor y los admins, hasta que la pasada la recoge', 'toda la clase'],
-        ['Cómo es', 'texto libre y archivos', 'organizada, con diagramas, tablas, gráficas y piezas interactivas'],
-        ['Nombres y datos privados', 'lo que hayas escrito', 'eliminados'],
+    raw: {
+      title: 'Nota en bruto',
+      notes: [
+        { by: 'Ana', text: 'github actions pasa los tests en cada push' },
+        { by: 'Leo', text: 'si pasan → imagen de docker al registry' },
+        { by: 'Ana', text: 'el servidor la baja de ahí' },
+        { by: 'Leo', text: 'si fallan no se despliega nada', cut: 'mi móvil 6xx…' },
       ],
+      sees: 'La ves tú y los admins.',
     },
-  },
-
-  ask: {
-    title: 'Pregunta a los apuntes',
-    body: 'El chat responde con las páginas de la clase, no con lo que un modelo recuerda.\n\nBusca los pasajes más cercanos a tu pregunta, responde con ellos y dice qué páginas usó.\n\nSi pides una tabla o los pasos de un procedimiento, la dibuja.',
-    label: 'Una conversación inventada: una pregunta respondida con los apuntes, con sus fuentes, y una nota que el chat propone crear, a la espera de confirmación',
-    question: '¿Qué dicen los apuntes sobre los scopes de un bean?',
-    answer: 'Un scope decide cuándo crea Spring un bean y cuánto tiempo se reutiliza. Casi todos son `singleton`, uno para toda la aplicación. Usa `request` cuando el bean guarda estado de una sola petición.',
-    sources: 'Fuentes: Scopes de un bean',
-    request: 'Apunta que el examen llega hasta la unidad 4.',
-    reply: 'Aquí tienes la nota. No se guarda nada hasta que la confirmes.',
-    proposal: {
-      label: 'Crear una nota',
-      done: 'Nota creada',
-      args: { Título: 'Examen', Texto: 'El examen llega hasta la unidad 4.' },
-      result: 'Nota enviada. Esta noche la colmena la lee.',
+    page: {
+      title: 'Página compartida',
+      sees: 'La ve toda la clase, sin nombres ni datos privados.',
     },
-    caption: 'Una conversación inventada. La tarjeta funciona, sin nada detrás.',
-    acts: 'El chat puede actuar, pero nunca por su cuenta. Todo lo que cambia algo vuelve como una tarjeta que enseña qué cambiaría, y ocurre cuando lo confirmas. Un estudiante puede dejar y editar sus notas así. Un admin además puede mover páginas, editar el horario y cuidar de la gente de la clase. También puede avisar de un problema de la app. Un admin enciende el chat y fija un límite diario por estudiante.',
   },
 
   noteAi: {
@@ -183,26 +130,23 @@ export default {
 
   ai: {
     title: 'Tu propia IA, conectada',
-    body: 'Kolmi también es un servidor MCP: la IA que ya usas puede leer los apuntes de la clase, dejar notas por ti o saber qué tienes que estudiar.',
-    label: 'Tu asistente de IA lee Moodle y un repo de GitHub, y deja notas en Kolmi',
-    material: 'Tu material',
-    moodle: 'Moodle',
-    repo: 'repo de GitHub',
-    reads: 'lee',
-    assistant: 'tu IA',
-    leaves: 'deja',
-    notes: 'notas en Kolmi',
-    connect: 'En Ajustes, en **Conecta tu IA**, creas un token (se ve una sola vez) y copias el comando para tu cliente. Para Claude Code:',
-    command: 'claude mcp add --transport http kolmi <url> --header "Authorization: Bearer <token>"',
-    limits: 'Hay instrucciones para Claude Code, Gemini CLI y Codex CLI, y para cualquier otro cliente que acepte un token de portador. Las apps de chat cuyos conectores piden iniciar sesión con OAuth aún no se admiten. Leer es libre. Tu IA actúa con tu rol, y todo lo que cambia algo te lo pregunta antes.',
+    body: 'Kolmi tiene un servidor MCP: pregúntale a tu IA por los apuntes de la clase.',
+    visual: 'Kolmi se conecta por MCP con Claude, Gemini, Cursor, GitHub Copilot y muchas más',
+    more: 'y muchas más',
+    terminal: {
+      title: '~/biologia — tu IA',
+      question: '¿qué entra en el examen del viernes?',
+      tool: 'kolmi (MCP) · buscando en tu temario',
+      answer: ['Entra el tema 3: fotosíntesis y clorofila.', 'La pregunta 3 cae seguro: lo dijo el profe.'],
+    },
   },
 
   today: {
     title: 'Alrededor de los apuntes',
+    chat: { title: 'Pregunta a los apuntes', text: 'Pregunta a las páginas de la clase en un chat. Dice cuáles usó y te enseña antes cualquier cambio.' },
     items: [
       { title: 'Apuntes en directo', text: 'Comparte lo que escribes en clase y el resto lo sigue al momento.' },
-      { title: 'El horario', text: 'La semana de la clase en una pantalla.' },
-      { title: 'Descargas', text: 'Cualquier sección en Markdown, lista para NotebookLM.' },
+      { title: 'Descargas', text: 'Cualquier sección en Markdown, para otros usos como NotebookLM.' },
       { title: 'El registro de la IA', text: 'Qué leyó cada pasada y qué cambió.' },
     ],
   },
@@ -236,7 +180,29 @@ export default {
   ecosystem: {
     title: 'Ecosistema',
     items: [
-      { title: 'elastic-ui', text: 'La librería de componentes con la que está hecha la web.', href: 'https://github.com/JoseEstevez520/elastic-ui' },
+      {
+        scene: 'curio',
+        title: 'Curio',
+        text: 'El lector que te explica palabras y frases ahí mismo, en su contexto.',
+        href: 'https://github.com/JoseEstevez520/curio',
+        before: 'Kolmi lleva dentro a ',
+        after: '.',
+        kind: 'nombre',
+        link: 'Ver en GitHub',
+        hint: 'Pulsa la palabra',
+      },
+      {
+        scene: 'elastic',
+        title: 'elastic-ui',
+        text: 'Una librería de componentes para Vue en la que cada pieza se transforma: un botón se vuelve su diálogo.',
+        href: 'https://github.com/JoseEstevez520/elastic-ui',
+      },
+      {
+        scene: 'skillnet',
+        title: 'SkillNet',
+        text: 'Donde empezó todo.\n\nConvierte lo que quieres enseñar en cursos, tutores y materiales.\n\nDe ahí vienen la filosofía de Kolmi y varias de sus ideas, como sacar un curso de tus apuntes.',
+        href: 'https://github.com/ANFAIA/SkillNet',
+      },
     ],
   },
 

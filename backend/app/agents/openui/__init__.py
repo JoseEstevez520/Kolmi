@@ -34,6 +34,42 @@ def full_prompt() -> str:
 
 
 @lru_cache
+def course_prompt() -> str:
+    """The course catalogue's prompt, for the `openui` blocks of a course's screens."""
+    return (HERE / "course.txt").read_text(encoding="utf-8").strip()
+
+
+@lru_cache
+def course_component_names() -> frozenset[str]:
+    """What a course's `openui` block may use (the course catalogue)."""
+    spec = json.loads((HERE / "course.spec.json").read_text(encoding="utf-8"))
+    return frozenset(spec["components"])
+
+
+def outside(source: str, known: frozenset[str]) -> list[str]:
+    """The components `source` uses that are not in `known`, in the order they appear."""
+    try:
+        statements_ = statements(source)
+    except ParseError:
+        return []
+    found: list[str] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, Node):
+            if value.name not in known and value.name not in found:
+                found.append(value.name)
+            for arg in value.args:
+                walk(arg)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    for _, expr in statements_:
+        walk(expr)
+    return found
+
+
+@lru_cache
 def chat_spec() -> dict[str, Any]:
     """The chat catalogue (root Answer), generated with the page prompt."""
     return json.loads((HERE / "chat.spec.json").read_text(encoding="utf-8"))

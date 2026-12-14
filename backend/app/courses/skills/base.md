@@ -30,12 +30,16 @@ teaches less, because it isn't what they will meet in class or in the exam.
 **Practice earns its place.** Each exercise is friction, so few and well aimed beat many. The
 usual one is a prediction about real code ("what does it print?", "what does the server
 answer?"), because committing to an answer is what shows the gap; a wrong option's `why` names
-the confusion behind it. An exercise only asks about what the course has told, and each stands
-alone. A side idea is told in passing, never asked about. A small piece the student can change
+the confusion behind it. When the point is writing the code, the student writes the missing
+piece (`gaps`), each gap's `why` pointing at the clue in the code; when two or three kinds get mixed
+up, sorting statements into them (`sort`) says it faster than a question each. An exercise only
+asks about what the course has told, and never needs the one before it to be answered. A side idea is told in passing, never asked about. A small piece the student can change
 and watch (an Artifact in an `openui` block) teaches what a sentence can't.
 
 **Nothing that fills space.** No intro that repeats the title, no recap that repeats the screen,
 no "in this lesson you will learn", no metaphors where the fact itself is short enough, no emojis.
+The screen talks about the subject, never about itself: how many exercises come, that each one
+can be done on its own or that it is now their turn are things the student sees, not news.
 
 ## From the hand-made course
 
@@ -105,6 +109,20 @@ After the scene above: the student sees a `404` and has to tell an answer from n
   {"text": "No program is waiting on port `8080`", "ok": false, "why": "Then there would be no answer and no code. Someone sent that `404`."},
   {"text": "The server answers that it can't find what was asked for", "ok": true, "why": "A `404` means what was asked for wasn't found."},
   {"text": "The browser never sent the request", "ok": false, "why": "The `404` is an answer, and there is only an answer if there was a request."}]}
+```
+</example>
+
+<example name="writing the missing piece">
+Each gap's reason points at where the answer shows in the code, never at the answer.
+
+```json
+{"type": "gaps", "ask": "Each method already has its route. Write what is missing.",
+ "code": "@GetMapping(\"/libro/{numero}\")\nString libro(@[[m1]] int [[n1]]) {\n    return \"Libro \" + numero;\n}\n\n@GetMapping(\"/libros\")\nString libros(@[[m2]](defaultValue = \"todos\") String [[n2]]) {\n    return \"Libros de \" + autor;\n}",
+ "gaps": {
+   "m1": {"accept": ["PathVariable"], "why": "The value comes from a slot in the route: `{numero}`.", "width": 14},
+   "n1": {"accept": ["numero"], "why": "It has to be named like the slot. Look at the `return` too.", "width": 9},
+   "m2": {"accept": ["RequestParam"], "why": "`/libros` has no slot: the value will come in the query.", "width": 14},
+   "n2": {"accept": ["autor"], "why": "It is the name that goes in the query, and the `return` uses it.", "width": 8}}}
 ```
 </example>
 
