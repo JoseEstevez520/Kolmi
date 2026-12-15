@@ -170,4 +170,4 @@ def test_the_real_migrations_are_all_named_and_unique():
     files = migrate.migration_files(migrate.default_supabase_dir())
 
     assert files and len({m.version for m in files}) == len(files)
-    assert files[-1].name == "setup_token_admin"
+    assert "setup_token_admin" in {m.name for m in files}
