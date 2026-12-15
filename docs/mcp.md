@@ -114,17 +114,20 @@ formats live in `frontend/src/lib/mcp-clients.js`, each with the official page i
 Codex keeps the token in an environment variable rather than its config; an `export` typed in a
 shell stays in its history, so it is better set where the shell's own secrets go.
 
-On top of that sits a row of one-click buttons (`ConnectQuick`), also offered in a new student's
-first steps (`WelcomeView`, shown once; `profiles.first_run_done_at`):
+On top of that sits a row of one-click buttons for the chat apps (`ConnectQuick`), also offered in
+a new student's first steps (`WelcomeView`, shown once; `profiles.first_run_done_at`). The click
+copies the address and opens the app, where it is added as a custom connector and the app signs
+the person in over OAuth. They show only when OAuth is on (`get_mcp_connection` says so): without
+it, the token flow above is the way in.
 
-| Client | The click | Source |
+| Client | Where it is added | Source |
 |---|---|---|
-| Cursor | opens `cursor://anysphere.cursor-deeplink/mcp/install?name=kolmi&config=<URL-encoded base64 of the JSON>` | https://cursor.com/docs/plugins/mcp/install-links (now served from docs.grok.com) |
-| VS Code | opens `vscode:mcp/install?<URL-encoded JSON with name, type, url, headers>` | microsoft/vscode, `mcpWorkbenchService.ts` (`handleURL`, `parseMcpInstallUriPayload`) and its tests; its docs don't describe the link |
-| Claude, ChatGPT | copies the address and opens the app's connector page (`claude.ai/customize/connectors`, chatgpt.com); only when OAuth is on | https://claude.com/docs/connectors/custom/add-unlisted, https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors |
+| ChatGPT | chatgpt.com, Plugins > Add custom MCP server | https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors |
+| Claude | claude.ai/customize/connectors, Add custom connector | https://claude.com/docs/connectors/custom/add-unlisted |
+| Gemini | gemini.google.com, Settings > Connected apps > Add a custom app (web only) | https://support.google.com/gemini/answer/17209137 |
 
-With OAuth on (`get_mcp_connection` says so) the links carry no token: the client signs the person
-in. Without it, a token named after the client is made on the click and goes inside the link.
+The editors keep their install links in the list below (Cursor's `cursor://anysphere.cursor-deeplink/mcp/install`,
+VS Code's `vscode:mcp/install`).
 Windsurf's JSON stays in the manual list below.
 
 ## Evals

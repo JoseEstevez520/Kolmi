@@ -109,14 +109,14 @@ export default {
         other: { name: 'Other client' },
         agent: { name: 'Tell your agent' },
       },
-      apps: { claude: 'Claude', chatgpt: 'ChatGPT', cursor: 'Cursor', vscode: 'VS Code' },
+      apps: { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', cursor: 'Cursor', vscode: 'VS Code' },
       pick: 'Where do you want to connect it?',
       copyToken: 'Copy token',
       other: {
         address: 'Address',
         header: 'Header',
         file: 'mcpServers file',
-        chatApps: "Chat apps (Claude, ChatGPT) sign in over OAuth, which this class hasn't turned on.",
+        chatApps: "Chat apps (Claude, ChatGPT, Gemini) sign in over OAuth, which this class hasn't turned on.",
       },
       agent: {
         hint: 'Paste this into an agent that can run commands, and it adds Kolmi itself.',

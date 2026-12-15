@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { Button, StatusText, Textarea } from 'elastic-ui'
 import { ArrowRight, Route as RouteIcon, Send } from '@lucide/vue'
 import ConnectQuick from '../components/ConnectQuick.vue'
+import { connection } from '../lib/mcpConnection.js'
 import PageCard from '../components/PageCard.vue'
 import PageLayout from '../components/PageLayout.vue'
 import { api } from '../lib/api.js'
@@ -70,7 +71,7 @@ async function leave(to = '/') {
           <p class="text-label text-fg-secondary">{{ t('welcome.saved') }}</p>
         </div>
 
-        <section class="flex flex-col gap-3">
+        <section v-show="connection?.oauth" class="flex flex-col gap-3">
           <h2 class="text-label font-medium text-fg">{{ t('welcome.connect') }}</h2>
           <ConnectQuick />
         </section>

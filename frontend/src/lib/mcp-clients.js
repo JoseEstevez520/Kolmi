@@ -82,10 +82,13 @@ export function vscodeLink({ url, token }) {
 // Chat apps take the address by hand (no install link exists for them). Their pages:
 // https://claude.com/docs/connectors/custom/add-unlisted (Customize > Connectors > Add custom
 // connector) and https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors
-// (Plugins > Add custom MCP server). Both sign in over OAuth.
+// (Plugins > Add custom MCP server); Gemini adds a custom app by URL on the web (Settings >
+// Connected apps > Add a custom app; https://support.google.com/gemini/answer/17209137). All three
+// sign in over OAuth.
 export const CHAT_APPS = {
   claude: 'https://claude.ai/customize/connectors',
   chatgpt: 'https://chatgpt.com/',
+  gemini: 'https://gemini.google.com/',
 }
 
 // VS Code's .vscode/mcp.json for a remote server (https://code.visualstudio.com/docs/agents/reference/mcp-configuration).
