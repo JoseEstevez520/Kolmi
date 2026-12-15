@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Button, Callout, Field, Input } from 'elastic-ui'
 import AuthLayout from '../components/AuthLayout.vue'
@@ -8,8 +8,12 @@ import { api } from '../lib/api.js'
 import { displayName, profile, session, signUp } from '../lib/auth.js'
 
 const router = useRouter()
+const route = useRoute()
 const { t } = useI18n()
 const hasSession = computed(() => Boolean(session.value))
+// The setup link (printed by the backend while the instance has no admin) carries the token: whoever
+// signs up with it becomes the admin. Nothing to type for it.
+const setupToken = typeof route.query.setup === 'string' ? route.query.setup : ''
 
 // Arriving from "Sign up", there is no session yet and the email and password
 // are asked here too. After any first login, only the code and name are left.
@@ -33,7 +37,7 @@ async function submit() {
         return
       }
     }
-    profile.value = await api.register({ code: code.value.trim(), name: name.value.trim() })
+    profile.value = await api.register({ code: code.value.trim(), name: name.value.trim(), setupToken })
     router.push('/')
   } catch (e) {
     error.value = e.message || t('register.errorLong')

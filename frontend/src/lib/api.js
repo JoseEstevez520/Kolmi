@@ -159,7 +159,9 @@ export const api = {
   setAvatar: (blob) => avatar('POST', blob),
   removeAvatar: () => avatar('DELETE'),
 
-  register: ({ code, name }) => request('/register', { method: 'POST', body: { code, name } }),
+  register: ({ code, name, setupToken }) =>
+    request('/register', { method: 'POST', body: { code, name, setup_token: setupToken || null } }),
+  doctor: () => request('/doctor'),
 
   // The class's people (admin): who they are, their role and whether they were let in. A change
   // answers with the updated row; one that would leave the class with no active admin is a 409.
