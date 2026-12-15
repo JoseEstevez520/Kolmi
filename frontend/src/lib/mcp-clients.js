@@ -56,12 +56,36 @@ export function cursorConfig({ url, token }) {
   return JSON.stringify({ url, headers: { Authorization: `Bearer ${token}` } }, null, 2)
 }
 
+// With no token (the instance signs members in over OAuth) the server is just its address and the
+// client runs the sign-in itself.
+function remoteConfig({ url, token }) {
+  return token ? { url, headers: { Authorization: `Bearer ${token}` } } : { url }
+}
+
 export function cursorLink({ url, token }) {
-  const compact = JSON.stringify({ url, headers: { Authorization: `Bearer ${token}` } })
-  // btoa only takes Latin-1, so go through UTF-8 bytes.
+  const compact = JSON.stringify(remoteConfig({ url, token }))
+  // btoa only takes Latin-1, so go through UTF-8 bytes. The base64 is URL-encoded, as the page says.
   const bytes = new TextEncoder().encode(compact)
-  const config = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))
+  const config = encodeURIComponent(btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')))
   return `cursor://anysphere.cursor-deeplink/mcp/install?name=kolmi&config=${config}`
+}
+
+// VS Code's install link is the server's JSON, name included, URL-encoded after `vscode:mcp/install?`.
+// Its own documentation doesn't describe it; the format is the one its source reads
+// (microsoft/vscode, src/vs/workbench/contrib/mcp/browser/mcpWorkbenchService.ts, `handleURL` and
+// `parseMcpInstallUriPayload`, with its tests). It keeps only the known fields of a remote server
+// and asks the person to confirm before installing.
+export function vscodeLink({ url, token }) {
+  return `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: 'kolmi', type: 'http', ...remoteConfig({ url, token }) }))}`
+}
+
+// Chat apps take the address by hand (no install link exists for them). Their pages:
+// https://claude.com/docs/connectors/custom/add-unlisted (Customize > Connectors > Add custom
+// connector) and https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors
+// (Plugins > Add custom MCP server). Both sign in over OAuth.
+export const CHAT_APPS = {
+  claude: 'https://claude.ai/customize/connectors',
+  chatgpt: 'https://chatgpt.com/',
 }
 
 // VS Code's .vscode/mcp.json for a remote server (https://code.visualstudio.com/docs/agents/reference/mcp-configuration).

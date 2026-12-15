@@ -109,13 +109,14 @@ export default {
         other: { name: 'Other client' },
         agent: { name: 'Tell your agent' },
       },
+      apps: { claude: 'Claude', chatgpt: 'ChatGPT', cursor: 'Cursor', vscode: 'VS Code' },
       pick: 'Where do you want to connect it?',
       copyToken: 'Copy token',
       other: {
         address: 'Address',
         header: 'Header',
         file: 'mcpServers file',
-        chatApps: "Chat apps (Claude, ChatGPT) need an OAuth sign-in, which Kolmi doesn't have yet.",
+        chatApps: "Chat apps (Claude, ChatGPT) sign in over OAuth, which this class hasn't turned on.",
       },
       agent: {
         hint: 'Paste this into an agent that can run commands, and it adds Kolmi itself.',
@@ -142,6 +143,8 @@ export default {
     done: 'Downloaded',
     error: 'Could not download',
   },
+
+  welcome: { title: 'Your first note', placeholder: 'What did you learn today?', send: 'Save note', skip: 'Skip', saved: 'Tonight the class AI turns it into a page.', connect: 'Connect your AI', routes: 'Routes', done: 'Go to the class' },
 
   tour: {
     home: { title: 'This is your class', body: 'Every section the class shares is here.' },

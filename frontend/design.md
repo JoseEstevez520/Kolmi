@@ -109,6 +109,15 @@ chevron opening the nodes at that level. A page ends with the previous and next 
 its section ("2 of 5"), and on wide screens shows a table of contents of its headings; a
 link to `/node/<id>` in its text stays inside the app.
 
+## First steps
+
+A new student lands on `/welcome` instead of the home (`HomeView` sends them there while
+`profile.first_run_done_at` is null; admins and everyone already here don't see it). A text box
+for a first note, then the note as a card waiting for tonight's pass, a row of one-click
+buttons to connect their own AI (`ConnectQuick`, also on top of Settings' "Connect your AI") and
+two exits: the class, or Routes. Skip ends it too. It is shown once, kept on the profile, and it
+replaces the guided tour below for that person.
+
 ## Guided tour
 
 A new account sees a short tour once (`HomeView`'s `offerTour`, kept in this browser as the

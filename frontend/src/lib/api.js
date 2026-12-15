@@ -327,6 +327,10 @@ export const api = {
   // The course generator: start one and follow it.
   createCourse: ({ request: text, settings }) => request('/course/create', { method: 'POST', body: { request: text, settings } }),
   getCourseRun: (runId) => request(runId ? `/course/run?run_id=${encodeURIComponent(runId)}` : '/course/run'),
+  // The first steps (a first note, connecting an AI) are offered once; the instance's MCP address and
+  // whether chat apps can sign in over OAuth.
+  finishFirstRun: () => request('/profile/first-run', { method: 'PUT' }),
+  mcpConnection: () => request('/mcp-connection'),
   setLeaderboard: (enabled) => request('/profile/leaderboard', { method: 'PUT', body: { enabled } }),
 
   askChat: (question, history = [], nodeId = null, liveId = null) =>

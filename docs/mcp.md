@@ -114,9 +114,18 @@ formats live in `frontend/src/lib/mcp-clients.js`, each with the official page i
 Codex keeps the token in an environment variable rather than its config; an `export` typed in a
 shell stays in its history, so it is better set where the shell's own secrets go.
 
-Editors with an install link (Cursor, VS Code) and their own JSON (Windsurf) aren't listed yet:
-their official pages couldn't be read when this was written, and their formats change, so they wait
-until checked. Chat apps (Claude, ChatGPT) want the OAuth sign-in, still to come.
+On top of that sits a row of one-click buttons (`ConnectQuick`), also offered in a new student's
+first steps (`WelcomeView`, shown once; `profiles.first_run_done_at`):
+
+| Client | The click | Source |
+|---|---|---|
+| Cursor | opens `cursor://anysphere.cursor-deeplink/mcp/install?name=kolmi&config=<URL-encoded base64 of the JSON>` | https://cursor.com/docs/plugins/mcp/install-links (now served from docs.grok.com) |
+| VS Code | opens `vscode:mcp/install?<URL-encoded JSON with name, type, url, headers>` | microsoft/vscode, `mcpWorkbenchService.ts` (`handleURL`, `parseMcpInstallUriPayload`) and its tests; its docs don't describe the link |
+| Claude, ChatGPT | copies the address and opens the app's connector page (`claude.ai/customize/connectors`, chatgpt.com); only when OAuth is on | https://claude.com/docs/connectors/custom/add-unlisted, https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors |
+
+With OAuth on (`get_mcp_connection` says so) the links carry no token: the client signs the person
+in. Without it, a token named after the client is made on the click and goes inside the link.
+Windsurf's JSON stays in the manual list below.
 
 ## Evals
 
@@ -144,8 +153,7 @@ from the app don't count.
 
 ## Not yet
 
-Text only: files over the MCP come later. The OAuth sign-in for chat apps, and the editors' install
-links once their formats are checked.
+Text only: files over the MCP come later.
 
 ## OAuth connectors (optional)
 
