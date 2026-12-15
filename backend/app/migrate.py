@@ -26,6 +26,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator, Protocol, Sequence
 
+from .config import get_settings
+
 LEDGER_SCHEMA = "supabase_migrations"
 LEDGER_TABLE = "schema_migrations"
 LOCK_KEY = "kolmi.migrate"
@@ -203,7 +205,8 @@ def _describe(migrations: Sequence[Migration]) -> str:
 
 def main(argv: list[str]) -> int:
     command = argv[0] if argv else "up"
-    url = os.environ.get("SUPABASE_DB_URL", "")
+    # Settings, not os.environ: locally the value is in backend/.env, which only the settings read.
+    url = get_settings().supabase_db_url
     if not url:
         print("SUPABASE_DB_URL is not set: the migrations need the database's session pooler URI.", file=sys.stderr)
         return 1
@@ -229,6 +232,9 @@ def main(argv: list[str]) -> int:
         return 2
     except NeedsBaseline as error:
         print(str(error), file=sys.stderr)
+        return 1
+    except Exception as error:  # a migration that fails: say which error, not a traceback
+        print(f"Stopped, nothing after it ran: {type(error).__name__}: {error}", file=sys.stderr)
         return 1
     finally:
         db.close()
