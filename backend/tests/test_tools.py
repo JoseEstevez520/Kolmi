@@ -34,6 +34,8 @@ BUGS_MEMBER = {"report_bug", "my_bug_reports"}
 BUGS_ADMIN = {"list_bug_reports", "file_bug_report", "discard_bug_report"}
 STUDENT_CHAT = (STUDENT_MCP - CHAT_LEFT_OUT) | {"get_settings", "update_my_name"} | BUGS_MEMBER
 # The class's people are managed in the app and the chat, never over the MCP.
+# Setting a class up in one go is for the chat: the timetable's days are the app's to widen.
+FIRST_STEPS = {"build_class_structure"}
 PEOPLE = {"list_users", "set_role", "set_status", "delete_user", "update_my_name"}
 
 
@@ -44,9 +46,9 @@ def test_what_a_student_is_offered():
 
 def test_what_an_admin_is_offered():
     every_tool = {a.name for a in get_registry().values() if a.tool}
-    assert len(every_tool) == 40
+    assert len(every_tool) == 41
     assert _names("admin", "chat") == every_tool - CHAT_LEFT_OUT
-    assert _names("admin", "mcp") == every_tool - {"get_settings"} - PEOPLE - BUGS_MEMBER - BUGS_ADMIN
+    assert _names("admin", "mcp") == every_tool - {"get_settings"} - PEOPLE - BUGS_MEMBER - BUGS_ADMIN - FIRST_STEPS
     assert len(_names("admin", "mcp")) == 29
 
 

@@ -407,6 +407,13 @@ export const api = {
     }
   },
 
+  // An admin's first steps: where the instance stands (and the class code for the invite link),
+  // and a starting structure drafted from a line about the class, kept as a chat proposal.
+  firstSteps: () => request('/first-steps'),
+
+  suggestStructure: (description) =>
+    request('/first-steps/suggest', { method: 'POST', body: { description } }),
+
   // A change the chat proposed: confirm it (with `args` only when the person edited them) or
   // cancel it. Both answer with the proposal, as /chat lists it.
   confirmChatProposal: (proposalId, args) => {

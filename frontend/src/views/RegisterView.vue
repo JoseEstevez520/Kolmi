@@ -6,6 +6,7 @@ import { Button, Callout, Field, Input } from 'elastic-ui'
 import AuthLayout from '../components/AuthLayout.vue'
 import { api } from '../lib/api.js'
 import { displayName, profile, session, signUp } from '../lib/auth.js'
+import { forgetInvite, invitedCode } from '../lib/invite.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -19,7 +20,7 @@ const setupToken = typeof route.query.setup === 'string' ? route.query.setup : '
 // are asked here too. After any first login, only the code and name are left.
 const email = ref('')
 const password = ref('')
-const code = ref('')
+const code = ref(invitedCode())
 const name = ref(displayName())
 const error = ref('')
 const notice = ref('')
@@ -38,6 +39,7 @@ async function submit() {
       }
     }
     profile.value = await api.register({ code: code.value.trim(), name: name.value.trim(), setupToken })
+    forgetInvite()
     router.push('/')
   } catch (e) {
     error.value = e.message || t('register.errorLong')

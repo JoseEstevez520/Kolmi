@@ -39,7 +39,7 @@ two, and a model proposing each save for confirmation makes no sense. Their two 
 caller's own notes (`note_id`) and ends any other session the caller had open. `read_live_note`
 also answers `followers` (id and name of the active members who read the session in the last 15
 seconds, at most 20, plus `followers_count` when there are more): reading it is what registers a
-follower, so a model reading a note for a student shows up there too. Never over the MCP: settings, and the timetable's
+follower, so a model reading a note for a student shows up there too. `build_class_structure` (several sections with their pages and timetable slots in one proposal) is a chat tool, never an MCP one: it widens the timetable's days, which the slots index. Never over the MCP: settings, and the timetable's
 writes, whose days are indexes into the settings.
 
 ## Written for a model

@@ -4,12 +4,14 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { Callout, Empty } from 'elastic-ui'
 import { Home } from '@lucide/vue'
+import AdminFirstSteps from '../components/AdminFirstSteps.vue'
 import CardGridSkeleton from '../components/CardGridSkeleton.vue'
 import CardGrid from '../components/CardGrid.vue'
 import PageCard from '../components/PageCard.vue'
 import PageLayout from '../components/PageLayout.vue'
 import { homeNodes, loadNodes, nodesError, nodesLoading, prefetchNode } from '../lib/content.js'
 import { needsFirstRun } from '../lib/firstRun.js'
+import { firstStepsVisible } from '../lib/firstSteps.js'
 import { offerTour } from '../lib/tour.js'
 import { iconByName } from '../lib/icons.js'
 
@@ -29,12 +31,13 @@ onMounted(() => {
 <template>
   <main class="py-16">
     <PageLayout data-tour="home" title="Kolmi" :lead="t('home.lead')">
+      <AdminFirstSteps />
       <CardGridSkeleton v-if="waiting" />
       <Callout v-else-if="nodesError" type="caution" :title="t('common.contentError')">
         {{ nodesError }}
       </Callout>
       <Empty
-        v-else-if="homeNodes.length === 0"
+        v-else-if="homeNodes.length === 0 && !firstStepsVisible"
         :title="t('common.nothingHere')"
         :description="t('home.empty')"
         :icon="Home"
