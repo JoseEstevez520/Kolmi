@@ -455,7 +455,11 @@ export default {
     invite: 'Invite your class',
     copy: 'Copy the link',
     copied: 'Copied',
+    done: 'Done',
+    image: 'Download the invitation',
+    imageError: 'The image could not be made.',
   },
+  nextSteps: { title: 'Next steps', ai: 'Connect your AI' },
   home: {
     lead: 'Learn as a hive. Everything the class shares, in one place.',
     empty: 'An admin can put a section or a page on the home.',

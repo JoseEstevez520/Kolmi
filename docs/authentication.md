@@ -55,7 +55,8 @@ account.
   sign-up at a time under a lock, so two at once can't both become the admin. Accounts that already
   exist keep their role, and an instance with an admin never prints the link.
 - **The invite link:** the admin's first steps (Home) show `<app>/login#join=<CLASS_CODE>` with a copy
-  button, read through `get_first_steps` (admin only). The code sits in the fragment, which never
+  button and a download button that makes the invitation image (`lib/invitationImage.js`), read
+  through `get_first_steps` (admin only). The code sits in the fragment, which never
   reaches a server, a log or a Referer; the app keeps it for that tab (`lib/invite.js`), cleans the
   address, and the Register screen prefills it, also after a Google sign-in. Nothing else changes:
   the code is still checked on `/register` and the approval setting still applies.

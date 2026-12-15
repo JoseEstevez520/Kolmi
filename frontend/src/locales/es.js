@@ -452,7 +452,11 @@ export default {
     invite: 'Invita a tu clase',
     copy: 'Copiar el enlace',
     copied: 'Copiado',
+    done: 'Hecho',
+    image: 'Descargar la invitación',
+    imageError: 'No se ha podido crear la imagen.',
   },
+  nextSteps: { title: 'Siguientes pasos', ai: 'Conecta tu IA' },
   home: {
     lead: 'Aprende en colmena. Todo lo que comparte la clase, en un solo sitio.',
     empty: 'Desde Administración se pueden poner aquí secciones y páginas.',

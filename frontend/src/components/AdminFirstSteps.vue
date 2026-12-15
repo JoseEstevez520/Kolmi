@@ -4,42 +4,61 @@ import { useI18n } from 'vue-i18n'
 import {
   Button,
   CopyButton,
+  Progress,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Stat,
   Status,
   StatusText,
   Switch,
   TruncatedText,
 } from 'elastic-ui'
-import { FolderTree, SkipForward, X } from '@lucide/vue'
+import { Bot, CalendarDays, FolderTree, ImageDown, Route, SkipForward, X } from '@lucide/vue'
 import FlagIcon from './FlagIcon.vue'
+import NextSteps from './NextSteps.vue'
 import { api } from '../lib/api.js'
 import {
+  allSettled,
   dismissFirstSteps,
+  doneCount,
   firstStepsVisible,
   loadFirstSteps,
   skipStep,
   state,
   steps,
+  total,
 } from '../lib/firstSteps.js'
+import { downloadInvitation } from '../lib/invitationImage.js'
 import { inviteLink } from '../lib/invite.js'
 
 // The admin's first steps on a new instance, on Home, kept light: the class language, the sections
-// and the invite. Each ticks by itself when the instance says it is done (lib/firstSteps.js), can be
-// skipped, and the whole list goes when nothing is left or it is dismissed. The sections step only
-// opens the content admin: nothing is drafted for a class the app knows nothing about. The
-// timetable is not a step; it is filled in later from its own page.
+// and the invite. The number and the bar count what is done, and only the next step is open. Each
+// step's status ticks by itself when the instance says it is done (lib/firstSteps.js) and can be
+// skipped. When none is left the card keeps only its suggestions (the timetable, the admin's own
+// AI, Routes: none counted, all ignorable) until it is dismissed. The sections step only opens the
+// content admin: nothing is drafted for a class the app knows nothing about.
 const { t, te } = useI18n()
 
 const settings = ref(null)
 const saveError = ref('')
+const imageError = ref('')
+// A step the admin opened ahead of the next one.
+const picked = ref('')
 
 const byId = computed(() => Object.fromEntries(steps.value.map((s) => [s.id, s])))
+const open = computed(() => steps.value.filter((s) => !s.done && !s.skipped))
+const current = computed(() => open.value.find((s) => s.id === picked.value)?.id ?? open.value[0]?.id)
 const link = computed(() => inviteLink(state.value?.class_code))
 const languageName = ({ code, name }) => (te(`admin.classLanguage.names.${code}`) ? t(`admin.classLanguage.names.${code}`) : name)
+
+const suggestions = computed(() => [
+  { id: 'schedule', icon: CalendarDays, label: t('sidebar.schedule'), to: '/schedule' },
+  { id: 'ai', icon: Bot, label: t('nextSteps.ai'), to: '/settings' },
+  { id: 'routes', icon: Route, label: t('sidebar.routes'), to: '/routes' },
+])
 
 async function loadSettings() {
   try {
@@ -61,6 +80,20 @@ async function saveSettings(patch) {
   }
 }
 
+async function makeImage() {
+  imageError.value = ''
+  try {
+    await downloadInvitation({
+      link: link.value,
+      code: state.value.class_code,
+      slogan: t('app.slogan'),
+      codeLabel: t('register.classCode'),
+    })
+  } catch {
+    imageError.value = t('firstSteps.imageError')
+  }
+}
+
 onMounted(() => {
   loadFirstSteps()
   loadSettings()
@@ -71,62 +104,98 @@ onMounted(() => {
   <section
     v-if="firstStepsVisible"
     :aria-label="t('firstSteps.title')"
-    class="not-prose mb-10 flex flex-col gap-2 rounded-2xl bg-bg-muted p-4 sm:p-6"
+    class="not-prose relative mb-10 rounded-2xl bg-bg-muted p-5 sm:p-8"
   >
-    <header class="flex items-center justify-between gap-3">
-      <h2 class="m-0 text-heading text-fg">{{ t('firstSteps.title') }}</h2>
-      <Button variant="ghost" size="icon" :aria-label="t('firstSteps.dismiss')" :title="t('firstSteps.dismiss')" @click="dismissFirstSteps">
-        <X />
-      </Button>
-    </header>
+    <Button
+      variant="ghost"
+      size="icon"
+      class="absolute top-3 right-3 sm:top-5 sm:right-5"
+      :aria-label="t('firstSteps.dismiss')"
+      :title="t('firstSteps.dismiss')"
+      @click="dismissFirstSteps"
+    >
+      <X />
+    </Button>
 
-    <ul class="m-0 flex list-none flex-col gap-1 p-0">
-      <!-- Language -->
-      <li v-if="!byId.language.skipped || byId.language.done" class="flex flex-col gap-2 py-3">
-        <div class="flex min-h-9 items-center gap-3">
-          <Status compact :state="byId.language.done ? 'done' : 'idle'" :label="t('firstSteps.language')" />
-          <span :class="['min-w-0 flex-1 whitespace-nowrap text-label', byId.language.done ? 'text-fg-muted' : 'text-fg']">{{ t('firstSteps.language') }}</span>
-          <Select v-if="settings" class="w-32 sm:w-44" :model-value="settings.class_language" @update:model-value="(code) => code !== settings.class_language && saveSettings({ classLanguage: code })">
-            <SelectTrigger :aria-label="t('firstSteps.language')">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem v-for="option in settings.languages" :key="option.code" :value="option.code">
-                <span class="flex items-center gap-2.5"><FlagIcon :code="option.code" />{{ languageName(option) }}</span>
-              </SelectItem>
-            </SelectContent>
-          </Select>
-          <Button v-if="!byId.language.done" variant="ghost" size="icon" :aria-label="t('firstSteps.skip')" :title="t('firstSteps.skip')" @click="skipStep('language')"><SkipForward /></Button>
-        </div>
-      </li>
+    <div class="flex flex-col gap-6">
+      <template v-if="!allSettled">
+        <header class="flex flex-col gap-1 pr-12">
+          <h2 class="m-0 text-meta font-normal text-fg-muted">{{ t('firstSteps.title') }}</h2>
+          <Stat :value="`${doneCount}/${total}`" />
+          <Progress :value="doneCount" :max="total" :aria-label="t('firstSteps.title')" />
+        </header>
 
-      <!-- Sections -->
-      <li v-if="!byId.structure.skipped || byId.structure.done" class="flex flex-col gap-2 py-3">
-        <div class="flex min-h-9 items-center gap-3">
-          <Status compact :state="byId.structure.done ? 'done' : 'idle'" :label="t('firstSteps.structure')" />
-          <span :class="['min-w-0 flex-1 text-label', byId.structure.done ? 'text-fg-muted' : 'text-fg']">{{ t('firstSteps.structure') }}</span>
-          <Button variant="ghost" size="icon" to="/admin/content" :aria-label="t('firstSteps.openContent')" :title="t('firstSteps.openContent')"><FolderTree /></Button>
-          <Button v-if="!byId.structure.done" variant="ghost" size="icon" :aria-label="t('firstSteps.skip')" :title="t('firstSteps.skip')" @click="skipStep('structure')"><SkipForward /></Button>
-        </div>
-      </li>
+        <ul class="m-0 flex list-none flex-col gap-1 p-0">
+          <template v-for="id in ['language', 'structure', 'invite']" :key="id">
+            <li v-if="byId[id].done || !byId[id].skipped" class="flex flex-col gap-3">
+              <!-- Done: small, ticked by the status ring. -->
+              <div v-if="byId[id].done" class="flex min-h-10 items-center">
+                <Status state="done" :label="t(`firstSteps.${id}`)" />
+              </div>
 
+              <!-- Not yet and not the next: small; it can be opened ahead. -->
+              <button
+                v-else-if="current !== id"
+                type="button"
+                class="flex min-h-10 w-full cursor-pointer items-center rounded-lg text-left"
+                @click="picked = id"
+              >
+                <Status state="idle" :label="t(`firstSteps.${id}`)" />
+              </button>
 
-      <!-- Invite -->
-      <li v-if="!byId.invite.skipped || byId.invite.done" class="flex flex-col gap-2 py-3">
-        <div class="flex min-h-9 items-center gap-3">
-          <Status compact :state="byId.invite.done ? 'done' : 'idle'" :label="t('firstSteps.invite')" />
-          <span :class="['min-w-0 flex-1 text-label', byId.invite.done ? 'text-fg-muted' : 'text-fg']">{{ t('firstSteps.invite') }}</span>
-          <Button v-if="!byId.invite.done" variant="ghost" size="icon" :aria-label="t('firstSteps.skip')" :title="t('firstSteps.skip')" @click="skipStep('invite')"><SkipForward /></Button>
-        </div>
-        <div v-if="link" class="flex items-center gap-2 rounded-lg bg-bg-inset py-1 pr-1 pl-3">
-          <TruncatedText class="min-w-0 flex-1 text-meta text-fg-secondary">{{ link }}</TruncatedText>
-          <CopyButton :value="link" :label="t('firstSteps.copy')" :copied-label="t('firstSteps.copied')" />
-        </div>
-        <Switch v-if="settings" :model-value="settings.signups_need_approval" @update:model-value="(on) => saveSettings({ signupsNeedApproval: on })">
-          {{ t('admin.signups.enabled') }}
-        </Switch>
-      </li>
-    </ul>
-    <StatusText v-if="saveError" :text="saveError" error />
+              <!-- The next one: large, with what it needs. -->
+              <template v-else>
+                <div class="flex min-h-10 items-center gap-3">
+                  <Status compact state="idle" :label="t(`firstSteps.${id}`)" />
+                  <h2 class="m-0 min-w-0 flex-1 text-title text-fg">{{ t(`firstSteps.${id}`) }}</h2>
+                  <Button variant="ghost" size="icon" :aria-label="t('firstSteps.skip')" :title="t('firstSteps.skip')" @click="skipStep(id)"><SkipForward /></Button>
+                </div>
+
+                <Select
+                  v-if="id === 'language' && settings"
+                  class="w-full sm:w-64"
+                  :model-value="settings.class_language"
+                  @update:model-value="(code) => code !== settings.class_language && saveSettings({ classLanguage: code })"
+                >
+                  <SelectTrigger :aria-label="t('firstSteps.language')">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem v-for="option in settings.languages" :key="option.code" :value="option.code">
+                      <span class="flex items-center gap-2.5"><FlagIcon :code="option.code" />{{ languageName(option) }}</span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <div v-if="id === 'structure'">
+                  <Button to="/admin/content" :icon="FolderTree">{{ t('firstSteps.openContent') }}</Button>
+                </div>
+
+                <template v-if="id === 'invite' && link">
+                  <div class="flex items-center gap-2 rounded-lg bg-bg-inset py-1 pr-1 pl-3">
+                    <TruncatedText class="min-w-0 flex-1 text-meta text-fg-secondary">{{ link }}</TruncatedText>
+                    <CopyButton :value="link" :label="t('firstSteps.copy')" :copied-label="t('firstSteps.copied')" />
+                    <Button variant="ghost" size="icon" :aria-label="t('firstSteps.image')" :title="t('firstSteps.image')" @click="makeImage"><ImageDown /></Button>
+                  </div>
+                  <StatusText v-if="imageError" :text="imageError" error />
+                  <Switch v-if="settings" :model-value="settings.signups_need_approval" @update:model-value="(on) => saveSettings({ signupsNeedApproval: on })">
+                    {{ t('admin.signups.enabled') }}
+                  </Switch>
+                </template>
+              </template>
+            </li>
+          </template>
+        </ul>
+
+        <NextSteps :items="suggestions" />
+      </template>
+
+      <!-- Everything counted is done or left: the card is just where to go next. -->
+      <div v-else class="flex items-center gap-3 pr-12">
+        <Status compact state="done" :label="t('firstSteps.done')" />
+        <NextSteps :items="suggestions" />
+      </div>
+    </div>
+    <StatusText v-if="saveError" :text="saveError" error class="mt-3" />
   </section>
 </template>

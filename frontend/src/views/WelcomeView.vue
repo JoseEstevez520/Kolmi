@@ -1,11 +1,12 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { Button, StatusText, Textarea } from 'elastic-ui'
-import { ArrowRight, Route as RouteIcon, Send } from '@lucide/vue'
+import { ArrowRight, Bot, Route as RouteIcon, Send } from '@lucide/vue'
 import ConnectQuick from '../components/ConnectQuick.vue'
-import { connection } from '../lib/mcpConnection.js'
+import NextSteps from '../components/NextSteps.vue'
+import { connection, loadConnection } from '../lib/mcpConnection.js'
 import PageCard from '../components/PageCard.vue'
 import PageLayout from '../components/PageLayout.vue'
 import { api } from '../lib/api.js'
@@ -13,8 +14,10 @@ import { invalidate } from '../lib/cached.js'
 import { finishFirstRun } from '../lib/firstRun.js'
 import { noteStatusLabel } from '../lib/format.js'
 
-// A new student's first minutes: they write a note, and see it wait for the night's pass. Then
-// they can connect their own AI in one click (or leave it), and go on. Shown once; Skip ends it too.
+// A new student's first minutes: one step, the real one. They write a note and see it wait for the
+// night's pass, so there is no counter to fill (one step of one is not progress). Then, optionally,
+// they can connect their own AI in one click (or somewhere else, later), try Routes, and go on.
+// Never required, never counted. Shown once; Skip ends it too.
 const { t } = useI18n()
 const router = useRouter()
 
@@ -37,6 +40,14 @@ async function save() {
     saving.value = false
   }
 }
+
+// Where the optional steps go: the AI's settings only when one click is not on offer here.
+const suggestions = computed(() => [
+  ...(connection.value && !connection.value.oauth ? [{ id: 'ai', icon: Bot, label: t('nextSteps.ai'), to: '/settings' }] : []),
+  { id: 'routes', icon: RouteIcon, label: t('welcome.routes'), to: '/routes' },
+])
+
+onMounted(loadConnection)
 
 async function leave(to = '/') {
   // Failing to record it only means it is offered again next time.
@@ -71,14 +82,15 @@ async function leave(to = '/') {
           <p class="text-label text-fg-secondary">{{ t('welcome.saved') }}</p>
         </div>
 
+        <!-- Optional, and never counted: the note was the one step. -->
         <section v-show="connection?.oauth" class="flex flex-col gap-3">
           <h2 class="text-label font-medium text-fg">{{ t('welcome.connect') }}</h2>
           <ConnectQuick />
         </section>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <Button :icon="ArrowRight" @click="leave()">{{ t('welcome.done') }}</Button>
-          <Button variant="ghost" :icon="RouteIcon" @click="leave('/routes')">{{ t('welcome.routes') }}</Button>
+          <NextSteps :items="suggestions" @pick="(item) => leave(item.to)" />
         </div>
       </div>
     </PageLayout>

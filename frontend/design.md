@@ -81,11 +81,13 @@ Before adding a line of copy to a screen, ask what would be lost without it.
   too.
 - **Home** (`/`): the class name and a grid of cards for the nodes marked "on the home".
 - **First steps** (Home, admins only, above the cards): a flat card with the class language,
-  the sections and the invite, kept light. Each step's ring ticks by itself when the instance says
-  it is done (a language saved, sections, someone joined), can be skipped, and the card goes when
-  nothing is left or it is dismissed (both kept in this browser). The sections step opens the
-  content admin: nothing is drafted for a class the app knows nothing about. The timetable is not a
-  step; it is filled in later from its own page. The invite is the link with a copy button and the
+  the sections and the invite, kept light. A `Stat` and a `Progress` count what is done, the next
+  step is the only one shown open, and each step's `Status` ticks by itself when the instance says
+  it is done (a language saved, sections, someone joined). A step can be skipped, and when nothing
+  is left the card keeps only suggested shortcuts (the timetable, the admin's own AI, Routes) until
+  it is dismissed. The sections step opens the content admin: nothing is drafted for a class the
+  app knows nothing about. The timetable is not a step; it is filled in later from its own page.
+  The invite is the link with a copy button, a button that downloads the invitation image, and the
   approval switch.
 - **Notes**: a text box to leave a note and a grid of "my notes", each with its date and its
   status (pending / processed / discarded) as a `Status`: a ring whose icon carries the colour. Long notes are
@@ -120,9 +122,10 @@ link to `/node/<id>` in its text stays inside the app.
 
 A new student lands on `/welcome` instead of the home (`HomeView` sends them there while
 `profile.first_run_done_at` is null; admins and everyone already here don't see it). A text box
-for a first note, then the note as a card waiting for tonight's pass, a row of one-click
-buttons to connect their own chat AI, ChatGPT, Claude and Gemini (`ConnectQuick`, also on top of Settings' "Connect your AI") and
-two exits: the class, or Routes. Skip ends it too. It is shown once, kept on the profile, and it
+for a first note, then the note as a card waiting for tonight's pass, an optional row of one-click
+buttons to connect their own chat AI, ChatGPT, Claude and Gemini (`ConnectQuick`, also on top of
+Settings' "Connect your AI"), and the class button with suggested next steps (Routes, and the AI
+where one click is not on offer). Skip ends it too. It is shown once, kept on the profile, and it
 replaces the guided tour below for that person.
 
 ## Guided tour
