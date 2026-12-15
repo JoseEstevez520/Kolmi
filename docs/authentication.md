@@ -49,6 +49,11 @@ account.
   strangers out. The database decides it, in `sign_up_profile`, which takes one sign-up at a time
   under a lock, so two at once can't both become the first admin. Accounts that already exist
   keep their role.
+- **The invite link:** the admin's first steps (Home) show `<app>/login#join=<CLASS_CODE>` with a copy
+  button, read through `get_first_steps` (admin only). The code sits in the fragment, which never
+  reaches a server, a log or a Referer; the app keeps it for that tab (`lib/invite.js`), cleans the
+  address, and the Register screen prefills it, also after a Google sign-in. Nothing else changes:
+  the code is still checked on `/register` and the approval setting still applies.
 - **Approval:** with the class setting "New sign-ups need approval" on (for when the class code
   leaks), a new sign-up starts as pending and shows up in the admin's Users list.
 - **The last admin stays:** the last active admin can't be made a student, blocked or deleted.

@@ -80,6 +80,12 @@ Before adding a line of copy to a screen, ask what would be lost without it.
   there is one. Arriving from "Sign up" with no account yet, it asks for email and password
   too.
 - **Home** (`/`): the class name and a grid of cards for the nodes marked "on the home".
+- **First steps** (Home, admins only, above the cards): a flat card with the class language,
+  the sections, the timetable and the invite. Each step's ring ticks by itself when the instance says
+  it is done (a language saved, sections, a slot, someone joined), can be skipped, and the card goes
+  when nothing is left or it is dismissed (both kept in this browser). The sections are drafted by the
+  AI from one line about the class and arrive as the chat's own proposal card, edited and confirmed
+  before anything is created. The invite is the link with a copy button and the approval switch.
 - **Notes**: a text box to leave a note and a grid of "my notes", each with its date and its
   status (pending / processed / discarded) as a `Status`: a ring whose icon carries the colour. Long notes are
   kept to a few lines with a fading end and a "Show more", so one never dominates the list.

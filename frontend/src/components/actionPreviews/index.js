@@ -1,3 +1,4 @@
+import BuildStructurePreview from './BuildStructurePreview.vue'
 import CreateNotePreview from './CreateNotePreview.vue'
 import CreateNodePreview from './CreateNodePreview.vue'
 import DeletePreview from './DeletePreview.vue'
@@ -19,6 +20,7 @@ const PREVIEWS = {
   move_node: MoveNodePreview,
   write_page: WritePagePreview,
   create_node: CreateNodePreview,
+  build_class_structure: BuildStructurePreview,
   create_schedule_event: ScheduleEventPreview,
   update_schedule_event: ScheduleEventPreview,
   delete_schedule_event: ScheduleEventPreview,
