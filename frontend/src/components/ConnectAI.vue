@@ -26,7 +26,9 @@ import { MessageSquareText, SquareTerminal } from '@lucide/vue'
 import { siClaude, siCursor, siGooglegemini, siWindsurf } from 'simple-icons'
 import openaiLogo from '../assets/logos/openai.svg'
 import vscodeLogo from '../assets/logos/vscode.svg'
+import ConnectQuick from './ConnectQuick.vue'
 import ListSkeleton from './ListSkeleton.vue'
+import { connection } from '../lib/mcpConnection.js'
 import { api } from '../lib/api.js'
 import { formatDay } from '../lib/format.js'
 import {
@@ -46,7 +48,7 @@ import {
 // page is left. The list below it never has the token, only its name and prefix.
 const { t } = useI18n()
 
-const url = mcpUrl()
+const url = computed(() => connection.value?.url ?? mcpUrl())
 const name = ref('')
 const creating = ref(false)
 const createError = ref('')
@@ -75,8 +77,8 @@ const loadError = ref('')
 const revokeError = ref('')
 
 const token = computed(() => created.value?.token ?? '')
-const params = computed(() => ({ url, token: token.value }))
-const agentText = computed(() => t('settings.connect.agent.text', { url, header: authHeader(token.value) }))
+const params = computed(() => ({ url: url.value, token: token.value }))
+const agentText = computed(() => t('settings.connect.agent.text', { url: url.value, header: authHeader(token.value) }))
 
 async function load() {
   loading.value = true
@@ -136,6 +138,8 @@ onBeforeUnmount(() => {
 <template>
   <div class="flex flex-col">
     <h2 id="connect" class="mt-12 text-label font-medium text-fg">{{ t('settings.connect.title') }}</h2>
+
+    <div class="py-5"><ConnectQuick /></div>
 
     <form
       v-if="!created"
@@ -233,7 +237,7 @@ onBeforeUnmount(() => {
           <CodeBlock wrap :title="t('settings.connect.other.address')" :code="url" />
           <CodeBlock wrap :title="t('settings.connect.other.header')" :code="authHeader(token)" />
           <CodeBlock :title="t('settings.connect.other.file')" :code="mcpServersJson(params)" />
-          <p class="text-meta text-fg-muted">{{ t('settings.connect.other.chatApps') }}</p>
+          <p v-if="!connection?.oauth" class="text-meta text-fg-muted">{{ t('settings.connect.other.chatApps') }}</p>
         </template>
 
         <template v-else>

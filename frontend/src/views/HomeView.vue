@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { Callout, Empty } from 'elastic-ui'
 import { Home } from '@lucide/vue'
 import CardGridSkeleton from '../components/CardGridSkeleton.vue'
@@ -8,17 +9,20 @@ import CardGrid from '../components/CardGrid.vue'
 import PageCard from '../components/PageCard.vue'
 import PageLayout from '../components/PageLayout.vue'
 import { homeNodes, loadNodes, nodesError, nodesLoading, prefetchNode } from '../lib/content.js'
+import { needsFirstRun } from '../lib/firstRun.js'
 import { offerTour } from '../lib/tour.js'
 import { iconByName } from '../lib/icons.js'
 
 const { t } = useI18n()
+const router = useRouter()
 
 // Only a first visit has nothing to draw while the tree comes; the next ones paint the saved one.
 const waiting = computed(() => nodesLoading.value && homeNodes.value.length === 0)
 
 onMounted(() => {
   loadNodes().catch(() => {})
-  offerTour()
+  // A new student starts with their first note; the guided tour is for everyone else.
+  needsFirstRun().then((first) => (first ? router.replace({ name: 'welcome' }) : offerTour()))
 })
 </script>
 

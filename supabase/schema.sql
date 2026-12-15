@@ -13,6 +13,9 @@ create table if not exists profiles (
   avatar_path text,
   -- Opt-in for Route leaderboards. Also in migrations/20261201120000_routes.sql.
   leaderboard_enabled boolean not null default false,
+  -- When their first steps (a first note, connecting their AI) were done or skipped; null: not yet.
+  -- Also in migrations/20261215130000_first_run.sql.
+  first_run_done_at timestamptz,
   created_at timestamptz not null default now()
 );
 
