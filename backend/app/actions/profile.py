@@ -5,12 +5,15 @@ from pydantic import BaseModel
 from ..auth import Context
 from ..avatars import with_avatar
 from ..config import get_settings
+from ..first_run import has_admin, token_matches
 from .registry import action
 
 
 class RegisterProfileParams(BaseModel):
     code: str
     name: str
+    # Only while the instance has no admin: the token from the setup link makes this sign-up the admin.
+    setup_token: str | None = None
 
 
 @action(
@@ -40,12 +43,21 @@ def register_profile(ctx: Context, params: RegisterProfileParams):
     if params.code != get_settings().class_code:
         raise HTTPException(403, "Wrong class code")
 
-    # The database decides the role and status, in one step under a lock: whoever signs up first
-    # on an instance with no admin becomes one, let in at once; anyone else is a student, pending
-    # while the class asks for approval. Two sign-ups at once can't both be the first admin.
+    # The setup token makes the first admin. Given wrong while there is no admin, it says so; once
+    # an admin exists a stale link is just a sign-up as a student.
+    admin = token_matches(params.setup_token)
+    if params.setup_token and not admin and not has_admin(ctx.client):
+        raise HTTPException(403, "Wrong setup token")
+
+    # The database decides the role and status, in one step under a lock: with the setup token and no
+    # admin, this sign-up becomes the admin, let in at once; anyone else is a student, pending while
+    # the class asks for approval. Two sign-ups at once can't both be the admin.
     try:
         created = (
-            ctx.client.rpc("sign_up_profile", {"p_id": ctx.user_id, "p_name": params.name})
+            ctx.client.rpc(
+                "sign_up_profile",
+                {"p_id": ctx.user_id, "p_name": params.name, "p_admin": admin},
+            )
             .execute()
             .data
         )
