@@ -3,8 +3,8 @@ import { api } from './api.js'
 import { profile } from './auth.js'
 
 // An admin's first steps on a new instance. What is done is read from the instance itself, never
-// kept as a flag: a language was chosen, there are sections, a timetable has slots, someone has
-// joined. What is kept in this browser (as the tour is) is only what the admin chose: a step
+// kept as a flag: a language was chosen, there are sections, someone has joined. The timetable is
+// left to fill in later, from its own page. What is kept in this browser (as the tour is) is only what the admin chose: a step
 // skipped, or the whole list dismissed.
 const SKIPPED = 'kolmi.firstSteps.skipped'
 const DISMISSED = 'kolmi.firstSteps.dismissed'
@@ -25,7 +25,7 @@ function write(key, value) {
   }
 }
 
-export const STEPS = ['language', 'structure', 'schedule', 'invite']
+export const STEPS = ['language', 'structure', 'invite']
 
 // null until the instance has answered.
 export const state = ref(null)
@@ -35,7 +35,6 @@ const dismissed = ref(read(DISMISSED, false))
 const doneOf = {
   language: (s) => s.language,
   structure: (s) => s.sections > 0,
-  schedule: (s) => s.slots > 0,
   // The admin is one of the members: an invite worked once someone else is in.
   invite: (s) => s.members > 1,
 }

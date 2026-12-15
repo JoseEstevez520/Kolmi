@@ -1,10 +1,9 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Button,
   CopyButton,
-  Input,
   Select,
   SelectContent,
   SelectItem,
@@ -15,12 +14,9 @@ import {
   Switch,
   TruncatedText,
 } from 'elastic-ui'
-import { ArrowRight, CalendarDays, FolderTree, SkipForward, X } from '@lucide/vue'
-import ActionProposal from './ActionProposal.vue'
+import { FolderTree, SkipForward, X } from '@lucide/vue'
 import FlagIcon from './FlagIcon.vue'
 import { api } from '../lib/api.js'
-import { withLocalState } from '../lib/chat.js'
-import { loadNodes } from '../lib/content.js'
 import {
   dismissFirstSteps,
   firstStepsVisible,
@@ -31,18 +27,14 @@ import {
 } from '../lib/firstSteps.js'
 import { inviteLink } from '../lib/invite.js'
 
-// The admin's first steps on a new instance, on Home: the class language, the sections, the
-// timetable and the invite. Each ticks by itself when the instance says it is done (lib/firstSteps.js),
-// can be skipped, and the whole list goes when nothing is left or it is dismissed. The sections
-// are drafted by the AI from one line about the class and shown as a proposal, the chat's own card,
-// edited and confirmed before anything is created.
+// The admin's first steps on a new instance, on Home, kept light: the class language, the sections
+// and the invite. Each ticks by itself when the instance says it is done (lib/firstSteps.js), can be
+// skipped, and the whole list goes when nothing is left or it is dismissed. The sections step only
+// opens the content admin: nothing is drafted for a class the app knows nothing about. The
+// timetable is not a step; it is filled in later from its own page.
 const { t, te } = useI18n()
 
 const settings = ref(null)
-const about = ref('')
-const proposal = ref(null)
-const askError = ref('')
-const drafting = ref(false)
 const saveError = ref('')
 
 const byId = computed(() => Object.fromEntries(steps.value.map((s) => [s.id, s])))
@@ -68,36 +60,6 @@ async function saveSettings(patch) {
     saveError.value = e.message || t('common.somethingWrongLong')
   }
 }
-
-async function suggest() {
-  const text = about.value.trim()
-  if (!text) return
-  askError.value = ''
-  drafting.value = true
-  try {
-    proposal.value = withLocalState(await api.suggestStructure(text))
-  } catch (e) {
-    askError.value = e.message || t('common.somethingWrongLong')
-  } finally {
-    drafting.value = false
-  }
-}
-
-// The draft was built: the tree and the timetable changed, so the tree and the steps are read again.
-watch(
-  () => proposal.value?.status,
-  async (status) => {
-    if (status !== 'done') return
-    await Promise.all([loadNodes(true).catch(() => {}), loadFirstSteps(), loadSettings()])
-    // The card stays long enough to be read as done, then makes room.
-    setTimeout(() => (proposal.value = null), 2500)
-  },
-)
-// A cancelled draft leaves the line free for another try.
-watch(
-  () => proposal.value?.status,
-  (status) => status === 'cancelled' && (proposal.value = null),
-)
 
 onMounted(() => {
   loadFirstSteps()
@@ -138,7 +100,7 @@ onMounted(() => {
         </div>
       </li>
 
-      <!-- Sections, drafted by the AI -->
+      <!-- Sections -->
       <li v-if="!byId.structure.skipped || byId.structure.done" class="flex flex-col gap-2 py-3">
         <div class="flex min-h-9 items-center gap-3">
           <Status compact :state="byId.structure.done ? 'done' : 'idle'" :label="t('firstSteps.structure')" />
@@ -146,23 +108,8 @@ onMounted(() => {
           <Button variant="ghost" size="icon" to="/admin/content" :aria-label="t('firstSteps.openContent')" :title="t('firstSteps.openContent')"><FolderTree /></Button>
           <Button v-if="!byId.structure.done" variant="ghost" size="icon" :aria-label="t('firstSteps.skip')" :title="t('firstSteps.skip')" @click="skipStep('structure')"><SkipForward /></Button>
         </div>
-        <form v-if="!byId.structure.done && !proposal" class="flex items-center gap-2" @submit.prevent="suggest">
-          <Input v-model="about" class="flex-1" :aria-label="t('firstSteps.about')" :placeholder="t('firstSteps.about')" maxlength="1500" :disabled="drafting" />
-          <Button type="submit" variant="ghost" size="icon" :loading="drafting" :disabled="!about.trim()" :aria-label="t('firstSteps.draft')" :title="t('firstSteps.draft')"><ArrowRight /></Button>
-        </form>
-        <StatusText v-if="askError" :text="askError" error />
-        <ActionProposal v-if="proposal" :proposal="proposal" />
       </li>
 
-      <!-- Timetable -->
-      <li v-if="!byId.schedule.skipped || byId.schedule.done" class="flex flex-col gap-2 py-3">
-        <div class="flex min-h-9 items-center gap-3">
-          <Status compact :state="byId.schedule.done ? 'done' : 'idle'" :label="t('firstSteps.schedule')" />
-          <span :class="['min-w-0 flex-1 text-label', byId.schedule.done ? 'text-fg-muted' : 'text-fg']">{{ t('firstSteps.schedule') }}</span>
-          <Button variant="ghost" size="icon" to="/schedule" :aria-label="t('firstSteps.openSchedule')" :title="t('firstSteps.openSchedule')"><CalendarDays /></Button>
-          <Button v-if="!byId.schedule.done" variant="ghost" size="icon" :aria-label="t('firstSteps.skip')" :title="t('firstSteps.skip')" @click="skipStep('schedule')"><SkipForward /></Button>
-        </div>
-      </li>
 
       <!-- Invite -->
       <li v-if="!byId.invite.skipped || byId.invite.done" class="flex flex-col gap-2 py-3">

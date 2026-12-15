@@ -247,7 +247,7 @@ export async function send(text) {
 // A proposal as the backend sends it, plus what only this browser knows: `busy` while a confirm
 // or cancel is in flight, `error` after one failed, and `open` for its result (a failure opens
 // by itself, so the reason is not hidden).
-export function withLocalState(p) {
+function withLocalState(p) {
   return { ...p, busy: false, error: '', open: false }
 }
 
