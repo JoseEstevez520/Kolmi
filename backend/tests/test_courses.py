@@ -118,7 +118,8 @@ class AgentLLM:
 
 
 class FakeCourseStore:
-    def __init__(self, notes=None, questions=None):
+    def __init__(self, notes=None, questions=None, agent=False):
+        self.agent = agent
         self.runs: dict[int, dict[str, Any]] = {}
         self.saved: list[dict[str, Any]] = []
         self.logs: list[dict[str, Any]] = []
@@ -140,11 +141,14 @@ class FakeCourseStore:
     def student_questions(self, user_id):
         return self.questions
 
+    def student_agent(self, user_id):
+        return self.agent
+
     def update_run(self, run_id, **fields):
         self.runs.setdefault(run_id, {}).update(copy.deepcopy(fields))
 
-    def save_course(self, *, run_id, user_id, title, description, pages):
-        self.saved.append({"title": title, "description": description, "pages": pages})
+    def save_course(self, *, run_id, user_id, title, description, pages, exercises=None):
+        self.saved.append({"title": title, "description": description, "pages": pages, "exercises": exercises or {}})
         return {"route_id": 100, "first_page_id": 102}
 
     def log(self, **entry):
@@ -564,3 +568,63 @@ def test_a_course_block_keeps_to_the_course_parts():
     assert "AgentReplay" not in course
     source = 'root = Page([t, l])\nt = Text("Hi")\nl = Logos(["Java"])'
     assert openui.outside(source, course) == ["Logos"]
+
+
+# -- a project on the student's computer ------------------------------------------------------
+
+LONG = {
+    "type": "long",
+    "statement": "Sum a cart's prices with `reduce`.",
+    "todos": ["Write `total`.", "Return 0 for an empty cart."],
+    "setup": ["Need Node 18: `node --version`.", "Run `node --test`: it fails at first."],
+    "check": "Run `node --test` and read which test fails.",
+    "files": [
+        {"path": "cart.js", "content": "export const total = (items) => {\n  // TODO\n}\nconsole.log(`${a}\\n${b}`)"},
+        {"path": "cart.test.js", "content": "import { total } from './cart.js'"},
+    ],
+}
+
+
+def long_screen() -> dict[str, Any]:
+    return {"blocks": [{"title": "Your cart", "children": [copy.deepcopy(LONG)]}]}
+
+
+def test_a_long_exercise_is_an_optional_exercise_that_closes_nothing():
+    blocks = normalize(long_screen())["blocks"]
+    assert blocks[0]["layout"] == "ex" and blocks[0]["optional"] is True and blocks[0]["total"] == 1
+    assert problems(normalize(long_screen())) == []
+
+
+def test_a_long_exercise_needs_a_project_inside_its_folder():
+    for path in ("/etc/passwd", "../up.js", "a\\b.js", ""):
+        screen = long_screen()
+        screen["blocks"][0]["children"][0]["files"][0]["path"] = path
+        assert any("not a path inside the project" in p for p in problems(normalize(screen))), path
+    screen = long_screen()
+    del screen["blocks"][0]["children"][0]["files"]
+    assert any("needs files" in p for p in problems(normalize(screen)))
+
+
+def test_the_project_goes_on_the_route_and_the_page_keeps_its_key():
+    llm = AgentLLM(screens=[theory_screen(), long_screen()])
+    final, store = run(llm, FakeCourseStore(agent=True))
+    assert final["status"] == "done"
+    saved = store.saved[0]
+    assert list(saved["exercises"]) == ["course-7/2-1"]
+    project = saved["exercises"]["course-7/2-1"]
+    assert project["files"][0]["path"] == "cart.js" and project["setup"] and project["check"]
+    node = saved["pages"][1]["data"]["blocks"][0]["children"][0]
+    assert node == {"type": "long", "statement": LONG["statement"], "todos": LONG["todos"], "topic": "Check", "exercise": "course-7/2-1"}
+    assert saved["pages"][1]["kind"] == "practice"
+    assert "TODO" not in saved["pages"][1]["text"]
+
+
+def test_the_planner_and_the_writers_know_whether_the_student_has_an_agent():
+    llm = AgentLLM()
+    _, store = run(llm, FakeCourseStore(agent=True))
+    assert store.runs[7]["stages"]["agent"] is True
+    assert "has their own AI agent connected" in llm.prompts["plan"][0]
+    assert all("has their own AI agent connected" in p for p in llm.prompts["screens"])
+    llm = AgentLLM()
+    run(llm, FakeCourseStore(agent=False))
+    assert "has not connected an AI agent" in llm.prompts["plan"][0]

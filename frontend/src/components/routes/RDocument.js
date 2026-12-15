@@ -1,6 +1,7 @@
 import { defineComponent, h } from 'vue'
 import BlocksExercise from './BlocksExercise.vue'
 import GapsExercise from './GapsExercise.vue'
+import LongExercise from './LongExercise.vue'
 import OrderExercise from './OrderExercise.vue'
 import PredictExercise from './PredictExercise.vue'
 import QuizExercise from './QuizExercise.vue'
@@ -14,6 +15,8 @@ import RText from './RText.vue'
 import RelateExercise from './RelateExercise.vue'
 import SortExercise from './SortExercise.vue'
 import { routeIcon } from './icons.js'
+import { mcpUrl } from '../../lib/mcp-clients.js'
+import { longPrompt } from '../../routes-content/spring-boot/longPrompt.js'
 import { JavaLogo } from './logos.js'
 
 // Draws a lesson written as data. The document is a list of blocks; a block holds nodes (a
@@ -67,6 +70,8 @@ const NODES = {
   piece: (n) => h(RPiece, { piece: n.code, label: n.label, height: n.height }),
   // Theory or a visual written in the page catalogue (OpenUI Lang), as the course generator does.
   openui: (n) => h(ROpenUI, { source: n.source }),
+  // A project the person's own agent sets up: the prompt names the exercise it gets over the MCP.
+  long: (n) => h(LongExercise, { statement: n.statement, todos: n.todos, prompt: longPrompt({ topic: n.topic, exercise: n.exercise, mcpUrl: mcpUrl() }) }),
   next: () => h(RNext),
 }
 

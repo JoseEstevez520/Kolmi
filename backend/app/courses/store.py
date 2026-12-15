@@ -31,13 +31,25 @@ class CourseStore(Protocol):
         """What the student asked the chat lately, newest first."""
         ...
 
+    def student_agent(self, user_id: str) -> bool:
+        """Whether the student has an AI agent of their own on Kolmi's MCP: a token not revoked
+        that has been used."""
+        ...
+
     def update_run(self, run_id: int, **fields: Any) -> None: ...
 
     def save_course(
-        self, *, run_id: int, user_id: str, title: str, description: str, pages: list[dict[str, Any]]
+        self,
+        *,
+        run_id: int,
+        user_id: str,
+        title: str,
+        description: str,
+        pages: list[dict[str, Any]],
+        exercises: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Write the course as a Route: {route_id, first_page_id}. Each page is
-        {title, kind, data, text}."""
+        {title, kind, data, text}; `exercises` are the long exercises' projects, by key."""
         ...
 
     def log(self, *, user_id: str, node_id: int | None, action: str, reason: str) -> None: ...
@@ -81,6 +93,19 @@ class SupabaseCourseStore:
         )
         return [r["question"][:NOTE_CHARS] for r in rows if (r.get("question") or "").strip()]
 
+    def student_agent(self, user_id: str) -> bool:
+        rows = (
+            self.client.table("api_tokens")
+            .select("id")
+            .eq("user_id", user_id)
+            .is_("revoked_at", "null")
+            .not_.is_("last_used_at", "null")
+            .limit(1)
+            .execute()
+            .data
+        )
+        return bool(rows)
+
     def update_run(self, run_id: int, **fields: Any) -> None:
         if fields.get("status") in ("done", "failed"):
             fields["finished_at"] = datetime.now(UTC).isoformat()
@@ -90,12 +115,21 @@ class SupabaseCourseStore:
         return self.client.table("nodes").insert(fields).execute().data[0]["id"]
 
     def save_course(
-        self, *, run_id: int, user_id: str, title: str, description: str, pages: list[dict[str, Any]]
+        self,
+        *,
+        run_id: int,
+        user_id: str,
+        title: str,
+        description: str,
+        pages: list[dict[str, Any]],
+        exercises: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         key = f"course-{run_id}"
+        # The long exercises' projects live on the Route, where get_route_exercise reads them.
+        extra = {"route_data": {"exercises": exercises}} if exercises else {}
         route_id = self._insert(
             parent_id=None, kind="section", route_kind="route", route_key=key, title=title,
-            description=description, position=0,
+            description=description, position=0, **extra,
         )
         first = None
         for n, page in enumerate(pages, start=1):

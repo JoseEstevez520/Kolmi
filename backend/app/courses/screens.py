@@ -61,7 +61,24 @@ def sources_text(pages: list[dict[str, Any]]) -> str:
     return "\n\n".join(parts) or "(no pages: write from what the brief says)"
 
 
-def _brief(config: Config, plan: Plan, at: int, sources: str, language: str) -> str:
+AGENT_ON = (
+    "The student has their own AI agent connected to Kolmi over the MCP, and has used it: a `long` "
+    "exercise is a project they can really start, their agent sets it up on their computer."
+)
+AGENT_OFF = (
+    "The student has not connected an AI agent to Kolmi yet. A `long` exercise needs one: the screen "
+    "shows them where to connect it, but it is extra work before they can start, so it has to be worth it."
+)
+
+
+def agent_line(agent: bool | None) -> str:
+    """What the writers know about the student's own AI agent, from their profile."""
+    if agent is None:
+        return ""
+    return AGENT_ON if agent else AGENT_OFF
+
+
+def _brief(config: Config, plan: Plan, at: int, sources: str, language: str, agent: bool | None = None) -> str:
     step = plan.steps[at]
     # Every step's brief, so a screen builds on what the earlier ones told instead of telling it
     # again: the screens are written at the same time and never see each other.
@@ -75,6 +92,7 @@ def _brief(config: Config, plan: Plan, at: int, sources: str, language: str) -> 
             "",
             f"Course: {plan.title}. {plan.description}",
             f"What the student wants: {config.brief}",
+            agent_line(agent),
             "",
             "The steps:",
             outline,
@@ -103,13 +121,14 @@ def write_screen(
     tree: list[dict[str, Any]] | None = None,
     read_page=None,
     index: str = "",
+    agent: bool | None = None,
 ) -> dict[str, Any]:
     """One step's screen, ready to save: {"data": {"blocks": [...]}, "dropped": [...], "tries": n}.
 
     A screen that can't be drawn goes back once with what is wrong. Then the OpenUI visuals are
     drawn, and whatever still can't be drawn is left out. Raises when nothing is left.
     """
-    request = _brief(config, plan, at, sources, language)
+    request = _brief(config, plan, at, sources, language, agent)
     if read_page and index:
         request += f"\n\nThe class's notes, as an index (read_page reads any of them):\n{index}"
     if note:

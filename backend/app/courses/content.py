@@ -18,8 +18,10 @@ from ..route_content import problems as page_data_problems
 from .scenes import as_text, pending
 
 TEXT_NODES = {"heading", "text", "list", "terminal", "center", "openui"}
-EXERCISES = {"quiz", "sort", "relate", "order", "predict", "gaps", "blocks"}
+EXERCISES = {"quiz", "sort", "relate", "order", "predict", "gaps", "blocks", "long"}
 COLORS = ("blue", "amber", "green", "violet", "cyan", "pink", "red")
+# The starter project of a long exercise, all its files together: small enough to read in a turn.
+LONG_FILES_CHARS = 20000
 _GAP = re.compile(r"\[\[(\w+)\]\]")
 _STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 # LaTeX the reader would show as it is: a command or a braced power inside dollars.
@@ -122,7 +124,8 @@ def normalize(data: Any) -> dict[str, Any]:
             exercise = next((n for n in group if n["type"] in EXERCISES), None)
             if exercise:
                 block.update(layout="ex", heading=block["title"], total=_total(exercise))
-                if raw.get("optional") is True:
+                # A project on the student's computer never holds the screen back.
+                if raw.get("optional") is True or exercise["type"] == "long":
                     block["optional"] = True
             else:
                 block["layout"] = "wide" if any(n["type"] == "openui" for n in group) else "center"
@@ -155,7 +158,7 @@ def node_problems(node: dict[str, Any], where: str, *, drawn: bool) -> list[str]
     have its figures (after the drawing model) or may still hold briefs."""
     kind = node.get("type")
     where = f"{where} ({kind})"
-    if not drawn and kind != "openui" and _LATEX.search(json.dumps(node, ensure_ascii=False).replace("\\\\", "\\")):
+    if not drawn and kind not in ("openui", "long") and _LATEX.search(json.dumps(node, ensure_ascii=False).replace("\\\\", "\\")):
         # Not a reason to drop the node later: raw LaTeX reads worse, but it still reads.
         return [f"{where}: nothing draws LaTeX here; write the formula as plain text (x², √(x+1), ½, 3·x)"]
     if kind in ("heading", "text"):
@@ -225,6 +228,8 @@ def node_problems(node: dict[str, Any], where: str, *, drawn: bool) -> list[str]
             if not _texts(accept):
                 found.append(f"{where}: the gap [[{gap}]] needs \"accept\", a list of the answers that count")
         return found
+    if kind == "long":
+        return _long_problems(node, where)
     if kind == "blocks":
         rounds = node.get("rounds")
         ok = isinstance(rounds, list) and rounds and all(
@@ -233,6 +238,32 @@ def node_problems(node: dict[str, Any], where: str, *, drawn: bool) -> list[str]
         return [] if ok else [f"{where} needs rounds, each with an ask and an answer (a list of pieces)"]
     known = ", ".join(sorted(TEXT_NODES | EXERCISES))
     return [f"{where}: there is no node of type {kind!r} (a block's nodes are {known}; a scene is a block of its own)"]
+
+
+def _long_problems(node: dict[str, Any], where: str) -> list[str]:
+    found = []
+    if not isinstance(node.get("statement"), str) or not node["statement"].strip():
+        found.append(f"{where} needs a statement")
+    if not _texts(node.get("todos")):
+        found.append(f"{where} needs todos, the list of what the student writes")
+    if not _texts(node.get("setup")):
+        found.append(f"{where} needs setup, the steps to get the project running")
+    if not isinstance(node.get("check"), str) or not node["check"].strip():
+        found.append(f"{where} needs check, how the agent knows a TODO is done")
+    files = node.get("files")
+    if not isinstance(files, list) or not files or not all(
+        isinstance(f, dict) and isinstance(f.get("path"), str) and isinstance(f.get("content"), str) for f in files
+    ):
+        return found + [f"{where} needs files, each with a path and a content"]
+    paths = [f["path"].strip() for f in files]
+    bad = [p for p in paths if not p or p.startswith(("/", "~")) or ".." in p.split("/") or "\\" in p]
+    if bad:
+        found.append(f"{where}: {bad[0]!r} is not a path inside the project (relative, with /, no ..)")
+    if len(set(paths)) != len(paths):
+        found.append(f"{where}: two files share a path")
+    if sum(len(f["content"]) for f in files) > LONG_FILES_CHARS:
+        found.append(f"{where}: the files are too long; a starter project is small, keep it under {LONG_FILES_CHARS} characters")
+    return found
 
 
 def problems(screen: dict[str, Any], *, drawn: bool = False) -> list[str]:
@@ -309,3 +340,30 @@ def plain_text(screen: dict[str, Any]) -> str:
                 source = re.sub(r"<svg\b.*?</svg>|<template\b.*</(?:script|style)>", "", str(node.get("source") or ""), flags=re.DOTALL | re.IGNORECASE)
                 parts += [s.replace('\\"', '"').replace("\\n", "\n") for s in _STRING.findall(source) if len(s.split()) > 2]
     return "\n\n".join(p for p in parts if p.strip())
+
+
+def take_projects(screen: dict[str, Any], *, key: str, topic: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The screen with each long exercise's project taken out, and those projects by key.
+
+    The page keeps what the reader shows (the statement, the TODOs and the key its prompt names);
+    the project goes on the Route, where `get_route_exercise` hands it to the student's agent.
+    """
+    projects: dict[str, Any] = {}
+    blocks = []
+    for block in screen.get("blocks") or []:
+        children = []
+        for node in block.get("children") or []:
+            if isinstance(node, dict) and node.get("type") == "long":
+                exercise = f"{key}-{len(projects) + 1}"
+                projects[exercise] = {
+                    "title": block.get("title") or topic,
+                    "statement": node["statement"],
+                    "todos": node["todos"],
+                    "setup": node["setup"],
+                    "check": node["check"],
+                    "files": [{"path": f["path"].strip(), "content": f["content"]} for f in node["files"]],
+                }
+                node = {"type": "long", "statement": node["statement"], "todos": node["todos"], "topic": topic, "exercise": exercise}
+            children.append(node)
+        blocks.append({**block, "children": children} if block.get("type") == "block" else block)
+    return {**screen, "blocks": blocks}, projects

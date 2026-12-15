@@ -9,6 +9,7 @@ from ..agents.client import LLM
 from ..agents.tree import READ_PAGE_TOOL, build_index, read_page_tool
 from .ask import ask, language_line
 from .schemas import Config, Plan
+from .screens import agent_line
 
 SYSTEM = """\
 You plan a short course a student takes in Kolmi, their class's shared notebook. Another agent
@@ -31,6 +32,12 @@ narrow question is about one lesson; "the whole unit" is more, but still one sit
 student can ask for another course. When they say how much time they have, it fits. Before you
 answer, read your steps once more as the student would and take out any the course would reach
 its goal without.
+
+A step can also give the student a project on their own computer, done with their own AI agent
+(a `long` exercise: a small starter project with TODOs and tests, which their agent sets up and
+tutors them through while they write). It is optional and takes them longer than a screen.
+Whether the student has an agent connected is in what you get. When a step has a project, its
+brief says so and what the project practises.
 
 <example>
 A student who knows Java asks why Spring Boot exists. The class's hand-made lesson on it, as a
@@ -62,6 +69,7 @@ def run_plan(
     read_page,
     skills: str,
     language: str,
+    agent: bool | None = None,
 ) -> tuple[Plan, list[int]]:
     """The plan, and the pages it read."""
     titles = {n["id"]: n.get("title") for n in tree}
@@ -73,6 +81,7 @@ def run_plan(
         "",
         "What the student wants:",
         config.brief,
+        agent_line(agent),
         "",
         "Pages to build it from:",
         *([f"[{s}] {titles.get(s)}" for s in config.sources] or ["(none chosen: look in the index)"]),

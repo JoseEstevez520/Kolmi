@@ -56,6 +56,14 @@ Exercises. Every `why` says why that answer is the right or wrong one, in a sent
 - Build a line from pieces, one or more rounds (`extra` are pieces that don't belong):
   `{"type": "blocks", "rounds": [{"ask": "...", "answer": ["piece", "piece"], "extra": ["trap"], "why": "..."}]}`
 
+- A project on the student's own computer, done with their own AI agent (`long`). The screen shows
+  the statement and the TODOs, and a prompt to paste into their agent; the agent gets the files
+  from Kolmi over the MCP, sets the project up and tutors them while they write each TODO:
+  `{"type": "long", "statement": "...", "todos": ["...", "..."], "setup": ["Need Node 18: `node --version`.", "Run `node --test`: the TODOs fail at first."], "check": "How the agent knows a TODO is done: the command to run and what to look at.", "files": [{"path": "exercise.js", "content": "..."}, {"path": "exercise.test.js", "content": "..."}]}`
+  The files are a small starter project that runs as it is, with `// TODO` where the student
+  writes, and tests or a command that say when each TODO works. Write it only when your step's
+  brief asks for it.
+
 ## The OpenUI catalogue
 
 What an `openui` source may use. It is a page of its own, drawn inside the block: keep each one

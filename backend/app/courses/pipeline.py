@@ -16,7 +16,7 @@ from ..agents.client import LLM
 from ..agents.tree import build_index
 from ..route_content import problems as route_problems
 from .configure import run_config
-from .content import plain_text
+from .content import plain_text, take_projects
 from .plan import run_plan
 from .review import run_review
 from .schemas import Config, CourseSettings, Plan
@@ -67,6 +67,10 @@ def run_course(
     try:
         language = store.language()
         tree = store.tree()
+        # Whether the student's own AI agent reaches Kolmi over the MCP: what a project on their
+        # computer needs. The writers weigh it; it closes nothing by itself.
+        agent = store.student_agent(user_id)
+        stages["agent"] = agent
 
         save("config")
         config = run_config(
@@ -84,7 +88,8 @@ def run_course(
 
         save("plan")
         plan, reads = run_plan(
-            agents.plan, config=config, tree=tree, read_page=store.page, skills=skills, language=language
+            agents.plan, config=config, tree=tree, read_page=store.page, skills=skills, language=language,
+            agent=agent,
         )
         stages["plan"] = {**plan.model_dump(), "read": reads}
 
@@ -101,7 +106,7 @@ def run_course(
                 screen = write_screen(
                     agents.screens, agents.draw, system_prompt=prompt, config=config, plan=plan, at=at,
                     sources=sources, language=language, note=note, previous=(screens[at] or {}).get("data"),
-                    tree=tree, read_page=store.page, index=index,
+                    tree=tree, read_page=store.page, index=index, agent=agent,
                 )
                 screens[at] = screen
                 entry = {"title": plan.steps[at].title, "status": "done", "tries": screen["tries"], "dropped": screen["dropped"], "data": screen["data"]}
@@ -173,20 +178,23 @@ def _save(
     store: CourseStore, *, run_id: int, user_id: str, config: Config, plan: Plan, screens: list[dict[str, Any] | None]
 ) -> dict[str, Any]:
     pages = []
+    exercises: dict[str, Any] = {}
     for step, screen in zip(plan.steps, screens):
         if not screen:
             continue
-        data = screen["data"]
+        data, projects = take_projects(screen["data"], key=f"course-{run_id}/{len(pages) + 1}", topic=step.title)
         # The same check the seed makes (scripts/check_route_content.py): a page that fails it
         # would be saved as not written.
         if route_problems(data):
             log.warning("course run %s: step %r left out: %s", run_id, step.title, route_problems(data))
             continue
+        exercises.update(projects)
         gated = any(b.get("gate") for b in data["blocks"])
         pages.append({"title": step.title, "kind": "practice" if gated else "theory", "data": data, "text": plain_text(data)})
     if not pages:
         raise ValueError("no screen holds up as a Route page")
     saved = store.save_course(
-        run_id=run_id, user_id=user_id, title=plan.title or config.title, description=plan.description, pages=pages
+        run_id=run_id, user_id=user_id, title=plan.title or config.title, description=plan.description, pages=pages,
+        exercises=exercises,
     )
-    return {**saved, "pages": [p["title"] for p in pages]}
+    return {**saved, "pages": [p["title"] for p in pages], "exercises": sorted(exercises)}
