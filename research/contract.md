@@ -1,0 +1,119 @@
+# Explore mode: shared build contract (orchestrator → build agents)
+
+Read-only for build agents. The orchestrator (Claude Opus) owns it. If you must deviate, do it,
+and say exactly what and why in your final report.
+
+Product docs: `/home/agent/explore-work/brief/explore.md` (concept), `brief_noche.md` (the brief),
+`explorar.html` (prototypes; **J is the chosen one**), screenshots of J in
+`/home/agent/explore-work/shots/j*.png`.
+
+## Shape (prototype J)
+
+- `/explore` screen of its own, in the sidebar. Starts with a blank field "What do you want to learn
+  today?" (no suggestions). First time only: a light setup (text vs visual, overview/balanced/deep,
+  topics you already know as chips, pace). Skippable.
+- **Focus**: one full generated view (OpenUI Lang) at a time, replaced in place. Header (icon +
+  title), the generated body, a side list of related topics (typed relation), source chips.
+- Every top-level block of the view, and every related item, is a **piece**: click selects it and
+  shows a small gesture bar: *deeper* ↓, *beside* →, *compare with…*, *what if…*, *rewrite*, *I know
+  this* ✓. A text span selection also counts as a piece.
+- **Bottom-centre input** (Monogram style), always there. Not a chat: no bubbles, no history; the
+  answer is always UI. With a piece selected it shows the piece as a chip and changes only that
+  piece ("Change this…"); with nothing selected it adds to the view or opens a new view ("asked").
+- **Map** (zoom out: button, wheel/pinch out, or `Esc`): a semantic map of the session: regions
+  (the topic's territory, e.g. Molecules · Cells · Circuits · Brain · Behaviour · Disease) with fog
+  over unseen parts, view nodes placed by meaning inside their region, typed edges, the trail as a
+  numbered path, **ghosts** (faint half-made nodes for near-but-unseen topics; opening one generates
+  it). Semantic zoom: far = region labels + dots, near = node labels, nearer = mini cards. Click a
+  node to jump (cached view, instant). A timeline scrubber above the input replays the trail.
+- Back / forward through the trail (top-left), plus a profile (preferences) button.
+
+## Data (Supabase, migration `explore`)
+
+```
+explore_sessions(id uuid pk, user_id uuid → profiles, topic text, regions jsonb [] ,
+  prefs jsonb {}, trail jsonb [] (view ids in visit order), cost_usd numeric default 0,
+  created_at, updated_at)
+explore_views(id uuid pk, session_id → explore_sessions on delete cascade, parent_id uuid null,
+  edge text  -- start|deeper|beside|compare|what_if|rewrite|asked|ghost
+  title text, icon text, region text, summary text, source text (OpenUI Lang),
+  sources jsonb [] , related jsonb [] , ghosts jsonb [] , known bool default false,
+  position jsonb null {x,y} , created_at)
+```
+Private to the person who made it (every read/write filters by `user_id`). Never written into
+notes or pages.
+
+## Shapes returned to the web
+
+```
+Session = {id, topic, regions: [{id, title, icon}], prefs, trail: [viewId], created_at}
+View = {id, session_id, parent_id, edge, title, icon, region, summary, source,
+        sources: [{title, url, kind: "paper"|"web"|"news"|"image"|"data"|"video", via: "monid/<provider>/<endpoint>"}],
+        related: [{title, icon, relation}],   // relation: part_of|leads_to|causes|example_of|contrasts|precedes|used_in|related
+        ghosts: [{title, icon, region, relation, from: viewId}],
+        known, position}
+```
+`icon` is a name from the app's icon set (the same names OpenUI `Label`/`Chip` icons use).
+
+## Actions (registry `backend/app/actions/explore.py`, all `min_role="student"`, `tool=False`, `mcp=False`)
+
+| name | method | read_only | params | returns |
+|---|---|---|---|---|
+| `explore_sessions` | GET | yes | – | `[{id, topic, created_at, views: n}]` newest first |
+| `explore_session` | GET | yes | `session_id` | `{session: Session, views: [View]}` |
+| `explore_start` | POST | no | `topic`, `prefs?` | `{session, view}` (non-streaming path) |
+| `explore_step` | POST | no | `session_id`, `from_view_id?`, `gesture`, `piece?`, `text?`, `compare_with?`, `ghost?` | `{view, replaced?: bool}` |
+| `explore_known` | POST | no | `view_id`, `known` | `{view}` |
+| `explore_prefs` | POST | no | `prefs` (partial, merged) | `{prefs}` (stored per user, used as the default for new sessions) |
+| `explore_delete` | POST | no | `session_id` | `{ok}` |
+
+`gesture` ∈ `start|deeper|beside|compare|what_if|rewrite|asked|ghost`. `piece` is the selected
+piece: `{kind: "block"|"related"|"span", ref: <OpenUI statement name or related title>, text}`.
+`what_if` and `rewrite` with a block piece regenerate **only that statement** and return the same
+view id with `replaced: true` (the source changes in place). `asked` without a piece either adds
+to the current view (same id, `replaced: true`) or opens a new view, the agent decides.
+
+## Streaming (the path the screen uses)
+
+`POST /explore/stream` (like `/chat/stream`, SSE, same params as `explore_step` plus `topic`/`prefs`
+when `gesture=start`; validated through the same action so role/params are checked once).
+Events, one JSON per `data:` line:
+
+```
+{"type":"session","session":Session}            // start only, first event
+{"type":"plan","view":{id,title,icon,region,parent_id,edge}}   // < 2 s: the screen swaps in a skeleton with the header
+{"type":"status","text":"Searching recent papers"}  // each tool call (Monid), short, human
+{"type":"source","source":{...}}                  // each real item found
+{"type":"token","text":"..."}                     // OpenUI Lang chunks of the view's source (or of the one statement on replace)
+{"type":"meta","related":[...],"ghosts":[...],"summary":"..."}
+{"type":"done","view":View}                        // saved
+{"type":"error","message":"..."}                   // written for the person, short
+```
+
+## Agents (OpenAI SDK, own loop, `backend/app/explore/`)
+
+1. **Orchestrator** (`explore_model` → `chat_model` → `llm_model`, fast): reads session context
+   (topic, regions, prefs, trail titles, the view in focus, the gesture, the piece, the text) and
+   may call Monid tools; answers JSON: `{title, icon, region, summary, brief, sources, related,
+   ghosts}`. On `start` it also sets the topic's 4–7 regions.
+2. **UI agent** (`explore_web_model` → `web_model` → `llm_model`): writes the view in OpenUI Lang
+   over the existing catalogue (`app/agents/openui`, full prompt), from the brief and the sources;
+   streamed. On replace, writes only the one statement.
+3. **Monid tools** (`backend/app/explore/monid.py`, REST `https://api.monid.ai`, bearer
+   `MONID_API_KEY`): `find_tools(query)` → `POST /v1/discover/endpoints`, `tool_input(provider,
+   endpoint)` → `POST /v1/inspect`, `run_tool(provider, endpoint, input)` → `POST /v1/run` (with
+   `maxCost`), polling `GET /v1/runs/{id}` on 202. The agent chooses tools freely. Without the key
+   the tools are not offered and Explore still works on the model alone (cleanly, no error).
+   Cost control point: `explore_max_cost_per_run` (default 0.05 USD), `explore_session_budget`
+   (default 1.00 USD, tracked in `explore_sessions.cost_usd`); over budget → tools are dropped for
+   that session, logged.
+
+## elastic-ui piece for the map
+
+`SpatialMap` (new, in elastic-ui, `packages/elastic-ui/src/components/spatial-map/`), Vue 3:
+props `regions[{id,title,icon?}]`, `nodes[{id,title,icon?,region,x?,y?,known?,ghost?,current?}]`,
+`edges[{from,to,kind,label?}]`, `trail[id]`, `focus?: id`; emits `open(id)`, `openGhost(id)`,
+`compare([a,b])`; slot `node` for the mini card at near zoom. Pan (drag), zoom (wheel, pinch,
+buttons, fit), semantic zoom levels, fog per region that clears with the nodes seen, typed edge
+styles, numbered trail, keyboard (`+`/`-`/`0`/arrows). `prefers-reduced-motion` respected.
+Plus `TrailScrubber` (timeline over the trail) if `timeline` doesn't cover it.

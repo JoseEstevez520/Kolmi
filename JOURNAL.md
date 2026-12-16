@@ -43,3 +43,39 @@ exist, and nothing new turned up in a fresh search. No code was written and no a
 launched. The night's work is paused here until Jose provides the brief (copy it to this machine
 or link the PC) and a Monid key. The deadline is 2026-12-20, so recording the core will need the
 brief by the 18th.
+
+## 2026-12-16 03:30 UTC: brief found, four agents running
+
+**State.** The brief was on GitHub all along, on `explore/brief` (the copy on disk went to another
+machine). I read it, the research and the prototypes. Prototype J, walked through in a headless
+browser:
+
+![J focus](shots/proto-j-focus.png)
+![J gestures](shots/proto-j-gestures.png)
+![J map](shots/proto-j-map.png)
+
+**Decisions.**
+- **One contract first** ([research/contract.md](research/contract.md)): data, actions, SSE events,
+  agents, Monid and the map piece, so backend and UI can be built in parallel without drift.
+- **Streaming is part of the core, not later polish.** The demo is the feature. A two-stage agent
+  (fast orchestrator with Monid tools, then the web model writing OpenUI) sends a `plan` event
+  in under two seconds. The screen swaps in a skeleton with the header right away, then streams
+  the body. This follows prototype F's "orchestrator → UI agent".
+- **Monid through REST, not MCP**, from Kolmi's backend: one key per instance in `.env`, the
+  agent's own loop (repo rule), and a hard `maxCost` per run plus a per-session budget as the cost
+  checkpoint (0.05 USD per run, 1 USD per session, both settings). Without a key the tools aren't
+  offered and Explore runs on the model alone.
+- **The map is a new elastic-ui piece** (`SpatialMap`, 0.38.0), per the repo rule. Branched from
+  `feat/quiz` because that's where 0.37.3, the version Kolmi vendors, lives (`main` is at 0.35.3).
+- **UX research runs in parallel with the build**, not before it. J already fixes the shape. The
+  research tunes the details (gesture count, how a topic opens, discoverability, latency), and
+  I apply it at the end-of-phase review.
+
+**Running (DeepSeek V4.1 Flash via OpenCode):**
+1. Backend core → `explore/core-backend`
+2. Frontend core + `/dev/explore` fixture gallery → `explore/core-ui`
+3. elastic-ui `SpatialMap` → `elastic-ui:explore/spatial-map`
+4. UX research doc → `explore/research`
+
+**Next.** Review each branch as it lands, open the phase PRs, then integrate the map and do the
+first reflection with screenshots.
