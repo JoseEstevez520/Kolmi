@@ -592,3 +592,4 @@ They're synthetic, so this is a thinking aid, not user research.
 discreet source indicator in a corner of the view. Two corner variants were shown: a count icon that
 opens the list, or that plus a minimal name on the one real external image. Jose to pick.
 Also from Jose: centre the view, with related items on demand instead of the fixed right column.
+**Picked: 1.** One icon with the source count in the top-right corner of the view; clicking it opens the list with links. Nothing per block.
