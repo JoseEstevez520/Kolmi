@@ -56,6 +56,11 @@ def session_to_web(row: dict[str, Any]) -> dict[str, Any]:
 
 def view_to_web(row: dict[str, Any]) -> dict[str, Any]:
     """The View shape the web contract uses."""
+    related = [
+        {**item, "blurb": item.get("blurb") or ""}
+        for item in (row.get("related") or [])
+        if isinstance(item, dict)
+    ]
     return {
         "id": row.get("id"),
         "session_id": row.get("session_id"),
@@ -67,7 +72,7 @@ def view_to_web(row: dict[str, Any]) -> dict[str, Any]:
         "summary": row.get("summary") or "",
         "source": row.get("source") or "",
         "sources": row.get("sources") or [],
-        "related": row.get("related") or [],
+        "related": related,
         "ghosts": row.get("ghosts") or [],
         "known": bool(row.get("known")),
         "position": row.get("position"),

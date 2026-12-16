@@ -149,16 +149,20 @@ kept as given. A failed or cancelled `start` deletes its session when no view wa
 
 - **Orchestrator** (`explore_model`, falling back to `chat_model`, then `llm_model`): reads the
   topic, regions, preferences, trail, current view, gesture and piece; may call Monid tools; and
-  answers JSON with the view's title, icon, region, summary, brief, sources, related topics and
-  ghosts (and the topic's regions on start). Its prompt lets it fetch one real image or one real
-  number/dataset through Monid when it makes the view better (always considered when
+  answers JSON with the view's title, icon, region, summary, brief, sources, 2 to 4 related
+  topics (the view's next doors, each with a `blurb` of at most 90 characters on one plain line)
+  and ghosts (and the topic's regions on start). Its prompt lets it fetch one real image or one
+  real number/dataset through Monid when it makes the view better (always considered when
   preferences are visual-first), and asks it to keep each source's `provider`, `image` (direct
-  https URL) and `snippet` (at most 200 characters).
+  https URL) and `snippet` (at most 200 characters). Related blurbs are stripped of HTML,
+  collapsed to one line, trimmed and capped at 90 characters, and related items are capped at 4.
 - **UI agent** (`explore_web_model`, falling back to `web_model`, then `llm_model`): turns the
   brief and sources into OpenUI Lang over the existing page catalogue, streamed. On `what_if`,
   `rewrite` or a selected piece it writes only the replacement statement. Its prompt prefers
   `Figure`/`Chart` for a hero (drawn instantly from the catalogue) and keeps `Diagram` for a
-  real picture such as a molecule, an anatomy or a mechanism. When a source carries an image URL
+  real picture such as a molecule, an anatomy or a mechanism. It marks 3 to 6 key concepts in
+  the view's Text/Markdown as `[word](concept:slug)` (lowercase letters, digits and hyphens),
+  one link per concept, never in headings or Card titles. When a source carries an image URL
   it is told to place it once as `Card(title, text?, href?, image?)` with `image` set to that
   source's image URL (the catalogue's only image prop today; there is no hero image component),
   or in the hero when the catalogue supports an image there. After the UI agent writes, the
@@ -172,8 +176,10 @@ kept as given. A failed or cancelled `start` deletes its session when no view wa
   here because the visual pass draws them later. Any image URL in the source that is not one of
   `sources[].image` is removed (the statement stays, the image argument is dropped). Raw HTML
   in string arguments that render as Markdown (`Text`, `Callout`, captions, card text, table
-  cells…) is stripped (tags and comments go, the text stays), Markdown links/images keep only
-  `http(s)://` targets, `Card`'s `href` is kept only when it is `http(s)://`, and every
+  cells…) is stripped (tags and comments go, the text stays), Markdown links keep `http(s)://`
+  targets and internal `concept:` links whose slug matches `^[a-z0-9-]{1,60}$` (other schemes
+  and bad slugs are unwrapped to their label), Markdown images stay `http(s)://` (and only a
+  source's allowed image), `Card`'s `href` is kept only when it is `http(s)://`, and every
   `sources[].url` must be `http(s)://` or the source is dropped. The body streams per statement:
   as the model's text grows, each statement that is complete (the next one started or a newline
   ends it) is sanitized with the same sanitizer used on save, checked individually against the
@@ -191,6 +197,21 @@ kept as given. A failed or cancelled `start` deletes its session when no view wa
 Both prompts treat Explore as exploration, not tutoring: no quizzes, objectives or progress.
 They ask for a visual-first view when the plan or preferences call for one, a short text view
 otherwise, one striking bold line for a key fact, cited sources and no invented URLs.
+
+### Branches and concepts
+
+Each view carries 2 to 4 related items as its branches (the next doors under the generated
+body): each keeps its title, icon, relation and `blurb` in the plan's `related`, the SSE `meta`
+event, the saved View and the stored jsonb. The blurb is one plain line of at most 90
+characters; normalization strips HTML, collapses whitespace and caps it. Clicking a branch
+opens its view (`beside`, or `deeper` when its relation is `part_of`).
+
+Concept links are Markdown links with the internal `concept:` scheme (`[synapse](concept:synapse)`)
+written by the UI agent into Text/Markdown. The sanitizer allows them only as non-image Markdown
+links and validates the slug against `^[a-z0-9-]{1,60}$`; an invalid slug unwraps to plain text.
+Raw HTML stays stripped, images stay `https`, and `Card` href and sources stay `http(s)` only.
+Opening a concept's own page sends a `deeper` step with a `span` piece (`ref` is the concept,
+`text` the paragraph); the provisional plan is titled after the concept.
 
 ### Elicitive preferences and signals
 

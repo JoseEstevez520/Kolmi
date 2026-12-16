@@ -299,6 +299,13 @@ export default {
       rewrite: 'Rewrite',
       known: 'I know this',
     },
+    concept: {
+      seeMore: 'See more',
+    },
+    sources: {
+      label: 'Sources ({n})',
+      open: 'Open {title}',
+    },
     relations: {
       part_of: 'part of',
       leads_to: 'leads to',

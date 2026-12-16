@@ -296,6 +296,13 @@ export default {
       rewrite: 'Reescribir',
       known: 'Ya lo sé',
     },
+    concept: {
+      seeMore: 'Ver más',
+    },
+    sources: {
+      label: 'Fuentes ({n})',
+      open: 'Abrir {title}',
+    },
     relations: {
       part_of: 'parte de',
       leads_to: 'lleva a',

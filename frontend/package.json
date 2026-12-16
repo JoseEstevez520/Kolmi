@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test --test-force-exit tests/*.test.mjs",
     "preview": "vite preview",
     "page-prompt": "node scripts/page-prompt.mjs"
   },
@@ -23,7 +23,7 @@
     "@tiptap/starter-kit": "^3.31.4",
     "@tiptap/suggestion": "^3.31.4",
     "@tiptap/vue-3": "^3.31.4",
-    "elastic-ui": "file:vendor/elastic-ui-0.38.5.tgz",
+    "elastic-ui": "file:vendor/elastic-ui-0.38.6.tgz",
     "motion-v": "^2.4.4",
     "simple-icons": "^16.33.0",
     "vue": "^3.5.42",
@@ -36,6 +36,7 @@
     "@openuidev/lang-core": "^0.3.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-vue": "^6.0.8",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.3",
     "vite": "^8.3.0"
   }

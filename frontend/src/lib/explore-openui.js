@@ -23,6 +23,7 @@ function blockWrapper(node, index, renderNode, selected, ask) {
       key: ref,
       'data-explore-piece': ref,
       'data-selected': isSelected ? 'true' : undefined,
+      tabindex: 0,
       class: ['explore-block', isSelected && 'explore-block-selected'],
     },
     attached ? [content, attached] : content,
