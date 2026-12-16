@@ -18,6 +18,21 @@ export function sourceTooltip(source) {
   return [source.title, source.snippet, sourceViaLabel(source)].filter(Boolean).join(' · ')
 }
 
+// A link target that comes from a source or a model: only explicit http(s), never a script or
+// data URL. Relative paths are not link targets here.
+export function safeLinkUrl(value) {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  let url
+  try {
+    url = new URL(trimmed)
+  } catch {
+    return null
+  }
+  return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null
+}
+
 export function normalizeImageUrl(value) {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()

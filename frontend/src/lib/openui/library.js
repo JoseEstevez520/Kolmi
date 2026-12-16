@@ -49,7 +49,7 @@ import { createParser, useIsStreaming } from '@openuidev/vue-lang'
 // The runtime an Artifact's piece runs on, served as a file of its own: only a page with a piece
 // loads it, inside the piece's frame.
 import sandboxRuntime from 'elastic-ui/sandbox-runtime.js?url'
-import { allowedImageUrl } from '../explore-sources.js'
+import { allowedImageUrl, safeLinkUrl } from '../explore-sources.js'
 import { buildLibrary, ROOT } from './catalog.js'
 import { ALLOWED_IMAGES } from './context.js'
 import { COLOR_VALUES } from './colors.js'
@@ -115,7 +115,17 @@ const CardView = {
     return () => {
       const { title = '', text, href, image } = props.item ?? {}
       const src = allowedImageUrl(image, unref(allowed))
-      const link = href?.startsWith('/') ? { to: href } : { href: href || undefined }
+      // In Explore, a model-written card link is only followed when it is an explicit http(s)
+      // URL; anywhere else a path stays an app route and a full URL a normal link.
+      const safeHref = allowed != null ? safeLinkUrl(href) : null
+      const link =
+        allowed != null
+          ? safeHref
+            ? { href: safeHref }
+            : {}
+          : href?.startsWith('/')
+            ? { to: href }
+            : { href: href || undefined }
       const showImage = Boolean(src) && !failed.value
       return h(Card, { size: 'sm', ...link, class: ['h-full', showImage && 'relative'] }, () => [
         showImage
