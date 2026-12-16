@@ -1,6 +1,7 @@
 <script setup>
 import { Sort, SortItem } from 'elastic-ui'
-import { useGate } from './reader.js'
+import { useGate, useSolution } from './reader.js'
+import { sortSolution } from './solutions.js'
 import RText from './RText.vue'
 
 // Each statement goes to one of a few kinds: the library's Sort, where a wrong kind is marked on
@@ -11,6 +12,7 @@ const props = defineProps({
   choices: { type: Array, required: true }, // [{ id, label, icon?, color? }]
 })
 const gate = useGate()
+useSolution(() => sortSolution(props))
 let placed = 0
 
 function onAnswer({ correct }) {

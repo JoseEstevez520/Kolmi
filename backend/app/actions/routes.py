@@ -75,7 +75,7 @@ def _page_context(ctx: Context, page_id: int):
 @action(
     name="list_routes",
     read_only=True,
-    description="The Routes (guided courses) of the class, with this person's progress in each: pages done and the next one to open.",
+    description="The Routes (guided courses) of the class, with this person's progress in each: pages done, the next one to open and when it was last worked on.",
     method="GET",
     path="/routes",
 )
@@ -85,12 +85,15 @@ def list_routes(ctx: Context, params: None):
     pages_by_route = {r["id"]: rs.route_pages(kids, r["id"]) for r in routes}
     all_ids = [p["id"] for pages in pages_by_route.values() for p in pages]
     done = rs.completed(ctx.client, ctx.user_id, all_ids)
+    activity = rs.last_activity(ctx.client, ctx.user_id, all_ids, done)
     out = []
     for route in sorted(routes, key=lambda n: (n.get("position") or 0, n["id"])):
-        states = rs.page_states(pages_by_route[route["id"]], set(done), unlock_all=get_settings().routes_unlock_all)
-        pages = rs.main_path(pages_by_route[route["id"]])
+        route_pages = pages_by_route[route["id"]]
+        states = rs.page_states(route_pages, set(done), unlock_all=get_settings().routes_unlock_all)
+        pages = rs.main_path(route_pages)
         topics = [t for t in _topics(kids, route["id"]) if not t["_extra"]]
         finished = [(done[p["id"]], p["id"]) for p in pages if p["id"] in done]
+        times = [activity[p["id"]] for p in route_pages if activity.get(p["id"])]
         out.append(
             {
                 "id": route["id"],
@@ -101,6 +104,7 @@ def list_routes(ctx: Context, params: None):
                 "pages_done": len(finished),
                 "next_page_id": next((p["id"] for p in pages if states[p["id"]] == "open"), None),
                 "last_page_id": max(finished)[1] if finished else None,
+                "last_activity_at": max(times) if times else None,
             }
         )
     return {"routes": out}

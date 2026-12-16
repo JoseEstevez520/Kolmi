@@ -1,8 +1,11 @@
 <script setup>
-import { computed, nextTick, provide, reactive } from 'vue'
+import { computed, nextTick, provide, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, ChevronDown, Lock } from '@lucide/vue'
+import { Button } from 'elastic-ui'
+import { Check, ChevronDown, Lightbulb, Lock } from '@lucide/vue'
 import { GATE, useReader } from './reader.js'
+import RCode from './RCode.vue'
+import RText from './RText.vue'
 import { scrollToEl } from './scroll.js'
 import './routes.css'
 
@@ -31,10 +34,21 @@ const me = reader.register({
 })
 const open = computed(() => reader.isOpen(me.index))
 const next = computed(() => reader.blocks[me.index + 1])
+const solution = ref(null)
+const showingSolution = ref(false)
+watch(solution, () => (showingSolution.value = false))
+
+function setSolution(value) {
+  const list = (Array.isArray(value) ? value : value ? [value] : [])
+    .map((item) => (typeof item === 'string' ? { lines: [item] } : item))
+    .filter((item) => item && (item.code || item.lines?.length || item.ask))
+  solution.value = list.length ? list : null
+}
 
 provide(
   GATE,
   reactive({
+    setSolution,
     id: props.gate,
     total: props.total,
     done: computed(() => me.done),
@@ -89,17 +103,42 @@ const left = computed(() => Math.max(0, props.total - me.count))
             <h2 class="!mb-0 !text-xl">{{ heading || title }}</h2>
             <div v-if="kind" class="text-label text-fg-muted">{{ kind }}</div>
           </div>
-          <span v-if="me.done" class="ml-auto inline-flex items-center gap-1.5 text-label font-medium text-success">
-            <Check class="size-4" aria-hidden="true" />{{ t('routes.reader.done') }}
-          </span>
-          <span v-else-if="gate && total > 1" class="ml-auto flex-none whitespace-nowrap rounded-full bg-bg px-3 py-0.5 font-mono text-label text-fg-muted">
-            {{ me.count }} / {{ total }}
-          </span>
-          <span v-if="optional && !me.done" class="flex-none whitespace-nowrap rounded-full bg-bg px-3 py-0.5 text-label text-fg-secondary" :class="total > 1 ? '' : 'ml-auto'">
-            {{ t('routes.reader.optional') }}
-          </span>
+          <div class="ml-auto flex flex-none items-center gap-1.5">
+            <span v-if="me.done" class="inline-flex items-center gap-1.5 text-label font-medium text-success">
+              <Check class="size-4" aria-hidden="true" />{{ t('routes.reader.done') }}
+            </span>
+            <span v-else-if="gate && total > 1" class="flex-none whitespace-nowrap rounded-full bg-bg px-3 py-0.5 font-mono text-label text-fg-muted">
+              {{ me.count }} / {{ total }}
+            </span>
+            <span v-if="optional && !me.done" class="flex-none whitespace-nowrap rounded-full bg-bg px-3 py-0.5 text-label text-fg-secondary">
+              {{ t('routes.reader.optional') }}
+            </span>
+            <Button
+              v-if="solution"
+              variant="ghost"
+              size="icon"
+              class="size-7"
+              :icon="Lightbulb"
+              :aria-label="showingSolution ? t('routes.reader.hideSolution') : t('routes.reader.showSolution')"
+              :title="showingSolution ? t('routes.reader.hideSolution') : t('routes.reader.showSolution')"
+              :aria-expanded="showingSolution"
+              @click="showingSolution = !showingSolution"
+            />
+          </div>
         </div>
         <slot />
+        <div
+          v-if="showingSolution && solution"
+          class="rt-appear mt-4 grid gap-2 rounded-[14px] bg-bg px-4 py-3 text-label"
+          role="region"
+          :aria-label="t('routes.reader.solution')"
+        >
+          <template v-for="(item, i) in solution" :key="i">
+            <div v-if="item.ask" class="text-meta text-fg-muted"><RText :text="item.ask" /></div>
+            <div v-for="(line, j) in item.lines || []" :key="j" class="whitespace-pre-wrap text-fg"><RText :text="line" /></div>
+            <RCode v-if="item.code" :code="item.code" :lang="item.lang || 'java'" :title="item.title" class="rt-small !bg-bg-muted" />
+          </template>
+        </div>
         <div
           v-if="gate && next"
           class="mt-4 flex items-center gap-2.5 rounded-[14px] px-4 py-3 text-label"

@@ -1,4 +1,4 @@
-import { computed, inject, reactive, ref } from 'vue'
+import { computed, inject, reactive, ref, watchEffect } from 'vue'
 import { markExerciseSolved, usedAssistant } from '../../lib/routeContext.js'
 import { postResult } from '../../lib/routes.js'
 
@@ -62,4 +62,12 @@ export function shuffle(list) {
     ;[out[i], out[j]] = [out[j], out[i]]
   }
   return out
+}
+
+// An exercise publishes its expected answer for the block's "show solution" control. It is
+// rebuilt when the current round changes; the block decides whether to show it.
+export function useSolution(build) {
+  const gate = useGate()
+  if (!gate?.setSolution) return
+  watchEffect(() => gate.setSolution(typeof build === 'function' ? build() : build))
 }

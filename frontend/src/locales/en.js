@@ -225,6 +225,9 @@ export default {
       previousPage: 'Previous',
       nextLocked: 'Opens when you finish this page',
       why: 'Why?',
+      showSolution: 'Show solution',
+      hideSolution: 'Hide solution',
+      solution: 'Solution',
       retry: 'Start over',
       done: 'Done',
       loadError: 'The page could not be opened.',
@@ -571,9 +574,9 @@ export default {
     title: 'Admin',
     sections: {
       content: { tab: 'Content' },
-      people: { tab: 'Users', lead: 'Who is in the class. Let in whoever is waiting, change roles, block or remove someone.' },
-      class: { tab: 'The class', lead: 'The language, the daily pass, the chat and the sign-ups of this class.' },
-      reports: { tab: 'Reports', lead: 'Problems the class reported in the app. Issue the ones waiting or failed, or discard them.' },
+      people: { tab: 'Users' },
+      class: { tab: 'The class' },
+      reports: { tab: 'Reports' },
     },
     reports: {
       loadError: 'Could not load the reports.',
