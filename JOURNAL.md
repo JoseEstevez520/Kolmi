@@ -179,3 +179,32 @@ the research's under-2-s header. It's also the first thing a demo viewer would s
 
 Running: backend latency + visuals, frontend integration with v2 (a contract test replays a
 real backend SSE transcript), and SpatialMap polish 0.38.1.
+
+## 2026-12-16 07:00 UTC: contract v2 on both sides; backend PR #31
+
+**Backend** (`explore/core-backend` `25296c7`, [PR #31](https://github.com/JoseEstevez520/Kolmi/pull/31)):
+- a provisional `plan` before any model call;
+- the orchestrator in a worker thread, with live statuses and sources;
+- the final `plan` in place;
+- a `visual` pass after `done`;
+- `explore_profile`, and the Monid caps (3 calls, 12 s each, discovery cached).
+
+I re-ran the suite: 786 passed. The migration enables RLS with no policies, since only the
+service key touches the tables. That matches how the rest of the schema works.
+
+**Frontend** (`explore/core-ui` `d5e198e`): real paths only, v2 events, setup from the server, the
+honey trail, slow/error/cancel handling (Esc aborts), 79 tests passing. From the `/dev/explore`
+simulator:
+
+| right away | streaming | done | after `visual` |
+|---|---|---|---|
+| ![](shots/v2-provisional.png) | ![](shots/v2-mid.png) | ![](shots/v2-done.png) | ![](shots/v2-visual.png) |
+
+The latency ladder now matches the research. Header and skeleton are there at once, a real tool
+status runs in place, the body streams in, and the drawn diagram swaps in without a jump.
+
+**One backend deviation, accepted.** For `asked` with nothing selected, the orchestrator decides
+whether to add to the current view or open a new one. So the final `plan` may carry the
+current view's id instead of the provisional one. That's the one case where the id can't be
+known up front. The frontend now handles it (running), and its contract test replays the real
+backend transcript instead of a hand-written one.
