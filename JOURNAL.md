@@ -277,3 +277,45 @@ from a staging deploy of `explore/demo` (the newest branch, which contains every
    zoom out to the map (honey trail, fog clearing, ghosts) → open a ghost.
 6. If a view comes out weak, *rewrite* it in place or press `Esc` and pick another door. Both are
    part of the product, not workarounds.
+
+## 2026-12-16 09:10 UTC: Phase 2 closed: reflection
+
+[PR #33](https://github.com/JoseEstevez520/Kolmi/pull/33) (base `explore/integration`), plus
+elastic-ui 0.38.2 in [elastic-ui#5](https://github.com/JoseEstevez520/elastic-ui/pull/5)
+(`NavTreeItem` actions slot). Verified on the merged branch: backend 795 passed, frontend 85 tests
+all passing, build OK.
+
+![view with a real image](shots/p2-view.png)
+![source tooltip: via Monid](shots/p2-tooltip.png)
+
+**What changed:** sources say where they came from ("via Monid · wikimedia"); statuses name Monid;
+a real image can come in through Monid as a `Card`, guarded on both sides to `sources[].image`;
+Monid output is capped at the source; a broken OpenUI statement is dropped instead of failing the
+view; past sessions sit under Explore in the sidebar, with a delete in place.
+
+**Housekeeping:** the frontend agent built the `NavTreeItem` slot in a local elastic-ui branch and
+never pushed it. I fast-forwarded it onto `explore/spatial-map`, the same 0.38.x line, so it's
+reviewed in PR #5.
+
+**Decisions I accepted:**
+- **Tool cost goes to a log line plus `cost_usd`, not the admin AI log.** That log is grouped by
+  pass and page, and forcing tool runs into it would be a patch. Jose decides whether Explore
+  spend gets its own admin view.
+- **No hero image piece.** `Card` is the only catalogue part that takes an image, and it's enough
+  for the demo.
+
+**Reflection: the real risk now is the model, not the code.** Everything is tested with fakes.
+The first real run would be Jose's, on camera. DeepSeek V4.1 Flash (the build agents' model) is
+the same family as the instance's `deepseek-flash`. So a build agent can *play the model*: dump the
+exact prompts the backend builds, answer them, and run the answers through the real parser and
+normalizer. It's not live, but it's the closest thing on this machine.
+
+**Phase 3, decided:**
+1. **Prompt dry run** (first): three topics × start/deeper/what-if/asked; measure parse failures,
+   dropped statements, plan JSON validity and variety; fix the prompts.
+2. **ML** (research decision 7): embeddings on title+summary to reuse near-duplicate views instead
+   of regenerating them (cos ≥ .90), MMR + region coverage to rank related items and ghosts, and
+   map positions from meaning (a 2-D projection inside each region, which `SpatialMap` honours as
+   x/y). Without an embeddings key, today's behaviour stays.
+3. **Elicitation** (research decision 6): at most one ambient ask per view, on a piece, retired
+   after two are ignored.
