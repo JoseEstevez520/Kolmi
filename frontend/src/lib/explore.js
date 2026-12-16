@@ -158,7 +158,7 @@ export async function streamExplore(params, onEvent, signal) {
 export const liveTransport = {
   profile: () => request('/explore_profile'),
   sessions: () => request('/explore_sessions'),
-  session: (id) => request(`/explore_session?session_id=${encodeURIComponent(id)}`),
+  session: (id, signal) => request(`/explore_session?session_id=${encodeURIComponent(id)}`, { signal }),
   start: (params, onEvent, signal) => streamExplore({ ...params, gesture: 'start' }, onEvent, signal),
   step: (params, onEvent, signal) => streamExplore(params, onEvent, signal),
   known: ({ view_id, known }) => request('/explore_known', { method: 'POST', body: { view_id, known } }),
@@ -287,6 +287,14 @@ export function createExploreStore(transport = liveTransport, options = {}) {
   let slowTimer = null
   let streamSeq = 0
   let activeRun = null
+  let loadSeq = 0
+  let loadController = null
+
+  function cancelLoad() {
+    loadController?.abort?.()
+    loadController = null
+    loadSeq += 1
+  }
 
   function clearSlowTimer() {
     clearTimeout(slowTimer)
@@ -320,6 +328,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
   function reset() {
     abort()
     activeRun = null
+    cancelLoad()
     clearError()
     state.session = null
     state.viewId = null
@@ -902,7 +911,6 @@ export function createExploreStore(transport = liveTransport, options = {}) {
   }
 
   async function loadSession(id) {
-    abort()
     reset()
     if (!id) return
     const key = String(id)
@@ -911,16 +919,24 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       applyLoadedSession(clone(cached))
       return
     }
+    const token = ++loadSeq
+    const controller = new AbortController()
+    loadController = controller
     state.loading = true
     try {
-      const answer = await transport.session(id)
+      const answer = await transport.session(id, controller.signal)
+      if (token !== loadSeq) return
       const loaded = normalizeSessionAnswer(answer)
       sessionCache.set(key, clone(loaded))
       applyLoadedSession(loaded)
     } catch (e) {
+      if (token !== loadSeq) return
       setError(e?.message || t('explore.error'))
     } finally {
-      state.loading = false
+      if (token === loadSeq) {
+        loadController = null
+        state.loading = false
+      }
     }
   }
 

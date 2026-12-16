@@ -181,3 +181,37 @@ test('a late aborted stream does not overwrite a newly loaded cached session', a
   assert.deepEqual(store.state.session.trail, ['view-2'])
   assert.equal(store.state.views['view-a-new'], undefined)
 })
+
+test('out-of-order session responses keep only the latest request', async () => {
+  const pending = {}
+  const signals = {}
+  const transport = {
+    async profile() {
+      return { prefs: {}, has_prefs: true }
+    },
+    async sessions() {
+      return []
+    },
+    async session(id, signal) {
+      signals[id] = signal
+      return new Promise((resolve) => (pending[id] = resolve))
+    },
+  }
+  const store = createExploreStore(transport, { slowMs: 0, errorMs: 0 })
+
+  const loadingA = store.loadSession(SESSION_A.id)
+  const loadingB = store.loadSession(SESSION_B.id)
+  assert.equal(signals[SESSION_A.id].aborted, true)
+
+  pending[SESSION_B.id]({ session: SESSION_B, views: [VIEW_2] })
+  await loadingB
+  assert.equal(store.state.session.id, SESSION_B.id)
+  assert.equal(store.state.viewId, VIEW_2.id)
+  assert.equal(store.state.loading, false)
+
+  pending[SESSION_A.id]({ session: SESSION_A, views: [VIEW_1] })
+  await loadingA
+  assert.equal(store.state.session.id, SESSION_B.id)
+  assert.equal(store.state.viewId, VIEW_2.id)
+  assert.equal(store.state.loading, false)
+})
