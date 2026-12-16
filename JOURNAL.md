@@ -93,3 +93,28 @@ skeleton and a stream); a three-level map with at most four ghosts; at most one 
 view; embeddings plus MMR against repetition.
 
 Nothing in it contradicts J or the running build. These are the details the review checks against.
+
+## 2026-12-16 04:40 UTC: core screen landed (`explore/core-ui`, 4a4a97e)
+
+The frontend agent built `/explore`, `src/lib/explore.js` (actions + SSE client, cached views, trail,
+back/forward), the light setup, the streamed focus view, the gesture bar with the piece as a chip in
+the bottom input, and a `/dev/explore` gallery that simulates the stream from fixtures. The build
+passes and so do the tests (75/75). These are from the gallery, with no backend:
+
+![start](shots/core-ui-start.png)
+![focus](shots/core-ui-focus.png)
+![gesture](shots/core-ui-gesture.png)
+![map fallback](shots/core-ui-map.png)
+
+**Review against J and the research. Fix at integration:**
+1. `explore.js` tries two URL shapes per action. That's a patch: once the backend lands, use the
+   registry's real paths only.
+2. The first-time setup is detected with a browser flag. Add a read-only `explore_profile` action
+   that returns saved prefs, so the setup follows the person and not the browser.
+3. The bottom input overlaps the view's last block. The view needs bottom room for it.
+4. The map is still the fallback (a jump list grouped by region) until `SpatialMap` 0.38.0 lands.
+   The fallback is honest and readable. Ghosts are dashed and the trail sits above the input. I'm keeping it as
+   the no-JS-canvas path for small screens.
+
+**Next.** Backend and map agents are still running. When the backend lands: integrate, run it
+end to end with fakes, open the Phase 1 PRs.
