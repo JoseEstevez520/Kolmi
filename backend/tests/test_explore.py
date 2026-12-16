@@ -1572,3 +1572,27 @@ def test_implicit_signals_and_dwell_reach_the_orchestrator(monkeypatch):
     assert '"known": 1' in user
     assert '"skipped_by_back": 1' in user
     assert '"avg_dwell_ms": 12000' in user
+
+
+def test_explore_models_do_not_reason_first_by_default(monkeypatch):
+    # Reasoning first held a view's first piece back 10-25 s; Explore streams to someone watching.
+    from app.agents import client as llm_client
+    from app.config import get_settings
+
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("LLM_BASE_URL", "https://api.deepseek.com")
+    get_settings.cache_clear()
+    llm_client.get_explore_llm.cache_clear()
+    llm_client.get_explore_web_llm.cache_clear()
+    try:
+        for llm in (llm_client.get_explore_llm(), llm_client.get_explore_web_llm()):
+            assert llm._no_thinking == {"thinking": {"type": "disabled"}}
+        monkeypatch.setenv("EXPLORE_THINKING", "true")
+        get_settings.cache_clear()
+        llm_client.get_explore_web_llm.cache_clear()
+        assert llm_client.get_explore_web_llm()._no_thinking is None
+    finally:
+        monkeypatch.undo()  # restore the environment before the caches are rebuilt from it
+        get_settings.cache_clear()
+        llm_client.get_explore_llm.cache_clear()
+        llm_client.get_explore_web_llm.cache_clear()

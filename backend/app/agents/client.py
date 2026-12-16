@@ -379,29 +379,32 @@ def get_explore_llm() -> LLM:
         api_key=settings.llm_api_key,
         base_url=settings.llm_base_url,
         model=settings.explore_model or settings.chat_model or settings.llm_model,
-        thinking=settings.chat_thinking,
+        thinking=settings.explore_thinking,
     )
 
 
 @lru_cache
 def get_explore_web_llm() -> LLM:
     """Explore's view writer: `explore_web_model`, else the project's web model, else the main
-    model. The web endpoint and key are used when there is one; otherwise the main endpoint."""
+    model, on the web endpoint when there is one. Never reasoning first unless `explore_thinking`
+    says so: the person watches the view appear piece by piece."""
     settings = get_settings()
-    if settings.explore_web_model:
+    web_model = settings.explore_web_model or (
+        settings.web_model if settings.web_api_key and settings.web_model else ""
+    )
+    if web_model:
         return OpenAILLM(
             api_key=settings.web_api_key or settings.llm_api_key,
             base_url=settings.web_base_url or settings.llm_base_url,
-            model=settings.explore_web_model,
+            model=web_model,
             gateway=settings.web_prompt == "gateway",
+            thinking=settings.explore_thinking,
         )
-    web = get_web_llm()
-    if web is not None:
-        return web
     return OpenAILLM(
         api_key=settings.llm_api_key,
         base_url=settings.llm_base_url,
         model=settings.llm_model,
+        thinking=settings.explore_thinking,
     )
 
 
