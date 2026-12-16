@@ -117,3 +117,17 @@ props `regions[{id,title,icon?}]`, `nodes[{id,title,icon?,region,x?,y?,known?,gh
 buttons, fit), semantic zoom levels, fog per region that clears with the nodes seen, typed edge
 styles, numbered trail, keyboard (`+`/`-`/`0`/arrows). `prefers-reduced-motion` respected.
 Plus `TrailScrubber` (timeline over the trail) if `timeline` doesn't cover it.
+
+## Research decisions (docs/explore-research.md, PR #29) — apply them
+
+- Gesture bar: only on explicit selection, anchored to the piece, ≥32 px targets, tooltips with
+  shortcut; order deeper, beside, compare, what if, rewrite, I know this. No permanent toolbar.
+- Start view = breadth: overview + the 4–7 regions as doors with scent (relation words). Depth-first
+  only for a narrow query or `prefs.depth == "deep"`.
+- No hint copy anywhere; every gesture has a visible fallback (buttons for map/zoom/fit, tooltips).
+- Latency: <100 ms local feedback; cached views instant; `plan` < 2 s; skeleton + real tool
+  statuses + streamed statements; >10 s keep last good content + cancel. Prefetch on hover intent.
+- Map: 3 zoom levels, stable positions, restored viewport, ≤ 4 ghosts, numbered trail.
+- Elicitation: one skippable setup; ≤ 1 ambient ask per view placed on a piece; stop after 2 ignored.
+- Repetition: embeddings (existing `get_embedder`) on title+summary; skip near-duplicates (cos ≥ .90);
+  MMR + region coverage for related and ghosts.

@@ -79,3 +79,17 @@ browser:
 
 **Next.** Review each branch as it lands, open the phase PRs, then integrate the map and do the
 first reflection with screenshots.
+
+## 2026-12-16 04:10 UTC: research in, PR #29
+
+The UX research landed: [PR #29](https://github.com/JoseEstevez520/Kolmi/pull/29),
+`docs/explore-research.md` (50 sources; the 2026 preprints were read from abstracts only, and
+that's flagged in the doc). I spot-checked the source list and the citations are real.
+
+**Adopted, all seven** (now in the contract): keep J's six gestures, shown only on selection; the
+start view is breadth-first (an overview plus 4–7 region doors); no hint copy, but every gesture
+has a visible fallback; the latency ladder (<100 ms, cached views instant, `plan` < 2 s, then a
+skeleton and a stream); a three-level map with at most four ghosts; at most one preference ask per
+view; embeddings plus MMR against repetition.
+
+Nothing in it contradicts J or the running build. These are the details the review checks against.
