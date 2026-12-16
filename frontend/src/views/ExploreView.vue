@@ -548,6 +548,9 @@ function onKeydown(event) {
       (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
     if (typing) return
     if (event.defaultPrevented || contextOpen.value) return
+    // An open popover, Curio card or menu owns Escape: it closes itself, and the view must not
+    // also clear the selection or toggle the map underneath it.
+    if (document.querySelector('[data-dismissable-layer]')) return
     if (selectedPiece.value) {
       event.preventDefault()
       clearSelection()
