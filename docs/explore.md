@@ -142,12 +142,22 @@ read and write filters by the caller's `user_id`; sessions are never written int
 - **Orchestrator** (`explore_model`, falling back to `chat_model`, then `llm_model`): reads the
   topic, regions, preferences, trail, current view, gesture and piece; may call Monid tools; and
   answers JSON with the view's title, icon, region, summary, brief, sources, related topics and
-  ghosts (and the topic's regions on start).
+  ghosts (and the topic's regions on start). Its prompt lets it fetch one real image or one real
+  number/dataset through Monid when it makes the view better (always considered when
+  preferences are visual-first), and asks it to keep each source's `provider`, `image` (direct
+  https URL) and `snippet` (at most 200 characters).
 - **UI agent** (`explore_web_model`, falling back to `web_model`, then `llm_model`): turns the
   brief and sources into OpenUI Lang over the existing page catalogue, streamed. On `what_if`,
   `rewrite` or a selected piece it writes only the replacement statement. Its prompt prefers
   `Figure`/`Chart` for a hero (drawn instantly from the catalogue) and keeps `Diagram` for a
-  real picture such as a molecule, an anatomy or a mechanism.
+  real picture such as a molecule, an anatomy or a mechanism. When a source carries an image URL
+  it is told to place it once as `Card(title, text?, href?, image?)` with `image` set to that
+  source's image URL (the catalogue's only image prop today; there is no hero image component),
+  or in the hero when the catalogue supports an image there. After the UI agent writes, the
+  source goes through the OpenUI parser: statements that fail to parse or use components outside
+  the catalogue are dropped while the rest and a valid root stay, and a broken root gets one
+  retry of the whole view. Any image URL in the source that is not one of `sources[].image` is
+  removed (the statement stays, the image argument is dropped).
 - **Visual pass**: after the view is saved, `Diagram`/`Artifact` statements that still have a
   brief and no drawing are drawn with the page visual pass (`draw_visuals` in
   `app/agents/web.py`). The updated source is saved and sent as a `visual` event; a drawing that
@@ -161,10 +171,21 @@ otherwise, one striking bold line for a key fact, cited sources and no invented 
 
 `backend/app/explore/monid.py` is a small HTTP client over Monid's REST API: discover (`POST
 /v1/discover/endpoints`), inspect (`POST /v1/inspect`), run (`POST /v1/run`, with `maxCost`) and
-poll (`GET /v1/runs/{runId}` until a final status). The model gets three function tools:
-`find_tools`, `tool_input` and `run_tool`. Without `MONID_API_KEY` the tools are not offered and
-Explore works from the model alone. 402, 429, `MAX_COST_EXCEEDED`, timeouts and failed runs come
-back to the model as short readable tool results instead of breaking the stream.
+poll (`GET /v1/runs/{runId}` until a final status). Both `POST /v1/run` and the poll send
+`output=slice&outputMaxBytes=24000` so large tool outputs are trimmed at the source; `_compact`
+stays as the second guard. Run cost is read from the sync `billing.reportedCost {value, unit}`
+or the polled `cost {value, currency}`. The model gets three function tools: `find_tools`,
+`tool_input` and `run_tool`. Without `MONID_API_KEY` the tools are not offered and Explore works
+from the model alone. 402, 429, `MAX_COST_EXCEEDED`, timeouts and failed runs come back to the
+model as short readable tool results instead of breaking the stream.
+
+Sources normalize to `{title, url, kind, via, provider, image?, snippet?}`: `provider` is the
+Monid provider slug (`via` remains `monid/<provider>/<endpoint>`), `image` is a direct https URL
+taken from the item or its common fields (`image`, `imageUrl`, `thumbnail`, `og:image`,
+`images[0]`, or the item's own URL when it is an image), and `snippet` is plain text capped at
+200 characters. Stream statuses are human and name the tool layer, never endpoint paths:
+`Searching <query> · Monid`, `Checking <displayName> · Monid`, `Reading <displayName> · Monid`
+and `Fetching an image · Monid` for image tools.
 
 Plan speed is bounded in the orchestrator: at most 3 tool calls per view (discovery counts),
 each call timed out after about 12 s, and `find_tools` results are cached per process for 10
@@ -195,3 +216,10 @@ Cost control is at the tool boundary: each Monid run is capped by `explore_max_c
 (default 0.05 USD) and the session's accumulated spend in `explore_sessions.cost_usd` is compared
 with `explore_session_budget` (default 1.00 USD). Once a session reaches the budget, Monid tools
 are dropped for that session and a warning is logged; Explore keeps working without them.
+
+Cost is never shown to the student. Every Monid run writes a structured log line
+(`explore monid run session_id=... provider=... endpoint=... run_id=... cost_usd=...
+session_cost_usd=...`), and the session total stays in `explore_sessions.cost_usd`. The existing
+`ai_log` / `ai_passes` mechanism is tied to notes, pages and daily passes (its action and source
+values have no tool-run kind, and the admin screen groups entries by pass), so Monid runs are not
+forced into it; admins get the structured line and `cost_usd` instead.
