@@ -129,15 +129,13 @@ class OpenAILLM:
         ]
         empty_answers = 0
         for _ in range(MAX_TOOL_ROUNDS):
-            request: dict[str, Any] = {
-                "model": self.model,
-                "messages": messages,
-                "response_format": {"type": "json_object"},
-                "temperature": 0.2,
-            }
-            if tools:
-                request["tools"] = tools
-            response = self._client.chat.completions.create(**request)
+            response = self._client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                tools=tools,
+                response_format={"type": "json_object"},
+                temperature=0.2,
+            )
             message = response.choices[0].message
             if not message.tool_calls:
                 answer = _json_object(message.content)
