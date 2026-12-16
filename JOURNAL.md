@@ -343,3 +343,20 @@ of different shapes.
 catalogue membership and reachability, but not against the catalogue's strict schema. The repo already
 has that check (`openui.problems`, used for pages), so it'll be reused per statement: drop or repair
 what fails instead of saving it. That goes in when the ML branch lands and both are merged.
+
+## 2026-12-16 10:30 UTC: ML landed; two of its choices reversed
+
+`explore/ml` (`72ccd67`, `db463fa`): view embeddings (title + summary, reusing the app's embedder),
+dedupe at cos ≥ 0.90 (a repeat reopens the existing view instead of generating one), MMR (λ 0.7)
+with unseen-region coverage for related items and ghosts, positions from meaning, and stats per
+session. With no embeddings key, nothing changes. Backend 802, frontend 85, all passing.
+
+**Reversed, both patches:**
+1. A revisit **overwrote** the reused view's parent edge, so the map lost where the view first came
+   from. Now: a `links` list on the session holds extra edges, and the view's own edge is untouched.
+2. `ExploreMap.vue` copied the library's internal region size (`rx=378`, `ry=207`) to place
+   nodes. That geometry belongs to `SpatialMap`. Now: `SpatialMap` takes an `offset` relative to
+   the region, in [-1, 1] (elastic-ui 0.38.3), and Kolmi stops knowing box sizes.
+
+Running: merge prompt-eval + ml into `explore/phase-3`, plus the strict catalogue check, the
+links and the 0.38.3 offsets.
