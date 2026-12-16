@@ -219,6 +219,17 @@ def _admin_client():
     ])
 
 
+def test_settings_say_whether_the_reports_tab_is_available(monkeypatch):
+    from app.actions import settings as settings_actions
+
+    client = _Client()
+    admin = _ctx(client, "admin")
+    monkeypatch.setattr(settings_actions, "read_settings", lambda _c: {"class_language": "en"})
+    assert invoke(get_registry()["get_settings"], admin, None)["bug_reports_enabled"] is True
+    monkeypatch.setattr(settings_actions, "github_configured", lambda: False)
+    assert invoke(get_registry()["get_settings"], admin, None)["bug_reports_enabled"] is False
+
+
 def test_only_an_admin_lists_files_or_discards():
     client = _admin_client()
     for name, args in (("list_bug_reports", None), ("file_bug_report", {"id": 2}), ("discard_bug_report", {"id": 2})):
