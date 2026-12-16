@@ -83,10 +83,11 @@ word in the scent.
 
 - No live LLM/network pass was made; same-family answers are a proxy, and prompt adherence can
   drift with model version or temperature.
-- `finalize_source` and `apply_statement` check parseability, catalogue membership and
-  reachability, but not the full strict catalogue schema (`openui.problems`): a model can still
-  save a top-level `Card`, a wrong component nesting/argument position or an unknown colour/icon
-  that the strict check would reject. The strict check is only in the eval test today.
+- The strict catalogue schema (`openui.problems`) now runs in the Explore pipeline after every
+  UI write (see `docs/explore.md`): a full view drops the statements it blames and retries once
+  for root-level problems, and a single statement retries once before keeping the old one. The
+  prompt fixtures still do not break the schema on purpose; those cases live in
+  `backend/tests/test_explore.py`.
 - Prompt length grew with the examples and precedence notes; it is still small next to the
   catalogue, but it costs a little prefill on every step.
 - `what_if`/`asked` in-place decisions remain model judgment; a live run should watch whether
