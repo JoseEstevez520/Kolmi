@@ -281,9 +281,9 @@ export const renderers = {
   // Drawn as an image by the library, so the SVG cannot run scripts or reach the page. A page
   // written before briefs carried the SVG as its second argument. While the drawing is still
   // being built from its brief, a placeholder holds its place.
-  Diagram: renderer(({ label = '', brief = '', caption, svg }, _, streaming) => {
+  Diagram: renderer(({ label = '', brief = '', caption, svg }) => {
     const source = svg || (brief.trim().startsWith('<svg') ? brief : '')
-    if (!/<\/svg>\s*$/i.test(source)) return streaming ? visualPlaceholder(label) : null
+    if (!/<\/svg>\s*$/i.test(source)) return visualPlaceholder(label)
     return h(Diagram, { label, caption, class: 'rounded-[var(--radius-xl)] bg-bg-subtle p-4 sm:p-5' }, () =>
       h(DiagramImage, { svg: source }),
     )

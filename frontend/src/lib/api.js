@@ -1,7 +1,7 @@
 import { accessToken, authReady, freshToken, isWaiting, profile, ready } from './auth.js'
 import { t } from './i18n.js'
 
-export const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+export const BASE_URL = import.meta.env?.VITE_API_URL || 'http://localhost:8000'
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -27,7 +27,7 @@ async function checkAccess() {
 }
 
 // `keepalive` lets a request outlive the page, for a save as the tab closes.
-async function request(path, { method = 'GET', body, keepalive = false, renewed = false } = {}) {
+export async function request(path, { method = 'GET', body, keepalive = false, renewed = false } = {}) {
   // A reload draws the shell before Supabase has refreshed a stale token: wait for it.
   if (!ready.value) await authReady
   const token = await freshToken({ force: renewed })

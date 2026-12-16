@@ -1,0 +1,113 @@
+<script setup>
+import { computed, provide, ref, shallowRef, watch } from 'vue'
+import { Markdown, SelectionMenu } from 'elastic-ui'
+import { EXPLORE_SELECTION, loadExploreRenderer } from '../../lib/explore-openui.js'
+import { useI18n } from 'vue-i18n'
+
+// One view's OpenUI body. The renderer is loaded on demand, as on a page, and each top-level
+// block is wrapped by explore-openui so it can be selected as a piece. A text selection is a
+// piece too; SelectionMenu native gives us the range and is cleared at once so the gesture bar
+// (owned by the screen) is the only thing shown.
+const props = defineProps({
+  source: { type: String, default: '' },
+  streaming: { type: Boolean, default: false },
+  selectedRef: { type: String, default: null },
+  known: { type: Boolean, default: false },
+  viewId: { type: [String, Number], default: null },
+})
+const emit = defineEmits(['select-block', 'select-span'])
+const { t } = useI18n()
+
+const openui = shallowRef(null)
+const failed = ref(false)
+const parseFailed = ref(false)
+const menu = ref(null)
+
+const selected = computed(() => props.selectedRef)
+provide(EXPLORE_SELECTION, selected)
+
+loadExploreRenderer()
+  .then((loaded) => (openui.value = loaded))
+  .catch(() => (failed.value = true))
+
+watch(
+  () => props.source,
+  (now, before) => {
+    if (!now || (before && !now.startsWith(before.slice(0, 24)))) parseFailed.value = false
+  },
+)
+
+function onError(errors) {
+  if (errors.some((error) => error.code === 'parse-failed' || error.code === 'parse-exception')) {
+    parseFailed.value = true
+  }
+}
+
+const canRender = computed(() => (openui.value ? openui.value.canRender(props.source) : true))
+const asMarkdown = computed(
+  () => !props.streaming && Boolean(props.source.trim()) && (failed.value || parseFailed.value || !canRender.value),
+)
+
+function onSpan(text, range) {
+  menu.value?.clear?.()
+  if (!text?.trim()) return
+  emit('select-span', { text: text.trim(), range })
+}
+
+function onClick(event) {
+  if (window.getSelection()?.toString().trim()) return
+  const target = event.target
+  if (!(target instanceof Element)) return
+  if (target.closest('button, a, input, textarea, select, summary, [role="button"]')) return
+  const block = target.closest('[data-explore-piece]')
+  if (!block) {
+    emit('select-block', { ref: null, text: '', element: null })
+    return
+  }
+  const ref = block.getAttribute('data-explore-piece')
+  const text = (block.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 1600)
+  emit('select-block', { ref, text, element: block })
+}
+</script>
+
+<template>
+  <div
+    class="explore-body min-w-0"
+    :class="known && 'opacity-50'"
+    :aria-busy="streaming && !source ? 'true' : undefined"
+    @click="onClick"
+  >
+    <SelectionMenu ref="menu" native :label="t('explore.gestures.label')" @select="onSpan">
+      <Markdown v-if="asMarkdown" :source="source" />
+      <component
+        :is="openui.Renderer"
+        v-else-if="openui && source"
+        :response="source"
+        :library="openui.library"
+        :is-streaming="streaming"
+        :on-error="onError"
+      />
+    </SelectionMenu>
+  </div>
+</template>
+
+<style scoped>
+.explore-body :deep(.explore-block) {
+  border-radius: var(--radius-md);
+  outline: 2px solid transparent;
+  outline-offset: 4px;
+  cursor: pointer;
+  transition: outline-color 160ms var(--ease-soft, ease-out);
+}
+.explore-body :deep(.explore-block:hover) {
+  outline-color: var(--color-border-strong);
+}
+.explore-body :deep(.explore-block-selected) {
+  outline-color: var(--color-fg-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .explore-body :deep(.explore-block) {
+    transition: none;
+  }
+}
+</style>

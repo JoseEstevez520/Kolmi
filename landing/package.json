@@ -12,7 +12,7 @@
     "@astrojs/vue": "^7.1.7",
     "@lucide/vue": "^1.47.0",
     "astro": "^7.5.1",
-    "elastic-ui": "file:../frontend/vendor/elastic-ui-0.35.3.tgz",
+    "elastic-ui": "file:../frontend/vendor/elastic-ui-0.38.1.tgz",
     "motion-v": "^2.4.4",
     "simple-icons": "^16.33.0",
     "vue": "^3.5.42"

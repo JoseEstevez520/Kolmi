@@ -6,6 +6,7 @@ import { NavTree, NavTreeItem, Sidebar } from 'elastic-ui'
 import {
   CalendarDays,
   Bell,
+  Compass,
   FileText,
   Folder,
   Home,
@@ -43,6 +44,7 @@ const active = computed(() => {
   // Live notes are notes: they keep the Notes tab lit.
   if (route.path.startsWith('/live')) return '/notes'
   if (route.path.startsWith('/routes')) return '/routes'
+  if (route.path.startsWith('/explore')) return '/explore'
   return route.path
 })
 
@@ -87,6 +89,7 @@ async function handleSignOut() {
         {{ t('sidebar.notes') }}
       </NavTreeItem>
       <NavTreeItem value="/routes" to="/routes" :icon="RouteIcon">{{ t('sidebar.routes') }}</NavTreeItem>
+      <NavTreeItem value="/explore" to="/explore" :icon="Compass">{{ t('sidebar.explore') }}</NavTreeItem>
       <NavTreeItem v-if="showSchedule" value="/schedule" to="/schedule" :icon="CalendarDays">
         {{ t('sidebar.schedule') }}
       </NavTreeItem>
