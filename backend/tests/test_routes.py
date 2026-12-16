@@ -202,6 +202,22 @@ def test_extras_count_for_no_progress():
     assert (route["next_page_id"], route["last_page_id"]) == (22, 21)
 
 
+def test_a_route_says_when_it_was_last_worked_on():
+    db = _Db(done=[21])
+    db.tables["route_exercise_results"] = [
+        {"user_id": "u1", "page_id": 22, "solved_at": "2026-02-01T10:00:00+00:00"},
+        {"user_id": "u2", "page_id": 22, "solved_at": "2026-03-01T10:00:00+00:00"},
+    ]
+    [route] = _call("list_routes", db)["routes"]
+    # A solved exercise on the next page is later activity than completing the page before it.
+    assert route["last_activity_at"] == "2026-02-01T10:00:00+00:00"
+
+
+def test_an_untouched_route_has_no_last_activity():
+    [route] = _call("list_routes", _Db())["routes"]
+    assert route["last_activity_at"] is None
+
+
 def test_a_route_says_which_topics_are_extra():
     topics = _call("get_route", _Db(), route_id=1)["topics"]
     assert [t["extra"] for t in topics] == [False, True, False]

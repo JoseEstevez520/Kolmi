@@ -222,6 +222,9 @@ export default {
       previousPage: 'Anterior',
       nextLocked: 'Se abre al terminar esta página',
       why: '¿Por qué?',
+      showSolution: 'Ver solución',
+      hideSolution: 'Ocultar solución',
+      solution: 'Solución',
       retry: 'Empezar de nuevo',
       done: 'Hecho',
       loadError: 'No se pudo abrir la página.',
@@ -568,9 +571,9 @@ export default {
     title: 'Administración',
     sections: {
       content: { tab: 'Contenido' },
-      people: { tab: 'Personas', lead: 'Quién está en la clase. Deja entrar a quien espera, cambia roles, bloquea o quita a alguien.' },
-      class: { tab: 'La clase', lead: 'El idioma, el repaso diario, el chat y los registros de esta clase.' },
-      reports: { tab: 'Informes', lead: 'Problemas que la clase ha notificado en la app. Registra como incidencia los que esperan o fallaron, o descártalos.' },
+      people: { tab: 'Personas' },
+      class: { tab: 'La clase' },
+      reports: { tab: 'Informes' },
     },
     reports: {
       loadError: 'No se pudieron cargar los informes.',

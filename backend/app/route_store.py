@@ -147,6 +147,33 @@ def completed(client, user_id: str, page_ids: list[int]) -> dict[int, str]:
     return {r["page_id"]: r.get("completed_at") or "" for r in rows}
 
 
+def last_activity(
+    client, user_id: str, page_ids: list[int], done: dict[int, str] | None = None
+) -> dict[int, str]:
+    """When this person last worked on each page: the latest page completion or solved exercise."""
+    activity = {
+        page_id: when
+        for page_id, when in (completed(client, user_id, page_ids) if done is None else done).items()
+        if when
+    }
+    if not page_ids:
+        return activity
+    rows = (
+        client.table("route_exercise_results")
+        .select("page_id, solved_at")
+        .eq("user_id", user_id)
+        .in_("page_id", page_ids)
+        .execute()
+        .data
+    )
+    for row in rows:
+        solved_at = row.get("solved_at")
+        if solved_at:
+            page_id = row["page_id"]
+            activity[page_id] = max(activity.get(page_id, ""), solved_at)
+    return activity
+
+
 def exercise_rows(client, user_id: str, page_id: int) -> list[dict[str, Any]]:
     return (
         client.table("route_exercise_results")

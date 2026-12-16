@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight, PackageCheck } from '@lucide/vue'
-import { useGate } from '../reader.js'
+import { useGate, useSolution } from '../reader.js'
+import { containerSolution } from '../solutions.js'
 import { tokens } from '../highlight.js'
 import ExFeedback from '../ExFeedback.vue'
 import RText from '../RText.vue'
@@ -24,6 +25,7 @@ const gate = useGate()
 
 const at = ref(0)
 const round = computed(() => props.rounds[at.value])
+useSolution(() => containerSolution(round.value))
 const last = computed(() => at.value === props.rounds.length - 1)
 const bean = (name) => name[0].toLowerCase() + name.slice(1)
 const container = ref([]) // [{ name, got: [{ label, bean }] }]

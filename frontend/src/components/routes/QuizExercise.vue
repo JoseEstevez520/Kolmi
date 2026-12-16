@@ -1,6 +1,7 @@
 <script setup>
 import { Quiz, QuizOption } from 'elastic-ui'
-import { useGate } from './reader.js'
+import { useGate, useSolution } from './reader.js'
+import { quizSolution } from './solutions.js'
 import RText from './RText.vue'
 
 // One question, one good answer: the library's Quiz, which opens each option's reason as it is
@@ -10,6 +11,7 @@ const props = defineProps({
   options: { type: Array, required: true }, // [{ text, ok, why }]
 })
 const gate = useGate()
+useSolution(() => quizSolution(props))
 
 function onAnswer({ correct, settled }) {
   if (settled || !gate) return

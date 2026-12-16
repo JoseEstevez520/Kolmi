@@ -86,7 +86,6 @@ async function handleSignOut() {
       <NavTreeItem value="/notes" to="/notes" :icon="NotebookPen" :count="liveCount" data-tour="nav-notes">
         {{ t('sidebar.notes') }}
       </NavTreeItem>
-      <NavTreeItem value="/routes" to="/routes" :icon="RouteIcon">{{ t('sidebar.routes') }}</NavTreeItem>
       <NavTreeItem v-if="showSchedule" value="/schedule" to="/schedule" :icon="CalendarDays">
         {{ t('sidebar.schedule') }}
       </NavTreeItem>
@@ -101,6 +100,8 @@ async function handleSignOut() {
       >
         {{ node.title }}
       </NavTreeItem>
+
+      <NavTreeItem value="/routes" to="/routes" :icon="RouteIcon">{{ t('sidebar.routes') }}</NavTreeItem>
 
       <NavTreeItem v-if="profile?.role === 'admin'" value="/admin" to="/admin" :icon="Settings" data-tour="nav-admin">
         {{ t('sidebar.admin') }}
