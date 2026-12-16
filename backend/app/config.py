@@ -61,6 +61,17 @@ class Settings(BaseSettings):
     web_model: str = ""
     web_prompt: Literal["full", "gateway"] = "full"
 
+    # Explore mode (app/explore). Its planner falls back to chat_model, then llm_model; its view
+    # writer falls back to the project's current web model, then llm_model.
+    explore_model: str = ""
+    explore_web_model: str = ""
+    # Monid: the REST API that discovers and runs external tools. Empty key turns the tools off.
+    monid_api_key: str = ""
+    monid_base_url: str = "https://api.monid.ai"
+    # Cost control: maximum USD for one Monid run, and per Explore session.
+    explore_max_cost_per_run: float = 0.05
+    explore_session_budget: float = 1.0
+
     # Search by meaning (app/rag), optional: without a key the chat and search_pages match words,
     # as they always have. Any OpenAI-compatible embeddings endpoint; DeepSeek has none.
     embedding_api_key: str = ""
