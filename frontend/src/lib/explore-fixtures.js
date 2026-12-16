@@ -584,6 +584,7 @@ export const FIXTURE_SESSION = {
   regions: FIXTURE_REGIONS,
   prefs: { ...DEFAULT_PREFS },
   trail: ['v-neuro', 'v-neuron', 'v-synapse', 'v-dopamine', 'v-memory', 'v-hippocampus', 'v-alzheimer'],
+  links: [],
   created_at: '2026-12-16T09:00:00Z',
 }
 
