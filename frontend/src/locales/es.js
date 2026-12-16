@@ -33,10 +33,8 @@ export default {
 
   files: {
     downloads: 'Descargas',
-    videos: 'Vídeos',
     label: 'Archivos',
     hint: 'Zips, PDFs, código e imágenes, hasta 20 MB cada uno. Salen al final de la página.',
-    pageHint: 'Zips, PDFs, código, imágenes y vídeos cortos, hasta 20 MB cada uno. Salen al final de la página.',
     attach: 'Suelta aquí los archivos o búscalos',
     attachButton: 'Adjuntar',
     count: '1 archivo | {n} archivos',

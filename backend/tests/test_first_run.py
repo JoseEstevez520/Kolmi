@@ -45,6 +45,15 @@ def test_the_link_is_logged_while_there_is_no_admin(caplog):
     assert f"/register?setup={first_run.setup_token()}" in caplog.text
 
 
+def test_the_link_uses_the_web_address_not_the_api_base(monkeypatch, caplog):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "public_url", "https://class.example.com/api/")
+    with caplog.at_level(logging.WARNING, logger="app.first_run"):
+        assert first_run.announce(_Client([{"id": "s1", "role": "student"}]))
+    assert "https://class.example.com/register?setup=" in caplog.text
+    assert "/api/register" not in caplog.text
+
+
 def test_nothing_is_logged_once_an_admin_exists(caplog):
     with caplog.at_level(logging.WARNING, logger="app.first_run"):
         logged = first_run.announce(_Client([{"id": "a1", "role": "admin"}]))

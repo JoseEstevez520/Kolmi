@@ -43,6 +43,33 @@ def _line(key: str, value: str) -> str:
     return f"{key}={value}"
 
 
+def web_url(value: str) -> str:
+    """The web app address, without the API base suffix PUBLIC_URL carries."""
+    base = value.strip().rstrip("/")
+    for suffix in ("/mcp", "/api"):
+        if base.endswith(suffix):
+            base = base[: -len(suffix)]
+    return base
+
+
+def api_url(value: str) -> str:
+    """The public API base for PUBLIC_URL: the web address plus /api (the Docker proxy path)."""
+    base = value.strip().rstrip("/")
+    if base.endswith("/mcp"):
+        return base[: -len("/mcp")]
+    if base.endswith("/api"):
+        return base
+    return f"{web_url(base)}/api"
+
+
+def cors_origins(value: str) -> str:
+    web = web_url(value)
+    origins = [web]
+    if "http://localhost:5173" not in origins and "http://127.0.0.1:5173" not in origins:
+        origins.append("http://localhost:5173")
+    return ",".join(dict.fromkeys(origins))
+
+
 def backend_env(v: dict[str, str]) -> str:
     return "\n".join(
         [
@@ -52,8 +79,8 @@ def backend_env(v: dict[str, str]) -> str:
             _line("SUPABASE_DB_URL", v["db_url"]),
             _line("CLASS_CODE", v["class_code"]),
             _line("SETUP_TOKEN", v["setup_token"]),
-            _line("CORS_ORIGINS", v["public_url"]),
-            _line("PUBLIC_URL", v["public_url"]),
+            _line("CORS_ORIGINS", cors_origins(v["public_url"])),
+            _line("PUBLIC_URL", api_url(v["public_url"])),
             _line("LLM_API_KEY", v["llm_key"]),
             _line("LLM_BASE_URL", v["llm_url"]),
             _line("LLM_MODEL", v["llm_model"]),
@@ -150,7 +177,7 @@ def main() -> int:
     write_files(values)
     print("\nWritten: backend/.env, frontend/.env and .env (secrets in the first only; file mode 600).")
     print(f"Class code, to give the students: {values['class_code']}")
-    setup_link = f"{values['public_url']}/register?setup={values['setup_token']}"
+    setup_link = f"{web_url(values['public_url'])}/register?setup={values['setup_token']}"
     print(f"Setup link, to open once to become the admin (it stops working once there is one):\n  {setup_link}")
 
     if _ask("Start the app with Docker now? (Y/n)", "y").lower() in ("y", "yes", "s", "si", "sí"):

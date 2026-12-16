@@ -2,6 +2,15 @@
 
 What we're building and what's next. Open to whatever the class needs.
 
+## Before deploying
+
+Apply these migrations before deploying, in this order (in the Supabase SQL editor or with
+`python -m app.migrate`):
+
+1. `supabase/migrations/20261215120000_setup_token_admin.sql`
+2. `supabase/migrations/20261215130000_first_run.sql`
+3. `supabase/migrations/20261216150000_route_videos.sql`
+
 ## Done
 
 - [x] **Frontend** — Vue 3 + Vite + elastic-ui: login, register (class code + name), leave a
@@ -96,12 +105,10 @@ What we're building and what's next. Open to whatever the class needs.
   refused key, other) and the notes waiting; it goes once a pass works (`pass_health`).
 - [x] **No empty page from a broken pass** — a new page enters the tree only once its content is
   written, so a pass that fails halfway leaves no empty page for the next one to duplicate.
-- [x] **Study videos** — a page can carry short mp4/webm videos (up to 20 MB, admin only, never on
-  notes): they play inline before its downloads with a signed link that lasts an hour. A course
-  also keeps videos on its whole node, on a group or on a topic, in order; they show on its index
-  as sunk-tone pills with a native player in a dialog, and an admin places them from Admin → Content.
-  The nightly pass skips a video like any binary. Apply
-  `supabase/migrations/20261216120000_route_videos.sql` before deploying.
+- [x] **Study videos** — a course keeps short mp4/webm videos (up to 20 MB, admin only) on its
+  whole node, on a group or on a topic, in order; never inside pages or notes. They show on its
+  index as sunk-tone pills with a native player in a dialog, and an admin places them from Admin
+  → Content. Apply `supabase/migrations/20261216150000_route_videos.sql` before deploying.
 
 ## Next: actions as tools, users and the MCP
 

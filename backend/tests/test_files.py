@@ -83,7 +83,12 @@ class _Client:
             {"id": 1, "user_id": "u1", "status": "pending"},
             {"id": 2, "user_id": "u1", "status": "processed"},
         ])
-        self.nodes = _Table([{"id": 20}])
+        self.nodes = _Table([
+            {"id": 20, "route_kind": "topic"},
+            {"id": 21, "route_kind": "group"},
+            {"id": 22, "route_kind": "route"},
+            {"id": 30, "route_kind": "page"},
+        ])
         self.files = _Table(missing=missing)
         self.bucket = _Bucket()
         self.storage = type("Storage", (), {"from_": lambda _s, _n: self.bucket})()
@@ -141,15 +146,20 @@ def test_the_bytes_must_match_the_kind():
         check_file("a.zip", "application/zip", 5, b"hello")
 
 
-def test_videos_are_for_pages_not_notes():
+def test_videos_are_for_route_nodes_only():
     client = _Client()
+    admin = ctx(client, "a1", "admin")
     with pytest.raises(HTTPException) as error:
         put(client, name="clip.mp4", mime="video/mp4", data=b"video", note_id=1)
     assert error.value.status_code == 415
+    with pytest.raises(HTTPException) as error:
+        put(client, admin, name="clip.mp4", mime="video/mp4", data=b"video", node_id=30, note_id=None)
+    assert error.value.status_code == 415
     assert not client.bucket.objects
-    row = put(client, ctx(client, "a1", "admin"), name="clip.webm", mime="video/webm", data=b"video", node_id=20, note_id=None)
-    assert row["mime"] == "video/webm" and row["node_id"] == 20
-    assert put(client, ctx(client, "a1", "admin"), name="clip.mp4", mime="video/mp4", data=b"video", node_id=20, note_id=None)["mime"] == "video/mp4"
+    for node_id in (20, 21, 22):
+        row = put(client, admin, name="clip.webm", mime="video/webm", data=b"video", node_id=node_id, note_id=None)
+        assert row["mime"] == "video/webm" and row["node_id"] == node_id
+    assert put(client, admin, name="clip.mp4", mime="video/mp4", data=b"video", node_id=20, note_id=None)["mime"] == "video/mp4"
 
 
 def test_a_video_has_a_long_signed_link_without_download():

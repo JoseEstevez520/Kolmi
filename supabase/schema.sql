@@ -88,7 +88,7 @@ create index if not exists files_node_id_idx on files (node_id);
 create index if not exists files_note_id_idx on files (note_id);
 
 -- Videos on a Route's nodes: the whole course, a group or a topic. Also in
--- migrations/20261216120000_route_videos.sql.
+-- migrations/20261216150000_route_videos.sql.
 create table if not exists route_videos (
   id bigserial primary key,
   node_id bigint not null references nodes(id) on delete cascade,

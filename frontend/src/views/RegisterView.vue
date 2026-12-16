@@ -7,14 +7,18 @@ import AuthLayout from '../components/AuthLayout.vue'
 import { api } from '../lib/api.js'
 import { displayName, profile, session, signUp } from '../lib/auth.js'
 import { forgetInvite, invitedCode } from '../lib/invite.js'
+import { forgetSetup, rememberedSetup, rememberSetup } from '../lib/setup.js'
 
 const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
 const hasSession = computed(() => Boolean(session.value))
 // The setup link (printed by the backend while the instance has no admin) carries the token: whoever
-// signs up with it becomes the admin. Nothing to type for it.
-const setupToken = typeof route.query.setup === 'string' ? route.query.setup : ''
+// signs up with it becomes the admin. Nothing to type for it. With email confirmation on, keep it
+// for the return to Register, which arrives without the query.
+const querySetup = typeof route.query.setup === 'string' ? route.query.setup : ''
+if (querySetup) rememberSetup(querySetup)
+const setupToken = querySetup || rememberedSetup()
 
 // Arriving from "Sign up", there is no session yet and the email and password
 // are asked here too. After any first login, only the code and name are left.
@@ -40,6 +44,7 @@ async function submit() {
     }
     profile.value = await api.register({ code: code.value.trim(), name: name.value.trim(), setupToken })
     forgetInvite()
+    forgetSetup()
     router.push('/')
   } catch (e) {
     error.value = e.message || t('register.errorLong')

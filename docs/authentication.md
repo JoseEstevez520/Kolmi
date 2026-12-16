@@ -46,7 +46,8 @@ and the export). Someone pending or blocked only sees a waiting screen, signs ou
 account.
 
 - **The first admin** comes with a setup token, not with being first. While an instance has no
-  admin, the backend logs a setup link, `<PUBLIC_URL>/register?setup=<SETUP_TOKEN>`. Whoever signs up
+  admin, the backend logs a setup link at the app's web address, `<web>/register?setup=<SETUP_TOKEN>`
+  (from `PUBLIC_URL`, without the public API's `/api` suffix). Whoever signs up
   through that link becomes an active admin, whatever the approval setting. A sign-up without the
   token is a student, even when it is the first one. The installer (`scripts/setup.py`) writes the
   token; without `SETUP_TOKEN`, the backend makes one for each run and logs it. A wrong token is

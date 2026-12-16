@@ -125,6 +125,15 @@ def test_migrations_not_recorded_at_all_fail(monkeypatch, migrations):
     check = _run(_Client(ADMIN), _settings(supabase_db_url="postgresql://x"), migrations)["migrations"]
 
     assert check.status == "fail" and "Not recorded" in check.detail
+    assert "baseline" in check.detail
+
+
+def test_a_missing_migrations_folder_fails_instead_of_saying_all_applied(monkeypatch, tmp_path):
+    _with_database(monkeypatch, FakeDatabase(tables={"profiles"}, ledger={"20261001120000"}))
+
+    check = _run(_Client(ADMIN), _settings(supabase_db_url="postgresql://x"), tmp_path)["migrations"]
+
+    assert check.status == "fail" and "Cannot read the migrations" in check.detail
 
 
 def test_without_a_database_url_the_migrations_are_not_checked(migrations):

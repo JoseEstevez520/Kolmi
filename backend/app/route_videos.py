@@ -2,7 +2,7 @@
 
 The bytes live in the `files` bucket and the `files` table, like every uploaded file. This small
 table links each video file to the node it belongs to, with its order and its duration; the
-migration is `supabase/migrations/20261216120000_route_videos.sql`.
+migration is `supabase/migrations/20261216150000_route_videos.sql`.
 """
 
 from __future__ import annotations

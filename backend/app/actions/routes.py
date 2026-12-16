@@ -291,7 +291,7 @@ def get_route_exercise(ctx: Context, params: ExerciseParams):
 
 @action(
     name="post_route_result",
-    description="Record an attempt at an exercise of a Route page. The browser says whether it was right; used_assistant is true if the person asked the assistant while the exercise was open. A locked page is refused with 403.",
+    description="Record an attempt at an exercise of a Route page. The browser says whether it was right; used_assistant is true if the person asked the assistant or revealed the solution while the exercise was open. A locked page is refused with 403.",
     params=ResultParams,
     path="/route/result",
 )

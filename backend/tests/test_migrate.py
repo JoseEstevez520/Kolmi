@@ -85,6 +85,14 @@ def test_a_file_with_another_name_is_refused(supabase):
         migrate.migration_files(supabase)
 
 
+def test_a_missing_or_empty_migrations_folder_is_an_error(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        migrate.migration_files(tmp_path)
+    (tmp_path / "migrations").mkdir()
+    with pytest.raises(ValueError, match="no migrations"):
+        migrate.migration_files(tmp_path)
+
+
 def test_a_new_database_starts_from_schema_and_records_every_migration(supabase):
     db = FakeDatabase()
 

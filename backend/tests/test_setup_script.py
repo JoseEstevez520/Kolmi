@@ -54,6 +54,17 @@ def test_the_backend_file_holds_what_the_api_reads_and_nothing_else():
         "CORS_ORIGINS", "PUBLIC_URL", "LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL",
     ]
     assert "SETUP_TOKEN=token-123" in text
+    assert "PUBLIC_URL=http://localhost:8080/api" in text
+    assert "CORS_ORIGINS=http://localhost:8080,http://localhost:5173" in text
+
+
+def test_public_url_is_the_api_base_and_the_setup_link_uses_the_web_address():
+    assert setup.api_url("https://class.example.com") == "https://class.example.com/api"
+    assert setup.api_url("https://class.example.com/api/") == "https://class.example.com/api"
+    assert setup.web_url("https://class.example.com/api") == "https://class.example.com"
+    assert setup.web_url("https://class.example.com/api/") == "https://class.example.com"
+    assert "CORS_ORIGINS=http://localhost:5173" in setup.backend_env({**VALUES, "public_url": "http://localhost:5173"})
+    assert "PUBLIC_URL=http://localhost:5173/api" in setup.backend_env({**VALUES, "public_url": "http://localhost:5173"})
 
 
 def test_the_web_files_carry_only_public_values():

@@ -25,7 +25,7 @@ const ALL_EXTENSIONS = Object.values(KINDS).flat()
 export const VIDEO_EXTENSIONS = KINDS.video
 export const ACCEPT = ALL_EXTENSIONS.map((ext) => `.${ext}`).join(',')
 export const VIDEO_ACCEPT = VIDEO_EXTENSIONS.map((ext) => `.${ext}`).join(',')
-// Notes never take videos: those are study material on a page or a course topic.
+// Notes and pages never take videos: those are study material on a course, group or topic only.
 export const NOTE_ACCEPT = ALL_EXTENSIONS.filter((ext) => !VIDEO_EXTENSIONS.includes(ext))
   .map((ext) => `.${ext}`)
   .join(',')
