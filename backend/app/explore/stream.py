@@ -10,6 +10,7 @@ from typing import Any, Iterator
 
 from . import agent as explore_agent
 from . import ml
+from . import prefetch
 from .agent import (
     build_target,
     prepare_start,
@@ -66,34 +67,48 @@ def events(run) -> Iterator[str]:
             yield line({"type": "session", "session": session_to_web(run.session)})
         yield line({"type": "plan", "view": preview.plan_view(provisional=True)})
 
-        # Plan in a worker thread so the live status/source events reach the screen as they happen.
-        work_queue: queue.Queue = run.events if run.events is not None else queue.Queue()
-        run.events = work_queue
-        if run.monid is not None:
-            run.monid.events = work_queue
-        done = object()
-        outcome: dict[str, Any] = {}
-
-        def plan_in_worker() -> None:
-            try:
-                outcome["plan"] = run_plan(run)
-            except Exception as exc:
-                outcome["error"] = exc
-            finally:
-                work_queue.put(done)
-
-        threading.Thread(target=plan_in_worker, daemon=True, name="explore-plan").start()
-        while True:
-            item = work_queue.get()
-            if item is done:
-                break
-            if isinstance(item, dict) and "type" in item:
+        # A prefetched plan (finished or still in flight) is reused instead of calling the
+        # orchestrator again; its statuses and sources are replayed quickly.
+        prefetched = prefetch.take(run)
+        if prefetched is not None:
+            plan, transcript = prefetched
+            for item in transcript:
                 if item.get("type") == "source":
-                    seen_sources.add(source_key(item.get("source") or {}))
+                    key = source_key(item.get("source") or {})
+                    if key in seen_sources:
+                        continue
+                    seen_sources.add(key)
                 yield line(item)
-        if "error" in outcome:
-            raise outcome["error"]
-        plan = outcome["plan"]
+            run.plan = plan
+        else:
+            # Plan in a worker thread so the live status/source events reach the screen as they happen.
+            work_queue: queue.Queue = run.events if run.events is not None else queue.Queue()
+            run.events = work_queue
+            if run.monid is not None:
+                run.monid.events = work_queue
+            done = object()
+            outcome: dict[str, Any] = {}
+
+            def plan_in_worker() -> None:
+                try:
+                    outcome["plan"] = run_plan(run)
+                except Exception as exc:
+                    outcome["error"] = exc
+                finally:
+                    work_queue.put(done)
+
+            threading.Thread(target=plan_in_worker, daemon=True, name="explore-plan").start()
+            while True:
+                item = work_queue.get()
+                if item is done:
+                    break
+                if isinstance(item, dict) and "type" in item:
+                    if item.get("type") == "source":
+                        seen_sources.add(source_key(item.get("source") or {}))
+                    yield line(item)
+            if "error" in outcome:
+                raise outcome["error"]
+            plan = outcome["plan"]
         target = build_target(run, plan)
         # The orchestrator may have chosen the current view for an in-place "asked"; keep the
         # trail true to the target that will actually be saved.

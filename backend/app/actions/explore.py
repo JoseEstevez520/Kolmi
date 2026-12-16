@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..auth import Context
 from ..explore import agent
+from ..explore import prefetch
 from ..explore import stream as explore_stream
 from ..explore.store import ExploreStore, merge_prefs, session_to_web, view_to_web
 from .registry import action, check, get_action
@@ -72,6 +73,18 @@ class ExploreStepParams(BaseModel):
     skipped_by_back: int | None = Field(
         default=None, ge=0, description="Views left with Back so far in this session."
     )
+
+
+class ExplorePrefetchParams(BaseModel):
+    session_id: str = Field(..., description="The Explore session.")
+    from_view_id: str | None = Field(
+        default=None, description="The view in focus; left out, the latest one in the trail."
+    )
+    gesture: Literal["deeper", "beside", "ghost"] = Field(
+        ..., description="The likely next gesture to warm."
+    )
+    piece: Piece | None = Field(default=None, description="The selected piece, when one is involved.")
+    ghost: GhostInput | None = Field(default=None, description="The ghost topic being warm-opened.")
 
 
 class ExploreKnownParams(BaseModel):
@@ -168,6 +181,17 @@ def explore_step(ctx: Context, params: ExploreStepParams):
     if result.replaced:
         out["replaced"] = True
     return out
+
+
+@action(
+    name="explore_prefetch",
+    description="Warm the plan for a likely next Explore view (a hovered related item or ghost) in the background.",
+    params=ExplorePrefetchParams,
+)
+def explore_prefetch(ctx: Context, params: ExplorePrefetchParams):
+    store = ExploreStore(ctx.client, ctx.user_id)
+    run = agent.prepare_step(ctx, store, params)
+    return prefetch.start(run)
 
 
 @action(

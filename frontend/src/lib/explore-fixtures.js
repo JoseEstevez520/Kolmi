@@ -899,6 +899,9 @@ export function createFixtureTransport({ tick = 16, statusTick = 220, visualTick
       sessions = sessions.filter((entry) => String(entry.id) !== String(id))
       return { ok: true }
     },
+    async prefetch() {
+      return { ok: true, key: '' }
+    },
     async start(params, onEvent, signal) {
       const topic = String(params.topic || 'neuroscience').trim()
       session = clone(FIXTURE_SESSION)

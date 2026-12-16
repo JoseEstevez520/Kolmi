@@ -237,11 +237,29 @@ Plan speed is bounded in the orchestrator: at most 3 tool calls per view (discov
 each call timed out after about 12 s, and `find_tools` results are cached per process for 10
 minutes keyed by the query, so repeated discovery is free.
 
+### Prefetch and its cost checkpoint
+
+Hovering or keyboard-focusing a related item or a ghost for 500 ms calls `explore_prefetch`
+(POST, student; never a chat or MCP tool) with the session, view, gesture, piece or ghost. The
+web debounces it, cancels it when the pointer leaves first and never fires it on touch. The
+action returns `{ok, key}` quickly and runs the orchestrator (plan plus Monid tools) in a
+background thread. The resulting plan, statuses and sources are kept in a process cache keyed
+by `(user, session, from view, gesture, normalized title)` for 2 minutes. A matching stream
+still checks revisit dedupe first, then reuses the cached plan (waiting for an in-flight one
+instead of starting another), replays its statuses and sources, and goes straight to the UI
+agent with no second orchestrator call. Hits and misses are logged per session as structured
+`explore prefetch` lines.
+
+This is the cost checkpoint for prefetch: at most 2 prefetches in flight per session and at most
+6 per view; a prefetch's Monid spend is charged to the session's `cost_usd` budget whether or
+not the target is clicked. `explore_prefetch` (env `EXPLORE_PREFETCH`, default true) turns the
+whole path off without changing the normal Explore flow.
+
 ### Streaming and cost control
 
 Actions are registered in `backend/app/actions/explore.py` (`min_role="student"`, not chat or MCP
-tools): `explore_sessions`, `explore_session`, `explore_start`, `explore_step`, `explore_known`,
-`explore_prefs`, `explore_profile` and `explore_delete`. `explore_profile` returns
+tools): `explore_sessions`, `explore_session`, `explore_start`, `explore_step`, `explore_prefetch`,
+`explore_known`, `explore_prefs`, `explore_profile` and `explore_delete`. `explore_profile` returns
 `{prefs, has_prefs}` so the first-time setup follows the person. `POST /explore/stream` runs
 through the same checks and emits one JSON object per `data:` line, in this order:
 

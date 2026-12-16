@@ -162,6 +162,7 @@ export const liveTransport = {
   start: (params, onEvent, signal) => streamExplore({ ...params, gesture: 'start' }, onEvent, signal),
   step: (params, onEvent, signal) => streamExplore(params, onEvent, signal),
   known: ({ view_id, known }) => request('/explore_known', { method: 'POST', body: { view_id, known } }),
+  prefetch: (params) => request('/explore_prefetch', { method: 'POST', body: params }),
   prefs: (prefs) => request('/explore_prefs', { method: 'POST', body: { prefs } }),
   remove: (session_id) => request('/explore_delete', { method: 'POST', body: { session_id } }),
 }
@@ -768,6 +769,28 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     })
   }
 
+  // Warm the orchestrator for a likely next click. Best-effort and invisible: failures leave no
+  // trace on screen, and the click still generates the view normally if nothing was warmed.
+  async function prefetch(params = {}) {
+    if (!state.session || state.streaming) return null
+    if (typeof transport.prefetch !== 'function') return null
+    const body = {
+      session_id: state.session.id,
+      from_view_id: params.fromViewId ?? state.viewId ?? undefined,
+      gesture: params.gesture,
+    }
+    if (params.piece) body.piece = params.piece
+    if (params.ghost) body.ghost = params.ghost
+    for (const key of Object.keys(body)) {
+      if (body[key] === undefined || body[key] === null) delete body[key]
+    }
+    try {
+      return await transport.prefetch(body)
+    } catch {
+      return null
+    }
+  }
+
   function compareWith(otherId, piece = null) {
     return step({
       gesture: 'compare',
@@ -933,6 +956,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     step,
     openView,
     openGhost,
+    prefetch,
     compareWith,
     back,
     forward,

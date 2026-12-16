@@ -16,7 +16,7 @@ const props = defineProps({
   trail: { type: Array, default: () => [] },
   links: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['open', 'open-ghost', 'compare'])
+const emit = defineEmits(['open', 'open-ghost', 'compare', 'prefetch-ghost', 'prefetch-cancel'])
 const { t } = useI18n()
 
 const MAX_GHOSTS = 4
@@ -121,6 +121,45 @@ function onCompare(ids) {
   if (Array.isArray(ids) && ids.length >= 2) emit('compare', ids[0], ids[1])
 }
 
+// Ghost hover/intent on the wide map: SpatialMap keeps its own hover state, so the wrapper reads
+// the node buttons' data-node attribute through bubbling pointer/focus events.
+let hoveredMapNode = null
+
+function mapNodeFromEvent(event) {
+  const target = event.target
+  return target instanceof Element ? target.closest('[data-node]') : null
+}
+
+function onMapPointerOver(event) {
+  const button = mapNodeFromEvent(event)
+  const id = button?.getAttribute('data-node') || ''
+  if (id === hoveredMapNode) return
+  const previous = hoveredMapNode
+  hoveredMapNode = id || null
+  if (previous) emit('prefetch-cancel')
+  const ghost = ghostByNodeId.value.get(id)
+  if (ghost) emit('prefetch-ghost', { ghost, event })
+}
+
+function onMapPointerOut(event) {
+  if (!hoveredMapNode) return
+  const button = mapNodeFromEvent(event)
+  if (!button) return
+  const id = button.getAttribute('data-node') || ''
+  if (id !== hoveredMapNode) return
+  const related = event.relatedTarget
+  if (related instanceof Node && button.contains(related)) return
+  hoveredMapNode = null
+  emit('prefetch-cancel')
+}
+
+function onMapFocusIn(event) {
+  const button = mapNodeFromEvent(event)
+  const id = button?.getAttribute('data-node') || ''
+  const ghost = ghostByNodeId.value.get(id)
+  if (ghost) emit('prefetch-ghost', { ghost, event })
+}
+
 const regionGroups = computed(() => {
   const groups = props.regions.map((region) => ({ region, views: [], ghosts: [] }))
   const byId = new Map(groups.map((group) => [group.region.id, group]))
@@ -143,7 +182,13 @@ const regionGroups = computed(() => {
 </script>
 
 <template>
-  <div class="relative h-full min-h-0 w-full">
+  <div
+    class="relative h-full min-h-0 w-full"
+    @pointerover="onMapPointerOver"
+    @pointerout="onMapPointerOut"
+    @focusin="onMapFocusIn"
+    @focusout="emit('prefetch-cancel')"
+  >
     <div v-if="narrow" class="h-full overflow-y-auto px-4 pt-4 pb-44 sm:px-8">
       <div class="mx-auto grid max-w-5xl gap-8 sm:grid-cols-2 xl:grid-cols-3">
         <section v-for="group in regionGroups" :key="group.region.id" class="flex min-w-0 flex-col gap-3">
@@ -180,6 +225,11 @@ const regionGroups = computed(() => {
               class="h-auto w-full justify-start gap-2.5 border border-dashed border-border-strong bg-transparent px-3 py-2.5 font-normal text-fg-muted hover:bg-bg-muted hover:text-fg"
               :title="RELATION_LABEL[ghost.relation] || ghost.relation || t('explore.map.ghost')"
               @click="emit('open-ghost', ghost)"
+              @pointerenter="emit('prefetch-ghost', { ghost, event: $event })"
+              @pointerleave="emit('prefetch-cancel')"
+              @pointercancel="emit('prefetch-cancel')"
+              @focus="emit('prefetch-ghost', { ghost, event: $event })"
+              @blur="emit('prefetch-cancel')"
             >
               <TruncatedText class="min-w-0 flex-1 text-left text-label">{{ ghost.title }}</TruncatedText>
             </Button>
