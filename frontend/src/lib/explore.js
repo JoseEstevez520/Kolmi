@@ -562,6 +562,10 @@ export function createExploreStore(transport = liveTransport, options = {}) {
         }
         return
       }
+      if (type === 'reset') {
+        live.source = ''
+        return
+      }
       if (type === 'token') {
         if (!tokenSeen) {
           tokenSeen = true
