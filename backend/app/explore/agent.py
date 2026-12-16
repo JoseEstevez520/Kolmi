@@ -2046,6 +2046,138 @@ def finalize_source(raw: str, sources: list[dict[str, Any]] | None = None) -> st
     return _clean_source(source, sources)
 
 
+_LINE_PROBLEM = re.compile(r"^Line (\d+):")
+_ROOT_BLOCK_ITEM = re.compile(r"^Page's blocks, item (\d+) ")
+
+
+def _prune_refs(value: Any, dropped: set[str]) -> Any:
+    """A value without references to dropped statements: refs in lists go, other refs become None."""
+    if isinstance(value, openui.Node):
+        return openui.Node(value.name, [_prune_refs(arg, dropped) for arg in value.args])
+    if isinstance(value, openui.Ref):
+        return None if value.name in dropped else value
+    if isinstance(value, list):
+        return [
+            _prune_refs(item, dropped)
+            for item in value
+            if not (isinstance(item, openui.Ref) and item.name in dropped)
+        ]
+    if isinstance(value, dict):
+        return {key: _prune_refs(item, dropped) for key, item in value.items()}
+    return value
+
+
+def _statement_lines(source: str) -> tuple[dict[int, str], str | None, list[tuple[str, Any]]]:
+    """Maps a source line to the statement beginning there, with the root's statement name."""
+    text = openui.strip_fence(source or "")
+    parsed, _ = openui.recover_statements(text)
+    by_line: dict[int, str] = {}
+    names: list[str] = []
+    for name, _expr, start, _end in parsed:
+        line = text.count("\n", 0, start) + 1
+        by_line.setdefault(line, name)
+        names.append(name)
+    root_name = "root" if "root" in names else (names[0] if names else None)
+    return by_line, root_name, [(name, expr) for name, expr, _, _ in parsed]
+
+
+def _rebuild_without(
+    source: str,
+    drop: set[str],
+    root_items: set[int] = frozenset(),
+) -> str | None:
+    """Source without the dropped statements, dropped root block items and refs to them."""
+    text = openui.strip_fence(source or "")
+    parsed, _ = openui.recover_statements(text)
+    if not parsed:
+        return None
+    names = [name for name, *_ in parsed]
+    root_name = "root" if "root" in names else names[0]
+    kept: list[tuple[str, Any]] = []
+    for name, expr, _, _ in parsed:
+        if name in drop:
+            continue
+        if name == root_name and root_items and isinstance(expr, openui.Node):
+            blocks = expr.args[0] if expr.args else None
+            if isinstance(blocks, list):
+                kept_blocks = [block for index, block in enumerate(blocks) if index not in root_items]
+                args = list(expr.args)
+                args[0] = kept_blocks
+                expr = openui.Node(expr.name, args)
+        kept.append((name, _prune_refs(expr, drop)))
+    return openui.dump(kept)
+
+
+def _strict_repair(source: str) -> tuple[str, list[str]]:
+    """Run the strict catalogue check (`openui.problems`) and drop what it blames.
+
+    A statement with schema problems is dropped along with references to it. A root block that
+    the check rejects (for example a top-level `Card`) is dropped too, keeping the root valid.
+    Returns the repaired source and any problems left at the root: empty when the view holds up.
+    A non-empty list means the root itself needs the model's one retry.
+    """
+    text = source
+    for _ in range(64):
+        found = openui.problems(text)
+        if not found:
+            return text, []
+        lines, root_name, _parsed = _statement_lines(text)
+        parsed, _ = openui.recover_statements(openui.strip_fence(text))
+        root_expr = next((expr for name, expr, _, _ in parsed if name == root_name), None)
+        root_blocks = (
+            root_expr.args[0]
+            if isinstance(root_expr, openui.Node) and root_expr.args and isinstance(root_expr.args[0], list)
+            else []
+        )
+        drop: set[str] = set()
+        drop_root_items: set[int] = set()
+        root_problems: list[str] = []
+        for problem in found:
+            match = _LINE_PROBLEM.match(problem)
+            name = lines.get(int(match.group(1))) if match else None
+            if not match or name is None:
+                root_problems.append(problem)
+                continue
+            if name != root_name:
+                drop.add(name)
+                continue
+            item = _ROOT_BLOCK_ITEM.match(problem[match.end() :].lstrip())
+            if item:
+                index = int(item.group(1)) - 1
+                block = root_blocks[index] if 0 <= index < len(root_blocks) else None
+                if isinstance(block, openui.Ref) and block.name != root_name:
+                    drop.add(block.name)
+                    continue
+                if isinstance(block, openui.Node):
+                    drop_root_items.add(index)
+                    continue
+            root_problems.append(problem)
+        if drop or drop_root_items:
+            rebuilt = _rebuild_without(text, drop, drop_root_items)
+            if rebuilt is not None:
+                if drop:
+                    log.warning("dropping Explore statements blamed by the catalogue check: %s", sorted(drop))
+                text = rebuilt
+                continue
+        return text, root_problems or found
+    return text, openui.problems(text)
+
+
+def _retry_user(user: str, answer: str, problems: list[str], *, whole_view: bool) -> str:
+    """The brief again with the model's previous answer and the problems the check found."""
+    listed = "\n".join(f"- {problem}" for problem in problems)
+    ask = (
+        "Answer again with the whole view, fixing only what the problems point at. "
+        "Keep Diagram and Artifact briefs without a drawing."
+        if whole_view
+        else "Answer again with the corrected statement only."
+    )
+    return (
+        f"{user}\n\nYour previous answer:\n{answer}\n\n"
+        f"It cannot be used because the catalogue check found problems:\n{listed}\n{ask}"
+    )
+
+
 def _root_partial_ok(raw: str) -> bool:
     try:
         statements, _ = openui.recover_statements(raw)
@@ -2061,23 +2193,34 @@ def _root_partial_ok(raw: str) -> bool:
 
 
 def write_full_source(llm: LLM, run: Run, plan: Plan, *, add_to_current: bool = False) -> str:
-    user = _view_user(run, plan, add_to_current=add_to_current)
+    base_user = _view_user(run, plan, add_to_current=add_to_current)
+    user = base_user
     system = view_system(llm)
     for attempt in range(2):
         raw = llm.complete_text(system, user)
+        problems: list[str]
         try:
-            return finalize_source(raw, plan.sources)
-        except RootBrokenError:
-            if attempt == 0:
-                log.warning("explore view root was broken; retrying once")
-                continue
-            raise ValueError("the model wrote a broken view root")
+            source = finalize_source(raw, plan.sources)
+        except RootBrokenError as exc:
+            source = None
+            problems = [str(exc)]
+        else:
+            source, problems = _strict_repair(source)
+            if not problems and source is not None:
+                return source
+        if attempt == 0:
+            log.warning("explore view did not hold up the catalogue check; retrying once: %s", problems)
+            user = _retry_user(base_user, raw, problems, whole_view=True)
+            continue
+        log.warning("explore view still breaks the catalogue after retry: %s", problems)
+        raise ValueError("the model wrote a view that breaks the catalogue")
 
 
 def stream_full_source(
     llm: LLM, run: Run, plan: Plan, *, add_to_current: bool = False
 ) -> Iterator[str]:
-    user = _view_user(run, plan, add_to_current=add_to_current)
+    base_user = _view_user(run, plan, add_to_current=add_to_current)
+    user = base_user
     system = view_system(llm)
     for attempt in range(2):
         raw = ""
@@ -2104,12 +2247,29 @@ def stream_full_source(
                 for piece in pending:
                     yield piece
                 pending.clear()
+                confirmed = True
             else:
+                problems = ["the view root is missing, unparseable or not Page([...])."]
                 if attempt == 0:
                     log.warning("explore view root was broken while streaming; retrying once")
+                    user = _retry_user(base_user, raw, problems, whole_view=True)
                     continue
                 raise ValueError("the model wrote a broken view root")
-        return
+        try:
+            source = finalize_source(raw, plan.sources)
+        except RootBrokenError as exc:
+            source = None
+            problems = [str(exc)]
+        else:
+            source, problems = _strict_repair(source)
+            if not problems and source is not None:
+                return source
+        if attempt == 0:
+            log.warning("explore view did not hold up the catalogue check; retrying once: %s", problems)
+            user = _retry_user(base_user, raw, problems, whole_view=True)
+            continue
+        log.warning("explore view still breaks the catalogue after retry: %s", problems)
+        raise ValueError("the model wrote a view that breaks the catalogue")
 
 
 def _statement_spans(source: str) -> list[tuple[str, int, int]]:
@@ -2145,6 +2305,44 @@ def statement_text(source: str, name: str) -> str:
     return ""
 
 
+def _statement_update(
+    source: str,
+    name: str,
+    new_statement: str,
+    sources: list[dict[str, Any]] | None = None,
+) -> tuple[str | None, list[str]]:
+    """Try one replacement statement: returns `(updated_source, [])`, or `(None, problems)`."""
+    text = openui.strip_fence(source or "")
+    raw = openui.strip_fence(new_statement or "")
+    if not raw.strip():
+        return None, [f"There is no replacement statement for {name}."]
+    try:
+        parsed = openui.statements(raw)
+    except openui.ParseError as exc:
+        return None, [f"The replacement statement doesn't parse ({exc})."]
+    if not parsed:
+        return None, [f"There is no replacement statement for {name}."]
+    matching = next((expr for found, expr in parsed if found == name), None)
+    if matching is None:
+        matching = parsed[0][1]
+    replacement = openui.dump([(name, matching)])
+    for found, start, end in _statement_spans(text):
+        if found == name:
+            updated = text[:start] + replacement + text[end:]
+            problems = openui.problems(updated)
+            if problems:
+                return None, problems
+            try:
+                cleaned = _clean_source(updated, sources)
+            except RootBrokenError as exc:
+                return None, [f"The updated view would have a broken root: {exc}."]
+            problems = openui.problems(cleaned)
+            if problems:
+                return None, problems
+            return cleaned, []
+    raise ValueError(f"statement {name!r} is not in the view")
+
+
 def apply_statement(
     source: str,
     name: str,
@@ -2152,45 +2350,68 @@ def apply_statement(
     sources: list[dict[str, Any]] | None = None,
 ) -> str:
     text = openui.strip_fence(source or "")
-    try:
-        parsed = openui.statements(openui.strip_fence(new_statement or ""))
-    except openui.ParseError:
-        parsed = []
-    if not parsed:
-        log.warning("keeping the existing Explore statement: the replacement did not parse")
+    updated, problems = _statement_update(text, name, new_statement, sources)
+    if updated is None:
+        log.warning("keeping the existing Explore statement: %s", "; ".join(problems))
         return text
-    matching = next((expr for found, expr in parsed if found == name), None)
-    if matching is None:
-        matching = parsed[0][1]
-    if not _expr_components_ok(matching, openui.component_names()):
-        log.warning("keeping the existing Explore statement: replacement uses a component outside the catalogue")
-        return text
-    replacement = openui.dump([(name, matching)])
-    for found, start, end in _statement_spans(text):
-        if found == name:
-            updated = text[:start] + replacement + text[end:]
-            try:
-                return _clean_source(updated, sources)
-            except RootBrokenError:
-                log.warning("keeping the existing Explore statement: the updated view root was broken")
-                return text
-    raise ValueError(f"statement {name!r} is not in the view")
+    return updated
 
 
-def write_statement(llm: LLM, run: Run, plan: Plan, ref: str) -> str:
+def write_statement(
+    llm: LLM,
+    run: Run,
+    plan: Plan,
+    ref: str,
+    sources: list[dict[str, Any]] | None = None,
+) -> str:
+    """Write one replacement statement with one retry; keeps the old view source when it fails."""
     source = (run.current_view or {}).get("source") or ""
-    user = _statement_user(run, plan, ref, statement_text(source, ref))
-    return llm.complete_text(statement_system(llm), user)
+    base_user = _statement_user(run, plan, ref, statement_text(source, ref))
+    user = base_user
+    system = statement_system(llm)
+    for attempt in range(2):
+        raw = llm.complete_text(system, user)
+        updated, problems = _statement_update(source, ref, raw, sources)
+        if updated is not None:
+            return updated
+        if attempt == 0:
+            log.warning("Explore statement for %r had problems; retrying once: %s", ref, problems)
+            user = _retry_user(base_user, raw, problems, whole_view=False)
+            continue
+        log.warning("keeping the existing Explore statement: %s", "; ".join(problems))
+    return source
 
 
-def stream_statement(llm: LLM, run: Run, plan: Plan, ref: str) -> Iterator[str]:
+def stream_statement(
+    llm: LLM,
+    run: Run,
+    plan: Plan,
+    ref: str,
+    sources: list[dict[str, Any]] | None = None,
+) -> Iterator[str]:
     source = (run.current_view or {}).get("source") or ""
-    user = _statement_user(run, plan, ref, statement_text(source, ref))
-    for event in llm.stream_with_tools(statement_system(llm), user, [], _no_tools):
-        if event.get("type") == "token":
-            text = event.get("text") or ""
-            if text:
-                yield text
+    base_user = _statement_user(run, plan, ref, statement_text(source, ref))
+    user = base_user
+    system = statement_system(llm)
+    for attempt in range(2):
+        chunks: list[str] = []
+        for event in llm.stream_with_tools(system, user, [], _no_tools):
+            if event.get("type") == "token":
+                text = event.get("text") or ""
+                if text:
+                    chunks.append(text)
+        raw = "".join(chunks)
+        updated, problems = _statement_update(source, ref, raw, sources)
+        if updated is not None:
+            for chunk in chunks:
+                yield chunk
+            return updated
+        if attempt == 0:
+            log.warning("Explore statement for %r had problems; retrying once: %s", ref, problems)
+            user = _retry_user(base_user, raw, problems, whole_view=False)
+            continue
+        log.warning("keeping the existing Explore statement: %s", "; ".join(problems))
+        return source
 
 
 # -- non-streaming paths -----------------------------------------------------------------------
@@ -2207,14 +2428,8 @@ def _execute_once(ctx: Any, store: ExploreStore, run: Run) -> Result:
     ui = get_explore_web_llm()
     if target.one_statement:
         assert target.existing_view is not None
-        raw = write_statement(ui, run, plan, target.one_statement)
         statement_sources = list(target.existing_view.get("sources") or target.sources or [])
-        source = apply_statement(
-            target.existing_view.get("source") or "",
-            target.one_statement,
-            raw,
-            statement_sources,
-        )
+        source = write_statement(ui, run, plan, target.one_statement, statement_sources)
         view = save_statement_view(run, target, source)
         drawn = draw_view_visuals(run, view)
         if drawn is not None:
