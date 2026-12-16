@@ -1,4 +1,4 @@
-import { h, inject, ref } from 'vue'
+import { h, inject, ref, unref, watch } from 'vue'
 import {
   Accordion,
   AccordionContent,
@@ -49,7 +49,9 @@ import { createParser, useIsStreaming } from '@openuidev/vue-lang'
 // The runtime an Artifact's piece runs on, served as a file of its own: only a page with a piece
 // loads it, inside the piece's frame.
 import sandboxRuntime from 'elastic-ui/sandbox-runtime.js?url'
+import { allowedImageUrl } from '../explore-sources.js'
 import { buildLibrary, ROOT } from './catalog.js'
+import { ALLOWED_IMAGES } from './context.js'
 import { COLOR_VALUES } from './colors.js'
 import { iconFor } from './icons.js'
 import { logoFor } from './logos.js'
@@ -94,15 +96,56 @@ const layoutOf = (value) => (value === 'row' || value === 'column' || value === 
 // -- cards -----------------------------------------------------------------------------------
 
 // A link to a page of the notes (`/node/12`) goes through the router, so it never reloads the app.
-function card({ title = '', text, href, image }) {
-  const link = href?.startsWith('/') ? { to: href } : { href: href || undefined }
-  return h(Card, { size: 'sm', ...link, class: 'h-full' }, () => [
-    image ? h(CardImage, { src: image, alt: title, fade: true, class: 'aspect-video' }) : null,
-    h(CardHeader, { class: 'gap-1' }, () => [
-      h(CardTitle, { as: 'h3' }, () => title),
-      text ? h(CardDescription, null, () => text) : null,
-    ]),
-  ])
+// Its image is a remote https URL drawn lazy with a skeleton until it loads; when the view has an
+// allowed-image set (Explore), it must be one of that view's source images.
+const CardView = {
+  name: 'CardView',
+  props: { item: { type: Object, default: () => ({}) } },
+  setup(props) {
+    const allowed = inject(ALLOWED_IMAGES, null)
+    const loaded = ref(false)
+    const failed = ref(false)
+    watch(
+      () => props.item?.image,
+      () => {
+        loaded.value = false
+        failed.value = false
+      },
+    )
+    return () => {
+      const { title = '', text, href, image } = props.item ?? {}
+      const src = allowedImageUrl(image, unref(allowed))
+      const link = href?.startsWith('/') ? { to: href } : { href: href || undefined }
+      const showImage = Boolean(src) && !failed.value
+      return h(Card, { size: 'sm', ...link, class: ['h-full', showImage && 'relative'] }, () => [
+        showImage
+          ? h(CardImage, {
+              src,
+              alt: title,
+              fade: true,
+              class: ['aspect-video', !loaded.value && 'opacity-0'],
+              referrerpolicy: 'no-referrer',
+              onLoad: () => (loaded.value = true),
+              onError: () => (failed.value = true),
+            })
+          : null,
+        showImage && !loaded.value
+          ? h(Skeleton, {
+              class: 'pointer-events-none absolute inset-x-0 top-0 aspect-video rounded-none',
+            })
+          : null,
+        h(CardHeader, { class: 'gap-1' }, () => [
+          h(CardTitle, { as: 'h3' }, () => title),
+          text ? h(CardDescription, null, () => text) : null,
+        ]),
+      ])
+    }
+  },
+}
+
+const cardNode = {
+  props: declared,
+  setup: (p) => () => h(CardView, { item: p.props ?? {} }),
 }
 
 // A cell's Markdown (`code`, **bold**), in the table's own type rather than an article's.
@@ -190,9 +233,13 @@ export const renderers = {
   AccordionItem: renderer(() => null),
 
   Cards: renderer(({ items }) =>
-    h('div', { class: 'not-prose grid gap-4 sm:grid-cols-2' }, list(items).map((item) => card(propsOf(item)))),
+    h(
+      'div',
+      { class: 'not-prose grid gap-4 sm:grid-cols-2' },
+      list(items).map((item, index) => h(CardView, { key: index, item: propsOf(item) })),
+    ),
   ),
-  Card: renderer((props) => card(props)),
+  Card: cardNode,
 
   // In the text's colour: the app is grey, and colour only carries meaning (design.md).
   Logos: renderer(({ names }) =>
