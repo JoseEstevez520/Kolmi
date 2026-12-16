@@ -260,7 +260,7 @@ show their own diff.
 kolmi.es deploys only from `main`, and nothing here is merged. So record from a local run, or
 from a staging deploy of `explore/demo` (the newest branch, which contains everything).
 
-1. **Migrations**, in order: `supabase/migrations/20261216120000_explore.sql`, then `20261216130000_explore_embeddings.sql` (pgvector), to the instance's Supabase
+1. **Migrations**, in order: `supabase/migrations/20261216120000_explore.sql`, then `20261216130000_explore_embeddings.sql` (pgvector), then `20261216140000_explore_budget.sql`, to the instance's Supabase
    (SQL editor, or `psql "$SUPABASE_DB_URL" -f <file>`). Safe to run twice.
 2. **backend/.env** (no values in git): `MONID_API_KEY=` (from app.monid.ai). Optional:
    `EXPLORE_MODEL=` (orchestrator; empty → chat model → main), `EXPLORE_WEB_MODEL=` (empty →
