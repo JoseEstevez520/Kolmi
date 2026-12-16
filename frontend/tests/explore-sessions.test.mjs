@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { ref } from 'vue'
 import { createExploreStore } from '../src/lib/explore.js'
 
 const SESSION_A = {
@@ -213,5 +214,132 @@ test('out-of-order session responses keep only the latest request', async () => 
   await loadingA
   assert.equal(store.state.session.id, SESSION_B.id)
   assert.equal(store.state.viewId, VIEW_2.id)
+  assert.equal(store.state.loading, false)
+})
+
+test('an account change clears prefs, profile state, sessions and the session cache', async () => {
+  const userId = ref('user-a')
+  const calls = { profile: 0, session: [] }
+  const transport = {
+    async profile() {
+      calls.profile += 1
+      return { prefs: { depth: 'deep' }, has_prefs: true }
+    },
+    async sessions() {
+      return [{ id: SESSION_A.id, topic: SESSION_A.topic, created_at: SESSION_A.created_at, views: 1 }]
+    },
+    async session(id) {
+      calls.session.push(id)
+      return { session: { ...SESSION_A, prefs: { depth: 'deep' } }, views: [VIEW_1] }
+    },
+    async prefs(prefs) {
+      return { prefs }
+    },
+    async known({ view_id, known }) {
+      return { view: { id: view_id, known } }
+    },
+    async remove() {
+      return { ok: true }
+    },
+  }
+  const store = createExploreStore(transport, { slowMs: 0, errorMs: 0, userId })
+
+  await store.loadProfile()
+  await store.loadSessions()
+  await store.loadSession(SESSION_A.id)
+  await store.loadSession(SESSION_A.id)
+  assert.equal(calls.profile, 1)
+  assert.deepEqual(calls.session, [SESSION_A.id])
+  assert.equal(store.state.profileLoaded, true)
+  assert.equal(store.state.prefs.depth, 'deep')
+  assert.equal(store.state.hasPrefs, true)
+  assert.equal(store.state.sessionsLoaded, true)
+
+  userId.value = null
+  assert.equal(store.state.session, null)
+  assert.equal(store.state.viewId, null)
+  assert.deepEqual(store.state.views, {})
+  assert.deepEqual(store.state.prefs, {})
+  assert.equal(store.state.hasPrefs, false)
+  assert.equal(store.state.profileLoaded, false)
+  assert.deepEqual(store.state.sessions, [])
+  assert.equal(store.state.sessionsLoaded, false)
+  assert.equal(store.state.loading, false)
+  assert.equal(store.state.streaming, false)
+
+  userId.value = 'user-b'
+  await store.loadProfile()
+  assert.equal(calls.profile, 2)
+  await store.loadSession(SESSION_A.id)
+  assert.deepEqual(calls.session, [SESSION_A.id, SESSION_A.id])
+  assert.equal(store.state.session.id, SESSION_A.id)
+})
+
+test('an account change aborts in-flight stream and session load requests', async () => {
+  const userId = ref('user-a')
+  let streamSignal = null
+  let releaseStream
+  let loadSignal = null
+  let resolveLoad
+  const transport = {
+    async profile() {
+      return { prefs: {}, has_prefs: true }
+    },
+    async sessions() {
+      return []
+    },
+    session(id, signal) {
+      loadSignal = signal
+      return new Promise((resolve) => (resolveLoad = resolve))
+    },
+    async start(params, onEvent, signal) {
+      streamSignal = signal
+      onEvent('session', {
+        type: 'session',
+        session: { ...SESSION_A, id: 'sess-stream', trail: ['view-1'], prefs: { depth: 'deep' } },
+      })
+      onEvent('plan', {
+        type: 'plan',
+        view: { id: 'view-1', title: 'Pending', icon: '', region: '', parent_id: null, edge: 'start', provisional: true },
+      })
+      await new Promise((resolve) => (releaseStream = resolve))
+    },
+    async step() {},
+    async prefs(prefs) {
+      return { prefs }
+    },
+    async known({ view_id, known }) {
+      return { view: { id: view_id, known } }
+    },
+    async remove() {
+      return { ok: true }
+    },
+  }
+  const store = createExploreStore(transport, { slowMs: 0, errorMs: 0, userId })
+
+  const streaming = store.startTopic('Neuroscience')
+  assert.equal(store.state.streaming, true)
+  assert.equal(streamSignal.aborted, false)
+
+  userId.value = null
+  assert.equal(streamSignal.aborted, true)
+  assert.equal(store.state.streaming, false)
+  assert.equal(store.state.session, null)
+  assert.deepEqual(store.state.prefs, {})
+  releaseStream()
+  await streaming
+  assert.equal(store.state.session, null)
+
+  userId.value = 'user-b'
+  const loading = store.loadSession('sess-x')
+  assert.equal(store.state.loading, true)
+  assert.equal(loadSignal.aborted, false)
+
+  userId.value = 'user-c'
+  assert.equal(loadSignal.aborted, true)
+  assert.equal(store.state.loading, false)
+  resolveLoad({ session: SESSION_A, views: [VIEW_1] })
+  await loading
+  assert.equal(store.state.session, null)
   assert.equal(store.state.loading, false)
 })
