@@ -585,3 +585,10 @@ They're synthetic, so this is a thinking aid, not user research.
   notes** (Ana, and sometimes Nerea). That last one is a conflict with "Explore never writes into the
   notes".
 - The related column: three would fold it away. That matches Jose's "centred, on demand".
+
+## 2026-12-16 15:03 UTC: Jose decides on sources
+
+**Decision (Jose):** no source on every block and no "via Monid" repeated everywhere. At most one
+discreet source indicator in a corner of the view. Two corner variants were shown: a count icon that
+opens the list, or that plus a minimal name on the one real external image. Jose to pick.
+Also from Jose: centre the view, with related items on demand instead of the fixed right column.
