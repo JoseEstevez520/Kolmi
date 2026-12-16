@@ -391,3 +391,24 @@ the brief:
    session budget; setting `EXPLORE_PREFETCH` (on by default). This is the cost checkpoint for it.
 
 Runbook update: record from `explore/phase-3` (newest), and apply both migrations in order.
+
+## 2026-12-16 12:30 UTC: Phase 4 pieces landed; merging
+
+- **Elicitation** (`explore/elicit` `0296b16`, backend 823, frontend 91): at most one `ask` per
+  view, on a piece, in two plain options; a code guard stops it after two are ignored; answering
+  merges prefs and rewrites only that piece. Behaviour signals (dwell, back-skips, known, compares)
+  are summarised for the orchestrator. The profile is four library radio groups. No elastic-ui change.
+
+  ![ask](shots/p4-ask.png)
+  ![profile](shots/p4-profile.png)
+
+- **Prefetch** (`explore/prefetch` `ea8f09f`, backend 821, frontend 93): 500 ms of hover or focus →
+  `explore_prefetch` runs the plan + Monid in the background, cached 2 min; a click replays it and
+  goes straight to writing. Limits: 2 in flight per session, 6 per view; spend counts against the
+  session budget; `EXPLORE_PREFETCH`.
+
+**Fixes going into the merge:**
+1. Prefetch warmed only `beside` for a related item, but the click is often `deeper` on the same
+   title. The key becomes gesture-agnostic for those two.
+2. Ghost hover was read from bubbling events on the map's wrapper, which is a patch. `SpatialMap`
+   gets a proper `hover(id|null)` event (elastic-ui 0.38.4).
