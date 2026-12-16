@@ -1,6 +1,6 @@
 # Explore mode: night journal
 
-Orchestrator log for the Explore mode work. Newest entry last. Screenshots go in `shots/`.
+Orchestrator log for the Explore mode work. Newest entry last. Screenshots go in `shots/`. Times are the commit times (UTC).
 
 ## 2026-12-16 00:45 UTC: brief missing, waiting instead of guessing
 
@@ -44,7 +44,7 @@ launched. The night's work is paused here until Jose provides the brief (copy it
 or link the PC) and a Monid key. The deadline is 2026-12-20, so recording the core will need the
 brief by the 18th.
 
-## 2026-12-16 03:30 UTC: brief found, four agents running
+## 2026-12-16 06:46 UTC: brief found, four agents running
 
 **State.** The brief was on GitHub all along, on `explore/brief` (the copy on disk went to another
 machine). I read it, the research and the prototypes. Prototype J, walked through in a headless
@@ -80,7 +80,7 @@ browser:
 **Next.** Review each branch as it lands, open the phase PRs, then integrate the map and do the
 first reflection with screenshots.
 
-## 2026-12-16 04:10 UTC: research in, PR #29
+## 2026-12-16 06:53 UTC: research in, PR #29
 
 The UX research landed: [PR #29](https://github.com/JoseEstevez520/Kolmi/pull/29),
 `docs/explore-research.md` (50 sources; the 2026 preprints were read from abstracts only, and
@@ -94,7 +94,7 @@ view; embeddings plus MMR against repetition.
 
 Nothing in it contradicts J or the running build. These are the details the review checks against.
 
-## 2026-12-16 04:40 UTC: core screen landed (`explore/core-ui`, 4a4a97e)
+## 2026-12-16 07:14 UTC: core screen landed (`explore/core-ui`, 4a4a97e)
 
 The frontend agent built `/explore`, `src/lib/explore.js` (actions + SSE client, cached views, trail,
 back/forward), the light setup, the streamed focus view, the gesture bar with the piece as a chip in
@@ -119,7 +119,7 @@ passes and so do the tests (75/75). These are from the gallery, with no backend:
 **Next.** Backend and map agents are still running. When the backend lands: integrate, run it
 end to end with fakes, open the Phase 1 PRs.
 
-## 2026-12-16 05:00 UTC: SpatialMap 0.38.0 released, elastic-ui PR #5
+## 2026-12-16 07:21 UTC: SpatialMap 0.38.0 released, elastic-ui PR #5
 
 `SpatialMap` and `TrailScrubber` are built, packed as 0.38.0 and in review as
 [elastic-ui#5](https://github.com/JoseEstevez520/elastic-ui/pull/5) (base `feat/quiz`). Typecheck,
@@ -131,7 +131,7 @@ a Lucide component, per the library's icon rule, so Kolmi maps its icon names to
 steps; restored viewport; the jump list stays as the narrow-screen path), and fixes the bottom
 overlap. The backend agent is still running.
 
-## 2026-12-16 05:40 UTC: the map is in the screen; first look against J
+## 2026-12-16 07:34 UTC: the map is in the screen; first look against J
 
 `explore/core-ui` at `a04a6a5`. elastic-ui 0.38.0 is vendored in `frontend/` and `landing/`. The
 map is wired: open a view, open a ghost, compare, the viewport restored between openings,
@@ -154,7 +154,7 @@ ghost cards a faint title; bend long edges less. In Kolmi, the trail takes J's w
 the `--spatial-map-trail` token. J is Jose's pick, and the trail is the one thing on the map that
 means "where you've been", which fits the rule that colour only carries meaning.
 
-## 2026-12-16 06:10 UTC: backend core landed; latency restructure underway
+## 2026-12-16 07:37 UTC: backend core landed; latency restructure underway
 
 `explore/core-backend` at `6a6f0a5`: migration, settings, Monid client, orchestrator + UI agent,
 replace-one-statement, actions, `/explore/stream`, 778 backend tests passing.
@@ -180,7 +180,7 @@ the research's under-2-s header. It's also the first thing a demo viewer would s
 Running: backend latency + visuals, frontend integration with v2 (a contract test replays a
 real backend SSE transcript), and SpatialMap polish 0.38.1.
 
-## 2026-12-16 07:00 UTC: contract v2 on both sides; backend PR #31
+## 2026-12-16 07:50 UTC: contract v2 on both sides; backend PR #31
 
 **Backend** (`explore/core-backend` `25296c7`, [PR #31](https://github.com/JoseEstevez520/Kolmi/pull/31)):
 - a provisional `plan` before any model call;
@@ -209,7 +209,7 @@ current view's id instead of the provisional one. That's the one case where the 
 known up front. The frontend now handles it (running), and its contract test replays the real
 backend transcript instead of a hand-written one.
 
-## 2026-12-16 08:05 UTC: Phase 1 closed: reflection
+## 2026-12-16 07:58 UTC: Phase 1 closed: reflection
 
 **PRs:** [#29](https://github.com/JoseEstevez520/Kolmi/pull/29) research ·
 [#31](https://github.com/JoseEstevez520/Kolmi/pull/31) backend ·
@@ -278,7 +278,7 @@ from a staging deploy of `explore/demo` (the newest branch, which contains every
 6. If a view comes out weak, *rewrite* it in place or press `Esc` and pick another door. Both are
    part of the product, not workarounds.
 
-## 2026-12-16 09:10 UTC: Phase 2 closed: reflection
+## 2026-12-16 08:22 UTC: Phase 2 closed: reflection
 
 [PR #33](https://github.com/JoseEstevez520/Kolmi/pull/33) (base `explore/integration`), plus
 elastic-ui 0.38.2 in [elastic-ui#5](https://github.com/JoseEstevez520/elastic-ui/pull/5)
@@ -320,7 +320,7 @@ normalizer. It's not live, but it's the closest thing on this machine.
 3. **Elicitation** (research decision 6): at most one ambient ask per view, on a piece, retired
    after two are ignored.
 
-## 2026-12-16 10:00 UTC: prompt dry run (the model plays itself)
+## 2026-12-16 08:34 UTC: prompt dry run (the model plays itself)
 
 `explore/prompt-eval` `88cfc1d`. A DeepSeek V4.1 Flash agent answered the exact prompts the backend
 builds, standing in for the instance's `deepseek-flash`. It covered 3 topics (neuroscience, JWST,
@@ -344,7 +344,7 @@ catalogue membership and reachability, but not against the catalogue's strict sc
 has that check (`openui.problems`, used for pages), so it'll be reused per statement: drop or repair
 what fails instead of saving it. That goes in when the ML branch lands and both are merged.
 
-## 2026-12-16 10:30 UTC: ML landed; two of its choices reversed
+## 2026-12-16 08:35 UTC: ML landed; two of its choices reversed
 
 `explore/ml` (`72ccd67`, `db463fa`): view embeddings (title + summary, reusing the app's embedder),
 dedupe at cos ≥ 0.90 (a repeat reopens the existing view instead of generating one), MMR (λ 0.7)
@@ -361,7 +361,7 @@ session. With no embeddings key, nothing changes. Backend 802, frontend 85, all 
 Running: merge prompt-eval + ml into `explore/phase-3`, plus the strict catalogue check, the
 links and the 0.38.3 offsets.
 
-## 2026-12-16 11:20 UTC: Phase 3 closed: reflection
+## 2026-12-16 08:55 UTC: Phase 3 closed: reflection
 
 [PR #34](https://github.com/JoseEstevez520/Kolmi/pull/34) (base `explore/demo`) and elastic-ui
 0.38.3 (`offset` on `SpatialNode`) in PR #5. Verified on the branch: backend 812, frontend 88,
@@ -392,7 +392,7 @@ the brief:
 
 Runbook update: record from `explore/phase-3` (newest), and apply both migrations in order.
 
-## 2026-12-16 12:30 UTC: Phase 4 pieces landed; merging
+## 2026-12-16 09:14 UTC: Phase 4 pieces landed; merging
 
 - **Elicitation** (`explore/elicit` `0296b16`, backend 823, frontend 91): at most one `ask` per
   view, on a piece, in two plain options; a code guard stops it after two are ignored; answering
