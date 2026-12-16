@@ -145,7 +145,13 @@ read and write filters by the caller's `user_id`; sessions are never written int
   ghosts (and the topic's regions on start).
 - **UI agent** (`explore_web_model`, falling back to `web_model`, then `llm_model`): turns the
   brief and sources into OpenUI Lang over the existing page catalogue, streamed. On `what_if`,
-  `rewrite` or a selected piece it writes only the replacement statement.
+  `rewrite` or a selected piece it writes only the replacement statement. Its prompt prefers
+  `Figure`/`Chart` for a hero (drawn instantly from the catalogue) and keeps `Diagram` for a
+  real picture such as a molecule, an anatomy or a mechanism.
+- **Visual pass**: after the view is saved, `Diagram`/`Artifact` statements that still have a
+  brief and no drawing are drawn with the page visual pass (`draw_visuals` in
+  `app/agents/web.py`). The updated source is saved and sent as a `visual` event; a drawing that
+  fails is logged and leaves the saved view as it was.
 
 Both prompts treat Explore as exploration, not tutoring: no quizzes, objectives or progress.
 They ask for a visual-first view when the plan or preferences call for one, a short text view
@@ -160,14 +166,30 @@ poll (`GET /v1/runs/{runId}` until a final status). The model gets three functio
 Explore works from the model alone. 402, 429, `MAX_COST_EXCEEDED`, timeouts and failed runs come
 back to the model as short readable tool results instead of breaking the stream.
 
+Plan speed is bounded in the orchestrator: at most 3 tool calls per view (discovery counts),
+each call timed out after about 12 s, and `find_tools` results are cached per process for 10
+minutes keyed by the query, so repeated discovery is free.
+
 ### Streaming and cost control
 
 Actions are registered in `backend/app/actions/explore.py` (`min_role="student"`, not chat or MCP
 tools): `explore_sessions`, `explore_session`, `explore_start`, `explore_step`, `explore_known`,
-`explore_prefs` and `explore_delete`. `POST /explore/stream` runs through the same checks and
-emits one JSON object per `data:` line: `session` (start only), `plan` (the view header before
-the slow UI writing), `status` per Monid tool call, `source` per real source, `token` per
-streamed OpenUI Lang chunk, `meta`, `done` with the saved view, or a short `error`.
+`explore_prefs`, `explore_profile` and `explore_delete`. `explore_profile` returns
+`{prefs, has_prefs}` so the first-time setup follows the person. `POST /explore/stream` runs
+through the same checks and emits one JSON object per `data:` line, in this order:
+
+1. `session` (start only) immediately, with regions still empty, and a provisional `plan` with
+   the final view id and a title taken from what is already known (`provisional: true`) before
+   any model call.
+2. Live `status` per Monid tool call as it starts and `source` per real item as it returns: the
+   orchestrator runs in a worker thread and the generator drains its queue while it works.
+3. The final `plan` once the orchestrator answers, with the real title/icon/region
+   (`provisional: false`), and for start a second `session` with the real regions.
+4. `token` per streamed OpenUI Lang chunk, `meta`, `done` with the saved view, and after `done`
+   a `visual` with the whole updated view when a drawing was added, or a short `error`.
+
+The header therefore arrives in well under 2 s, while statuses and sources arrive during the
+slower planning work.
 
 Cost control is at the tool boundary: each Monid run is capped by `explore_max_cost_per_run`
 (default 0.05 USD) and the session's accumulated spend in `explore_sessions.cost_usd` is compared

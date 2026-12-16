@@ -177,6 +177,18 @@ def explore_prefs(ctx: Context, params: ExplorePrefsParams):
 
 
 @action(
+    name="explore_profile",
+    description="The person's saved Explore preferences, and whether they have set them yet.",
+    method="GET",
+    read_only=True,
+)
+def explore_profile(ctx: Context, params: None):
+    store = ExploreStore(ctx.client, ctx.user_id)
+    prefs = store.get_prefs()
+    return {"prefs": prefs, "has_prefs": store.has_prefs()}
+
+
+@action(
     name="explore_delete",
     description="Delete one of the person's Explore sessions and all of its views.",
     params=ExploreDeleteParams,

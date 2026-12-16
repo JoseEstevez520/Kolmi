@@ -91,6 +91,17 @@ class ExploreStore:
         )
         return dict((rows[0].get("prefs") or {}) if rows else {})
 
+    def has_prefs(self) -> bool:
+        rows = (
+            self.client.table("explore_prefs")
+            .select("prefs")
+            .eq("user_id", self.user_id)
+            .limit(1)
+            .execute()
+            .data
+        )
+        return bool(rows)
+
     def save_prefs(self, prefs: dict[str, Any]) -> dict[str, Any]:
         rows = (
             self.client.table("explore_prefs")

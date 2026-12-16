@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import logging
+import queue
+import threading
 from typing import Any, Iterator
 
 from . import agent as explore_agent
@@ -13,9 +15,11 @@ from .agent import (
     finalize_source,
     prepare_start,
     prepare_step,
+    provisional_target,
     run_plan,
     save_full_view,
     save_statement_view,
+    source_key,
     stream_full_source,
     stream_statement,
 )
@@ -40,25 +44,73 @@ def events(run) -> Iterator[str]:
     target = None
     appended = False
     old_trail = list(run.session.get("trail") or [])
+    seen_sources: set[str] = set()
     try:
-        plan = run_plan(run)
-        target = build_target(run, plan)
+        preview = provisional_target(run)
         # Record the new view in the trail before the first event, so the session event for a
         # start already carries its trail; it is reverted below if the view cannot be built.
-        if not target.in_place and target.view_id not in old_trail:
-            updated = run.store.append_trail(run.session["id"], target.view_id)
+        if not preview.in_place and preview.view_id not in old_trail:
+            updated = run.store.append_trail(run.session["id"], preview.view_id)
             appended = True
             if updated:
                 run.session = updated
             else:
-                run.session = {**run.session, "trail": [*old_trail, target.view_id]}
+                run.session = {**run.session, "trail": [*old_trail, preview.view_id]}
         if run.gesture == "start":
             yield line({"type": "session", "session": session_to_web(run.session)})
-        yield line({"type": "plan", "view": target.plan_view()})
-        for text in run.statuses:
-            yield line({"type": "status", "text": text})
+        yield line({"type": "plan", "view": preview.plan_view(provisional=True)})
+
+        # Plan in a worker thread so the live status/source events reach the screen as they happen.
+        work_queue: queue.Queue = run.events if run.events is not None else queue.Queue()
+        run.events = work_queue
+        if run.monid is not None:
+            run.monid.events = work_queue
+        done = object()
+        outcome: dict[str, Any] = {}
+
+        def plan_in_worker() -> None:
+            try:
+                outcome["plan"] = run_plan(run)
+            except Exception as exc:
+                outcome["error"] = exc
+            finally:
+                work_queue.put(done)
+
+        threading.Thread(target=plan_in_worker, daemon=True, name="explore-plan").start()
+        while True:
+            item = work_queue.get()
+            if item is done:
+                break
+            if isinstance(item, dict) and "type" in item:
+                if item.get("type") == "source":
+                    seen_sources.add(source_key(item.get("source") or {}))
+                yield line(item)
+        if "error" in outcome:
+            raise outcome["error"]
+        plan = outcome["plan"]
+        target = build_target(run, plan)
+        # The orchestrator may have chosen the current view for an in-place "asked"; keep the
+        # trail true to the target that will actually be saved.
+        if appended and (target.in_place or target.view_id != preview.view_id):
+            _revert_trail(run.store, run.session["id"], old_trail)
+            run.session = {**run.session, "trail": old_trail}
+            appended = False
+            if not target.in_place and target.view_id not in old_trail:
+                updated = run.store.append_trail(run.session["id"], target.view_id)
+                appended = True
+                if updated:
+                    run.session = updated
+                else:
+                    run.session = {**run.session, "trail": [*old_trail, target.view_id]}
+        yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+        if run.gesture == "start":
+            yield line({"type": "session", "session": session_to_web(run.session)})
         if not target.one_statement:
             for source in target.sources:
+                key = source_key(source)
+                if key in seen_sources:
+                    continue
+                seen_sources.add(key)
                 yield line({"type": "source", "source": source})
         ui = explore_agent.get_explore_web_llm()
         if target.one_statement:
@@ -81,9 +133,16 @@ def events(run) -> Iterator[str]:
         appended = False
         yield line({"type": "meta", **target.meta()})
         yield line({"type": "done", "view": view_to_web(view)})
+        try:
+            drawn = explore_agent.draw_view_visuals(run, view)
+        except Exception as exc:  # a drawing pass never turns a saved view into an error
+            log.warning("Explore visual pass failed: %s", exc)
+            drawn = None
+        if drawn is not None:
+            yield line({"type": "visual", "view": view_to_web(drawn)})
     except Exception as exc:
         log.warning("explore stream failed: %s", exc)
-        if appended and target is not None:
+        if appended:
             _revert_trail(run.store, run.session["id"], old_trail)
         yield line({"type": "error", "message": "Explore couldn't build this view. Try again."})
 

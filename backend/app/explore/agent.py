@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import json
 import logging
+import queue
 import re
+import threading
+import time
 from dataclasses import dataclass, field
 from typing import Any, Iterator
 from uuid import uuid4
@@ -40,6 +43,36 @@ GESTURES = ("start", "deeper", "beside", "compare", "what_if", "rewrite", "asked
 # Context caps for prompts: a view source is OpenUI Lang, usually well under these.
 SOURCE_CONTEXT = 9000
 TOOL_RESULT_CHARS = 7000
+
+# Plan speed: at most three Monid calls per view, each bounded, and discovery cached per process.
+MONID_MAX_CALLS = 3
+MONID_CALL_TIMEOUT = 12.0
+FIND_TOOLS_TTL = 600.0
+_find_cache: dict[str, tuple[float, str]] = {}
+_find_cache_lock = threading.Lock()
+
+
+def clear_find_cache() -> None:
+    with _find_cache_lock:
+        _find_cache.clear()
+
+
+def _find_cache_get(key: str) -> str | None:
+    now = time.monotonic()
+    with _find_cache_lock:
+        entry = _find_cache.get(key)
+        if entry is None:
+            return None
+        saved_at, reply = entry
+        if now - saved_at >= FIND_TOOLS_TTL:
+            _find_cache.pop(key, None)
+            return None
+        return reply
+
+
+def _find_cache_put(key: str, reply: str) -> None:
+    with _find_cache_lock:
+        _find_cache[key] = (time.monotonic(), reply)
 
 
 def _compact(value: Any, limit: int = TOOL_RESULT_CHARS) -> str:
@@ -128,6 +161,97 @@ RUN_TOOL_TOOL = {
 MONID_TOOLS = [FIND_TOOLS_TOOL, TOOL_INPUT_TOOL, RUN_TOOL_TOOL]
 
 
+_URL_KEYS = ("url", "link", "href", "webUrl", "sourceUrl", "source_url")
+_TITLE_KEYS = ("title", "name", "headline", "label")
+
+
+def source_key(source: dict[str, Any]) -> str:
+    """A stable identity for a source, so the stream does not send the same one twice."""
+    url = str(source.get("url") or "").strip().rstrip("/").lower()
+    if url:
+        return f"url:{url}"
+    return f"title:{str(source.get('title') or '').strip().lower()}"
+
+
+def _source_kind(item: dict[str, Any], provider: str, endpoint: str) -> str:
+    raw = str(item.get("kind") or "").strip().lower()
+    if raw in SOURCE_KINDS:
+        return raw
+    text = " ".join(
+        [str(item.get(key) or "") for key in _TITLE_KEYS] + [provider, endpoint]
+    ).lower()
+    if any(word in text for word in ("paper", "arxiv", "scholar", "pubmed", "doi", "journal")):
+        return "paper"
+    if any(word in text for word in ("news", "headline")):
+        return "news"
+    if any(word in text for word in ("image", "img", "photo", "picture")):
+        return "image"
+    if any(word in text for word in ("video", "youtube", "vimeo")):
+        return "video"
+    if any(word in text for word in ("data", "dataset", "stat", "csv", "table")):
+        return "data"
+    return "web"
+
+
+def _url_of(item: dict[str, Any]) -> str:
+    for key in _URL_KEYS:
+        value = item.get(key)
+        if isinstance(value, str) and value.strip().startswith(("http://", "https://")):
+            return value.strip()
+    return ""
+
+
+def _sources_from_output(
+    output: Any, *, provider: str, endpoint: str, limit: int = 8
+) -> list[dict[str, Any]]:
+    """The real sources found in a Monid run's output, as source dicts."""
+    if isinstance(output, str):
+        try:
+            output = json.loads(output)
+        except ValueError:
+            return []
+    found: list[dict[str, Any]] = []
+    seen_urls: set[str] = set()
+    seen_objects: set[int] = set()
+
+    def walk(value: Any) -> None:
+        if len(found) >= limit:
+            return
+        if isinstance(value, dict):
+            ident = id(value)
+            if ident in seen_objects:
+                return
+            seen_objects.add(ident)
+            url = _url_of(value)
+            if url:
+                title = ""
+                for key in _TITLE_KEYS:
+                    candidate = value.get(key)
+                    if isinstance(candidate, str) and candidate.strip():
+                        title = candidate.strip()
+                        break
+                if url not in seen_urls:
+                    seen_urls.add(url)
+                    endpoint_path = endpoint.strip("/")
+                    via = f"monid/{provider}/{endpoint_path}" if provider and endpoint_path else ""
+                    found.append(
+                        {
+                            "title": title or url,
+                            "url": url,
+                            "kind": _source_kind(value, provider, endpoint),
+                            "via": via,
+                        }
+                    )
+            for child in value.values():
+                walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child)
+
+    walk(output)
+    return found
+
+
 def _monid_status(name: str, args: dict[str, Any]) -> str:
     """A short, human line for the stream while a Monid tool runs."""
     if name == "find_tools":
@@ -156,6 +280,9 @@ class MonidTools:
         store: ExploreStore,
         session_id: str,
         statuses: list[str],
+        events: queue.Queue | None = None,
+        call_timeout: float | None = None,
+        max_calls: int | None = None,
     ) -> None:
         self.client = client
         self.max_cost = max_cost
@@ -163,7 +290,44 @@ class MonidTools:
         self.store = store
         self.session_id = session_id
         self.statuses = statuses
+        self.events = events
+        self.call_timeout = MONID_CALL_TIMEOUT if call_timeout is None else call_timeout
+        self.max_calls = MONID_MAX_CALLS if max_calls is None else max_calls
+        self.calls_made = 0
         self.budget_logged = False
+
+    def _emit(self, event: dict[str, Any]) -> None:
+        if self.events is not None:
+            self.events.put(event)
+
+    def _status(self, name: str, args: dict[str, Any]) -> None:
+        text = _monid_status(name, args)
+        self.statuses.append(text)
+        self._emit({"type": "status", "text": text})
+
+    def _with_timeout(self, fn, *args, **kwargs):
+        """Run one Monid request in a worker, bounded by the per-call timeout."""
+        if not self.call_timeout or self.call_timeout <= 0:
+            return fn(*args, **kwargs)
+        result: dict[str, Any] = {}
+
+        def call() -> None:
+            try:
+                result["value"] = fn(*args, **kwargs)
+            except BaseException as exc:  # handed back to the calling thread
+                result["error"] = exc
+
+        worker = threading.Thread(target=call, daemon=True, name="explore-monid-call")
+        worker.start()
+        worker.join(self.call_timeout)
+        if worker.is_alive():
+            raise MonidError(
+                "The tool call took too long, so Explore stopped waiting. "
+                "Continue with what you have."
+            )
+        if "error" in result:
+            raise result["error"]
+        return result.get("value")
 
     def schemas(self) -> list[dict[str, Any]]:
         return list(MONID_TOOLS)
@@ -178,9 +342,15 @@ class MonidTools:
 
     def __call__(self, name: str, args: dict[str, Any]) -> str:
         args = args if isinstance(args, dict) else {}
-        self.statuses.append(_monid_status(name, args))
         if name not in {"find_tools", "tool_input", "run_tool"}:
             return "There is no such tool. The tools you have are find_tools, tool_input and run_tool."
+        self.calls_made += 1
+        if self.calls_made > self.max_calls:
+            return (
+                f"This view has already used its {self.max_calls} tool calls. "
+                "Continue with what you have."
+            )
+        self._status(name, args)
         if self.budget_left <= 0:
             self._log_budget()
             return "The Monid budget for this session is used up. Continue with what you have."
@@ -189,12 +359,16 @@ class MonidTools:
                 query = str(args.get("query") or "").strip()
                 if not query:
                     return "find_tools needs a query."
+                cache_key = " ".join(query.lower().split())
+                cached = _find_cache_get(cache_key)
+                if cached is not None:
+                    return cached
                 limit = args.get("limit", 5)
                 try:
                     limit = int(limit)
                 except (TypeError, ValueError):
                     limit = 5
-                body = self.client.discover(query, limit)
+                body = self._with_timeout(self.client.discover, query, limit)
                 items = body.get("items") or body.get("results") or []
                 cards = []
                 for item in items if isinstance(items, list) else []:
@@ -211,23 +385,30 @@ class MonidTools:
                             if item.get(key) is not None
                         }
                     )
-                return _compact({"items": cards, "total": body.get("total", len(cards))})
+                reply = _compact({"items": cards, "total": body.get("total", len(cards))})
+                _find_cache_put(cache_key, reply)
+                return reply
             if name == "tool_input":
                 provider = str(args.get("provider") or "").strip()
                 endpoint = str(args.get("endpoint") or "").strip()
                 if not provider or not endpoint:
                     return "tool_input needs provider and endpoint from find_tools."
-                return _compact(self.client.inspect(provider, endpoint))
+                return _compact(self._with_timeout(self.client.inspect, provider, endpoint))
             provider = str(args.get("provider") or "").strip()
             endpoint = str(args.get("endpoint") or "").strip()
             if not provider or not endpoint:
                 return "run_tool needs provider and endpoint from find_tools."
-            result = self.client.run(
+            result = self._with_timeout(
+                self.client.run,
                 provider,
                 endpoint,
                 args.get("input") if isinstance(args.get("input"), dict) else {},
                 max_cost=self.max_cost,
             )
+            for source in _sources_from_output(
+                result.get("output"), provider=provider, endpoint=endpoint
+            ):
+                self._emit({"type": "source", "source": source})
             cost = float(result.get("cost") or 0.0)
             if cost > 0:
                 self.budget_left = round(max(0.0, self.budget_left - cost), 6)
@@ -256,7 +437,13 @@ class MonidTools:
             return "The tool call failed. Continue with what you have."
 
 
-def make_monid_tools(store: ExploreStore, session: dict[str, Any], statuses: list[str]) -> MonidTools | None:
+def make_monid_tools(
+    store: ExploreStore,
+    session: dict[str, Any],
+    statuses: list[str],
+    *,
+    events: queue.Queue | None = None,
+) -> MonidTools | None:
     settings = get_settings()
     client = monid.get_monid()
     if client is None:
@@ -278,6 +465,7 @@ def make_monid_tools(store: ExploreStore, session: dict[str, Any], statuses: lis
         store=store,
         session_id=session["id"],
         statuses=statuses,
+        events=events,
     )
 
 
@@ -323,10 +511,11 @@ is a different topic. For "what_if" or "rewrite" on a selected block, keep the t
 region, and write the brief for changing only that statement.
 
 The view should feel like Explore, not a lesson: visual-first when the plan or the person's \
-preferences ask for it (a hero Figure, Diagram or Chart), short Text otherwise, one striking \
-bold line for a key fact or number, Steps or Cards when useful. Respect prefs (visual vs text, \
-overview/balanced/deep, known topics, pace) and avoid repeating what the person already knows \
-or what nearby views covered."""
+preferences ask for it (a hero Figure or Chart, drawn instantly from the catalogue; Diagram \
+only for a real picture such as a molecule, an anatomy or a mechanism), short Text otherwise, \
+one striking bold line for a key fact or number, Steps or Cards when useful. Respect prefs \
+(visual vs text, overview/balanced/deep, known topics, pace) and avoid repeating what the \
+person already knows or what nearby views covered."""
 
 EXPLORE_VIEW_GUIDE = """\
 You are writing one generated view of Explore in Kolmi, a space to wander through any topic. \
@@ -337,16 +526,18 @@ One view is in focus at a time. Its title, icon and source chips are drawn by th
 plan; do not repeat the view title as a Heading.
 
 Shape the view like this:
-- Visual-first when the plan or the person's preferences call for it: open with a hero Figure, \
-Diagram or Chart that carries the main idea. Otherwise open with one or two short Text blocks \
-that get to the point.
+- Visual-first when the plan or the person's preferences call for it: open with a hero Figure \
+or Chart that carries the main idea; both are drawn instantly from the catalogue. Use Diagram \
+only when a real picture is needed (a molecule, an anatomy, a mechanism) and Artifact only when \
+the person should touch or change something; the server draws those from a brief after the \
+view is written. Otherwise open with one or two short Text blocks that get to the point.
 - If there is one striking number or fact, give it one short standalone bold line (Text) near \
 the top, like a stat. Do not repeat it elsewhere.
 - Keep it short and scannable: one idea per block, little prose, concrete facts from the brief \
 and sources.
 - Use Steps for an ordered process, Cards for a few parallel things, Table to compare, Callout \
-sparingly, Diagram/Artifact only when the catalogue expects a brief and it adds something the \
-other parts cannot.
+sparingly. Keep Diagram for a real picture and Artifact for interaction; neither replaces a \
+Figure or Chart that already shows the idea.
 - Respect the person's preferences: visual-first leads with visuals; text-first leads with \
 text; overview means fewer blocks, deep means more substance; skip or go quickly past topics \
 they already know.
@@ -510,9 +701,10 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
         )
     elif run.gesture == "start":
         parts.append(
-            "\nInstruction: Write the first view for this session. A visual-first hero (Figure, "
-            "Diagram or Chart) when the plan or preferences call for it; one short bold line for "
-            "a striking fact; short supporting blocks."
+            "\nInstruction: Write the first view for this session. A visual-first hero (Figure "
+            "or Chart, drawn instantly from the catalogue; Diagram only for a real picture like "
+            "a molecule, an anatomy or a mechanism) when the plan or preferences call for it; "
+            "one short bold line for a striking fact; short supporting blocks."
         )
     elif run.gesture == "deeper":
         parts.append(
@@ -795,6 +987,8 @@ class Run:
     language: str
     monid: MonidTools | None
     statuses: list[str] = field(default_factory=list)
+    events: queue.Queue | None = None
+    view_id: str = field(default_factory=lambda: str(uuid4()))
     plan: Plan | None = None
     target: "Target | None" = None
 
@@ -816,7 +1010,7 @@ class Target:
     one_statement: str | None = None
     existing_view: dict[str, Any] | None = None
 
-    def plan_view(self) -> dict[str, Any]:
+    def plan_view(self, *, provisional: bool = False) -> dict[str, Any]:
         return {
             "id": self.view_id,
             "title": self.title,
@@ -824,6 +1018,7 @@ class Target:
             "region": self.region,
             "parent_id": self.parent_id,
             "edge": self.edge,
+            "provisional": bool(provisional),
         }
 
     def meta(self) -> dict[str, Any]:
@@ -885,6 +1080,7 @@ def prepare_start(
     merged = merge_prefs(store.get_prefs(), prefs or {})
     session = store.create_session(topic=topic, prefs=merged)
     statuses: list[str] = []
+    events: queue.Queue = queue.Queue()
     return Run(
         ctx=ctx,
         store=store,
@@ -899,8 +1095,9 @@ def prepare_start(
         topic=topic,
         prefs=merged,
         language=_language(ctx.client),
-        monid=make_monid_tools(store, session, statuses),
+        monid=make_monid_tools(store, session, statuses, events=events),
         statuses=statuses,
+        events=events,
     )
 
 
@@ -944,6 +1141,7 @@ def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
         if ref and (not current or not has_statement(current.get("source") or "", ref)):
             raise HTTPException(422, "The selected piece is not in the current view")
     statuses: list[str] = []
+    events: queue.Queue = queue.Queue()
     prefs = dict(session.get("prefs") or {})
     return Run(
         ctx=ctx,
@@ -959,8 +1157,9 @@ def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
         topic=str(session.get("topic") or ""),
         prefs=prefs,
         language=_language(ctx.client),
-        monid=make_monid_tools(store, session, statuses),
+        monid=make_monid_tools(store, session, statuses, events=events),
         statuses=statuses,
+        events=events,
     )
 
 
@@ -999,6 +1198,92 @@ def run_plan(run: Run) -> Plan:
 
 def _anchor_ghosts(ghosts: list[dict[str, Any]], view_id: str) -> list[dict[str, Any]]:
     return [{**ghost, "from": ghost.get("from") or view_id} for ghost in ghosts]
+
+
+def _provisional_title(
+    run: Run, *, piece: dict[str, Any], ghost: dict[str, Any], current: dict[str, Any] | None
+) -> str:
+    gesture = run.gesture
+    current_title = str((current or {}).get("title") or "").strip()
+    if gesture == "start":
+        return run.topic
+    if gesture == "ghost":
+        return str(ghost.get("title") or "").strip() or current_title or run.topic
+    if gesture in ("deeper", "beside"):
+        if piece.get("kind") == "related":
+            related = str(piece.get("ref") or piece.get("text") or "").strip()
+            if related:
+                return related
+        return current_title or run.topic
+    if gesture == "compare":
+        left = current_title
+        right = str((run.compare_view or {}).get("title") or "").strip()
+        if left or right:
+            return f"{left} · {right}"
+        return run.topic
+    if gesture == "asked":
+        return run.text.strip() or current_title or run.topic
+    if gesture in ("what_if", "rewrite"):
+        return current_title or run.topic
+    return current_title or run.topic
+
+
+def provisional_target(run: Run) -> Target:
+    """The view header known before any model call: id and title up front, icon/region maybe empty."""
+    current = run.current_view
+    piece = run.piece or {}
+    ghost = run.ghost or {}
+    gesture = run.gesture
+    ref = str(piece.get("ref") or "").strip()
+    if (
+        current
+        and ref
+        and piece.get("kind") in ("block", "span")
+        and gesture in ("what_if", "rewrite", "asked")
+        and has_statement(current.get("source") or "", ref)
+    ):
+        return Target(
+            view_id=current["id"],
+            parent_id=current.get("parent_id"),
+            edge=current.get("edge") or gesture,
+            title=str(current.get("title") or ""),
+            icon=str(current.get("icon") or ""),
+            region=str(current.get("region") or ""),
+            summary="",
+            sources=[],
+            related=[],
+            ghosts=[],
+            replaced=True,
+            in_place=True,
+            one_statement=ref,
+            existing_view=current,
+        )
+    regions = run.session.get("regions") or []
+    first_region = str(regions[0].get("id") or "") if regions and isinstance(regions[0], dict) else ""
+    title = _provisional_title(run, piece=piece, ghost=ghost, current=current)
+    if gesture == "start":
+        icon, region = "", ""
+        parent: str | None = None
+    elif gesture == "ghost":
+        icon = str(ghost.get("icon") or (current or {}).get("icon") or "")
+        region = str(ghost.get("region") or (current or {}).get("region") or "") or first_region
+        parent = str(ghost.get("from") or "").strip() or ((current or {}).get("id"))
+    else:
+        icon = str((current or {}).get("icon") or ghost.get("icon") or "")
+        region = str((current or {}).get("region") or ghost.get("region") or "") or first_region
+        parent = (current or {}).get("id")
+    return Target(
+        view_id=run.view_id,
+        parent_id=parent,
+        edge=gesture,
+        title=title,
+        icon=icon,
+        region=region,
+        summary="",
+        sources=[],
+        related=[],
+        ghosts=[],
+    )
 
 
 def build_target(run: Run, plan: Plan) -> Target:
@@ -1069,7 +1354,7 @@ def build_target(run: Run, plan: Plan) -> Target:
         if gesture == "start":
             title = run.topic
         elif gesture == "compare" and current and run.compare_view:
-            title = f"{current.get('title') or ''} vs {run.compare_view.get('title') or ''}".strip()
+            title = f"{current.get('title') or ''} · {run.compare_view.get('title') or ''}".strip()
         elif ghost:
             title = str(ghost.get("title") or run.topic)
         elif current:
@@ -1093,7 +1378,7 @@ def build_target(run: Run, plan: Plan) -> Target:
         parent = str(ghost.get("from") or "").strip() or (current.get("id") if current else None)
     else:
         parent = (current or {}).get("id")
-    new_id = str(uuid4())
+    new_id = run.view_id
     target = Target(
         view_id=new_id,
         parent_id=parent,
@@ -1155,6 +1440,71 @@ def save_statement_view(run: Run, target: Target, source: str) -> dict[str, Any]
     if row is None:
         raise ValueError("the view to replace disappeared")
     return row
+
+
+def draw_view_visuals(run: Run, view: dict[str, Any]) -> dict[str, Any] | None:
+    """Draw the saved view's Diagram/Artifact briefs, reusing the page visual pass.
+
+    Returns the updated view when something was drawn and saved; None when there was nothing to
+    draw or drawing failed (the saved view then stays exactly as it was).
+    """
+    source = str(view.get("source") or "")
+    if not source.strip():
+        return None
+    from ..agents.web import draw_visuals
+
+    plan = run.plan
+    notes_parts: list[str] = []
+    if plan is not None:
+        if plan.summary:
+            notes_parts.append(plan.summary)
+        if plan.brief:
+            notes_parts.append(plan.brief)
+        if plan.sources:
+            notes_parts.append(_sources_text(plan.sources))
+    notes = "\n\n".join(notes_parts)
+
+    tried: list[Any] = []
+    for get_llm in (get_explore_web_llm, get_explore_llm):
+        try:
+            llm = get_llm()
+        except Exception as exc:
+            log.warning("couldn't get a model to draw Explore visuals: %s", exc)
+            continue
+        if llm is None or any(llm is other for other in tried):
+            continue
+        tried.append(llm)
+        try:
+            updated_source, report = draw_visuals(
+                llm, source, language=run.language, notes=notes
+            )
+        except Exception as exc:
+            log.warning("could not draw Explore view visuals: %s", exc)
+            continue
+        if not report:
+            return None
+        failed = [entry for entry in report if not entry.get("drawn")]
+        if failed:
+            for entry in failed:
+                log.warning(
+                    "Explore %s %r was not drawn: %s",
+                    entry.get("kind"),
+                    entry.get("label"),
+                    entry.get("reason"),
+                )
+            continue
+        if updated_source == source:
+            return None
+        try:
+            row = run.store.update_view(str(view["id"]), {"source": updated_source})
+        except Exception as exc:
+            log.warning("couldn't save the drawn Explore visuals: %s", exc)
+            return None
+        if row is None:
+            log.warning("Explore view %s disappeared before its drawings could be saved", view.get("id"))
+            return None
+        return row
+    return None
 
 
 def finalize_source(raw: str) -> str:
@@ -1266,9 +1616,15 @@ def _execute_once(ctx: Any, store: ExploreStore, run: Run) -> Result:
         raw = write_statement(ui, run, plan, target.one_statement)
         source = apply_statement(target.existing_view.get("source") or "", target.one_statement, raw)
         view = save_statement_view(run, target, source)
+        drawn = draw_view_visuals(run, view)
+        if drawn is not None:
+            view = drawn
         return Result(session=run.session, view=view, replaced=True)
     source = write_full_source(ui, run, plan, add_to_current=target.in_place)
     view, replaced = save_full_view(run, target, source)
+    drawn = draw_view_visuals(run, view)
+    if drawn is not None:
+        view = drawn
     return Result(session=run.session, view=view, replaced=replaced)
 
 

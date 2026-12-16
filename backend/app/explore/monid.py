@@ -18,10 +18,10 @@ from ..config import get_settings
 TERMINAL = {"COMPLETED", "FAILED", "BLOCKED", "STOPPED", "TIMED_OUT"}
 IN_PROGRESS = {"READY", "RUNNING", "STOPPING"}
 
-# Default timeouts: one request, and the wait for an asynchronous run to finish.
-REQUEST_TIMEOUT = 30.0
+# Default timeouts: one request, and the wait for an asynchronous run to finish (about 12 s a call).
+REQUEST_TIMEOUT = 12.0
 POLL_INTERVAL = 0.75
-POLL_TIMEOUT = 45.0
+POLL_TIMEOUT = 12.0
 
 
 class MonidError(Exception):
