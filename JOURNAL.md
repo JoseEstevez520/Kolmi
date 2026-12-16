@@ -593,3 +593,16 @@ discreet source indicator in a corner of the view. Two corner variants were show
 opens the list, or that plus a minimal name on the one real external image. Jose to pick.
 Also from Jose: centre the view, with related items on demand instead of the fixed right column.
 **Picked: 1.** One icon with the source count in the top-right corner of the view; clicking it opens the list with links. Nothing per block.
+
+## 2026-12-16 15:34 UTC: Jose's sketch of the interaction
+
+Jose sketched how he imagines it. Decided so far:
+- one centred card (image + intro) with **branch cards below** it;
+- clicking a branch opens its view;
+- concepts in the text are clickable and open a **Curio-style card**; its "see more" opens that
+  concept's **own page** (a new view and map node, i.e. "deeper" on a span);
+- the secondary gestures (compare, what if, rewrite, I know this) move behind **right-click**,
+  replacing the always-visible gesture bar;
+- sources sit behind one corner icon (option 1).
+
+Not built yet; waiting for "hagámoslo".
