@@ -3,7 +3,7 @@
   "icon": "pencil",
   "region": "mechanism",
   "summary": "CRISPR has grown from cutting DNA into base and prime editing, with several therapies in clinical use or trials.",
-  "brief": "Text-first deep view: open with one bold line on where CRISPR stands in 2026, then two short Text blocks on how Cas9 cuts DNA and how base and prime editing differ. Follow with Steps for the editing process and a Table comparing Cas9, base editing and prime editing. Cite the sources.",
+  "brief": "Text-first deep view: open with one bold line on where CRISPR stands in 2026, then two short Text blocks on how Cas9 cuts DNA and how base and prime editing differ. Add a Cards grid of the five session regions as doors with relation scent, then Steps for the editing process and a Table comparing Cas9, base editing and prime editing. Cite the sources.",
   "sources": [
     {
       "title": "Genome editing",

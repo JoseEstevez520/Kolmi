@@ -3,7 +3,7 @@
   "icon": "brain",
   "region": "brain",
   "summary": "Neurons pass electrical and chemical signals that turn into perception, action and memory.",
-  "brief": "Open with a Figure showing a neuron's dendrites, axon and synapse. Put one bold line with a striking scale, then one short Text block on how signals travel, and two Cards for cells and behaviour. Cite the two sources in the text or a card.",
+  "brief": "Open with a Figure showing a neuron's dendrites, axon and synapse. Put one bold line with a striking scale, then one short Text block on how signals travel, then a Cards grid of the six session regions as doors, each with its relation word scent (part_of, leads_to, causes, example_of, used_in, related). Cite the sources in the text.",
   "sources": [
     {
       "title": "Synaptic transmission",

@@ -3,7 +3,7 @@
   "icon": "search",
   "region": "galaxies",
   "summary": "Webb's infrared mirror and instruments are revealing early galaxies, newborn stars and exoplanet atmospheres.",
-  "brief": "Open with a Figure of Webb's 6.5-metre segmented mirror, sunshield and instruments. Add one bold line with a striking number, a short Text block on why infrared matters, a Card with the fetched image, and two Cards for early galaxies and exoplanet atmospheres. Cite the sources.",
+  "brief": "Open with a Figure of Webb's 6.5-metre segmented mirror, sunshield and instruments. Add one bold line with a striking number, a short Text block on why infrared matters, a Card with the fetched image inside a Cards block, and a Cards grid of the five session regions as doors with their relation word scent. Cite the sources.",
   "sources": [
     {
       "title": "James Webb Space Telescope",

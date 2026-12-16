@@ -667,6 +667,12 @@ has one. When a fetched item has an image URL, include it in the source's "image
 UI can place it. Never invent a URL, a number or a fact. If no source was found, return an \
 empty sources list.
 
+Allowed values: icon must be one name from the app icon set listed in the user message; \
+relation must be one of part_of, leads_to, causes, example_of, contrasts, precedes, used_in, \
+related; region must be one of the session's region ids (on start, one of the regions you \
+return); kind must be one of paper, web, news, image, data, video. Return 2 to 5 related topics \
+and at most 4 ghosts.
+
 Answer only with a JSON object in this shape:
 {
   "title": "short view title, not repeating the session topic unless it is the start",
@@ -676,26 +682,35 @@ Answer only with a JSON object in this shape:
   "brief": "rich, concrete plan for the UI agent: what to show, which facts/values to include, what structure or visual to lead with, what to emphasize",
   "sources": [{"title": "...", "url": "https://...", "kind": "paper", "via": "monid/provider/endpoint", "provider": "provider", "image": "https://...", "snippet": "..."}],
   "related": [{"title": "...", "icon": "...", "relation": "part_of|leads_to|causes|example_of|contrasts|precedes|used_in|related"}],
-  "ghosts": [{"title": "...", "icon": "...", "region": "...", "relation": "related", "from": "view id"}],
+  "ghosts": [{"title": "...", "icon": "...", "region": "...", "relation": "related"}],
   "regions": [{"id": "short-id", "title": "Region", "icon": "..."}]
 }
+Omit "from" on ghosts: the server anchors each ghost to the new view.
 
 On gesture "start", also return "regions": 4 to 7 broad regions that map the topic's territory \
 (for example Molecules, Cells, Circuits, Brain, Behaviour, Disease for neuroscience). Each \
-region has a short id, a title and an icon. On later gestures omit or ignore "regions" and put \
-the view in one of the session's existing regions.
+region has a short id, a title and an icon. Make the first view a breadth overview of the whole \
+territory, with the regions as doors whose scent gives their relation word (part_of, leads_to, \
+causes, example_of, contrasts, precedes, used_in, related); go depth-first only when the person's \
+preferences clearly ask for depth or the query is narrow. On later gestures omit or ignore \
+"regions" and put the view in one of the session's existing regions.
 
 For gesture "asked" with no selected piece, add "in_place": true when the request belongs to the \
-current view and should add to or adjust it; set "in_place": false to open a new view when it \
-is a different topic. For "what_if" or "rewrite" on a selected block, keep the title, icon and \
-region, and write the brief for changing only that statement.
+current view and should add to or adjust it; set "in_place": false to open a new view when it is \
+a different topic. For "what_if", "rewrite", or "asked" on a selected block or span, keep the \
+title, icon and region, leave related and ghosts empty, and write the brief for changing only \
+the selected statement named by the selected piece's ref; sources may be empty so the current \
+view's sources stay. The brief must describe the new content of that one statement, not a whole \
+new view.
 
 The view should feel like Explore, not a lesson: visual-first when the plan or the person's \
-preferences ask for it (a hero Figure or Chart, drawn instantly from the catalogue; Diagram \
-only for a real picture such as a molecule, an anatomy or a mechanism), short Text otherwise, \
-one striking bold line for a key fact or number, Steps or Cards when useful. Respect prefs \
-(visual vs text, overview/balanced/deep, known topics, pace) and avoid repeating what the \
-person already knows or what nearby views covered."""
+preferences ask for it. In that case the brief must call for a top-level hero Figure or Chart \
+as the first block (Figure for a concept, flow or parts; Chart only with real numbers and axes); \
+use Diagram only for a real picture such as a molecule, an anatomy or a mechanism, and Artifact \
+only when the person should touch or change something. Otherwise call for short Text blocks. \
+Include one striking bold line for a key fact or number, and Steps, Cards or Table when useful. \
+Respect prefs (visual vs text, overview/balanced/deep, known topics, pace) and avoid repeating \
+what the person already knows or what nearby views covered."""
 
 EXPLORE_VIEW_GUIDE = """\
 You are writing one generated view of Explore in Kolmi, a space to wander through any topic. \
@@ -706,11 +721,22 @@ One view is in focus at a time. Its title, icon and source chips are drawn by th
 plan; do not repeat the view title as a Heading.
 
 Shape the view like this:
-- Visual-first when the plan or the person's preferences call for it: open with a hero Figure \
-or Chart that carries the main idea; both are drawn instantly from the catalogue. Use Diagram \
-only when a real picture is needed (a molecule, an anatomy, a mechanism) and Artifact only when \
-the person should touch or change something; the server draws those from a brief after the \
-view is written. Otherwise open with one or two short Text blocks that get to the point.
+- Hero rule: when the brief or the person's preferences are visual-first, the FIRST block \
+inside `root = Page([...])` is a top-level hero Figure or Chart that carries the main idea. Both \
+are drawn instantly from the catalogue. Use Figure for a concept, flow or set of parts; use \
+Chart only with real numbers from the brief or sources (axes, units, source and date). Do not \
+open with a Heading, Text or Card in that case, and do not put the hero inside Cards or below \
+another block.
+- Use Diagram only when a real picture is needed that neither Figure nor Chart can show (a \
+molecule, an anatomy, a mechanism, a curve or timeline), and Artifact only when the person \
+should touch or change something; the server draws those from a brief after the view is written. \
+Neither replaces a hero Figure or Chart that already shows the idea.
+- Otherwise (text-first, or no visual called for), open with one or two short Text blocks that \
+get to the point, with no forced hero.
+- On gesture "start", give breadth: a short overview of the topic plus the session's regions as \
+doors with relation scent (part_of, leads_to, causes, example_of, contrasts, precedes, used_in, \
+related), so the person can pick a branch. Use Cards or a Figure grid for those doors; go \
+depth-first only when the brief or preferences clearly ask for depth.
 - If there is one striking number or fact, give it one short standalone bold line (Text) near \
 the top, like a stat. Do not repeat it elsewhere.
 - Keep it short and scannable: one idea per block, little prose, concrete facts from the brief \
@@ -718,40 +744,81 @@ and sources.
 - Use Steps for an ordered process, Cards for a few parallel things, Table to compare, Callout \
 sparingly. Keep Diagram for a real picture and Artifact for interaction; neither replaces a \
 Figure or Chart that already shows the idea.
-- Respect the person's preferences: visual-first leads with visuals; text-first leads with \
-text; overview means fewer blocks, deep means more substance; skip or go quickly past topics \
-they already know.
+- Respect the person's preferences: visual-first leads with visuals; text-first leads with text; \
+overview means fewer blocks and regional doors; deep means more substance.
 - Cite sources where a fact comes from by naming the source or linking its URL in Text or a \
 caption. Never invent URLs, numbers or facts not in the brief or sources.
-- If a source has an image URL, you may show it once: place it as \
-`Card(title, text?, href?, image?)` with `image` set to that source's image URL (the \
-catalogue's image prop), or in the hero when the hero component supports an image. Use only \
-image URLs listed under sources; never invent or guess an image URL.
+- Source images: only a Card has an image prop. When a source has an image URL, place it once \
+inside a Cards block as `Cards([card])` with `card = Card(title, text?, href?, image?)` and \
+`image` set to that source's image URL. Never put a Card directly in Page's blocks (Page takes \
+Cards, not Card), never invent or guess an image URL, and use only image URLs listed under \
+sources.
 - Use the catalogue's icon and colour names, one colour per concept across the view.
 
-Catalog reference follows. Follow its syntax and signatures, and answer with OpenUI Lang only: \
-no prose before or after, no code fence, starting with root = Page([...])."""
+Two shapes as examples (not templates; follow the brief and preferences):
+Visual-first overview:
+root = Page([hero, stat, doors])
+hero = Figure("A signal travels from one neuron to the next.", [a, arrow, b])
+a = Chip("Presynaptic neuron", "violet", "brain")
+arrow = Arrow("neurotransmitter")
+b = Chip("Postsynaptic neuron", "cyan", "brain")
+stat = Text("**A synapse is about 20 nanometres wide.**")
+doors = Cards([d1, d2])
+d1 = Card("Cells", "Part of the story: neurons and glia.")
+d2 = Card("Circuits", "Leads to: networks that compute.")
+
+Text-first deep view:
+root = Page([stat, intro, steps, compare])
+stat = Text("**Base editors change one DNA letter without cutting both strands.**")
+intro = Text("A base editor pairs a Cas9 nickase with a deaminase that converts a target base.")
+steps = Steps([s1, s2])
+s1 = StepItem("Find the site", "A guide RNA directs the enzyme to one DNA location.")
+s2 = StepItem("Convert a base", "A deaminase changes C to U, read as T during repair.")
+compare = Table(["Approach", "Change"], [["Base editing", "One letter"], ["Prime editing", "Short rewrites"]])"""
+
+CATALOGUE_NOTE = """\
+The catalogue reference below was written for Kolmi's page mode (turning class notes into a \
+page). Use its component signatures, syntax rules, colour/icon vocabulary and examples for the \
+catalogue's pieces, but ignore its instructions about notes, page sections, roles, "Where it \
+comes from" and page content: in Explore the plan's brief and sources are the material, and the \
+Explore guide above takes precedence."""
+
+EXPLORE_VIEW_CLOSING = """\
+Remember for this Explore view: follow the brief and the Explore guide above, not the page-notes \
+rules from the catalogue reference. Visual-first means a top-level hero Figure or Chart as \
+root's first block; text-first opens with short Text; one striking bold line at most; image \
+URLs only from sources and only inside Cards([Card(..., image)]). Answer with OpenUI Lang only: \
+no prose, no code fence, starting with root = Page([...])."""
 
 REPLACE_GUIDE = """\
-You are replacing ONE statement of an existing Explore view, not writing the whole view. \
-Answer with exactly one OpenUI Lang statement: the same statement name and the same component \
-signature, for example `s1 = Text("...")`. Do not include root, other statements, prose or a \
-code fence. Keep the same component type and argument positions unless the request explicitly \
-changes the form; reuse only names that exist in the current view. Keep the explore style: \
-exploration not tutoring, concise, visual-first when it fits, cite sources already given, never \
-invent facts or URLs."""
-
+You are replacing ONE statement of an existing Explore view, not writing or rewriting the whole \
+view. The Explore guide and catalogue reference above are for component signatures, style and \
+syntax only: ignore their whole-page, root, notes and hoisting instructions here.
+Answer with exactly one line: `<statement name> = Component(args...)`, using the same statement \
+name given as "Statement name to replace" (for example `s1 = Text("...")`). Keep the same \
+component type and argument positions unless the request explicitly changes the form; reuse \
+only component names in the catalogue and only names that already exist in the current view. \
+Do not include root, other statements, prose or a code fence. Keep the Explore style: \
+exploration not tutoring, concise, facts only from the brief and sources, cite sources already \
+given, never invent facts or URLs. Only this statement changes; leave every other block of the \
+view as it is."""
 
 def _catalogue_prompt(llm: LLM) -> str:
     return openui.gateway_prompt() if getattr(llm, "gateway", False) else openui.full_prompt()
 
 
 def view_system(llm: LLM) -> str:
-    return f"{EXPLORE_VIEW_GUIDE}\n\n{_catalogue_prompt(llm)}"
+    return (
+        f"{EXPLORE_VIEW_GUIDE}\n\n{CATALOGUE_NOTE}\n\n{_catalogue_prompt(llm)}"
+        f"\n\n{EXPLORE_VIEW_CLOSING}"
+    )
 
 
 def statement_system(llm: LLM) -> str:
-    return f"{view_system(llm)}\n\n{REPLACE_GUIDE}"
+    return (
+        f"{EXPLORE_VIEW_GUIDE}\n\n{CATALOGUE_NOTE}\n\n{_catalogue_prompt(llm)}"
+        f"\n\n{REPLACE_GUIDE}"
+    )
 
 
 def _icon_list() -> str:
@@ -808,8 +875,37 @@ def _orchestrator_user(run: "Run", *, tools_enabled: bool) -> str:
     if run.gesture == "start":
         parts.append(
             "This is the start of a new session: set the topic's regions (4 to 7) and plan the "
-            "first view."
+            "first view as a breadth overview of the whole territory, with the regions as doors "
+            "whose scent gives their relation word."
         )
+    elif run.gesture in ("what_if", "rewrite") and run.piece and run.piece.get("kind") in (
+        "block",
+        "span",
+    ):
+        parts.append(
+            "This replaces one statement only: keep the current view's title, icon and region, "
+            "leave related and ghosts empty, and write the brief for the new content of the "
+            "statement named by the selected piece's ref."
+        )
+    elif run.gesture == "asked" and run.piece and run.piece.get("kind") in ("block", "span"):
+        parts.append(
+            "This replaces the selected statement only: keep the current view's title, icon and "
+            "region, leave related and ghosts empty, and write the brief for the new content of "
+            "the statement named by the selected piece's ref."
+        )
+    elif run.gesture == "asked":
+        parts.append(
+            "No piece is selected: set in_place true to add to or adjust the current view, or "
+            "false to open a new view when the request is a different topic."
+        )
+    elif run.gesture == "deeper":
+        parts.append("This view goes deeper into the selected piece or related topic.")
+    elif run.gesture == "beside":
+        parts.append("This view opens a related branch beside the current view.")
+    elif run.gesture == "compare":
+        parts.append("This view compares the current view with the view to compare with.")
+    elif run.gesture == "ghost":
+        parts.append("This view opens the ghost topic that was half-made on the map.")
     if tools_enabled and run.monid is not None:
         visual_first = bool((run.prefs or {}).get("visual"))
         media_hint = (
@@ -833,7 +929,9 @@ def _orchestrator_user(run: "Run", *, tools_enabled: bool) -> str:
         )
     parts.append(
         "Icon names available: " + _icon_list() + "\n"
-        "Relations: part_of, leads_to, causes, example_of, contrasts, precedes, used_in, related."
+        "Source kinds: paper, web, news, image, data, video.\n"
+        "Relations: part_of, leads_to, causes, example_of, contrasts, precedes, used_in, related.\n"
+        "Return at most 4 ghosts."
     )
     return "\n\n".join(parts)
 
@@ -898,10 +996,13 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
         )
     elif run.gesture == "start":
         parts.append(
-            "\nInstruction: Write the first view for this session. A visual-first hero (Figure "
-            "or Chart, drawn instantly from the catalogue; Diagram only for a real picture like "
-            "a molecule, an anatomy or a mechanism) when the plan or preferences call for it; "
-            "one short bold line for a striking fact; short supporting blocks."
+            "\nInstruction: Write the first view for this session. Give breadth: a short "
+            "overview and the session's regions as doors with relation words (Cards or a Figure "
+            "grid). When the plan or preferences call for visual-first, root's first block is a "
+            "top-level hero Figure or Chart (Figure for a concept or flow; Chart only with real "
+            "numbers and axes); Diagram only for a real picture like a molecule, an anatomy or "
+            "a mechanism. Add one short bold line for a striking fact, then short supporting "
+            "blocks."
         )
     elif run.gesture == "deeper":
         parts.append(
@@ -931,10 +1032,11 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
         parts.append("\nInstruction: Write a new Explore view for this step.")
     if any(source.get("image") for source in plan.sources):
         parts.append(
-            "\nImage placement: a fetched image is listed above with its URL. Put it in the "
-            "view once as Card(title, text?, href?, image?) with image set to that source's "
-            "image URL, or in the hero when the catalogue's hero component supports an image. "
-            "Use only image URLs listed in sources; never add any other image URL."
+            "\nImage placement: a fetched image is listed above with its URL. The only image "
+            "prop in the catalogue is Card's. Put it in the view once inside a Cards block: "
+            "`Cards([card])` with `card = Card(title, text?, href?, image?)` and `image` set to "
+            "that source's image URL. There is no hero image prop. Use only image URLs listed "
+            "in sources; never add any other image URL."
         )
     else:
         parts.append(
@@ -972,7 +1074,12 @@ def _statement_user(run: "Run", plan: "Plan", ref: str, statement: str) -> str:
             _sources_text(list(current.get("sources") or plan.sources or [])),
             "Full current view source for context (do not rewrite it):\n"
             f"<current>\n{(current.get('source') or '')[:SOURCE_CONTEXT]}\n</current>",
-            f"Return only the replacement statement for `{ref}`, for example `{ref} = Text(\"...\")`.",
+            (
+                f"Return exactly one statement line for `{ref}` only, with the same statement "
+                f"name and component signature: `{ref} = Text(\"...\")` (or the component the "
+                "statement uses). No root, no other statements, no code fence, no prose. The "
+                f"statement-only rule: only `{ref}` changes; every other block stays as it is."
+            ),
         ]
     )
 

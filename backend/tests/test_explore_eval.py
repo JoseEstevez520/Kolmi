@@ -335,3 +335,19 @@ def test_explore_eval_topics_do_not_share_a_template() -> None:
         lengths[slug] = len(source.splitlines())
     assert len(set(signatures.values())) == len(TOPICS)
     assert len(set(lengths.values())) >= 2
+
+
+def test_explore_prompts_state_the_required_rules() -> None:
+    from tests.fakes import FakeLLM
+
+    llm = FakeLLM()
+    view = agent.view_system(llm)
+    statement = agent.statement_system(llm)
+    assert "Allowed values:" in agent.ORCHESTRATOR_SYSTEM
+    assert "at most 4 ghosts" in agent.ORCHESTRATOR_SYSTEM
+    assert "breadth overview" in agent.ORCHESTRATOR_SYSTEM
+    assert "Hero rule:" in view
+    assert "Cards([card])" in view
+    assert "Visual-first overview:" in view and "Text-first deep view:" in view
+    assert "ignore their whole-page, root, notes and hoisting instructions" in statement
+    assert "exactly one line" in statement
