@@ -254,3 +254,26 @@ beside Dopamine, then the map.
 
 An integration branch, `explore/integration`, merges backend + screen, so the Phase 2 PRs only
 show their own diff.
+
+## Recording runbook (for Jose; updated as phases land)
+
+kolmi.es deploys only from `main`, and nothing here is merged. So record from a local run, or
+from a staging deploy of `explore/demo` (the newest branch, which contains everything).
+
+1. **Migration**: apply `supabase/migrations/20261216120000_explore.sql` to the instance's Supabase
+   (SQL editor, or `psql "$SUPABASE_DB_URL" -f <file>`). Safe to run twice.
+2. **backend/.env** (no values in git): `MONID_API_KEY=` (from app.monid.ai). Optional:
+   `EXPLORE_MODEL=` (orchestrator; empty → chat model → main), `EXPLORE_WEB_MODEL=` (empty →
+   `WEB_MODEL` → main), `EXPLORE_MAX_COST_PER_RUN=0.05`, `EXPLORE_SESSION_BUDGET=1.0`. Check the
+   Monid wallet has credit (`monid balance` or app.monid.ai).
+3. **Run**: `cd backend && uvicorn app.main:app --reload`; `cd frontend && npm install && npm run dev`.
+   Sign in as a student, then open Explore in the sidebar.
+4. **A topic that shows Monid**: something recent and visual, so the tools clearly add what the
+   model can't know, e.g. *"the James Webb telescope's newest discoveries"* or *"how CRISPR is used
+   in 2026"*. Pick visual-first in the setup so the orchestrator fetches an image.
+5. **A 1-minute arc**: type the topic → the header appears at once and the status says
+   "Searching recent papers · Monid" → the view streams in, with source chips (hover one: "via
+   Monid · exa") → select a piece → *deeper* → *what if…* on a figure (only that piece changes) →
+   zoom out to the map (honey trail, fog clearing, ghosts) → open a ghost.
+6. If a view comes out weak, *rewrite* it in place or press `Esc` and pick another door. Both are
+   part of the product, not workarounds.
