@@ -255,8 +255,71 @@ def _find_cache_put(key: str, reply: str) -> None:
         _find_cache[key] = (now, reply)
 
 
+_COMPACT_MARKER = "…"
+
+
+def _clone_json(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _clone_json(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_clone_json(item) for item in value]
+    return value
+
+
+def _longest_string(value: Any) -> tuple[int, tuple[Any, ...] | None]:
+    best_len = 0
+    best_path: tuple[Any, ...] | None = None
+
+    def walk(node: Any, path: tuple[Any, ...]) -> None:
+        nonlocal best_len, best_path
+        if isinstance(node, str):
+            if len(node) > best_len:
+                best_len, best_path = len(node), path
+        elif isinstance(node, dict):
+            for key, item in node.items():
+                walk(item, path + (key,))
+        elif isinstance(node, list):
+            for index, item in enumerate(node):
+                walk(item, path + (index,))
+
+    walk(value, ())
+    return best_len, best_path
+
+
+def _get_path(value: Any, path: tuple[Any, ...]) -> Any:
+    node = value
+    for part in path:
+        node = node[part]
+    return node
+
+
+def _set_path(value: Any, path: tuple[Any, ...], replacement: Any) -> Any:
+    if not path:
+        return replacement
+    node = value
+    for part in path[:-1]:
+        node = node[part]
+    node[path[-1]] = replacement
+    return value
+
+
 def _compact(value: Any, limit: int = TOOL_RESULT_CHARS) -> str:
     text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    if len(text) <= limit:
+        return text
+    trimmed = _clone_json(value)
+    for _ in range(256):
+        text = json.dumps(trimmed, ensure_ascii=False, separators=(",", ":"))
+        excess = len(text) - limit
+        if excess <= 0:
+            return text
+        longest, path = _longest_string(trimmed)
+        if path is None or longest <= len(_COMPACT_MARKER):
+            break
+        current = _get_path(trimmed, path)
+        keep = max(0, len(current) - excess - len(_COMPACT_MARKER))
+        trimmed = _set_path(trimmed, path, current[:keep] + _COMPACT_MARKER)
+    text = json.dumps(trimmed, ensure_ascii=False, separators=(",", ":"))
     if len(text) <= limit:
         return text
     return text[:limit] + f"\n[Cut: {len(text) - limit} more characters. Continue with what you have.]"
@@ -270,8 +333,8 @@ FIND_TOOLS_TOOL = {
         "name": "find_tools",
         "description": (
             "Search Monid for external tools by meaning: papers, web search, news, images, data, "
-            "video, and more. Returns ranked endpoint cards with provider, endpoint, description "
-            "and price. Call this first to see what exists for the topic."
+            "video, and more. Returns ranked endpoint cards with provider, endpoint, description, "
+            "price and metrics (status, runTimeMs.p50). Call this first to see what exists for the topic."
         ),
         "parameters": {
             "type": "object",
@@ -317,7 +380,8 @@ RUN_TOOL_TOOL = {
         "name": "run_tool",
         "description": (
             "Run one Monid endpoint with an input that matches its schema from tool_input. "
-            "Returns the output and cost. Keep runs small and only call tools that help this view."
+            "Returns the output and cost. Keep runs small and only call tools that help this view. "
+            "If the schema has its own timeout parameter, set it to 10 seconds or less."
         ),
         "parameters": {
             "type": "object",
@@ -341,22 +405,53 @@ RUN_TOOL_TOOL = {
 MONID_TOOLS = [FIND_TOOLS_TOOL, TOOL_INPUT_TOOL, RUN_TOOL_TOOL]
 
 
-_URL_KEYS = ("url", "link", "href", "webUrl", "sourceUrl", "source_url")
+_URL_KEYS = ("url", "link", "source_page_url", "id", "href", "webUrl", "sourceUrl", "source_url")
 _TITLE_KEYS = ("title", "name", "headline", "label")
 _IMAGE_KEYS = (
     "image",
-    "imageUrl",
     "image_url",
+    "imageUrl",
     "thumbnail",
-    "thumbnailUrl",
     "thumbnail_url",
+    "thumbnailUrl",
     "og:image",
+    "og_image",
     "ogImage",
     "images",
     "photos",
+    "src",
 )
-_SNIPPET_KEYS = ("snippet", "description", "summary", "excerpt", "content", "text")
+_SNIPPET_KEYS = (
+    "snippet",
+    "text",
+    "summary",
+    "publication_info",
+    "description",
+    "excerpt",
+    "content",
+)
 _SNIPPET_LIMIT = 200
+
+
+def _norm_key(key: Any) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(key).lower())
+
+
+_IMAGE_KEY_NORMS = frozenset(_norm_key(entry) for entry in _IMAGE_KEYS)
+
+
+def _normalized_item(item: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, value in item.items():
+        out.setdefault(_norm_key(key), value)
+    return out
+
+
+def _is_image_key(key: Any) -> bool:
+    raw = str(key).strip().lower()
+    if re.match(r"^(?:images?|photos?|thumbnails?)\[\d+\]$", raw):
+        return True
+    return _norm_key(key) in _IMAGE_KEY_NORMS
 
 
 def source_key(source: dict[str, Any]) -> str:
@@ -388,36 +483,49 @@ def _source_kind(item: dict[str, Any], provider: str, endpoint: str) -> str:
 
 
 def _url_of(item: dict[str, Any]) -> str:
+    normalized = _normalized_item(item)
     for key in _URL_KEYS:
-        value = item.get(key)
+        value = normalized.get(_norm_key(key))
         if isinstance(value, str) and is_http_url(value):
             return value.strip()
     return ""
 
 
+def _title_of(item: dict[str, Any]) -> str:
+    normalized = _normalized_item(item)
+    for key in _TITLE_KEYS:
+        candidate = normalized.get(_norm_key(key))
+        if isinstance(candidate, str) and candidate.strip():
+            return candidate.strip()
+    return ""
+
+
+def _is_https(value: str) -> bool:
+    return value.strip().lower().startswith("https://")
+
+
 def _https_url(value: Any) -> str:
     """A direct https image URL from a string or a small object with url/src/href."""
     if isinstance(value, dict):
-        for key in ("url", "src", "href", "imageUrl", "contentUrl"):
-            if isinstance(value.get(key), str):
-                candidate = value[key].strip()
-                if candidate.startswith("https://"):
-                    return candidate
+        normalized = _normalized_item(value)
+        for key in ("url", "src", "href", "imageUrl", "contentUrl", "image"):
+            candidate = normalized.get(_norm_key(key))
+            if isinstance(candidate, str) and _is_https(candidate):
+                return candidate.strip()
         return ""
     if isinstance(value, str):
         candidate = value.strip()
-        if candidate.startswith("https://"):
+        if _is_https(candidate):
             return candidate
     return ""
 
 
 def _image_of(item: dict[str, Any], *, url: str = "", kind: str = "") -> str:
     """The item's direct https image URL, if it has one (or is itself an image)."""
-    for key in _IMAGE_KEYS:
-        if key not in item:
+    for key, value in item.items():
+        if not _is_image_key(key):
             continue
-        value = item.get(key)
-        if key in ("images", "photos") and isinstance(value, list):
+        if isinstance(value, list):
             for entry in value:
                 found = _https_url(entry)
                 if found:
@@ -426,15 +534,16 @@ def _image_of(item: dict[str, Any], *, url: str = "", kind: str = "") -> str:
             found = _https_url(value)
             if found:
                 return found
-    if kind == "image" and url.startswith("https://"):
+    if kind == "image" and url.strip().lower().startswith("https://"):
         return url
     return ""
 
 
 def _snippet_of(item: dict[str, Any]) -> str:
     """A short plain-text snippet, at most 200 characters."""
+    normalized = _normalized_item(item)
     for key in _SNIPPET_KEYS:
-        value = item.get(key)
+        value = normalized.get(_norm_key(key))
         if isinstance(value, str) and value.strip():
             text = " ".join(strip_html(value).split())
             return text[:_SNIPPET_LIMIT]
@@ -499,12 +608,7 @@ def _sources_from_output(
             seen_objects.add(ident)
             url = _url_of(value)
             if url:
-                title = ""
-                for key in _TITLE_KEYS:
-                    candidate = value.get(key)
-                    if isinstance(candidate, str) and candidate.strip():
-                        title = candidate.strip()
-                        break
+                title = _title_of(value)
                 if url not in seen_urls:
                     seen_urls.add(url)
                     endpoint_path = endpoint.strip("/")
@@ -576,6 +680,11 @@ def _monid_status(
         label = display or provider
         return f"Reading {label} · Monid" if label else "Reading a tool · Monid"
     return f"Using {name} · Monid"
+
+
+def _clamp_endpoint_timeout(raw: dict[str, Any]) -> dict[str, Any]:
+    """Keep an endpoint's own timeout parameter at 10 seconds or less."""
+    return monid.clamp_endpoint_timeout(raw)
 
 
 class MonidTools:
@@ -767,10 +876,23 @@ class MonidTools:
                         for key in (
                             "provider", "providerName", "endpoint", "displayName",
                             "displayDescription", "description", "price", "tags",
-                            "categories", "score", "metrics",
+                            "categories", "score",
                         )
                         if item.get(key) is not None
                     }
+                    metrics = item.get("metrics")
+                    if isinstance(metrics, dict):
+                        compact_metrics: dict[str, Any] = {}
+                        if metrics.get("status") is not None:
+                            compact_metrics["status"] = metrics["status"]
+                        run_time = metrics.get("runTimeMs")
+                        if isinstance(run_time, dict):
+                            if run_time.get("p50") is not None:
+                                compact_metrics["runTimeMs"] = {"p50": run_time["p50"]}
+                        elif run_time is not None:
+                            compact_metrics["runTimeMs"] = run_time
+                        if compact_metrics:
+                            card["metrics"] = compact_metrics
                     cards.append(card)
                     self._remember_card(
                         str(item.get("provider") or provider),
@@ -813,12 +935,14 @@ class MonidTools:
             if self._cancelled():
                 self._settle(amount, 0.0)
                 return "This step was cancelled. Continue with what you have."
+            endpoint_input = args.get("input") if isinstance(args.get("input"), dict) else {}
+            endpoint_input = _clamp_endpoint_timeout(endpoint_input)
             try:
                 result = self._with_timeout(
                     self.client.run,
                     provider,
                     endpoint,
-                    args.get("input") if isinstance(args.get("input"), dict) else {},
+                    endpoint_input,
                     max_cost=amount,
                 )
             except MonidError as exc:
@@ -912,7 +1036,13 @@ news, images, data, video) when it makes this view better. Always consider fetch
 image or one real number/dataset through Monid when it makes the view better, especially when \
 the person's preferences are visual-first. Decide freely which tool fits; call find_tools to \
 discover endpoints and tool_input to learn an endpoint's input schema before run_tool. Keep \
-tool calls few and purposeful: at most one image or dataset fetch beyond a search.
+tool calls few and purposeful: at most one image or dataset fetch beyond a search. find_tools cards \
+show each endpoint's price and metrics (status and runTimeMs.p50): prefer healthy/stable, fast and \
+cheap endpoints, small result counts and fast modes (for example exa /search with type: "lite" and \
+numResults <= 5, or parallel /image-search with mode: "fast"). Good defaults to try first when \
+they fit (hints, not rules): exa /search for recent web, parallel /image-search for images, \
+litescrape /google/scholar for papers, and litescrape /wikipedia/article for grounding. When an \
+endpoint's input schema has its own timeout parameter, pass 10 seconds or less.
 
 Cite real sources only: each source is {title, url, kind, via, provider, image?, snippet?}, \
 with kind one of paper, web, news, image, data, video, via like \

@@ -87,6 +87,40 @@ def run_cost(run: dict[str, Any]) -> float:
     return found if found is not None else 0.0
 
 
+_ENDPOINT_TIMEOUT_CAP = 10.0
+
+
+def _clone_input(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _clone_input(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_clone_input(item) for item in value]
+    return value
+
+
+def clamp_endpoint_timeout(raw: Any) -> Any:
+    """Keep an endpoint's own `timeout` parameter at 10 seconds or less."""
+    if not isinstance(raw, dict):
+        return raw
+    cloned = _clone_input(raw)
+    sections = [cloned] + [
+        cloned[key]
+        for key in ("body", "queryParams", "pathParams")
+        if isinstance(cloned.get(key), dict)
+    ]
+    for section in sections:
+        value = section.get("timeout")
+        if (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and value > _ENDPOINT_TIMEOUT_CAP
+        ):
+            section["timeout"] = (
+                int(_ENDPOINT_TIMEOUT_CAP) if isinstance(value, int) else _ENDPOINT_TIMEOUT_CAP
+            )
+    return cloned
+
+
 def normalize_input(raw: Any) -> dict[str, Any]:
     """The composite input Monid expects, accepting a bare body too."""
     if not isinstance(raw, dict):
@@ -220,7 +254,7 @@ class MonidClient:
         payload: dict[str, Any] = {
             "provider": provider,
             "endpoint": endpoint,
-            "input": normalize_input(input),
+            "input": normalize_input(clamp_endpoint_timeout(input)),
         }
         if max_cost is not None:
             payload["maxCost"] = max_cost

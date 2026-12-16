@@ -244,17 +244,30 @@ from the model alone. 402, 429, `MAX_COST_EXCEEDED`, timeouts and failed runs co
 model as short readable tool results instead of breaking the stream.
 
 Sources normalize to `{title, url, kind, via, provider, image?, snippet?}`: `provider` is the
-Monid provider slug (`via` remains `monid/<provider>/<endpoint>`), `image` is a direct https URL
-taken from the item or its common fields (`image`, `imageUrl`, `thumbnail`, `og:image`,
-`images[0]`, or the item's own URL when it is an image), and `snippet` is plain text capped at
-200 characters. Stream statuses are human and name the tool layer, never endpoint paths:
-`Searching <query> · Monid`, `Checking <displayName> · Monid`, `Reading <displayName> · Monid`
-and `Fetching an image · Monid` for image tools.
+Monid provider slug (`via` remains `monid/<provider>/<endpoint>`), `image` is a direct `https`
+URL matched case- and separator-insensitively from the item's image fields (`image`,
+`image_url`, `imageUrl`, `thumbnail`, `thumbnail_url`, `thumbnailUrl`, `og:image`, `og_image`,
+`images`, `images[0]`, or the item's own URL when it is an image; `http` and other schemes are
+ignored). The source's `url` comes from `url`, `link`, `source_page_url`, or `id` when it is a
+URL; `snippet` is plain text capped at 200 characters from `snippet`, `text`, `summary`,
+`publication_info` (then other common description fields). Stream statuses are human and name
+the tool layer, never endpoint paths: `Searching <query> · Monid`,
+`Checking <displayName> · Monid`, `Reading <displayName> · Monid` and
+`Fetching an image · Monid` for image tools.
 
 Plan speed is bounded in the orchestrator: at most 3 tool calls per view (discovery counts),
 each call timed out after about 12 s, and `find_tools` results are cached per process for 10
 minutes keyed by the query, so repeated discovery is free. The `find_tools` cache is also capped
-in size (oldest entries evicted first).
+in size (oldest entries evicted first). Each card shown to the model includes its `price` and
+`metrics` (`status` and `runTimeMs.p50` when present); the orchestrator prompt prefers
+healthy/stable, fast and cheap endpoints, small result counts and fast modes (such as exa
+`type: "lite"` with `numResults <= 5`, or parallel `mode: "fast"`), and lists as non-binding
+hints the default toolkit exa `/search` for recent web, parallel `/image-search` for images,
+litescrape `/google/scholar` for papers and litescrape `/wikipedia/article` for grounding. When
+an endpoint's input schema has its own `timeout` parameter, it is passed at 10 seconds or less
+(also clamped in code). `_compact` trims long text fields by keeping their head as valid JSON
+instead of cutting the JSON blindly, so a 20 KB Wikipedia `text` keeps its beginning while the
+rest of the result stays readable.
 
 Monid spend is reserved atomically in Postgres before each run: `explore_reserve_cost` increments
 `cost_usd` only when `cost_usd + amount <= explore_session_budget`, and
