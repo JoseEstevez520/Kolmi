@@ -413,7 +413,7 @@ Runbook update: record from `explore/phase-3` (newest), and apply both migration
 2. Ghost hover was read from bubbling events on the map's wrapper, which is a patch. `SpatialMap`
    gets a proper `hover(id|null)` event (elastic-ui 0.38.4).
 
-## 2026-12-16 09:45 UTC: Phase 4 PR #35; a correctness review before the first live run
+## 2026-12-16 09:43 UTC: Phase 4 PR #35; a correctness review before the first live run
 
 [PR #35](https://github.com/JoseEstevez520/Kolmi/pull/35) (base `explore/phase-3`). Verified: backend
 834, frontend 96, frontend and landing builds OK. The merge had no conflicts. Both migrations hold
