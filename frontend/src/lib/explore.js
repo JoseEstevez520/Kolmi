@@ -377,6 +377,22 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       state.slowViewId = null
     }
 
+    // The backend starts an "asked" without a selected piece as a provisional new view, but
+    // the orchestrator can then decide to update the current view in place. Its final plan
+    // carries the current view's id instead, so the provisional view and its trail/history
+    // entry have to disappear before that plan is applied.
+    function dropProvisionalView(id) {
+      if (!id) return
+      if (!before.views[id]) delete state.views[id]
+      if (state.session?.trail) {
+        state.session.trail = state.session.trail.filter((viewId) => viewId !== id)
+      }
+      state.history = [...before.history]
+      state.index = before.index
+      if (state.viewId === id) state.viewId = before.viewId
+      if (live.viewId === id) live.viewId = null
+    }
+
     if (slowMs > 0) {
       slowTimer = setTimeout(() => {
         if (controller.signal.aborted || tokenSeen) return
@@ -423,6 +439,10 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       if (type === 'plan') {
         const plan = data.view
         if (!plan?.id) return
+        if (createdViewId && createdViewId !== plan.id && plan.provisional !== true) {
+          dropProvisionalView(createdViewId)
+          createdViewId = null
+        }
         const existing = state.views[plan.id]
         const same = state.viewId === plan.id && Boolean(existing)
         if (!same) {
