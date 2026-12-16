@@ -208,3 +208,49 @@ whether to add to the current view or open a new one. So the final `plan` may ca
 current view's id instead of the provisional one. That's the one case where the id can't be
 known up front. The frontend now handles it (running), and its contract test replays the real
 backend transcript instead of a hand-written one.
+
+## 2026-12-16 08:05 UTC: Phase 1 closed: reflection
+
+**PRs:** [#29](https://github.com/JoseEstevez520/Kolmi/pull/29) research ·
+[#31](https://github.com/JoseEstevez520/Kolmi/pull/31) backend ·
+[#32](https://github.com/JoseEstevez520/Kolmi/pull/32) screen ·
+[elastic-ui#5](https://github.com/JoseEstevez520/elastic-ui/pull/5) SpatialMap 0.38.1. None merged.
+elastic-ui 0.38.1 is vendored in #32 (`35dfde1`). The frontend runs 80 tests, all passing, and
+frontend and landing both build.
+
+I walked it myself in the `/dev/explore` simulator: start, then deeper Neuron, deeper Synapse,
+beside Dopamine, then the map.
+
+![focus](shots/p1-focus.png)
+![map](shots/p1-map.png)
+
+**Compared with J, the brief and the research:**
+- ✅ Focus replaced in place, gesture bar on selection, the piece as a chip in the bottom input,
+  typed related items ("causes", "leads to"), sources under the header.
+- ✅ The map reads like J now: one honey trail, numbered, fog clearing region by region, faint
+  ghosts, quiet edges, and the scrubber over the trail.
+- ✅ The latency ladder: header and skeleton at once, live tool statuses, streamed body, the
+  diagram drawn afterwards.
+- ⚠️ **You can't get back to an old session.** The client can list sessions, but no screen does.
+  The concept says a session is kept "to come back to another day", so this is a gap, not polish.
+- ⚠️ **Monid is invisible in the result.** Sources show as plain chips, so nothing says they came
+  through Monid. For "Best Use of Monid" the demo has to *show* the tool layer at work.
+- ⚠️ **The views are all text and diagrams.** Nothing real and visual comes in: no images,
+  no live data. Monid has image search, maps, finance and news. A view that pulls a real image or
+  a real number is the strongest Monid moment for a 1-minute video.
+- ⚠️ **Not run live.** There are no keys on this machine. The first real run will happen at Jose's
+  deploy. Before it, the risk to cut is the model writing broken OpenUI for these views.
+- J's big "86 bn" stat line has no catalogue piece. It's nice but not needed; I'm leaving it.
+
+**Phase 2 (demo-ready with Monid), decided:**
+1. Sessions: past sessions nested under Explore in the sidebar, with a delete in place.
+2. Monid made visible, minimally: each source chip names its provider (tooltip); the status line
+   names what's being searched; tool spend goes to the admin AI log, not the student's screen.
+3. Real media: the orchestrator may fetch an image or data through Monid, and the UI agent uses
+   it (a `Card` image or the hero), after checking how the catalogue and CSP treat remote images.
+4. Monid output capped at the source (`output=slice`), and a robustness pass on the OpenUI the
+   model writes: repair or drop a bad statement instead of failing the view.
+5. A recording runbook for Jose in this journal: env vars, the migration, a topic that shows Monid.
+
+An integration branch, `explore/integration`, merges backend + screen, so the Phase 2 PRs only
+show their own diff.
