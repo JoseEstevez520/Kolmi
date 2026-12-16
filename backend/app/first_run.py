@@ -13,7 +13,7 @@ import logging
 import secrets
 from functools import lru_cache
 
-from .config import get_settings
+from .config import get_settings, web_public_url
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +43,6 @@ def announce(client) -> bool:
     if has_admin(client):
         return False
     settings = get_settings()
-    base = settings.public_url.rstrip("/") or "<the web address>"
+    base = web_public_url(settings.public_url) or "<the web address>"
     log.warning("No admin yet. Open %s/register?setup=%s and sign up there to become the admin.", base, setup_token())
     return True

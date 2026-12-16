@@ -3,6 +3,7 @@ import { computed, nextTick, provide, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from 'elastic-ui'
 import { Check, ChevronDown, Lightbulb, Lock } from '@lucide/vue'
+import { markExerciseAssisted } from '../../lib/routeContext.js'
 import { GATE, useReader } from './reader.js'
 import RCode from './RCode.vue'
 import RText from './RText.vue'
@@ -43,6 +44,11 @@ function setSolution(value) {
     .map((item) => (typeof item === 'string' ? { lines: [item] } : item))
     .filter((item) => item && (item.code || item.lines?.length || item.ask))
   solution.value = list.length ? list : null
+}
+
+function toggleSolution() {
+  showingSolution.value = !showingSolution.value
+  if (showingSolution.value && props.gate) markExerciseAssisted(props.gate)
 }
 
 provide(
@@ -122,7 +128,7 @@ const left = computed(() => Math.max(0, props.total - me.count))
               :aria-label="showingSolution ? t('routes.reader.hideSolution') : t('routes.reader.showSolution')"
               :title="showingSolution ? t('routes.reader.hideSolution') : t('routes.reader.showSolution')"
               :aria-expanded="showingSolution"
-              @click="showingSolution = !showingSolution"
+              @click="toggleSolution"
             />
           </div>
         </div>

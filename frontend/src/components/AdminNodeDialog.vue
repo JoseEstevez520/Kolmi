@@ -93,7 +93,7 @@ async function save(close) {
 
         <Switch v-model="onHome">{{ t('admin.onHome') }}</Switch>
 
-        <Field v-if="node.kind === 'page'" :label="t('files.label')" :description="t('files.pageHint')">
+        <Field v-if="node.kind === 'page'" :label="t('files.label')" :description="t('files.hint')">
           <FilePicker :node-id="node.id" @change="forgetNode(node.id)" />
         </Field>
 

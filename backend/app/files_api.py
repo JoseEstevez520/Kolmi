@@ -45,16 +45,19 @@ def store_upload(
     if not name:
         raise HTTPException(422, "The file needs a name")
 
+    route_kind = None
     if note_id is not None:
         own_pending_note(ctx, note_id)
     else:
         if not is_admin(ctx):
             raise HTTPException(403, "Admin only")
-        if not ctx.client.table("nodes").select("id").eq("id", node_id).limit(1).execute().data:
+        nodes = ctx.client.table("nodes").select("id, route_kind").eq("id", node_id).limit(1).execute().data
+        if not nodes:
             raise HTTPException(404, "Node not found")
+        route_kind = nodes[0].get("route_kind")
 
     kind = check_file(name, mime, len(data), data)
-    check_video_target(kind, note_id)
+    check_video_target(kind, note_id, route_kind)
     mime = stored_mime(name, mime)
 
     with files_guard():
@@ -89,6 +92,7 @@ async def upload(
     mime = request.headers.get("content-type", "")
     # Who and what first, so a stranger's body is never read; the body is checked again in full.
     kind = check_file(name, mime, 1)
-    check_video_target(kind, note_id)
+    if kind == "video" and note_id is not None:
+        check_video_target(kind, note_id)
     data = await _body(request)
     return store_upload(ctx, name=name, mime=mime, data=data, note_id=note_id, node_id=node_id)

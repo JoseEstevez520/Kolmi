@@ -33,6 +33,10 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    environment:
+      SUPABASE_DIR: /supabase
+    volumes:
+      - ./supabase:/supabase:ro
     # No host port: web (nginx) reaches it on the compose network as http://api:8000,
     # under /api/. The host and the internet never see it directly.
     expose:

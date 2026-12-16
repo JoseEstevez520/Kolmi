@@ -58,8 +58,13 @@ def migration_files(supabase_dir: Path) -> list[Migration]:
     """Every migration in `supabase/migrations/`, oldest first. A file with another name is an error:
     it would never be applied, and the next person would not know why."""
     folder = supabase_dir / "migrations"
+    if not folder.is_dir():
+        raise FileNotFoundError(f"{folder} is missing")
+    paths = sorted(folder.glob("*.sql"))
+    if not paths:
+        raise ValueError(f"{folder} has no migrations")
     found: list[Migration] = []
-    for path in sorted(folder.glob("*.sql")):
+    for path in paths:
         match = NAME.match(path.name)
         if not match:
             raise ValueError(f"{path.name}: a migration is named <14-digit timestamp>_<name>.sql")

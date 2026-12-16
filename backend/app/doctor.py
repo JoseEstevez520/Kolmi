@@ -71,7 +71,7 @@ def _migrations(settings: Settings, supabase_dir) -> Check:
     finally:
         db.close()
     if not current.ledger:
-        return Check("migrations", "fail", "Not recorded yet. Run: python -m app.migrate status")
+        return Check("migrations", "fail", "Not recorded yet. Run: python -m app.migrate baseline")
     if current.pending:
         names = ", ".join(m.name for m in current.pending)
         return Check("migrations", "fail", f"{len(current.pending)} pending ({names}). Run: python -m app.migrate")

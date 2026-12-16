@@ -73,6 +73,8 @@ def events(run) -> Iterator[str]:
         # A prefetched plan (finished or still in flight) is reused instead of calling the
         # orchestrator again; its statuses and sources are replayed quickly.
         prefetched = prefetch.take(run)
+        if run.cancel.is_set():
+            return
         if prefetched is not None:
             plan, transcript = prefetched
             for item in transcript:
@@ -102,7 +104,12 @@ def events(run) -> Iterator[str]:
 
             threading.Thread(target=plan_in_worker, daemon=True, name="explore-plan").start()
             while True:
-                item = work_queue.get()
+                if run.cancel.is_set():
+                    return
+                try:
+                    item = work_queue.get(timeout=0.1)
+                except queue.Empty:
+                    continue
                 if item is done:
                     break
                 if isinstance(item, dict) and "type" in item:
@@ -171,6 +178,8 @@ def events(run) -> Iterator[str]:
         appended = False
         yield line({"type": "meta", **target.meta()})
         yield line({"type": "done", "view": view_to_web(view)})
+        if run.cancel.is_set():
+            return
         try:
             drawn = explore_agent.draw_view_visuals(run, view)
         except Exception as exc:  # a drawing pass never turns a saved view into an error
@@ -206,4 +215,4 @@ def stream_explore(ctx: Any, params: Any):
     from ..actions.chat import with_heartbeat
 
     run = _prepare(ctx, params)
-    return with_heartbeat(events(run))
+    return with_heartbeat(events(run), on_close=run.cancel.set)

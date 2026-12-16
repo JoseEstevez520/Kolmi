@@ -10,7 +10,9 @@ import {
   Video,
 } from 'elastic-ui'
 import { Play } from '@lucide/vue'
+import { profile, session } from '../lib/auth.js'
 import { formatDuration, formatSize, videoUrl } from '../lib/files.js'
+import { markVideoWatched, readVideoWatched } from '../lib/watched.js'
 
 // One video of a course, group or topic: a sunk-tone pill with a play icon and its duration,
 // muted once it has been watched in this browser. Its dialog is the library's, playing the
@@ -19,17 +21,8 @@ const props = defineProps({
   video: { type: Object, required: true },
 })
 const { t } = useI18n()
-const WATCHED_KEY = 'kolmi.videos.watched'
-
-function readWatched() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(WATCHED_KEY) || '[]')
-    return new Set(Array.isArray(saved) ? saved : [])
-  } catch {
-    return new Set()
-  }
-}
-const watched = ref(readWatched().has(props.video.file_id))
+const userId = computed(() => profile.value?.id || session.value?.user?.id || '')
+const watched = ref(readVideoWatched(userId.value).has(props.video.file_id))
 const open = ref(false)
 const url = ref('')
 const error = ref('')
@@ -44,13 +37,7 @@ const pillClass = computed(() => [
 
 function markWatched() {
   watched.value = true
-  try {
-    const saved = readWatched()
-    saved.add(props.video.file_id)
-    localStorage.setItem(WATCHED_KEY, JSON.stringify([...saved]))
-  } catch {
-    // Storage blocked: it just does not remember.
-  }
+  markVideoWatched(userId.value, props.video.file_id)
 }
 
 async function load() {
@@ -63,15 +50,12 @@ async function load() {
   }
 }
 watch(open, (isOpen) => isOpen && load())
-watch(
-  () => props.video.file_id,
-  () => {
-    watched.value = readWatched().has(props.video.file_id)
-    url.value = ''
-    error.value = ''
-    if (open.value) load()
-  },
-)
+watch([() => props.video.file_id, userId], () => {
+  watched.value = readVideoWatched(userId.value).has(props.video.file_id)
+  url.value = ''
+  error.value = ''
+  if (open.value) load()
+})
 </script>
 
 <template>

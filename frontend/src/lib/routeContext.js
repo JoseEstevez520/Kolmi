@@ -28,6 +28,11 @@ export function usedAssistant(id) {
   return assisted.has(id)
 }
 
+// Revealing an exercise's solution counts as help, like asking the assistant while it is open.
+export function markExerciseAssisted(id) {
+  if (id != null && id !== '') assisted.add(id)
+}
+
 // What the chat adds to a question: the context, and a mark on the open exercise.
 export function routeChatExtra() {
   const ctx = context.value

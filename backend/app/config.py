@@ -104,14 +104,24 @@ class Settings(BaseSettings):
 
     # Sign in over OAuth for chat apps on /mcp (app/mcp_server.py, docs/mcp.md), off by default.
     # When on, /mcp accepts Supabase OAuth 2.1 access tokens alongside personal `kolmi_...` tokens
-    # and serves RFC 9728 protected-resource metadata. PUBLIC_URL sets the canonical origin (e.g.
-    # https://class.example.com) when a reverse proxy hides it; empty, the request's origin is used.
+    # and serves RFC 9728 protected-resource metadata. PUBLIC_URL is the canonical public API base
+    # (e.g. https://class.example.com/api behind the Docker proxy, or http://localhost:8000
+    # directly); the MCP URL is PUBLIC_URL + "/mcp". Empty, the request's origin is used.
     mcp_oauth_enabled: bool = False
     public_url: str = ""
 
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+def web_public_url(public_url: str) -> str:
+    """The web app address from PUBLIC_URL, which is the public API base (often ending in /api)."""
+    base = public_url.strip().rstrip("/")
+    for suffix in ("/mcp", "/api"):
+        if base.endswith(suffix):
+            base = base[: -len(suffix)]
+    return base
 
 
 @lru_cache

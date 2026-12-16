@@ -167,6 +167,40 @@ def test_saved_and_streamed_views_do_not_leak_raw_html_or_unsafe_links(monkeypat
     assert "New bad" in done["source"]
 
 
+def test_sanitize_strips_nested_and_reference_images_and_never_rebuilds_html():
+    from app.explore.sanitize import sanitize_markdown, strip_html
+
+    allowed = {"https://ok.example/a.png"}
+    assert (
+        sanitize_markdown("[![x](https://evil.example/p.png)](https://safe.example)", allowed_images=allowed)
+        == "[x](https://safe.example)"
+    )
+    assert (
+        sanitize_markdown("[![ok](https://ok.example/a.png)](https://safe.example)", allowed_images=allowed)
+        == "[![ok](https://ok.example/a.png)](https://safe.example)"
+    )
+    for text in (
+        "![x][r]\n\n[r]: https://evil.example/p.png",
+        "![x][]\n\n[x]: https://evil.example/p.png",
+        "![x]\n\n[x]: https://evil.example/p.png",
+    ):
+        cleaned = sanitize_markdown(text, allowed_images=allowed)
+        assert "![" not in cleaned and "x" in cleaned
+
+    assert strip_html("<scr<script>ipt>alert(1)</scr</script>ipt>") == "alert(1)"
+    assert strip_html("<img src=x onerror=alert(1)") == ""
+    assert strip_html("a <b and c").strip() == "a"
+    assert strip_html("<<script>script>alert(1)") == "alert(1)"
+    cleaned = agent.finalize_source(
+        'root = Page([t])\n'
+        't = Text("<scr<script>ipt>x</scr</script>ipt> [![a](https://evil/p.png)](https://safe) '
+        '![r][ref]\\n\\n[ref]: https://evil/q.png")'
+    )
+    assert "<script" not in cleaned and "<scr" not in cleaned
+    assert "evil/p.png" not in cleaned and "![r][ref]" not in cleaned
+    assert "[a](https://safe)" in cleaned
+
+
 def test_card_href_is_checked_on_save(monkeypatch):
     client = _Client()
     raw = (
@@ -562,6 +596,45 @@ def test_closing_a_start_stream_deletes_the_empty_session(monkeypatch):
     generator.close()
     assert client.rows("explore_sessions") == []
     assert client.rows("explore_views") == []
+
+
+def test_a_disconnect_through_the_heartbeat_cleans_up_while_the_planner_is_still_slow(monkeypatch):
+    client = _Client()
+    started = threading.Event()
+    release = threading.Event()
+
+    class SlowPlanner(FakeLLM):
+        def complete_json(self, system, user):
+            self.calls.append(("json", system, user))
+            started.set()
+            release.wait(2.0)
+            return self.json_response
+
+        def complete_with_tools(self, system, user, tools, run_tool):
+            self.calls.append(("tools", system, user))
+            started.set()
+            release.wait(2.0)
+            return self.json_response
+
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: SlowPlanner(json_response=START_PLAN))
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    generator = stream_explore(
+        _ctx(client),
+        ExploreStreamParams(gesture="start", topic="slow"),
+    )
+    try:
+        first = json.loads(next(generator)[6:].strip())
+        second = json.loads(next(generator)[6:].strip())
+        assert first["type"] == "session" and second["type"] == "plan"
+        assert started.wait(1.0)
+        generator.close()
+        deadline = time.monotonic() + 1.5
+        while client.rows("explore_sessions") and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert client.rows("explore_sessions") == []
+    finally:
+        release.set()
 
 
 def test_planner_cancel_prevents_further_monid_calls(monkeypatch):

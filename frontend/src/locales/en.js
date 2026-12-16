@@ -36,10 +36,8 @@ export default {
 
   files: {
     downloads: 'Downloads',
-    videos: 'Videos',
     label: 'Files',
     hint: 'Zips, PDFs, code and images, up to 20 MB each. They show at the end of the page.',
-    pageHint: 'Zips, PDFs, code, images and short videos, up to 20 MB each. They show at the end of the page.',
     attach: 'Drop files here or browse',
     attachButton: 'Attach',
     count: '1 file | {n} files',

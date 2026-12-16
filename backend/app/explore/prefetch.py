@@ -263,13 +263,18 @@ def take(run: Any) -> tuple[agent.Plan, list[dict[str, Any]]] | None:
         return None
 
     # An in-flight prefetch is joined briefly; a slow one falls back to a normal orchestrator run.
-    if not entry.done.wait(PREFETCH_WAIT_TIMEOUT):
-        log.info(
-            "explore prefetch session_id=%s result=miss reason=timeout key=%s",
-            session_id,
-            key_text(key),
-        )
-        return None
+    deadline = time.monotonic() + PREFETCH_WAIT_TIMEOUT
+    while not entry.done.wait(0.05):
+        cancel = getattr(run, "cancel", None)
+        if cancel is not None and cancel.is_set():
+            return None
+        if time.monotonic() >= deadline:
+            log.info(
+                "explore prefetch session_id=%s result=miss reason=timeout key=%s",
+                session_id,
+                key_text(key),
+            )
+            return None
     now = time.monotonic()
     with _lock:
         _purge_locked(now)

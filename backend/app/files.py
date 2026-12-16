@@ -96,10 +96,13 @@ def check_file(name: str, mime: str, size: int, data: bytes | None = None) -> st
     return kind
 
 
-def check_video_target(kind: str, note_id: int | None) -> None:
-    """Videos are study material for a page, never a file on a note."""
-    if kind == "video" and note_id is not None:
-        raise HTTPException(415, "Videos can only be attached to a page")
+ROUTE_VIDEO_KINDS = ("route", "group", "topic")
+
+
+def check_video_target(kind: str, note_id: int | None, route_kind: str | None = None) -> None:
+    """Videos are study material on a Route node: the whole course, a group or a topic only."""
+    if kind == "video" and (note_id is not None or route_kind not in ROUTE_VIDEO_KINDS):
+        raise HTTPException(415, "Videos can only be attached to a course, group or topic")
 
 
 def stored_mime(name: str, mime: str) -> str:
