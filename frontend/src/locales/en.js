@@ -22,6 +22,7 @@ export default {
     cancel: 'Cancel',
     save: 'Save',
     add: 'Add',
+    close: 'Close',
     somethingWrong: 'Something went wrong',
     somethingWrongLong: 'Something went wrong.',
     contentError: 'Could not load the content',
@@ -35,8 +36,10 @@ export default {
 
   files: {
     downloads: 'Downloads',
+    videos: 'Videos',
     label: 'Files',
     hint: 'Zips, PDFs, code and images, up to 20 MB each. They show at the end of the page.',
+    pageHint: 'Zips, PDFs, code, images and short videos, up to 20 MB each. They show at the end of the page.',
     attach: 'Drop files here or browse',
     attachButton: 'Attach',
     count: '1 file | {n} files',
@@ -44,6 +47,7 @@ export default {
     loadError: 'Could not load the files.',
     removeError: 'Could not remove the file.',
     downloadError: 'Could not download the file.',
+    videoError: 'Could not load the video.',
   },
 
   sidebar: {
@@ -170,6 +174,21 @@ export default {
     topicsCount: '{n} topics',
     extras: 'Extras',
     pagesDone: '{done} of {total} pages done',
+    video: 'Video',
+    videos: {
+      title: 'Course videos',
+      course: 'Course',
+      node: 'Where it shows',
+      courseNode: '{title} (whole course)',
+      groupNode: 'Group: {title}',
+      topicNode: 'Topic: {title}',
+      upload: 'Add a video',
+      hint: 'MP4 or WebM, up to 20 MB. It shows on the course index as a pill.',
+      remove: 'Remove {name}',
+      loadError: 'Could not load the courses.',
+      uploadError: 'Could not upload the video.',
+      removeError: 'Could not remove the video.',
+    },
     theory: 'Theory',
     practice: 'Practice',
     states: { done: 'Done', open: 'Open', locked: 'Locked' },

@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { Button, Callout } from 'elastic-ui'
 import { Check, ChevronRight, Lock, Trophy } from '@lucide/vue'
 import PageLayout from '../components/PageLayout.vue'
+import VideoPill from '../components/VideoPill.vue'
 import { routeCrumb } from '../lib/crumb.js'
 import { getRoute } from '../lib/routes.js'
 import { topicLook } from '../routes-content/spring-boot/topics.js'
@@ -39,15 +40,21 @@ const pathTopics = computed(() => (data.value?.topics || []).filter((topic) => !
 const allPages = computed(() => pathTopics.value.flatMap((topic) => topic.pages))
 const done = computed(() => allPages.value.filter((p) => p.state === 'done').length)
 
-// The topics with a heading where a new group starts.
+// The topics with a heading where a new group starts, and that group's node id for its videos.
 function withHeadings(topics) {
   let last = null
   return topics.map((topic) => {
     const heading = topic.group && topic.group !== last ? topic.group : null
     if (topic.group) last = topic.group
-    return { topic, heading, look: topicLook(topic.pages[0]?.key) }
+    return { topic, heading, groupId: topic.group_id, look: topicLook(topic.pages[0]?.key) }
   })
 }
+
+const videosOf = (nodeId) => {
+  if (!data.value || nodeId == null) return []
+  return data.value.videos?.[String(nodeId)] || data.value.videos?.[nodeId] || []
+}
+const courseVideos = computed(() => videosOf(data.value?.id))
 const sections = computed(() => {
   const extras = (data.value?.topics || []).filter((topic) => topic.extra)
   const out = [{ title: null, rows: withHeadings(pathTopics.value) }]
@@ -83,12 +90,20 @@ function why(page) {
             </RouterLink>
           </div>
         </div>
+        <div v-if="courseVideos.length" class="not-prose mb-6 flex flex-wrap gap-2">
+          <VideoPill v-for="video in courseVideos" :key="video.id" :video="video" />
+        </div>
         <p v-if="hint" class="not-prose mb-4 rounded-lg bg-bg-muted px-4 py-2 text-label text-fg-secondary" role="status">{{ hint }}</p>
 
         <section v-for="section in sections" :key="section.title || 'path'" :class="section.title ? 'mt-16 border-t border-border pt-2' : ''">
           <h2 v-if="section.title">{{ section.title }}</h2>
-          <template v-for="{ topic, heading, look } in section.rows" :key="topic.id">
-            <h2 v-if="heading" class="mt-10 mb-3 text-label font-medium text-fg-muted">{{ heading }}</h2>
+          <template v-for="{ topic, heading, groupId, look } in section.rows" :key="topic.id">
+            <div v-if="heading" class="mt-10 mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2 class="!m-0 text-label font-medium text-fg-muted">{{ heading }}</h2>
+              <div v-if="videosOf(groupId).length" class="flex flex-wrap gap-2">
+                <VideoPill v-for="video in videosOf(groupId)" :key="video.id" :video="video" />
+              </div>
+            </div>
             <div class="not-prose mb-2 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-bg-muted px-3.5 py-3">
               <span v-if="look" :class="`rt-${look.color}`" class="rt-ink grid size-11 flex-none place-items-center">
                 <component :is="look.icon" class="size-7" aria-hidden="true" />
@@ -98,6 +113,7 @@ function why(page) {
                 <div v-if="topic.description" class="text-label text-fg-secondary">{{ topic.description }}</div>
               </div>
               <div class="flex flex-wrap gap-2">
+                <VideoPill v-for="video in videosOf(topic.id)" :key="video.id" :video="video" />
                 <component
                   :is="page.state === 'locked' ? 'button' : RouterLink"
                   v-for="page in topic.pages"
