@@ -153,3 +153,29 @@ one trail per step and keep other edges quiet; show the focus ring only on keybo
 ghost cards a faint title; bend long edges less. In Kolmi, the trail takes J's warm honey through
 the `--spatial-map-trail` token. J is Jose's pick, and the trail is the one thing on the map that
 means "where you've been", which fits the rule that colour only carries meaning.
+
+## 2026-12-16 06:10 UTC: backend core landed; latency restructure underway
+
+`explore/core-backend` at `6a6f0a5`: migration, settings, Monid client, orchestrator + UI agent,
+replace-one-statement, actions, `/explore/stream`, 778 backend tests passing.
+
+**Monid checked against its OpenAPI spec** (`monid.ai/openapi.json`), since there's no key here to
+call it live. Discover uses `POST /v1/discover/endpoints` with `q`, reads `items[]` and each card's
+`displayDescription`. Run sends `maxCost` as plain USD. Cost comes from
+`billing.reportedCost {value, unit}` on a sync run and from `cost {value}` on a polled run. 202 →
+poll `GET /v1/runs/{runId}`, `COMPLETED` plus `providerResponse.httpStatus`. All of these match.
+Still to do: ask for `output=slice` to cap big tool outputs at the source.
+
+**Reflection: the backend agent's choice I'm reversing.** It sent `plan` only after the orchestrator,
+with Monid, answered, and buffered the tool statuses. That's 10–30 s of a blank screen, against
+the research's under-2-s header. It's also the first thing a demo viewer would see. **Contract v2**
+([research/contract.md](research/contract.md)):
+- a provisional `plan` right away (the title is already known from what was clicked);
+- live `status` and `source` events from a worker thread;
+- a final `plan` that updates the header in place;
+- a new `visual` event that draws `Diagram` briefs after `done`;
+- at most 3 Monid calls per view, a 12 s timeout per call, and discovery cached for 10 min;
+- an `explore_profile` action, so the setup follows the person and not the browser.
+
+Running: backend latency + visuals, frontend integration with v2 (a contract test replays a
+real backend SSE transcript), and SpatialMap polish 0.38.1.
