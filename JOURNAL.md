@@ -118,3 +118,15 @@ passes and so do the tests (75/75). These are from the gallery, with no backend:
 
 **Next.** Backend and map agents are still running. When the backend lands: integrate, run it
 end to end with fakes, open the Phase 1 PRs.
+
+## 2026-12-16 05:00 UTC: SpatialMap 0.38.0 released, elastic-ui PR #5
+
+`SpatialMap` and `TrailScrubber` are built, packed as 0.38.0 and in review as
+[elastic-ui#5](https://github.com/JoseEstevez520/elastic-ui/pull/5) (base `feat/quiz`). Typecheck,
+library build and site build all pass. The API matches the contract, with one change: `icon` is
+a Lucide component, per the library's icon rule, so Kolmi maps its icon names to components.
+`TrailScrubber` exists because `Timeline` is a vertical list, not a scrubber.
+
+**Next.** An agent vendors 0.38.0 into `explore/core-ui`, wires the map (open, ghost and compare →
+steps; restored viewport; the jump list stays as the narrow-screen path), and fixes the bottom
+overlap. The backend agent is still running.
