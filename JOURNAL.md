@@ -319,3 +319,27 @@ normalizer. It's not live, but it's the closest thing on this machine.
    x/y). Without an embeddings key, today's behaviour stays.
 3. **Elicitation** (research decision 6): at most one ambient ask per view, on a piece, retired
    after two are ignored.
+
+## 2026-12-16 10:00 UTC: prompt dry run (the model plays itself)
+
+`explore/prompt-eval` `88cfc1d`. A DeepSeek V4.1 Flash agent answered the exact prompts the backend
+builds, standing in for the instance's `deepseek-flash`. It covered 3 topics (neuroscience, JWST,
+CRISPR 2026) × start → deeper → what-if → asked, and the answers ran through the real normalizer,
+parser, recovery and statement patching. Fixtures and the test are committed (`tests/fixtures/explore_eval/`,
+`test_explore_eval.py`); write-up in `docs/explore-eval.md`. Backend: 800 passed.
+
+- Plan JSON 12/12 valid; regions 5–6 on start; relations and icons all from the allowed sets; ≤4 ghosts.
+- OpenUI: 0 statements dropped, 0 unknown components, 0 broken roots. `what_if` changed exactly
+  one statement every time.
+- Views differ across topics (heroes, blocks, lengths), with no template feel.
+
+**Prompt fixes it made:** allowed values listed, 2–5 related items, ≤4 ghosts; the start view is
+breadth-first, with the regions as `Cards` doors carrying relation scent (research decision 2, now
+actually in the prompt); a hero rule (open with `Figure`/`Chart`, a `Chart` only with real numbers);
+images only through `Cards([Card(…, image)])`; the statement-only rule tightened; two worked examples
+of different shapes.
+
+**What I'm adding because of it:** its main worry is right. The saved view is checked for parse,
+catalogue membership and reachability, but not against the catalogue's strict schema. The repo already
+has that check (`openui.problems`, used for pages), so it'll be reused per statement: drop or repair
+what fails instead of saving it. That goes in when the ML branch lands and both are merged.
