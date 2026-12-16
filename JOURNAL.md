@@ -441,7 +441,7 @@ The ones that matter most:
 - frontend: link guards; a reset on sign-out; run and load tokens; `done` is final; `asked` on a
   block streams one statement; a new `reset` event.
 
-## 2026-12-16 09:55 UTC: Monid live, for the first time
+## 2026-12-16 09:50 UTC: Monid live, for the first time
 
 Jose sent a Monid key (10 € of credit). It's stored outside every repo (`chmod 600`) and never committed.
 I ran Kolmi's own `MonidClient` against the real API: discovery, inspection and four real runs,
