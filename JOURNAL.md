@@ -258,7 +258,7 @@ show their own diff.
 ## Recording runbook (for Jose; updated as phases land)
 
 kolmi.es deploys only from `main`, and nothing here is merged. So record from a local run, or
-from a staging deploy of `explore/demo` (the newest branch, which contains everything).
+from a staging deploy of `explore/hardening` (it contains every phase; draft PR #37).
 
 1. **Migrations**, in order: `supabase/migrations/20261216120000_explore.sql`, then `20261216130000_explore_embeddings.sql` (pgvector), then `20261216140000_explore_budget.sql`, to the instance's Supabase
    (SQL editor, or `psql "$SUPABASE_DB_URL" -f <file>`). Safe to run twice.
