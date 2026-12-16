@@ -1,11 +1,19 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   Badge,
   Button,
   Input,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+  MenuTrigger,
   Skeleton,
   SkeletonText,
   StatusText,
@@ -13,14 +21,19 @@ import {
   TrailScrubber,
 } from 'elastic-ui'
 import {
+  ArrowDown,
+  ArrowLeftRight,
   ArrowRight,
+  Check,
   ChevronLeft,
   ChevronRight,
   Map as MapIcon,
+  Pencil,
+  Plus,
   SlidersHorizontal,
 } from '@lucide/vue'
+import ReaderSelection from '../components/ReaderSelection.vue'
 import ExploreComposer from '../components/explore/ExploreComposer.vue'
-import ExploreGestureBar from '../components/explore/ExploreGestureBar.vue'
 import ExploreMap from '../components/explore/ExploreMap.vue'
 import ExploreRelated from '../components/explore/ExploreRelated.vue'
 import ExploreSetup from '../components/explore/ExploreSetup.vue'
@@ -34,6 +47,7 @@ import {
   normalizeTitle,
 } from '../lib/explore-prefetch.js'
 import { motionOn } from '../lib/motion.js'
+import { streamReader } from '../lib/reader.js'
 
 // Explore: a topic starts from one blank field, a light setup the first time, and then one
 // generated view at a time replaced in place. Every block, related item and text span is a piece
@@ -41,6 +55,7 @@ import { motionOn } from '../lib/motion.js'
 // asks for something new. Zooming out opens the session's map and trail.
 const props = defineProps({
   store: { type: Object, default: null },
+  readerStream: { type: Function, default: null },
 })
 const route = useRoute()
 const router = useRouter()
@@ -56,9 +71,11 @@ const composerText = ref('')
 
 const selectedPiece = ref(null)
 const selectedBlockRef = ref(null)
-const gestureOpen = ref(false)
-const anchor = shallowRef(null)
+const contextOpen = ref(false)
+const contextPiece = ref(null)
+const curio = ref(null)
 const scroller = ref(null)
+const readerRunner = computed(() => props.readerStream || streamReader)
 
 // A failed or cancelled start can leave a saved session with no views: that is the start
 // screen, not an empty session waiting on a skeleton.
@@ -101,7 +118,9 @@ const allGhosts = computed(() => {
   return out
 })
 
-const gestureAnchor = computed(() => anchor.value)
+const compareChoices = computed(() =>
+  knownViews.value.filter((view) => view.id !== state.viewId && !String(view.id).startsWith('cmp:')),
+)
 
 // Intent prefetch: hovering or keyboard-focusing a related item or ghost for 500 ms warms the
 // plan in the background, once per target. It never changes what is on screen.
@@ -109,14 +128,19 @@ const prefetchScheduler = createPrefetchScheduler({
   send: (target) => store.prefetch(target.payload),
 })
 
+function relatedGesture(item) {
+  return item?.relation === 'part_of' ? 'deeper' : 'beside'
+}
+
 function prefetchRelated({ item, event }) {
   if (!isIntentEvent(event) || state.streaming || !state.session || !state.viewId) return
   const title = String(item?.title || '').trim()
   if (!title) return
+  const gesture = relatedGesture(item)
   prefetchScheduler.schedule({
-    key: [state.session.id, state.viewId, 'beside', normalizeTitle(title)].join('|'),
+    key: [state.session.id, state.viewId, gesture, normalizeTitle(title)].join('|'),
     payload: {
-      gesture: 'beside',
+      gesture,
       fromViewId: state.viewId,
       piece: { kind: 'related', ref: title, text: title },
     },
@@ -177,6 +201,8 @@ watch(
   () => {
     clearSelection()
     cancelPrefetch()
+    contextOpen.value = false
+    contextPiece.value = null
   },
 )
 
@@ -189,7 +215,11 @@ watch(
   () => state.mapOpen,
   (open) => {
     cancelPrefetch()
-    if (open) clearSelection()
+    if (open) {
+      clearSelection()
+      contextOpen.value = false
+      contextPiece.value = null
+    }
   },
 )
 
@@ -257,18 +287,15 @@ async function onSetupSkip() {
   pendingTopic.value = ''
 }
 
-function anchorForElement(element) {
-  return { getBoundingClientRect: () => element.getBoundingClientRect() }
-}
-function anchorForRange(range) {
-  return { getBoundingClientRect: () => range.getBoundingClientRect() }
-}
-
 function clearSelection() {
   selectedPiece.value = null
   selectedBlockRef.value = null
-  gestureOpen.value = false
-  anchor.value = null
+}
+
+function makeBlockPiece({ ref, element, text = '' }) {
+  const heading = element?.querySelector?.('h2, h3')?.textContent?.trim()
+  const label = heading || String(text).replace(/\s+/g, ' ').slice(0, 48) || ref
+  return { kind: 'block', ref, text, label, icon: 'layers' }
 }
 
 function selectBlock(payload) {
@@ -277,36 +304,11 @@ function selectBlock(payload) {
     clearSelection()
     return
   }
-  const heading = payload.element.querySelector('h2, h3')?.textContent?.trim()
-  const label = heading || payload.text.replace(/\s+/g, ' ').slice(0, 48) || payload.ref
-  const piece = {
-    kind: 'block',
-    ref: payload.ref,
-    text: payload.text,
-    label,
-    icon: 'layers',
-  }
-  selectedPiece.value = piece
+  selectedPiece.value = makeBlockPiece(payload)
   selectedBlockRef.value = payload.ref
-  anchor.value = anchorForElement(payload.element)
-  gestureOpen.value = true
 }
 
-function selectRelated({ item, element }) {
-  if (state.streaming) return
-  selectedPiece.value = {
-    kind: 'related',
-    ref: item.title,
-    text: item.title,
-    label: item.title,
-    icon: item.icon || 'lightbulb',
-  }
-  selectedBlockRef.value = null
-  anchor.value = anchorForElement(element)
-  gestureOpen.value = true
-}
-
-function selectSpan({ text, range }) {
+function selectSpan({ text }) {
   if (state.streaming) return
   const clean = String(text || '').trim()
   if (!clean) return
@@ -318,8 +320,66 @@ function selectSpan({ text, range }) {
     icon: 'pencil',
   }
   selectedBlockRef.value = null
-  anchor.value = anchorForRange(range)
-  gestureOpen.value = true
+}
+
+async function openRelated({ item }) {
+  if (state.streaming || !item?.title) return
+  const title = String(item.title).trim()
+  if (!title) return
+  clearSelection()
+  cancelPrefetch()
+  await store.step({
+    gesture: relatedGesture(item),
+    piece: { kind: 'related', ref: title, text: title },
+  })
+}
+
+function pieceFromTarget(target) {
+  if (!target || typeof target.closest !== 'function') return null
+  const block = target.closest('[data-explore-piece]')
+  if (block) {
+    const ref = block.getAttribute('data-explore-piece')
+    const text = (block.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 1600)
+    return ref ? makeBlockPiece({ ref, element: block, text }) : null
+  }
+  const card = target.closest('[data-explore-related]')
+  if (card) {
+    const title = card.getAttribute('data-explore-related') || ''
+    if (!title) return null
+    const item = (store.currentRelated || []).find((one) => one.title === title) || {
+      title,
+      icon: '',
+      relation: '',
+    }
+    return {
+      kind: 'related',
+      ref: title,
+      text: title,
+      label: title,
+      icon: item.icon || 'lightbulb',
+    }
+  }
+  return null
+}
+
+function onContextMenu(event) {
+  const piece = pieceFromTarget(event.target)
+  if (!piece || state.streaming || state.mapOpen) {
+    event.preventDefault()
+    event.stopPropagation()
+    return
+  }
+  contextPiece.value = piece
+}
+
+function onContextKeydown(event) {
+  if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+  const piece = pieceFromTarget(event.target)
+  if (!piece || state.streaming || state.mapOpen) {
+    event.stopPropagation()
+    return
+  }
+  contextPiece.value = piece
 }
 
 function stripPiece(piece) {
@@ -327,23 +387,41 @@ function stripPiece(piece) {
   return { kind: piece.kind, ref: piece.ref, text: piece.text }
 }
 
-async function onGesture({ gesture, compare_with }) {
+async function onMenuGesture(gesture) {
   if (state.streaming) return
-  const piece = selectedPiece.value
+  const piece = contextPiece.value
+  if (!piece) return
   if (gesture === 'known') {
     clearSelection()
     await store.toggleKnown()
     return
   }
-  if (!piece) return
-  if (gesture === 'compare') {
-    if (!compare_with) return
-    clearSelection()
-    await store.compareWith(compare_with, stripPiece(piece))
-    return
-  }
   clearSelection()
   await store.step({ gesture, piece: stripPiece(piece) })
+}
+
+async function onMenuCompare(view) {
+  if (state.streaming) return
+  const piece = contextPiece.value
+  if (!piece || !view?.id) return
+  clearSelection()
+  await store.compareWith(view.id, stripPiece(piece))
+}
+
+function onConcept({ concept, context: paragraph, element }) {
+  if (state.streaming || state.mapOpen) return
+  clearSelection()
+  curio.value?.openAt({ text: concept, context: paragraph, anchor: element })
+}
+
+async function onConceptSeeMore({ concept, paragraph }) {
+  if (state.streaming) return
+  curio.value?.close()
+  clearSelection()
+  await store.step({
+    gesture: 'deeper',
+    piece: { kind: 'span', ref: concept, text: paragraph },
+  })
 }
 
 async function onComposerSend(text) {
@@ -469,7 +547,8 @@ function onKeydown(event) {
       target instanceof HTMLElement &&
       (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
     if (typing) return
-    if (gestureOpen.value) {
+    if (event.defaultPrevented || contextOpen.value) return
+    if (selectedPiece.value) {
       event.preventDefault()
       clearSelection()
       return
@@ -499,7 +578,9 @@ function onPointerDown(event) {
   if (!(target instanceof Element)) return
   if (!selectedPiece.value) return
   if (
-    target.closest('.explore-composer, .explore-gesture, [data-explore-piece], .explore-related, [data-selection-owner]')
+    target.closest(
+      '.explore-composer, .explore-menu, .explore-related, [data-explore-piece], [data-selection-owner], [data-elastic-popover]',
+    )
   ) {
     return
   }
@@ -535,9 +616,6 @@ onBeforeUnmount(() => {
   store.abort()
 })
 
-function onGestureOpen(open) {
-  gestureOpen.value = open
-}
 </script>
 
 <template>
@@ -644,7 +722,7 @@ function onGestureOpen(open) {
         </Badge>
       </div>
 
-      <div v-if="state.loading" class="mx-auto w-full max-w-5xl px-4 pt-8 sm:px-8" aria-busy="true">
+      <div v-if="state.loading" class="article pt-8" aria-busy="true">
         <Skeleton class="mb-6 h-12 w-64" />
         <Skeleton class="mb-4 h-64 w-full rounded-[var(--radius-xl)]" />
         <SkeletonText :lines="4" />
@@ -676,7 +754,7 @@ function onGestureOpen(open) {
         <!-- Focus: one generated view at a time, replaced in place. -->
         <div v-show="!state.mapOpen" class="pb-56">
           <Transition name="explore-swap" mode="out-in" :css="motionOn">
-          <div :key="view?.id || 'pending'" class="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-8">
+          <div :key="view?.id || 'pending'" class="article pt-5">
             <StatusText v-if="state.error" :text="state.error" error class="mb-4 text-label" />
 
             <div v-if="!view" class="flex flex-col gap-5" aria-busy="true">
@@ -693,56 +771,143 @@ function onGestureOpen(open) {
                 <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-bg-muted text-fg">
                   <component :is="exploreIcon(view.icon)" class="size-6" :stroke-width="1.6" aria-hidden="true" />
                 </span>
-                <h1 class="m-0 min-w-0 text-[1.75rem] leading-tight font-semibold tracking-tight text-fg sm:text-[2rem]">
+                <h1 class="m-0 min-w-0 flex-1 text-[1.75rem] leading-tight font-semibold tracking-tight text-fg sm:text-[2rem]">
                   {{ view.title }}
                 </h1>
+                <ExploreSources v-if="store.currentSources.length" :sources="store.currentSources" />
               </header>
 
-              <div class="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
-                <article class="min-w-0">
-                  <ExploreSources v-if="store.currentSources.length" :sources="store.currentSources" class="mb-5" />
+              <div class="mt-6">
+                <Menu context v-model:open="contextOpen" :modal="false">
+                  <MenuTrigger as="div" class="flex flex-col">
+                    <div
+                      class="flex flex-col"
+                      @contextmenu.capture="onContextMenu"
+                      @keydown.capture="onContextKeydown"
+                    >
+                      <StatusText
+                        v-if="showStatus"
+                        :text="state.status"
+                        working
+                        class="mb-4 text-label"
+                      />
 
-                  <StatusText
-                    v-if="showStatus"
-                    :text="state.status"
-                    working
-                    class="mb-4 text-label"
-                  />
+                      <div v-if="showSkeleton" class="flex flex-col gap-4" aria-busy="true">
+                        <Skeleton class="h-56 w-full rounded-[var(--radius-xl)]" />
+                        <SkeletonText :lines="3" />
+                        <Skeleton class="h-20 w-full rounded-[var(--radius-xl)]" />
+                      </div>
 
-                  <div v-if="showSkeleton" class="flex flex-col gap-4" aria-busy="true">
-                    <Skeleton class="h-56 w-full rounded-[var(--radius-xl)]" />
-                    <SkeletonText :lines="3" />
-                    <Skeleton class="h-20 w-full rounded-[var(--radius-xl)]" />
-                  </div>
+                      <ReaderSelection
+                        v-else-if="source"
+                        ref="curio"
+                        :title="view.title"
+                        :enabled="false"
+                        :stream="readerRunner"
+                      >
+                        <ExploreViewBody
+                          :key="view.id"
+                          :source="source"
+                          :streaming="state.streaming"
+                          :selected-ref="selectedBlockRef"
+                          :known="Boolean(view.known)"
+                          :view-id="view.id"
+                          :sources="store.currentSources"
+                          :ask="store.currentAsk"
+                          :disabled="state.streaming"
+                          @select-block="selectBlock"
+                          @select-span="selectSpan"
+                          @concept="onConcept"
+                          @answer="onAskAnswer"
+                        />
+                        <template #actions="{ selected, context }">
+                          <Tooltip :content="t('explore.concept.seeMore')">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              class="size-7 shrink-0"
+                              :icon="Plus"
+                              :disabled="state.streaming"
+                              :aria-label="t('explore.concept.seeMore')"
+                              :title="t('explore.concept.seeMore')"
+                              @click="onConceptSeeMore({ concept: selected, paragraph: context })"
+                            />
+                          </Tooltip>
+                        </template>
+                      </ReaderSelection>
 
-                  <ExploreViewBody
-                    v-else-if="source"
-                    :key="view.id"
-                    :source="source"
-                    :streaming="state.streaming"
-                    :selected-ref="selectedBlockRef"
-                    :known="Boolean(view.known)"
-                    :view-id="view.id"
-                    :sources="store.currentSources"
-                    :ask="store.currentAsk"
-                    :disabled="state.streaming"
-                    @select-block="selectBlock"
-                    @select-span="selectSpan"
-                    @answer="onAskAnswer"
-                  />
-                </article>
+                      <ExploreRelated
+                        :related="store.currentRelated"
+                        :disabled="state.streaming"
+                        @open="openRelated"
+                        @intent="prefetchRelated"
+                        @cancel="cancelPrefetch"
+                      />
+                    </div>
+                  </MenuTrigger>
 
-                <aside class="min-w-0">
-                  <ExploreRelated
-                    :related="store.currentRelated"
-                    :selected-title="selectedPiece?.kind === 'related' ? selectedPiece.ref : null"
-                    :disabled="state.streaming"
-                    class="explore-related"
-                    @select="selectRelated"
-                    @intent="prefetchRelated"
-                    @cancel="cancelPrefetch"
-                  />
-                </aside>
+                  <MenuContent
+                    class="explore-menu"
+                    :side-offset="4"
+                    :aria-label="t('explore.gestures.label')"
+                  >
+                    <MenuItem
+                      :icon="ArrowDown"
+                      :disabled="state.streaming"
+                      @select="onMenuGesture('deeper')"
+                    >
+                      {{ t('explore.gestures.deeper') }}
+                    </MenuItem>
+                    <MenuItem
+                      :icon="ArrowRight"
+                      :disabled="state.streaming"
+                      @select="onMenuGesture('beside')"
+                    >
+                      {{ t('explore.gestures.beside') }}
+                    </MenuItem>
+                    <MenuSub>
+                      <MenuSubTrigger
+                        :icon="ArrowLeftRight"
+                        :disabled="state.streaming || compareChoices.length === 0"
+                      >
+                        {{ t('explore.gestures.compare') }}
+                      </MenuSubTrigger>
+                      <MenuSubContent>
+                        <MenuItem
+                          v-for="other in compareChoices"
+                          :key="other.id"
+                          :icon="exploreIcon(other.icon)"
+                          :disabled="state.streaming"
+                          @select="onMenuCompare(other)"
+                        >
+                          {{ other.title }}
+                        </MenuItem>
+                      </MenuSubContent>
+                    </MenuSub>
+                    <MenuItem
+                      :icon="SlidersHorizontal"
+                      :disabled="state.streaming"
+                      @select="onMenuGesture('what_if')"
+                    >
+                      {{ t('explore.gestures.whatIf') }}
+                    </MenuItem>
+                    <MenuItem
+                      :icon="Pencil"
+                      :disabled="state.streaming"
+                      @select="onMenuGesture('rewrite')"
+                    >
+                      {{ t('explore.gestures.rewrite') }}
+                    </MenuItem>
+                    <MenuSeparator />
+                    <MenuItem
+                      :icon="Check"
+                      :disabled="state.streaming"
+                      @select="onMenuGesture('known')"
+                    >
+                      {{ t('explore.gestures.known') }}
+                    </MenuItem>
+                  </MenuContent>
+                </Menu>
               </div>
             </template>
           </div>
@@ -778,16 +943,6 @@ function onGestureOpen(open) {
         </div>
       </div>
 
-      <ExploreGestureBar
-        :open="gestureOpen && !state.mapOpen && Boolean(selectedPiece)"
-        :anchor="gestureAnchor"
-        :piece="selectedPiece"
-        :seen-views="knownViews"
-        :current-id="state.viewId"
-        :busy="state.streaming"
-        @update:open="onGestureOpen"
-        @gesture="onGesture"
-      />
     </template>
 
     <ExploreSetup

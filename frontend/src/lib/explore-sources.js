@@ -33,6 +33,37 @@ export function safeLinkUrl(value) {
   return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null
 }
 
+// Sources in the popover only link out over https, and always show their domain.
+export function safeHttpsUrl(value) {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  let url
+  try {
+    url = new URL(trimmed)
+  } catch {
+    return null
+  }
+  return url.protocol === 'https:' ? url.href : null
+}
+
+export function sourceDomain(value) {
+  if (typeof value !== 'string') return ''
+  try {
+    return new URL(value.trim()).hostname.replace(/^www\./i, '')
+  } catch {
+    return ''
+  }
+}
+
+export function sourceDate(source) {
+  const value = source?.date ?? source?.published_at ?? source?.published ?? ''
+  if (typeof value !== 'string') return value ? String(value) : ''
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  return /^\d{4}-\d{2}-\d{2}T/.test(trimmed) ? trimmed.slice(0, 10) : trimmed
+}
+
 export function normalizeImageUrl(value) {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()

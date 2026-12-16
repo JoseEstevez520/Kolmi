@@ -95,6 +95,24 @@ function take(text, range) {
   context.value = readingContext(props.title, host.value?.textContent ?? text, text)
 }
 
+// Opens the same Curio card for a caller-driven word (an Explore concept link), anchored to the
+// element with the paragraph as its note.
+function openAt({ text, context: paragraph = '', anchor: element }) {
+  const clean = String(text || '').trim()
+  if (!clean || !element) return
+  reset()
+  selected.value = clean
+  context.value = String(paragraph || '').trim() || clean
+  anchor.value = element
+  explain(false)
+}
+
+function close() {
+  open.value = false
+}
+
+defineExpose({ openAt, close })
+
 async function explain(full = false) {
   stop()
   if (!selected.value || !anchor.value) return
@@ -276,6 +294,7 @@ onBeforeUnmount(stop)
           <span v-if="trail.length" class="text-fg-muted">{{ trail.at(-1).selected }} › </span>
           <TextMorph :text="selected" />
         </span>
+        <slot name="actions" :selected="selected" :context="context" />
         <Button
           variant="ghost"
           size="icon"

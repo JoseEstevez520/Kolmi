@@ -15,6 +15,15 @@ import { createFixtureTransport } from '../lib/explore-fixtures.js'
 const route = useRoute()
 const store = createExploreStore(createFixtureTransport())
 
+async function fakeReader(selection, _context, { signal, onText, onTextDone }) {
+  const answer = `**${selection}** is one of the key concepts in this view. It names the part of the picture that connects the cells, the signals and what they do together.`
+  await new Promise((resolve) => setTimeout(resolve, 140))
+  if (signal?.aborted) return ''
+  onText(answer)
+  onTextDone?.()
+  return answer
+}
+
 onMounted(async () => {
   const screen = String(route.query.screen || '')
   if (!screen) return
@@ -30,7 +39,7 @@ onMounted(async () => {
   <SidebarLayout>
     <AppSidebar :store="store" />
     <main class="min-w-0 flex-1">
-      <ExploreView :store="store" />
+      <ExploreView :store="store" :reader-stream="fakeReader" />
     </main>
   </SidebarLayout>
 </template>
