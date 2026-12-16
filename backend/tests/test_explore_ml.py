@@ -127,18 +127,65 @@ def test_dedupe_hit_reuses_existing_view_without_calling_models(monkeypatch, cap
             )
         )
 
-    assert [event["type"] for event in events] == ["plan", "done"]
-    assert events[0]["view"]["id"] == existing["id"]
-    assert events[0]["view"]["provisional"] is False
-    assert events[1]["view"]["id"] == existing["id"]
+    assert [event["type"] for event in events] == ["session", "plan", "done"]
+    assert events[0]["session"]["links"] == [{"from": first_id, "to": existing["id"], "kind": "deeper"}]
+    plan = next(event for event in events if event["type"] == "plan")
+    assert plan["view"]["id"] == existing["id"]
+    assert plan["view"]["provisional"] is False
+    assert events[-1]["view"]["id"] == existing["id"]
     assert orchestrator.calls == [] and ui.calls == []
     assert len(client.rows("explore_views")) == 2
     row = next(r for r in client.rows("explore_views") if r["id"] == existing["id"])
     assert row["parent_id"] == first_id and row["edge"] == "deeper"
-    trail = next(r for r in client.rows("explore_sessions") if r["id"] == session_id)["trail"]
-    assert trail == [existing["id"], first_id, existing["id"]]
+    session = next(r for r in client.rows("explore_sessions") if r["id"] == session_id)
+    assert session["trail"] == [existing["id"], first_id, existing["id"]]
+    assert session["links"] == [{"from": first_id, "to": existing["id"], "kind": "deeper"}]
     messages = [record.getMessage() for record in caplog.records if "explore ml" in record.getMessage()]
     assert messages and "repeats_avoided=1" in messages[-1] and "distinct_regions=2" in messages[-1]
+
+
+def test_revisit_keeps_the_reused_views_parent_and_edge(monkeypatch):
+    embedder = FakeEmbedder(
+        {
+            "How neurons talk\nSignals cross the synapse.": [0.0, 0.0, 0.0, 1.0],
+            "Glia": [1.0, 0.0, 0.0, 0.0],
+        }
+    )
+    client, started, _, _ = _start(monkeypatch, embedder)
+    session_id = started["session"]["id"]
+    first_id = started["view"]["id"]
+    store = ExploreStore(client, "u1")
+    existing = store.create_view(
+        session_id,
+        parent_id=first_id,
+        edge="asked",
+        title="Glia overview",
+        icon="brain",
+        region="molecules",
+        summary="Glia support neurons.",
+    )
+    store.update_view(existing["id"], {"embedding": [1.0, 0.0, 0.0, 0.0]})
+    orchestrator = _orch({"title": "should not be generated"})
+    ui = _ui(SOURCE2)
+    _wire(monkeypatch, orchestrator, ui, embedder)
+
+    step = invoke(
+        get_action("explore_step"),
+        _ctx(client),
+        {
+            "session_id": session_id,
+            "from_view_id": first_id,
+            "gesture": "deeper",
+            "piece": {"kind": "related", "ref": "Glia", "text": "Glia"},
+        },
+    )
+    detail = invoke(get_action("explore_session"), _ctx(client), {"session_id": session_id})
+    assert detail["session"]["links"] == [{"from": first_id, "to": existing["id"], "kind": "deeper"}]
+    assert step["view"]["id"] == existing["id"]
+    assert step["view"]["parent_id"] == first_id and step["view"]["edge"] == "asked"
+    row = next(r for r in client.rows("explore_views") if r["id"] == existing["id"])
+    assert row["edge"] == "asked"
+    assert len(client.rows("explore_views")) == 2
 
 
 def test_dedupe_miss_generates_a_new_view_and_embeds_it(monkeypatch):

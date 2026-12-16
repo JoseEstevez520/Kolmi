@@ -304,6 +304,8 @@ create table if not exists explore_sessions (
   regions jsonb not null default '[]'::jsonb,
   prefs jsonb not null default '{}'::jsonb,
   trail jsonb not null default '[]'::jsonb,
+  -- Revisit links {from, to, kind}, so reusing a view adds an edge without rewriting it.
+  links jsonb not null default '[]'::jsonb,
   cost_usd numeric not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

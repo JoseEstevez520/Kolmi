@@ -48,6 +48,7 @@ def session_to_web(row: dict[str, Any]) -> dict[str, Any]:
         "regions": row.get("regions") or [],
         "prefs": row.get("prefs") or {},
         "trail": row.get("trail") or [],
+        "links": row.get("links") or [],
         "created_at": row.get("created_at"),
     }
 
@@ -180,6 +181,7 @@ class ExploreStore:
             "regions": list(regions or []),
             "prefs": dict(prefs or {}),
             "trail": [],
+            "links": [],
             "cost_usd": 0,
             "created_at": now,
             "updated_at": now,
@@ -213,6 +215,14 @@ class ExploreStore:
         if not trail or trail[-1] != view_id:
             trail.append(view_id)
         return self.update_session(session_id, {"trail": trail}) or {**session, "trail": trail}
+
+    def append_link(self, session_id: str, link: dict[str, Any]) -> dict[str, Any] | None:
+        session = self.get_session(session_id)
+        if session is None:
+            return None
+        links = list(session.get("links") or [])
+        links.append(link)
+        return self.update_session(session_id, {"links": links}) or {**session, "links": links}
 
     def delete_session(self, session_id: str) -> bool:
         session = self.get_session(session_id)

@@ -158,7 +158,11 @@ def find_revisit(
 
 
 def record_revisit(run: Any, existing: dict[str, Any]) -> dict[str, Any]:
-    """Record the link to a reused view and put it back in the trail (a revisit)."""
+    """Record a link from the current view to a reused view and put it back in the trail.
+
+    The reused view keeps the parent and edge it was first saved with: a revisit adds an edge
+    on the map through the session's links rather than rewriting how the view was first made.
+    """
     store = run.store
     gesture = getattr(run, "gesture", "deeper")
     current = getattr(run, "current_view", None) or {}
@@ -168,22 +172,16 @@ def record_revisit(run: Any, existing: dict[str, Any]) -> dict[str, Any]:
     else:
         parent = current.get("id") if isinstance(current, dict) else None
 
-    row = existing
-    fields: dict[str, Any] = {}
     if parent and parent != existing.get("id"):
-        if existing.get("parent_id") != parent:
-            fields["parent_id"] = parent
-        if existing.get("edge") != gesture:
-            fields["edge"] = gesture
-    if fields:
-        updated = store.update_view(existing["id"], fields)
-        row = updated if updated is not None else {**existing, **fields}
+        updated = store.append_link(run.session["id"], {"from": parent, "to": existing["id"], "kind": gesture})
+        if updated:
+            run.session = updated
 
     updated_session = store.append_trail(run.session["id"], existing["id"])
     if updated_session:
         run.session = updated_session
     log_session_stats(store, run.session["id"])
-    return row
+    return existing
 
 
 def revisit_plan_view(view: dict[str, Any]) -> dict[str, Any]:
