@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 import httpx
@@ -11,7 +12,9 @@ from fastapi import HTTPException
 
 from app.actions import get_action, invoke
 from app.actions.explore import ExploreStreamParams, stream_explore
+from app.agents import openui
 from app.explore import agent, monid
+from app.explore import stream as explore_stream_module
 from app.explore.monid import MonidClient
 from tests.fakes import FakeLLM
 from tests.test_chat_tools import _Client, _ctx
@@ -23,6 +26,52 @@ SOURCE = (
 )
 SOURCE2 = 'root = Page([t])\nt = Text("A stronger view of the synapse.")'
 REWRITTEN = 's = Text("New idea.")'
+DIAGRAM_SOURCE = (
+    'root = Page([t, d])\n'
+    't = Text("**Fast.** Neurons signal fast.")\n'
+    'd = Diagram("Synapse", "Draw a synapse.", "caption")'
+)
+DRAWN_SVG = (
+    '<svg viewBox="0 0 640 200">'
+    '<rect class="diagram-part" x="10" y="10" width="120" height="40"/>'
+    '<text class="diagram-label" x="20" y="35">Synapse</text>'
+    '</svg>'
+)
+
+
+@pytest.fixture(autouse=True)
+def _clear_explore_find_cache():
+    agent.clear_find_cache()
+    yield
+    agent.clear_find_cache()
+
+
+class RecordingLLM(FakeLLM):
+    """A fake model that logs when it is called, to check the event order against model calls."""
+
+    def __init__(self, log: list[tuple[str, str, float]], label: str, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.log = log
+        self.label = label
+
+    def _record(self, kind: str) -> None:
+        self.log.append((self.label, kind, time.monotonic()))
+
+    def complete_json(self, system: str, user: str) -> dict[str, Any]:
+        self._record("json")
+        return super().complete_json(system, user)
+
+    def complete_with_tools(self, system, user, tools, run_tool) -> dict[str, Any]:
+        self._record("tools")
+        return super().complete_with_tools(system, user, tools, run_tool)
+
+    def stream_with_tools(self, system, user, tools, run_tool, max_rounds=50):
+        self._record("stream")
+        return super().stream_with_tools(system, user, tools, run_tool, max_rounds)
+
+    def complete_text(self, system: str, user: str) -> str:
+        self._record("text")
+        return super().complete_text(system, user)
 
 REGIONS = [
     {"id": "molecules", "title": "Molecules", "icon": "flask"},
@@ -173,6 +222,286 @@ def _start(client: _Client, monkeypatch, *, api_client: MonidClient | None = Non
     return invoke(get_action("explore_start"), _ctx(client, user_id=user_id), {"topic": "neuroscience"})
 
 
+def test_provisional_plan_is_emitted_before_any_llm_call(monkeypatch):
+    client = _Client()
+    log: list[tuple[str, str, float]] = []
+    orchestrator = RecordingLLM(log, "orch", json_response=START_PLAN)
+    ui = RecordingLLM(log, "ui", text_response=SOURCE)
+    ui.stream_tokens = ['root = Page([t, s])\n', 't = Text("**Fast.** Neurons signal fast.")\n', 's = Text("Old idea.")']
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    run = explore_stream_module._prepare(
+        _ctx(client), ExploreStreamParams(gesture="start", topic="neuroscience")
+    )
+    generator = explore_stream_module.events(run)
+    started = time.monotonic()
+    first = json.loads(next(generator)[6:].strip())
+    second = json.loads(next(generator)[6:].strip())
+    provisional_at = time.monotonic()
+
+    assert first["type"] == "session"
+    assert second["type"] == "plan"
+    assert second["view"]["provisional"] is True
+    assert second["view"]["title"] == "neuroscience"
+    assert log == []  # no model has been called yet
+    assert provisional_at - started < 2.0
+
+    rest = _parse(list(generator))
+    model_calls = [entry for entry in log if entry[0] in ("orch", "ui")]
+    assert model_calls and model_calls[0][0] == "orch"
+    assert provisional_at <= model_calls[0][2]
+    assert any(event["type"] == "done" for event in rest)
+
+    # The final plan keeps the provisional id and replaces the title in place.
+    final_plan = next(event["view"] for event in rest if event["type"] == "plan")
+    assert final_plan["id"] == second["view"]["id"]
+    assert final_plan["title"] == "How neurons talk"
+    assert final_plan["provisional"] is False
+
+
+class SlowMonid:
+    """A Monid client that takes long enough for statuses to be observed while it works."""
+
+    def __init__(self) -> None:
+        self.log: list[tuple[str, float]] = []
+
+    def discover(self, query: str, limit: int = 5) -> dict[str, Any]:
+        self.log.append(("discover_start", time.monotonic()))
+        time.sleep(0.15)
+        self.log.append(("discover_end", time.monotonic()))
+        return {
+            "items": [{"provider": "exa", "endpoint": "/search", "displayName": "Web search"}],
+            "total": 1,
+        }
+
+    def inspect(self, provider: str, endpoint: str) -> dict[str, Any]:
+        return {"provider": provider, "endpoint": endpoint, "input": {"body": {"type": "object"}}}
+
+    def run(self, provider: str, endpoint: str, input: dict[str, Any], max_cost: float | None = None):
+        self.log.append(("run_start", time.monotonic()))
+        time.sleep(0.15)
+        self.log.append(("run_end", time.monotonic()))
+        return {
+            "status": "COMPLETED",
+            "output": {"results": [{"title": "A real paper", "url": "https://example.com/paper"}]},
+            "cost": 0.01,
+            "httpStatus": 200,
+        }
+
+
+def test_statuses_and_sources_arrive_live_while_slow_orchestrator_runs(monkeypatch):
+    client = _Client()
+    slow = SlowMonid()
+    orchestrator = _orch(
+        START_PLAN,
+        rounds=[
+            [
+                ("find_tools", {"query": "slow discovery query"}),
+                ("run_tool", {"provider": "exa", "endpoint": "/search", "input": {"body": {"query": "synapse"}}}),
+            ]
+        ],
+    )
+    ui = _ui(tokens=['root = Page([t, s])\n', 't = Text("**Fast.** Neurons signal fast.")\n', 's = Text("Old idea.")'])
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: slow)
+
+    run = explore_stream_module._prepare(
+        _ctx(client), ExploreStreamParams(gesture="start", topic="neuroscience")
+    )
+    received: list[tuple[float, dict[str, Any]]] = []
+    for chunk in explore_stream_module.events(run):
+        received.append((time.monotonic(), json.loads(chunk[6:].strip())))
+    events = [event for _, event in received]
+    types = [event["type"] for event in events]
+
+    statuses = [(at, event) for at, event in received if event["type"] == "status"]
+    sources = [(at, event) for at, event in received if event["type"] == "source"]
+    final_plan_at, final_plan_event = next(
+        (at, event) for at, event in received if event["type"] == "plan" and event["view"]["provisional"] is False
+    )
+    provisional_plan = next(event["view"] for event in events if event["type"] == "plan" and event["view"]["provisional"])
+
+    marks = dict(slow.log)
+    assert len(statuses) == 2
+    assert statuses[0][1]["text"] == "Searching slow discovery query"
+    assert statuses[1][1]["text"] == "Running exa /search"
+    # A status reaches the client before the slow call it announces has returned.
+    assert statuses[0][0] < marks["discover_end"]
+    assert statuses[1][0] < marks["run_end"]
+    # The real source comes back live, before the orchestrator's final plan.
+    assert len(sources) == 1
+    assert sources[0][1]["source"]["url"] == "https://example.com/paper"
+    assert sources[0][0] < final_plan_at
+    assert sources[0][1]["source"] == START_PLAN["sources"][0]
+    # The provisional header was replaced with the orchestrator's title, same final id.
+    assert provisional_plan["title"] == "neuroscience"
+    assert final_plan_event["view"]["title"] == "How neurons talk"
+    assert final_plan_event["view"]["id"] == provisional_plan["id"]
+    assert types[:4] == ["session", "plan", "status", "status"]
+    assert types.index("source") < types.index("plan", types.index("plan") + 1)
+    assert types == [
+        "session", "plan", "status", "status", "source", "plan", "session",
+        "token", "token", "token", "meta", "done",
+    ]
+    assert "error" not in types
+
+
+def test_visual_event_after_done_draws_a_diagram_brief(monkeypatch):
+    client = _Client()
+    orchestrator = _orch(START_PLAN)
+    ui = _ui(tokens=['root = Page([t, d])\n', 't = Text("**Fast.** Neurons signal fast.")\n', 'd = Diagram("Synapse", "Draw a synapse.", "caption")'])
+    ui.text_response = DRAWN_SVG
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    events = _parse(list(stream_explore(_ctx(client), ExploreStreamParams(gesture="start", topic="neuroscience"))))
+    types = [event["type"] for event in events]
+    assert "error" not in types
+    assert types.index("done") < types.index("visual")
+    assert types[-1] == "visual"
+    done = next(event for event in events if event["type"] == "done")
+    visual = events[-1]["view"]
+    assert done["view"]["id"] == visual["id"]
+    assert done["view"]["source"] == DIAGRAM_SOURCE
+    drawing = next(expr for name, expr in openui.statements(visual["source"]) if name == "d")
+    assert drawing.args[3] == DRAWN_SVG
+    row = client.rows("explore_views")[0]
+    assert row["source"] == visual["source"]
+    # The drawing model got the diagram's brief.
+    assert any("Draw a synapse." in call[2] for call in ui.calls if call[0] == "text")
+
+
+def test_draw_failure_leaves_the_view_and_still_dones(monkeypatch, caplog):
+    client = _Client()
+    orchestrator = _orch(START_PLAN)
+    ui = _ui(tokens=['root = Page([t, d])\n', 't = Text("**Fast.** Neurons signal fast.")\n', 'd = Diagram("Synapse", "Draw a synapse.", "caption")'])
+    ui.text_response = ["not a drawing", "still not a drawing"]
+    orchestrator.text_response = ["nope", "still nope"]
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    with caplog.at_level("WARNING"):
+        events = _parse(list(stream_explore(_ctx(client), ExploreStreamParams(gesture="start", topic="neuroscience"))))
+    types = [event["type"] for event in events]
+    assert "error" not in types
+    assert "visual" not in types
+    assert types[-1] == "done"
+    done = events[-1]["view"]
+    assert done["source"] == DIAGRAM_SOURCE
+    assert client.rows("explore_views")[0]["source"] == DIAGRAM_SOURCE
+    assert "was not drawn" in caplog.text or "dropped" in caplog.text
+
+
+def test_provisional_title_for_a_related_item_uses_its_title(monkeypatch):
+    client = _Client()
+    started = _start(client, monkeypatch)
+    session_id = started["session"]["id"]
+    first_id = started["view"]["id"]
+    orchestrator = _orch(DEEPER_PLAN)
+    ui = _ui(tokens=['root = Page([t])\n', 't = Text("A stronger view of the synapse.")'])
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    run = explore_stream_module._prepare(
+        _ctx(client),
+        ExploreStreamParams(
+            session_id=session_id,
+            from_view_id=first_id,
+            gesture="deeper",
+            piece={"kind": "related", "ref": "Glia", "text": "Glia"},
+        ),
+    )
+    events = _parse(list(explore_stream_module.events(run)))
+    provisional = events[0]["view"]
+    final_plan = events[1]["view"]
+    assert provisional["provisional"] is True
+    assert provisional["title"] == "Glia"
+    assert final_plan["provisional"] is False
+    assert final_plan["title"] == "Inside the synapse"
+    assert final_plan["id"] == provisional["id"]
+
+
+def test_monid_call_cap_timeout_and_find_tools_cache(monkeypatch):
+    client = _Client()
+    store = agent.ExploreStore(client, "u1")
+
+    class CountingClient:
+        def __init__(self) -> None:
+            self.discoveries: list[str] = []
+
+        def discover(self, query: str, limit: int = 5) -> dict[str, Any]:
+            self.discoveries.append(query)
+            return {
+                "items": [{"provider": "exa", "endpoint": "/search", "displayName": "Web search"}],
+                "total": 1,
+            }
+
+    counting = CountingClient()
+    tools = agent.MonidTools(
+        counting,
+        max_cost=0.05,
+        budget_left=1.0,
+        store=store,
+        session_id="s",
+        statuses=[],
+    )
+    first = tools("find_tools", {"query": "recent papers on synapses"})
+    second = tools("find_tools", {"query": "recent papers on synapses"})
+    assert first == second
+    assert counting.discoveries == ["recent papers on synapses"]
+    assert tools("find_tools", {"query": "a third query"}).startswith("{")
+    # The fourth call is refused before touching Monid.
+    refused = tools("find_tools", {"query": "a fourth query"})
+    assert "already used its 3 tool calls" in refused
+    assert len(counting.discoveries) == 2
+
+    class SlowClient:
+        def discover(self, query: str, limit: int = 5) -> dict[str, Any]:
+            time.sleep(0.3)
+            return {"items": [], "total": 0}
+
+        def run(self, *args, **kwargs):
+            return {"status": "COMPLETED", "output": {}}
+
+    slow_tools = agent.MonidTools(
+        SlowClient(),
+        max_cost=0.05,
+        budget_left=1.0,
+        store=store,
+        session_id="s",
+        statuses=[],
+        call_timeout=0.05,
+    )
+    started = time.monotonic()
+    timed_out = slow_tools("find_tools", {"query": "slow query"})
+    assert "took too long" in timed_out
+    assert time.monotonic() - started < 0.25
+
+
+def test_explore_profile_reports_saved_prefs_and_defaults(monkeypatch):
+    client = _Client()
+    action = get_action("explore_profile")
+    assert action.method == "GET" and action.read_only
+    assert action.min_role == "student" and not action.tool and not action.mcp
+    assert invoke(action, _ctx(client), {}) == {"prefs": {}, "has_prefs": False}
+
+    invoke(get_action("explore_prefs"), _ctx(client), {"prefs": {"visual": True, "depth": "deep"}})
+    assert invoke(action, _ctx(client), {}) == {
+        "prefs": {"visual": True, "depth": "deep"},
+        "has_prefs": True,
+    }
+    assert invoke(action, _ctx(client, user_id="u2"), {}) == {"prefs": {}, "has_prefs": False}
+    # A saved empty preference set still counts as having chosen one.
+    invoke(get_action("explore_prefs"), _ctx(client, user_id="u2"), {"prefs": {}})
+    assert invoke(action, _ctx(client, user_id="u2"), {})["has_prefs"] is True
+
+
 # -- start, Monid, stream order ----------------------------------------------------------------
 
 
@@ -203,16 +532,29 @@ def test_stream_start_event_order_with_monid_tools(monkeypatch, caplog):
     assert types.index("plan") < types.index("token")
     assert [name for name in types if name == "status"] == ["status"] * 3
     assert "source" in types and "meta" in types and types[-1] == "done"
-    assert types == ["session", "plan", "status", "status", "status", "source", "token", "token", "token", "meta", "done"]
+    assert types == [
+        "session", "plan", "status", "status", "status",
+        "plan", "session", "source", "token", "token", "token", "meta", "done",
+    ]
 
-    session = events[0]["session"]
-    plan = events[1]["view"]
+    first_session = events[0]["session"]
+    session = next(e["session"] for e in events if e["type"] == "session" and e["session"]["regions"])
+    provisional = events[1]["view"]
+    final_plan = events[5]["view"]
+    assert first_session["topic"] == "neuroscience"
+    assert first_session["regions"] == []
+    assert first_session["prefs"] == {}
+    assert first_session["trail"][-1] == provisional["id"] == final_plan["id"]
+    assert provisional["provisional"] is True
+    assert provisional["title"] == "neuroscience"
+    assert final_plan["provisional"] is False
+    assert final_plan["title"] == "How neurons talk"
+    assert final_plan["icon"] == "brain" and final_plan["region"] == "cells"
     assert session["topic"] == "neuroscience"
     assert session["prefs"] == {}
     assert len(session["regions"]) == 4
-    assert session["trail"][-1] == plan["id"]
-    assert plan["title"] == "How neurons talk"
-    assert plan["edge"] == "start" and plan["parent_id"] is None
+    assert session["trail"][-1] == final_plan["id"]
+    assert final_plan["edge"] == "start" and final_plan["parent_id"] is None
 
     assert orchestrator.offered_tools[0] == ["find_tools", "tool_input", "run_tool"]
     assert ui.offered_tools[0] == []
@@ -227,10 +569,10 @@ def test_stream_start_event_order_with_monid_tools(monkeypatch, caplog):
     meta = next(e for e in events if e["type"] == "meta")
     assert meta["summary"] == "Signals cross the synapse."
     assert meta["related"][0]["title"] == "Glia"
-    assert meta["ghosts"][0]["from"] == plan["id"]
+    assert meta["ghosts"][0]["from"] == final_plan["id"]
 
     done = events[-1]["view"]
-    assert done["id"] == plan["id"]
+    assert done["id"] == final_plan["id"]
     assert done["source"] == SOURCE
     assert done["sources"] == START_PLAN["sources"]
     assert done["edge"] == "start"
@@ -430,7 +772,9 @@ def test_replace_one_statement_streams_only_the_statement(monkeypatch):
     )
     types = [event["type"] for event in events]
     assert "session" not in types
-    assert types == ["plan", "token", "token", "meta", "done"]
+    assert types == ["plan", "plan", "token", "token", "meta", "done"]
+    assert events[0]["view"]["provisional"] is True
+    assert events[1]["view"]["provisional"] is False
     assert events[-1]["view"]["id"] == first_id
     assert events[-1]["view"]["source"].endswith('s = Text("New idea.")')
 
@@ -566,6 +910,8 @@ def test_stream_deeper_has_no_session_event_and_plan_before_tokens(monkeypatch):
     )
     types = [event["type"] for event in events]
     assert "session" not in types
-    assert types == ["plan", "token", "token", "meta", "done"]
+    assert types == ["plan", "plan", "token", "token", "meta", "done"]
     assert events[0]["view"]["parent_id"] == first_id
     assert events[0]["view"]["edge"] == "deeper"
+    assert events[0]["view"]["provisional"] is True
+    assert events[1]["view"]["provisional"] is False
