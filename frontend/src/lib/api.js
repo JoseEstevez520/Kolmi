@@ -159,7 +159,9 @@ export const api = {
   setAvatar: (blob) => avatar('POST', blob),
   removeAvatar: () => avatar('DELETE'),
 
-  register: ({ code, name }) => request('/register', { method: 'POST', body: { code, name } }),
+  register: ({ code, name, setupToken }) =>
+    request('/register', { method: 'POST', body: { code, name, setup_token: setupToken || null } }),
+  doctor: () => request('/doctor'),
 
   // The class's people (admin): who they are, their role and whether they were let in. A change
   // answers with the updated row; one that would leave the class with no active admin is a 409.
@@ -327,6 +329,10 @@ export const api = {
   // The course generator: start one and follow it.
   createCourse: ({ request: text, settings }) => request('/course/create', { method: 'POST', body: { request: text, settings } }),
   getCourseRun: (runId) => request(runId ? `/course/run?run_id=${encodeURIComponent(runId)}` : '/course/run'),
+  // The first steps (a first note, connecting an AI) are offered once; the instance's MCP address and
+  // whether chat apps can sign in over OAuth.
+  finishFirstRun: () => request('/profile/first-run', { method: 'PUT' }),
+  mcpConnection: () => request('/mcp-connection'),
   setLeaderboard: (enabled) => request('/profile/leaderboard', { method: 'PUT', body: { enabled } }),
 
   askChat: (question, history = [], nodeId = null, liveId = null) =>
@@ -400,6 +406,9 @@ export const api = {
       }
     }
   },
+
+  // An admin's first steps: where the instance stands, and the class code for the invite link.
+  firstSteps: () => request('/first-steps'),
 
   // A change the chat proposed: confirm it (with `args` only when the person edited them) or
   // cancel it. Both answer with the proposal, as /chat lists it.

@@ -109,13 +109,14 @@ export default {
         other: { name: 'Other client' },
         agent: { name: 'Tell your agent' },
       },
+      apps: { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', cursor: 'Cursor', vscode: 'VS Code' },
       pick: 'Where do you want to connect it?',
       copyToken: 'Copy token',
       other: {
         address: 'Address',
         header: 'Header',
         file: 'mcpServers file',
-        chatApps: "Chat apps (Claude, ChatGPT) need an OAuth sign-in, which Kolmi doesn't have yet.",
+        chatApps: "Chat apps (Claude, ChatGPT, Gemini) sign in over OAuth, which this class hasn't turned on.",
       },
       agent: {
         hint: 'Paste this into an agent that can run commands, and it adds Kolmi itself.',
@@ -142,6 +143,8 @@ export default {
     done: 'Downloaded',
     error: 'Could not download',
   },
+
+  welcome: { title: 'Your first note', placeholder: 'What did you learn today?', send: 'Save note', skip: 'Skip', saved: 'Tonight the class AI turns it into a page.', connect: 'Connect your AI', routes: 'Routes', done: 'Go to the class' },
 
   tour: {
     home: { title: 'This is your class', body: 'Every section the class shares is here.' },
@@ -325,6 +328,7 @@ export default {
       create_note: 'Create a note',
       update_note: 'Edit a note',
       delete_note: 'Delete a note',
+      build_class_structure: 'Set up the class',
       create_node: 'Create a page',
       update_node: 'Edit a page',
       move_node: 'Move a page',
@@ -444,6 +448,21 @@ export default {
     error: 'Could not check your account.',
   },
 
+  firstSteps: {
+    title: 'First steps',
+    dismiss: 'Hide the first steps',
+    skip: 'Skip',
+    language: 'Class language',
+    structure: 'Sections and pages',
+    openContent: 'Open the content',
+    invite: 'Invite your class',
+    copy: 'Copy the link',
+    copied: 'Copied',
+    done: 'Done',
+    image: 'Download the invitation',
+    imageError: 'The image could not be made.',
+  },
+  nextSteps: { title: 'Next steps', ai: 'Connect your AI' },
   home: {
     lead: 'Learn as a hive. Everything the class shares, in one place.',
     empty: 'An admin can put a section or a page on the home.',
@@ -632,6 +651,24 @@ export default {
       title: 'Sign-ups',
       hint: 'If the class code leaks, new sign-ups wait in Users until you approve them.',
       enabled: 'New sign-ups need approval',
+    },
+    doctor: {
+      title: 'Instance check',
+      hint: 'Reads the database, the migrations, the sign-up setting, the model and the optional keys. Checking asks the model one short question.',
+      run: 'Check',
+      failed: 'The check did not run.',
+      status: { ok: 'OK', warn: 'To look at', fail: 'Failed', info: 'Off' },
+      names: {
+        database: 'Database',
+        admin: 'Admin',
+        migrations: 'Migrations',
+        confirm_email: 'Confirm email',
+        model: 'Model',
+        search_by_meaning: 'Search by meaning',
+        vision: 'Photos',
+        web_model: 'Web model',
+        bug_reports: 'Bug reports',
+      },
     },
     classLanguage: {
       label: 'Class language',

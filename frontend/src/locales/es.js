@@ -106,13 +106,14 @@ export default {
         other: { name: 'Otro cliente' },
         agent: { name: 'Tu agente' },
       },
+      apps: { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', cursor: 'Cursor', vscode: 'VS Code' },
       pick: '¿Dónde quieres conectarlo?',
       copyToken: 'Copiar token',
       other: {
         address: 'Dirección',
         header: 'Cabecera',
         file: 'Archivo mcpServers',
-        chatApps: 'Las apps de chat (Claude, ChatGPT) piden iniciar sesión con OAuth, que Kolmi aún no tiene.',
+        chatApps: 'Las apps de chat (Claude, ChatGPT, Gemini) entran con OAuth, que esta clase no ha activado.',
       },
       agent: {
         hint: 'Pégalo en un agente que pueda ejecutar comandos y él mismo añade Kolmi.',
@@ -139,6 +140,8 @@ export default {
     done: 'Descargado',
     error: 'No se ha podido descargar',
   },
+
+  welcome: { title: 'Tu primera nota', placeholder: '¿Qué has aprendido hoy?', send: 'Guardar nota', skip: 'Saltar', saved: 'Esta noche la IA de la clase la convierte en página.', connect: 'Conecta tu IA', routes: 'Rutas', done: 'Ir a la clase' },
 
   tour: {
     home: { title: 'Esta es tu clase', body: 'Aquí está cada sección que comparte la clase.' },
@@ -322,6 +325,7 @@ export default {
       create_note: 'Crear una nota',
       update_note: 'Editar una nota',
       delete_note: 'Borrar una nota',
+      build_class_structure: 'Montar la clase',
       create_node: 'Crear una página',
       update_node: 'Editar una página',
       move_node: 'Mover una página',
@@ -441,6 +445,21 @@ export default {
     error: 'No se pudo comprobar tu cuenta.',
   },
 
+  firstSteps: {
+    title: 'Primeros pasos',
+    dismiss: 'Ocultar los primeros pasos',
+    skip: 'Saltar',
+    language: 'Idioma de la clase',
+    structure: 'Secciones y páginas',
+    openContent: 'Abrir el contenido',
+    invite: 'Invita a tu clase',
+    copy: 'Copiar el enlace',
+    copied: 'Copiado',
+    done: 'Hecho',
+    image: 'Descargar la invitación',
+    imageError: 'No se ha podido crear la imagen.',
+  },
+  nextSteps: { title: 'Siguientes pasos', ai: 'Conecta tu IA' },
   home: {
     lead: 'Aprende en colmena. Todo lo que comparte la clase, en un solo sitio.',
     empty: 'Desde Administración se pueden poner aquí secciones y páginas.',
@@ -629,6 +648,24 @@ export default {
       title: 'Altas',
       hint: 'Si se filtra el código de la clase, las nuevas altas esperan en Personas hasta que las apruebes.',
       enabled: 'Las nuevas altas necesitan aprobación',
+    },
+    doctor: {
+      title: 'Estado de la instancia',
+      hint: 'Mira la base de datos, las migraciones, el registro, el modelo y las claves opcionales. Comprobar hace una pregunta corta al modelo.',
+      run: 'Comprobar',
+      failed: 'La comprobación no se ha podido hacer.',
+      status: { ok: 'Bien', warn: 'Revisar', fail: 'Falla', info: 'Desactivado' },
+      names: {
+        database: 'Base de datos',
+        admin: 'Admin',
+        migrations: 'Migraciones',
+        confirm_email: 'Confirmar correo',
+        model: 'Modelo',
+        search_by_meaning: 'Búsqueda por significado',
+        vision: 'Fotos',
+        web_model: 'Modelo web',
+        bug_reports: 'Informes de errores',
+      },
     },
     classLanguage: {
       label: 'Idioma de la clase',

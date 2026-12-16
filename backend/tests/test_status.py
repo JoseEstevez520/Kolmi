@@ -13,6 +13,7 @@ from app import auth
 from app.actions import get_registry, invoke
 from app.auth import Context, check_active, forget_profile, on_access_lost, status_of
 from app.config import get_settings
+from app.first_run import setup_token
 from tests.test_content import _Table
 
 
@@ -106,9 +107,9 @@ def test_check_active_lets_an_active_member_through():
 
 
 class _Signups:
-    """`sign_up_profile` as the database runs it (supabase/migrations/20261008120000_first_admin.sql):
-    the first on an instance with no admin becomes one, active; anyone else a student, pending while
-    approval is on. Whether two at once can both be first is the lock's job, checked on Postgres."""
+    """`sign_up_profile` as the database runs it (supabase/migrations/20261215120000_setup_token_admin.sql):
+    with the setup token on an instance with no admin, the sign-up becomes the admin, active; anyone
+    else a student, pending while approval is on. Whether two at once can both be first is the lock's job, checked on Postgres."""
 
     def __init__(self, client: "_Client") -> None:
         self.client = client
@@ -122,7 +123,7 @@ class _Signups:
             raise APIError({"code": "23505", "message": "duplicate key value"})
         settings = self.client.tables["settings"]
         waiting = bool(settings and settings[0].get("signups_need_approval"))
-        if not any(p["role"] == "admin" for p in profiles):
+        if params["p_admin"] and not any(p["role"] == "admin" for p in profiles):
             row = {"role": "admin", "status": "active"}
         else:
             row = {"role": "student", "status": "pending" if waiting else "active"}
@@ -137,30 +138,64 @@ def _signing_up(**tables) -> _Client:
     return client
 
 
-def _sign_up(client, user="u1", name="Ana"):
+def _sign_up(client, user="u1", name="Ana", setup_token=None):
     ctx = Context(user_id=user, email=f"{user}@class.org", profile=None, client=client)
-    return invoke(get_registry()["register_profile"], ctx, {"code": get_settings().class_code, "name": name})
+    args = {"code": get_settings().class_code, "name": name, "setup_token": setup_token}
+    return invoke(get_registry()["register_profile"], ctx, args)
 
 
 APPROVAL_ON = [{"id": 1, "class_language": "en", "signups_need_approval": True}]
 
 
-def test_the_first_to_sign_up_becomes_an_active_admin():
-    row = _sign_up(_signing_up())
+def test_the_setup_token_makes_the_first_admin_an_active_admin():
+    row = _sign_up(_signing_up(), setup_token=setup_token())
 
     assert row["role"] == "admin" and row["status"] == "active"
 
 
 def test_the_first_admin_is_let_in_even_with_approval_on():
-    row = _sign_up(_signing_up(settings=APPROVAL_ON))
+    row = _sign_up(_signing_up(settings=APPROVAL_ON), setup_token=setup_token())
 
     assert row["role"] == "admin" and row["status"] == "active"
+
+
+def test_without_the_setup_token_the_first_sign_up_is_a_student():
+    # Being first no longer makes an admin: the class's admin signs up with the link.
+    row = _sign_up(_signing_up())
+
+    assert row["role"] == "student"
+
+
+def test_a_wrong_setup_token_is_refused_while_there_is_no_admin():
+    client = _signing_up()
+
+    with pytest.raises(HTTPException) as err:
+        _sign_up(client, "u1", setup_token="not-the-token")
+
+    assert err.value.status_code == 403 and client.rpc.calls == []
+
+
+def test_a_stale_setup_token_once_there_is_an_admin_is_just_a_student():
+    client = _signing_up(profiles=[{"id": "a1", "name": "Ana", "role": "admin", "status": "active"}])
+
+    row = _sign_up(client, "u2", "Sam", setup_token="not-the-token")
+
+    assert row["role"] == "student"
+
+
+def test_the_admin_arrives_after_students_with_the_setup_token():
+    client = _signing_up()
+
+    first, second = _sign_up(client, "u1", "Ana"), _sign_up(client, "u2", "Sam", setup_token=setup_token())
+
+    assert (first["role"], second["role"]) == ("student", "admin")
+    assert sum(p["role"] == "admin" for p in client.tables["profiles"]) == 1
 
 
 def test_two_sign_ups_in_a_row_give_one_admin():
     client = _signing_up()
 
-    first, second = _sign_up(client, "u1", "Ana"), _sign_up(client, "u2", "Sam")
+    first, second = _sign_up(client, "u1", "Ana", setup_token=setup_token()), _sign_up(client, "u2", "Sam", setup_token=setup_token())
 
     assert (first["role"], second["role"]) == ("admin", "student")
     assert second["status"] == "active"
@@ -185,12 +220,12 @@ def test_with_approval_on_a_new_sign_up_waits():
     assert row["role"] == "student" and row["status"] == "pending"
 
 
-def test_the_database_decides_from_the_name_and_id_alone():
+def test_the_database_decides_from_the_name_id_and_the_token_alone():
     client = _signing_up()
 
     _sign_up(client, "u7", "Pat")
 
-    assert client.rpc.calls == [{"p_id": "u7", "p_name": "Pat"}]
+    assert client.rpc.calls == [{"p_id": "u7", "p_name": "Pat", "p_admin": False}]
 
 
 def test_the_same_account_signing_up_twice_at_once_is_a_409():
