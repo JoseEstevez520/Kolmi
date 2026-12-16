@@ -132,7 +132,7 @@ Plus `TrailScrubber` (timeline over the trail) if `timeline` doesn't cover it.
 - Repetition: embeddings (existing `get_embedder`) on title+summary; skip near-duplicates (cos ≥ .90);
   MMR + region coverage for related and ghosts.
 
-## Contract v2 (05:50 UTC) — latency and visuals. Supersedes the event order above.
+## Contract v2 — latency and visuals. Supersedes the event order above.
 
 Stream events, in order:
 1. `{"type":"session","session":Session}` — start only, **immediately** (regions may be `[]` yet).
@@ -153,3 +153,19 @@ Stream events, in order:
 
 **New action** `explore_profile` (GET, read_only): `{prefs, has_prefs: bool}` — the saved per-user
 prefs, so the first-time setup follows the person, not the browser.
+
+## Contract v3 — Phase 2: demo-ready with Monid. Branch `explore/demo` (from `explore/integration`).
+
+- **Source shape** grows: `{title, url, kind, via, provider, image?, snippet?}` — `provider` is the
+  Monid provider slug (e.g. `exa`), `via` stays `monid/<provider>/<endpoint>`; `image` is a direct
+  image URL when the item is or has an image; `snippet` ≤ 200 chars.
+- **Status text** is human and names the tool layer briefly: "Searching recent papers · Monid",
+  "Fetching an image · Monid" (no endpoint paths).
+- **Media**: the orchestrator may use Monid to fetch a real image (or data/number) when it helps
+  the view (visual-first prefs especially). The UI agent may put a fetched image in the view —
+  the frontend renders remote `https` images only from `sources[].image` (no arbitrary URLs).
+- **Cost** never shows to the student. Each Monid run's cost is recorded where the admin sees AI
+  activity (reuse the existing AI log / pass stats mechanism if one fits), plus `cost_usd`.
+- **Sessions**: past sessions are listed nested under Explore in the sidebar (newest first, the
+  topic as label), with delete through the library's own row action pattern. `explore_sessions`
+  already exists.
