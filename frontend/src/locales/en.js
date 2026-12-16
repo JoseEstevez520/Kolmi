@@ -279,6 +279,10 @@ export default {
     trail: 'Trail',
     error: 'Something went wrong.',
     dropped: 'The connection closed before the view arrived. Try again.',
+    sessions: {
+      delete: 'Delete {topic}',
+      confirmDelete: 'Delete',
+    },
     composer: {
       ask: 'Ask or steer…',
       change: 'Change this…',

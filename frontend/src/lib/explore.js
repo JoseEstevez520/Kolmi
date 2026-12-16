@@ -190,8 +190,12 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     profileLoaded: false,
     slow: false,
     slowViewId: null,
+    sessions: [],
+    sessionsLoaded: false,
     _controller: null,
   })
+  const sessionCache = new Map()
+  const clone = (value) => JSON.parse(JSON.stringify(value))
 
   const currentView = computed(() => {
     const id = state.slow && state.slowViewId ? state.slowViewId : state.viewId
@@ -597,6 +601,16 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     state._controller = null
     state.slow = false
     state.slowViewId = null
+    if (!failure && state.session?.id) rememberCurrentSession()
+  }
+
+  function rememberCurrentSession() {
+    if (!state.session?.id) return
+    const views = {}
+    for (const [id, view] of Object.entries(state.views)) {
+      if (view && !view._streaming) views[id] = clone(view)
+    }
+    sessionCache.set(String(state.session.id), clone({ session: state.session, views }))
   }
 
   async function loadProfile({ force = false } = {}) {
@@ -627,6 +641,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     const payload = { topic: clean }
     if (prefs && Object.keys(prefs).length) payload.prefs = prefs
     await runStream('start', payload)
+    if (state.session?.id) await loadSessions()
   }
 
   async function step(params) {
@@ -717,6 +732,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       } else if (state.views[view.id]) {
         state.views[view.id].known = !view.known
       }
+      rememberCurrentSession()
     } catch (e) {
       setError(e?.message || t('explore.error'))
     }
@@ -737,36 +753,53 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     return state.prefs
   }
 
+  function normalizeSessionAnswer(answer) {
+    const session = answer?.session
+    if (!session) throw new Error(t('explore.error'))
+    const views = {}
+    for (const view of answer.views ?? []) {
+      views[view.id] = {
+        ...emptyView(view.id),
+        ...view,
+        sources: Array.isArray(view.sources) ? view.sources : [],
+        related: Array.isArray(view.related) ? view.related : [],
+        ghosts: Array.isArray(view.ghosts) ? view.ghosts : [],
+        _streaming: false,
+      }
+    }
+    const trailIds = (Array.isArray(session.trail) ? session.trail : []).filter((viewId) => views[viewId])
+    if (!trailIds.length && answer.views?.length) trailIds.push(answer.views[0].id)
+    return { session: { ...session, trail: trailIds }, views }
+  }
+
+  function applyLoadedSession(payload) {
+    state.session = payload.session
+    state.prefs = { ...(payload.session.prefs || {}) }
+    state.views = payload.views
+    const trailIds = payload.session.trail ?? []
+    state.history = [...trailIds]
+    state.index = state.history.length - 1
+    state.viewId = trailIds.at(-1) ?? null
+    state.mapOpen = false
+    clearError()
+  }
+
   async function loadSession(id) {
     abort()
     reset()
     if (!id) return
+    const key = String(id)
+    const cached = sessionCache.get(key)
+    if (cached) {
+      applyLoadedSession(clone(cached))
+      return
+    }
     state.loading = true
     try {
       const answer = await transport.session(id)
-      const session = answer?.session
-      if (!session) throw new Error(t('explore.error'))
-      const views = {}
-      for (const view of answer.views ?? []) {
-        views[view.id] = {
-          ...emptyView(view.id),
-          ...view,
-          sources: Array.isArray(view.sources) ? view.sources : [],
-          related: Array.isArray(view.related) ? view.related : [],
-          ghosts: Array.isArray(view.ghosts) ? view.ghosts : [],
-          _streaming: false,
-        }
-      }
-      const trailIds = (Array.isArray(session.trail) ? session.trail : []).filter((viewId) => views[viewId])
-      if (!trailIds.length && answer.views?.length) trailIds.push(answer.views[0].id)
-      state.session = { ...session, trail: trailIds }
-      state.prefs = { ...(session.prefs || {}) }
-      state.views = views
-      state.history = [...trailIds]
-      state.index = state.history.length - 1
-      state.viewId = trailIds.at(-1) ?? null
-      state.mapOpen = false
-      clearError()
+      const loaded = normalizeSessionAnswer(answer)
+      sessionCache.set(key, clone(loaded))
+      applyLoadedSession(loaded)
     } catch (e) {
       setError(e?.message || t('explore.error'))
     } finally {
@@ -774,13 +807,28 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     }
   }
 
+  async function loadSessions() {
+    try {
+      const list = await transport.sessions()
+      const next = Array.isArray(list) ? list : []
+      state.sessions = next.slice().sort((a, b) => String(b?.created_at || '').localeCompare(String(a?.created_at || '')))
+      state.sessionsLoaded = true
+    } catch {
+      // The sidebar keeps the last list it had; Explore itself still works.
+    }
+    return state.sessions
+  }
+
   async function listSessions() {
-    return transport.sessions()
+    return loadSessions()
   }
 
   async function deleteSession(id) {
     const answer = await transport.remove(id)
-    if (state.session && String(state.session.id) === String(id)) reset()
+    const key = String(id)
+    sessionCache.delete(key)
+    state.sessions = state.sessions.filter((session) => String(session.id) !== key)
+    if (state.session && String(state.session.id) === key) reset()
     return answer
   }
 
@@ -810,6 +858,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     toggleKnown,
     updatePrefs,
     loadSession,
+    loadSessions,
     listSessions,
     deleteSession,
     clearError,
