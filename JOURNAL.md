@@ -606,3 +606,28 @@ Jose sketched how he imagines it. Decided so far:
 - sources sit behind one corner icon (option 1).
 
 Not built yet; waiting for "hagámoslo".
+
+## 2026-12-16 17:25 UTC: Jose's sketch, built and walked through
+
+Built on `explore/sketch` (PR #40, stacked on `explore/hardening`, not merged). Backend 869 tests, frontend 114 tests, build OK.
+- Centred view; related items are **branch cards** under the body, each with a one-line hook.
+- The model marks 3–6 **concepts** as `concept:` links; a click opens **Curio**; "See more" opens the concept's own page.
+- **Right-click** on a block or a card: deeper, beside, compare with…, what if…, rewrite, I know this.
+- **Sources**: one book icon with the count in the header corner.
+
+Walked the whole flow in the `/dev/explore` simulator and recorded it:
+[video/explore-sketch.webm](video/explore-sketch.webm).
+
+| View | Curio | Concept page | Right-click |
+|---|---|---|---|
+| ![](shots/sk2-view.png) | ![](shots/sk2-curio.png) | ![](shots/sk2-concept-page.png) | ![](shots/sk2-menu.png) |
+| **Sources** | **Branch cards** | **Branch page** | **Map** |
+| ![](shots/sk2-sources.png) | ![](shots/sk2-branches.png) | ![](shots/sk2-branch-page.png) | ![](shots/sk2-map.png) |
+
+Bug found while recording, fixed (`6a949d4`): closing the sources popover or Curio with Escape also
+reached the view's global Escape, which opened the map underneath and left the popover floating in
+the corner. Now any open floating layer owns Escape.
+
+Open UX nits, not fixed: Curio shows two actions ("Explore" expands in place, the arrow "See more"
+opens the page), which is one too many; T3's own preview is blocked by AppArmor on this host, so the
+recording used `agent-browser`. The live run with a real LLM key is still Jose's.
