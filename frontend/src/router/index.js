@@ -31,6 +31,7 @@ const routes = [
   // Signed in but not let in (pending or blocked): the only screen such a person gets. It needs a
   // session, so it is not public, and it has no sidebar.
   { path: '/waiting', name: 'waiting', component: WaitingView },
+  { path: '/welcome', name: 'welcome', component: () => import('../views/WelcomeView.vue'), meta: { layout: 'app' } },
   { path: '/notes', name: 'notes', component: NotesView, meta: { layout: 'app' } },
   // Writing one: a new note (`new`), or one of yours until the daily pass takes it. One route,
   // kept as one page (`meta.page`), so a new note taking its id in the URL doesn't reload it.

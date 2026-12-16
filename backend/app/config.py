@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     supabase_service_key: str
     class_code: str
     cors_origins: str = "http://localhost:5173"
+    # The session pooler URI of the database, for the migrations (app/migrate.py) and the doctor's
+    # migration check. Empty, the migrations must be run another way and the doctor can't check them.
+    supabase_db_url: str = ""
+    # The first admin's key (app/first_run.py): while no admin exists, whoever signs up with it becomes
+    # the admin. The installer writes one; empty, the backend makes one for the run and logs it.
+    setup_token: str = ""
 
     # The language the AI writes the shared notes and pages in, until an admin sets it in the
     # admin panel (stored in the `settings` table). A code from app/class_settings.LANGUAGES.
