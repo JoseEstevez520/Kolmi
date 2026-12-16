@@ -131,3 +131,25 @@ Plus `TrailScrubber` (timeline over the trail) if `timeline` doesn't cover it.
 - Elicitation: one skippable setup; ≤ 1 ambient ask per view placed on a piece; stop after 2 ignored.
 - Repetition: embeddings (existing `get_embedder`) on title+summary; skip near-duplicates (cos ≥ .90);
   MMR + region coverage for related and ghosts.
+
+## Contract v2 (05:50 UTC) — latency and visuals. Supersedes the event order above.
+
+Stream events, in order:
+1. `{"type":"session","session":Session}` — start only, **immediately** (regions may be `[]` yet).
+2. `{"type":"plan","view":{id,title,icon,region,parent_id,edge,provisional:true}}` — **immediately,
+   before any model call** (< 300 ms). The id is final. Title comes from what's already known:
+   start → the topic; deeper/beside/ghost on a related item or ghost → its title; compare → "A · B";
+   asked → the typed text (trimmed); what_if/rewrite/in-place → the current view's title. Icon/region
+   may be empty.
+3. `status` / `source` events **live**, as each Monid tool call starts / returns (not buffered).
+4. `{"type":"plan","view":{...,provisional:false}}` — again once the orchestrator answers, with the
+   real title/icon/region. The screen updates the header in place (no re-mount).
+   For start, also `{"type":"session","session":Session}` again with the real regions.
+5. `token` … , `meta`, `done` as before.
+6. **New** `{"type":"visual","view":View}` — after `done`, when the view had `Diagram`/`Artifact`
+   statements with a brief and no drawing: the server draws them (existing `draw_visuals` in
+   `app/agents/web.py`) and sends the whole updated view; it's saved. The screen swaps the source in
+   place. Until then a Diagram without `svg` shows the library's skeleton.
+
+**New action** `explore_profile` (GET, read_only): `{prefs, has_prefs: bool}` — the saved per-user
+prefs, so the first-time setup follows the person, not the browser.
