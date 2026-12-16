@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button, SpatialMap, TruncatedText } from 'elastic-ui'
 import { exploreIcon } from '../../lib/explore-icons.js'
-import { RELATION_LABEL } from '../../lib/explore.js'
+import { RELATION_LABEL, mapEdges } from '../../lib/explore.js'
 
 // The map of the session: regions of the topic with the views seen so far, ghost nodes for
 // near-but-unseen topics, typed edges and the numbered trail. On wide screens it is elastic-ui's
@@ -14,6 +14,7 @@ const props = defineProps({
   ghosts: { type: Array, default: () => [] },
   currentId: { type: [String, Number], default: null },
   trail: { type: Array, default: () => [] },
+  links: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['open', 'open-ghost', 'compare'])
 const { t } = useI18n()
@@ -51,92 +52,27 @@ const uniqueGhosts = computed(() => {
   return out
 })
 
-// Positions are kept for the life of the map: a view or ghost that already has coordinates uses
-// them, and anything without settles into a deterministic free slot inside its region once. New
-// nodes slot in around the old ones, so revisiting the map never reflows what was already seen.
-const SLOTS = [
-  { x: 0, y: 0 },
-  { x: -220, y: -115 },
-  { x: 220, y: -115 },
-  { x: -220, y: 115 },
-  { x: 220, y: 115 },
-]
-const positions = new Map()
-const occupied = new Map()
-
-function hashText(text) {
-  let hash = 2166136261
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i)
-    hash = Math.imul(hash, 16777619)
-  }
-  return (hash >>> 0) / 4294967296
-}
-
-const regionCenters = computed(() => {
-  const list = props.regions
-  const cols = Math.max(1, Math.ceil(Math.sqrt(Math.max(1, list.length))))
-  const centers = new Map()
-  list.forEach((region, index) => {
-    const col = index % cols
-    const row = Math.floor(index / cols)
-    centers.set(region.id, { x: col * 950 + 430, y: row * 650 + 280 })
-  })
-  return centers
-})
-
-function placeNode(id, regionId) {
-  const center = regionCenters.value.get(regionId) ?? { x: 0, y: 0 }
-  let taken = occupied.get(regionId)
-  if (!taken) {
-    taken = new Set()
-    occupied.set(regionId, taken)
-  }
-  const start = Math.floor(hashText(String(id)) * SLOTS.length)
-  for (let step = 0; step < SLOTS.length; step += 1) {
-    const index = (start + step) % SLOTS.length
-    if (taken.has(index)) continue
-    taken.add(index)
-    const slot = SLOTS[index]
-    return { x: center.x + slot.x, y: center.y + slot.y }
-  }
-  const extra = taken.size - SLOTS.length
-  taken.add(SLOTS.length + extra)
-  const angle = (extra * 137.5 * Math.PI) / 180
-  return {
-    x: center.x + Math.cos(angle) * 378 * 0.66,
-    y: center.y + Math.sin(angle) * 207 * 0.56,
-  }
-}
-
-function positionFor(node) {
-  const cached = positions.get(node.id)
-  if (cached) return cached
-  const position =
-    Number.isFinite(node.x) && Number.isFinite(node.y)
-      ? { x: node.x, y: node.y }
-      : placeNode(node.id, node.region)
-  positions.set(node.id, position)
-  return position
+function savedOffset(view) {
+  const position = view?.position
+  if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return {}
+  return { offset: { x: position.x, y: position.y } }
 }
 
 const nodes = computed(() => [
-  ...props.views.map((view) => {
-    const base = {
-      id: view.id,
-      title: view.title,
-      icon: exploreIcon(view.icon),
-      region: view.region,
-      known: Boolean(view.known),
-      ghost: false,
-      current: view.id === props.currentId,
-      summary: view.summary || '',
-    }
-    return { ...base, ...positionFor({ ...base, x: view.position?.x, y: view.position?.y }) }
-  }),
+  ...props.views.map((view) => ({
+    id: view.id,
+    title: view.title,
+    icon: exploreIcon(view.icon),
+    region: view.region,
+    known: Boolean(view.known),
+    ghost: false,
+    current: view.id === props.currentId,
+    summary: view.summary || '',
+    ...savedOffset(view),
+  })),
   ...uniqueGhosts.value.map((ghost) => {
     const id = ghostId(ghost)
-    const base = {
+    return {
       id,
       title: ghost.title,
       icon: exploreIcon(ghost.icon),
@@ -145,7 +81,6 @@ const nodes = computed(() => [
       current: false,
       summary: RELATION_LABEL[ghost.relation] || ghost.relation || '',
     }
-    return { ...base, ...positionFor(base) }
   }),
 ])
 
@@ -155,13 +90,7 @@ const spatialRegions = computed(() =>
 
 const edges = computed(() => {
   const ids = new Set(nodes.value.map((node) => node.id))
-  const list = []
-  for (const view of props.views) {
-    if (view.parent_id && ids.has(view.parent_id) && ids.has(view.id)) {
-      const kind = view.edge || 'deeper'
-      list.push({ from: view.parent_id, to: view.id, kind, label: kind })
-    }
-  }
+  const list = mapEdges(props.views, props.links)
   for (const ghost of uniqueGhosts.value) {
     if (ghost.from && ids.has(ghost.from)) {
       list.push({

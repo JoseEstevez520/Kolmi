@@ -1,0 +1,46 @@
+{
+  "title": "Synapse vs hormone signal",
+  "icon": "network",
+  "region": "molecules",
+  "summary": "A synapse is fast and local; a hormone signal is slower and broadcast through the blood.",
+  "brief": "Compare a synapse and a hormone signal in a Table (route, speed, target, example) with one bold line at the top and a short closing note. Cite the two sources.",
+  "sources": [
+    {
+      "title": "Hormones and chemical signalling",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK26876/",
+      "kind": "web",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "How hormones travel in blood and act on distant target cells."
+    },
+    {
+      "title": "Synaptic transmission",
+      "url": "https://www.nature.com/subjects/synaptic-transmission",
+      "kind": "paper",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "Reviews of chemical signalling across the synapse."
+    }
+  ],
+  "related": [
+    {
+      "title": "Endocrine signalling",
+      "icon": "network",
+      "relation": "contrasts"
+    },
+    {
+      "title": "Neurotransmitter receptors",
+      "icon": "lock",
+      "relation": "used_in"
+    }
+  ],
+  "ghosts": [
+    {
+      "title": "Insulin signalling",
+      "icon": "database",
+      "region": "molecules",
+      "relation": "related"
+    }
+  ],
+  "in_place": false
+}

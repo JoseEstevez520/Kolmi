@@ -1130,8 +1130,9 @@ def test_media_prompt_carries_images_and_removes_unknown_media(monkeypatch):
         ],
     }
     bad_source = (
-        'root = Page([t, c1, c2])\n'
+        'root = Page([t, cards])\n'
         't = Text("![bad](https://evil.example/x.png) and ![ok](https://cdn.example.com/neuron.jpg)")\n'
+        'cards = Cards([c1, c2])\n'
         f'c1 = Card("Good", "line", "https://example.com", "{image}")\n'
         'c2 = Card("Bad", "line", null, "https://evil.example/x.png")'
     )
@@ -1165,6 +1166,7 @@ def test_media_prompt_carries_images_and_removes_unknown_media(monkeypatch):
     assert statements["c1"].args[3] == image
     assert len(statements["c2"].args) <= 2
     assert openui.parse(source).name == "Page"
+    assert openui.problems(source) == []
 
 
 def test_ui_agent_bad_root_retries_once_non_streaming(monkeypatch):
@@ -1195,6 +1197,108 @@ def test_finalize_source_drops_malformed_and_unknown_statements():
     root = openui.parse(cleaned)
     assert root.name == "Page" and len(root.args[0]) == 2
     assert list(statements) == ["root", "t", "kept"]
+
+
+def test_strict_check_drops_statements_that_break_the_schema(monkeypatch):
+    client = _Client()
+    raw = (
+        'root = Page([t, c, f, g])\n'
+        't = Text("Still here.")\n'
+        'c = Card("Top level", "Not allowed directly under Page.")\n'
+        'f = Figure("Against the rules", [chip, chip2])\n'
+        'chip = Chip("Dove", "purple")\n'
+        'chip2 = Chip("Owl", "blue", 7)\n'
+        'g = Text(5)'
+    )
+    orchestrator = _orch(START_PLAN)
+    ui = _ui(raw)
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    result = invoke(get_action("explore_start"), _ctx(client), {"topic": "neuroscience"})
+    source = result["view"]["source"]
+    names = [name for name, *_ in openui.statements(source)]
+    assert names == ["root", "t", "f"]
+    assert openui.problems(source) == []
+    blocks = dict(openui.statements(source))["root"].args[0]
+    assert [block.name for block in blocks] == ["t", "f"]
+    assert dict(openui.statements(source))["f"].args[1] == []
+    # Broken statements are dropped straight away, without a retry.
+    assert len([call for call in ui.calls if call[0] == "text"]) == 1
+
+
+def test_strict_check_retries_once_with_problems_when_the_root_is_broken(monkeypatch):
+    client = _Client()
+    orchestrator = _orch(START_PLAN)
+    ui = _ui(['root = Page([])', SOURCE])
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    result = invoke(get_action("explore_start"), _ctx(client), {"topic": "neuroscience"})
+    assert result["view"]["source"] == SOURCE
+    calls = [call for call in ui.calls if call[0] == "text"]
+    assert len(calls) == 2
+    assert "no valid blocks" not in calls[0][2]
+    assert "no valid blocks" in calls[1][2]
+    assert "Your previous answer" in calls[1][2]
+    assert "Answer again with the whole view" in calls[1][2]
+
+
+def test_single_statement_with_problems_retries_once_then_applies(monkeypatch):
+    client = _Client()
+    started = _start(client, monkeypatch)
+    session_id = started["session"]["id"]
+    first_id = started["view"]["id"]
+    ui = _ui(['s = Text(5)', 's = Text("New idea.")'])
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: _orch(REWRITE_PLAN))
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    result = invoke(
+        get_action("explore_step"),
+        _ctx(client),
+        {
+            "session_id": session_id,
+            "from_view_id": first_id,
+            "gesture": "rewrite",
+            "piece": {"kind": "block", "ref": "s", "text": "Old idea."},
+            "text": "Make it about a new idea.",
+        },
+    )
+    calls = [call for call in ui.calls if call[0] == "text"]
+    assert len(calls) == 2
+    assert "catalogue check found problems" in calls[1][2]
+    assert "must be string" in calls[1][2]
+    assert result["view"]["source"].endswith('s = Text("New idea.")')
+    assert openui.problems(result["view"]["source"]) == []
+
+
+def test_single_statement_keeps_the_old_statement_when_retry_still_fails(monkeypatch):
+    client = _Client()
+    started = _start(client, monkeypatch)
+    session_id = started["session"]["id"]
+    first_id = started["view"]["id"]
+    ui = _ui(['s = Text(5)', 's = Text(6)'])
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: _orch(REWRITE_PLAN))
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    result = invoke(
+        get_action("explore_step"),
+        _ctx(client),
+        {
+            "session_id": session_id,
+            "from_view_id": first_id,
+            "gesture": "rewrite",
+            "piece": {"kind": "block", "ref": "s", "text": "Old idea."},
+            "text": "Make it about a new idea.",
+        },
+    )
+    calls = [call for call in ui.calls if call[0] == "text"]
+    assert len(calls) == 2
+    assert result["view"]["source"] == SOURCE
 
 
 def test_stream_ui_agent_bad_root_retries_once(monkeypatch):

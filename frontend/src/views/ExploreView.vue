@@ -584,6 +584,7 @@ function onGestureOpen(open) {
             :ghosts="allGhosts"
             :current-id="state.viewId"
             :trail="trailIds"
+            :links="state.session?.links ?? []"
             @open="openFromMap"
             @open-ghost="openGhost"
             @compare="compareFromMap"

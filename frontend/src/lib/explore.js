@@ -21,6 +21,25 @@ export const RELATION_LABEL = {
   related: 'related',
 }
 
+// Edges drawn on the map: every view's parent edge plus the session's revisit links, kept to
+// the views that are on the map.
+export function mapEdges(views = [], links = []) {
+  const ids = new Set(views.map((view) => view.id))
+  const edges = []
+  const add = (from, to, kind) => {
+    if (!from || !to || from === to || !ids.has(from) || !ids.has(to)) return
+    const edgeKind = kind || 'deeper'
+    edges.push({ from, to, kind: edgeKind, label: edgeKind })
+  }
+  for (const view of views) {
+    if (view.parent_id) add(view.parent_id, view.id, view.edge || 'deeper')
+  }
+  for (const link of links || []) {
+    if (link) add(link.from, link.to, link.kind || 'deeper')
+  }
+  return edges
+}
+
 const emptyView = (id, extra = {}) => ({
   id,
   session_id: null,
@@ -308,7 +327,8 @@ export function createExploreStore(transport = liveTransport, options = {}) {
   function noteTrail(id) {
     if (!state.session || !id) return
     if (!Array.isArray(state.session.trail)) state.session.trail = []
-    if (!state.session.trail.includes(id)) state.session.trail.push(id)
+    const trail = state.session.trail
+    if (trail[trail.length - 1] !== id) trail.push(id)
   }
 
   async function runStream(mode, requestParams, { singleReplace = false } = {}) {

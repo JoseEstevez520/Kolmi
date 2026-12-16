@@ -9,10 +9,9 @@ import threading
 from typing import Any, Iterator
 
 from . import agent as explore_agent
+from . import ml
 from .agent import (
-    apply_statement,
     build_target,
-    finalize_source,
     prepare_start,
     prepare_step,
     provisional_target,
@@ -47,6 +46,13 @@ def events(run) -> Iterator[str]:
     seen_sources: set[str] = set()
     try:
         preview = provisional_target(run)
+        revisit = ml.find_revisit(run, preview)
+        if revisit is not None:
+            existing = ml.record_revisit(run, revisit)
+            yield line({"type": "session", "session": session_to_web(run.session)})
+            yield line({"type": "plan", "view": ml.revisit_plan_view(existing)})
+            yield line({"type": "done", "view": view_to_web(existing)})
+            return
         # Record the new view in the trail before the first event, so the session event for a
         # start already carries its trail; it is reverted below if the view cannot be built.
         if not preview.in_place and preview.view_id not in old_trail:
@@ -114,27 +120,28 @@ def events(run) -> Iterator[str]:
                 yield line({"type": "source", "source": source})
         ui = explore_agent.get_explore_web_llm()
         if target.one_statement:
-            raw = ""
-            for token in stream_statement(ui, run, plan, target.one_statement):
-                raw += token
-                yield line({"type": "token", "text": token})
             assert target.existing_view is not None
             statement_sources = list(
                 target.existing_view.get("sources") or target.sources or []
             )
-            source = apply_statement(
-                target.existing_view.get("source") or "",
-                target.one_statement,
-                raw,
-                statement_sources,
-            )
+            stream = stream_statement(ui, run, plan, target.one_statement, statement_sources)
+            while True:
+                try:
+                    token = next(stream)
+                except StopIteration as stop:
+                    source = stop.value
+                    break
+                yield line({"type": "token", "text": token})
             view = save_statement_view(run, target, source)
         else:
-            raw = ""
-            for token in stream_full_source(ui, run, plan, add_to_current=target.in_place):
-                raw += token
+            stream = stream_full_source(ui, run, plan, add_to_current=target.in_place)
+            while True:
+                try:
+                    token = next(stream)
+                except StopIteration as stop:
+                    source = stop.value
+                    break
                 yield line({"type": "token", "text": token})
-            source = finalize_source(raw, target.sources)
             view, _ = save_full_view(run, target, source)
         appended = False
         yield line({"type": "meta", **target.meta()})

@@ -293,7 +293,10 @@ create index if not exists course_runs_user_id_idx on course_runs (user_id, star
 create index if not exists course_runs_route_id_idx on course_runs (route_id) where route_id is not null;
 
 -- Explore mode: private wanderings, one generated OpenUI view at a time. Also in
--- migrations/20261216120000_explore.sql.
+-- migrations/20261216120000_explore.sql. Embeddings are added by
+-- migrations/20261216130000_explore_embeddings.sql.
+create extension if not exists vector with schema extensions;
+
 create table if not exists explore_sessions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references profiles(id) on delete cascade,
@@ -301,6 +304,8 @@ create table if not exists explore_sessions (
   regions jsonb not null default '[]'::jsonb,
   prefs jsonb not null default '{}'::jsonb,
   trail jsonb not null default '[]'::jsonb,
+  -- Revisit links {from, to, kind}, so reusing a view adds an edge without rewriting it.
+  links jsonb not null default '[]'::jsonb,
   cost_usd numeric not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -321,6 +326,8 @@ create table if not exists explore_views (
   ghosts jsonb not null default '[]'::jsonb,
   known boolean not null default false,
   position jsonb,
+  -- Title + summary embedding (nullable; also in migrations/20261216130000_explore_embeddings.sql).
+  embedding extensions.vector(1536),
   created_at timestamptz not null default now()
 );
 

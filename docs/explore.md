@@ -129,10 +129,12 @@ contract are shared with the web through the action registry and one SSE route.
 Two tables, private to the person who made them:
 
 - `explore_sessions` holds the topic, the topic's regions (4 to 7 on start), the person's
-  preferences, the trail of visited view ids, the estimated tool spend and timestamps.
+  preferences, the trail of visited view ids, revisit links `{from, to, kind}`, the estimated
+  tool spend and timestamps.
 - `explore_views` holds one generated view: title, icon, region, summary, OpenUI Lang source,
   sources, related topics, ghosts, `known` and optional map position. `parent_id` and `edge`
-  record the gesture that opened it.
+  record the gesture that first opened it; a revisit adds a session link and never rewrites
+  them.
 
 A small `explore_prefs` table keeps each person's default preferences for new sessions. Every
 read and write filters by the caller's `user_id`; sessions are never written into notes or pages.
@@ -156,8 +158,13 @@ read and write filters by the caller's `user_id`; sessions are never written int
   or in the hero when the catalogue supports an image there. After the UI agent writes, the
   source goes through the OpenUI parser: statements that fail to parse or use components outside
   the catalogue are dropped while the rest and a valid root stay, and a broken root gets one
-  retry of the whole view. Any image URL in the source that is not one of `sources[].image` is
-  removed (the statement stays, the image argument is dropped).
+  retry of the whole view. Then the strict catalogue check (`openui.problems`) runs: a full view
+  drops the statements it blames and prunes references to them while keeping the root valid; if
+  problems remain at the root level the whole view is retried once with those problems appended
+  to the brief. A single replacement statement with problems is retried once with them and
+  otherwise keeps the old statement. `Diagram`/`Artifact` briefs without a drawing are valid
+  here because the visual pass draws them later. Any image URL in the source that is not one of
+  `sources[].image` is removed (the statement stays, the image argument is dropped).
 - **Visual pass**: after the view is saved, `Diagram`/`Artifact` statements that still have a
   brief and no drawing are drawn with the page visual pass (`draw_visuals` in
   `app/agents/web.py`). The updated source is saved and sent as a `visual` event; a drawing that
@@ -166,6 +173,26 @@ read and write filters by the caller's `user_id`; sessions are never written int
 Both prompts treat Explore as exploration, not tutoring: no quizzes, objectives or progress.
 They ask for a visual-first view when the plan or preferences call for one, a short text view
 otherwise, one striking bold line for a key fact, cited sources and no invented URLs.
+
+### ML pieces
+
+Small learned pieces sit around the agents and are optional at runtime: without an embeddings
+key `get_embedder()` is `None` and Explore behaves as before.
+
+- **Embeddings and positions**: each saved view embeds its title and summary, stores the vector
+  and projects it deterministically into a `{x, y}` position in `[-1, 1]` (the view's offset
+  inside its region, which `SpatialMap` maps into its own region box).
+- **Revisit detection**: before planning a `deeper`, `beside`, `ghost` or `asked` view that opens
+  a new view, the candidate title and selected piece are compared by cosine similarity against
+  the session's views. Above `explore_dedupe_threshold`, the existing view is reused without
+  calling the orchestrator or UI agent: its `parent_id` and `edge` stay untouched, a link
+  `{from, to, kind}` is appended to the session's `links`, and the reused view is appended to the
+  trail. The stream emits the updated `session`, `plan` and `done` with no tokens.
+- **Ranking**: related topics and ghosts from the plan are ranked with MMR against the current
+  view and what has been seen, plus a small region/relation coverage bonus; ghosts are capped at
+  4 and repeats already in the session are removed.
+- **Logging**: every session update logs one structured line `explore ml session_id=...
+  repeats_avoided=... distinct_regions=...`.
 
 ### Monid
 
@@ -201,7 +228,8 @@ through the same checks and emits one JSON object per `data:` line, in this orde
 
 1. `session` (start only) immediately, with regions still empty, and a provisional `plan` with
    the final view id and a title taken from what is already known (`provisional: true`) before
-   any model call.
+   any model call. A revisit emits the updated `session` (with its new link), `plan` and `done`
+   and nothing else.
 2. Live `status` per Monid tool call as it starts and `source` per real item as it returns: the
    orchestrator runs in a worker thread and the generator drains its queue while it works.
 3. The final `plan` once the orchestrator answers, with the real title/icon/region

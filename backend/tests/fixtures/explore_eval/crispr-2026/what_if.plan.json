@@ -1,0 +1,10 @@
+{
+  "title": "Base editing",
+  "icon": "pencil",
+  "region": "editing",
+  "summary": "Base editors chemically convert one DNA letter without cutting both strands.",
+  "brief": "Replace statement t only: explain that without a deaminase the Cas9 nickase would make a single-strand nick with no base change, and repair would seal it leaving the original sequence. Keep one concise Text block.",
+  "sources": [],
+  "related": [],
+  "ghosts": []
+}

@@ -19,7 +19,7 @@ from ..agents import openui
 from ..agents.client import LLM, get_explore_llm, get_explore_web_llm
 from ..class_settings import FALLBACK_LANGUAGE, language_name
 from ..config import get_settings
-from . import monid
+from . import ml, monid
 from .monid import MonidError
 from .store import ExploreStore, merge_prefs
 
@@ -667,6 +667,12 @@ has one. When a fetched item has an image URL, include it in the source's "image
 UI can place it. Never invent a URL, a number or a fact. If no source was found, return an \
 empty sources list.
 
+Allowed values: icon must be one name from the app icon set listed in the user message; \
+relation must be one of part_of, leads_to, causes, example_of, contrasts, precedes, used_in, \
+related; region must be one of the session's region ids (on start, one of the regions you \
+return); kind must be one of paper, web, news, image, data, video. Return 2 to 5 related topics \
+and at most 4 ghosts.
+
 Answer only with a JSON object in this shape:
 {
   "title": "short view title, not repeating the session topic unless it is the start",
@@ -676,26 +682,35 @@ Answer only with a JSON object in this shape:
   "brief": "rich, concrete plan for the UI agent: what to show, which facts/values to include, what structure or visual to lead with, what to emphasize",
   "sources": [{"title": "...", "url": "https://...", "kind": "paper", "via": "monid/provider/endpoint", "provider": "provider", "image": "https://...", "snippet": "..."}],
   "related": [{"title": "...", "icon": "...", "relation": "part_of|leads_to|causes|example_of|contrasts|precedes|used_in|related"}],
-  "ghosts": [{"title": "...", "icon": "...", "region": "...", "relation": "related", "from": "view id"}],
+  "ghosts": [{"title": "...", "icon": "...", "region": "...", "relation": "related"}],
   "regions": [{"id": "short-id", "title": "Region", "icon": "..."}]
 }
+Omit "from" on ghosts: the server anchors each ghost to the new view.
 
 On gesture "start", also return "regions": 4 to 7 broad regions that map the topic's territory \
 (for example Molecules, Cells, Circuits, Brain, Behaviour, Disease for neuroscience). Each \
-region has a short id, a title and an icon. On later gestures omit or ignore "regions" and put \
-the view in one of the session's existing regions.
+region has a short id, a title and an icon. Make the first view a breadth overview of the whole \
+territory, with the regions as doors whose scent gives their relation word (part_of, leads_to, \
+causes, example_of, contrasts, precedes, used_in, related); go depth-first only when the person's \
+preferences clearly ask for depth or the query is narrow. On later gestures omit or ignore \
+"regions" and put the view in one of the session's existing regions.
 
 For gesture "asked" with no selected piece, add "in_place": true when the request belongs to the \
-current view and should add to or adjust it; set "in_place": false to open a new view when it \
-is a different topic. For "what_if" or "rewrite" on a selected block, keep the title, icon and \
-region, and write the brief for changing only that statement.
+current view and should add to or adjust it; set "in_place": false to open a new view when it is \
+a different topic. For "what_if", "rewrite", or "asked" on a selected block or span, keep the \
+title, icon and region, leave related and ghosts empty, and write the brief for changing only \
+the selected statement named by the selected piece's ref; sources may be empty so the current \
+view's sources stay. The brief must describe the new content of that one statement, not a whole \
+new view.
 
 The view should feel like Explore, not a lesson: visual-first when the plan or the person's \
-preferences ask for it (a hero Figure or Chart, drawn instantly from the catalogue; Diagram \
-only for a real picture such as a molecule, an anatomy or a mechanism), short Text otherwise, \
-one striking bold line for a key fact or number, Steps or Cards when useful. Respect prefs \
-(visual vs text, overview/balanced/deep, known topics, pace) and avoid repeating what the \
-person already knows or what nearby views covered."""
+preferences ask for it. In that case the brief must call for a top-level hero Figure or Chart \
+as the first block (Figure for a concept, flow or parts; Chart only with real numbers and axes); \
+use Diagram only for a real picture such as a molecule, an anatomy or a mechanism, and Artifact \
+only when the person should touch or change something. Otherwise call for short Text blocks. \
+Include one striking bold line for a key fact or number, and Steps, Cards or Table when useful. \
+Respect prefs (visual vs text, overview/balanced/deep, known topics, pace) and avoid repeating \
+what the person already knows or what nearby views covered."""
 
 EXPLORE_VIEW_GUIDE = """\
 You are writing one generated view of Explore in Kolmi, a space to wander through any topic. \
@@ -706,11 +721,22 @@ One view is in focus at a time. Its title, icon and source chips are drawn by th
 plan; do not repeat the view title as a Heading.
 
 Shape the view like this:
-- Visual-first when the plan or the person's preferences call for it: open with a hero Figure \
-or Chart that carries the main idea; both are drawn instantly from the catalogue. Use Diagram \
-only when a real picture is needed (a molecule, an anatomy, a mechanism) and Artifact only when \
-the person should touch or change something; the server draws those from a brief after the \
-view is written. Otherwise open with one or two short Text blocks that get to the point.
+- Hero rule: when the brief or the person's preferences are visual-first, the FIRST block \
+inside `root = Page([...])` is a top-level hero Figure or Chart that carries the main idea. Both \
+are drawn instantly from the catalogue. Use Figure for a concept, flow or set of parts; use \
+Chart only with real numbers from the brief or sources (axes, units, source and date). Do not \
+open with a Heading, Text or Card in that case, and do not put the hero inside Cards or below \
+another block.
+- Use Diagram only when a real picture is needed that neither Figure nor Chart can show (a \
+molecule, an anatomy, a mechanism, a curve or timeline), and Artifact only when the person \
+should touch or change something; the server draws those from a brief after the view is written. \
+Neither replaces a hero Figure or Chart that already shows the idea.
+- Otherwise (text-first, or no visual called for), open with one or two short Text blocks that \
+get to the point, with no forced hero.
+- On gesture "start", give breadth: a short overview of the topic plus the session's regions as \
+doors with relation scent (part_of, leads_to, causes, example_of, contrasts, precedes, used_in, \
+related), so the person can pick a branch. Use Cards or a Figure grid for those doors; go \
+depth-first only when the brief or preferences clearly ask for depth.
 - If there is one striking number or fact, give it one short standalone bold line (Text) near \
 the top, like a stat. Do not repeat it elsewhere.
 - Keep it short and scannable: one idea per block, little prose, concrete facts from the brief \
@@ -718,40 +744,81 @@ and sources.
 - Use Steps for an ordered process, Cards for a few parallel things, Table to compare, Callout \
 sparingly. Keep Diagram for a real picture and Artifact for interaction; neither replaces a \
 Figure or Chart that already shows the idea.
-- Respect the person's preferences: visual-first leads with visuals; text-first leads with \
-text; overview means fewer blocks, deep means more substance; skip or go quickly past topics \
-they already know.
+- Respect the person's preferences: visual-first leads with visuals; text-first leads with text; \
+overview means fewer blocks and regional doors; deep means more substance.
 - Cite sources where a fact comes from by naming the source or linking its URL in Text or a \
 caption. Never invent URLs, numbers or facts not in the brief or sources.
-- If a source has an image URL, you may show it once: place it as \
-`Card(title, text?, href?, image?)` with `image` set to that source's image URL (the \
-catalogue's image prop), or in the hero when the hero component supports an image. Use only \
-image URLs listed under sources; never invent or guess an image URL.
+- Source images: only a Card has an image prop. When a source has an image URL, place it once \
+inside a Cards block as `Cards([card])` with `card = Card(title, text?, href?, image?)` and \
+`image` set to that source's image URL. Never put a Card directly in Page's blocks (Page takes \
+Cards, not Card), never invent or guess an image URL, and use only image URLs listed under \
+sources.
 - Use the catalogue's icon and colour names, one colour per concept across the view.
 
-Catalog reference follows. Follow its syntax and signatures, and answer with OpenUI Lang only: \
-no prose before or after, no code fence, starting with root = Page([...])."""
+Two shapes as examples (not templates; follow the brief and preferences):
+Visual-first overview:
+root = Page([hero, stat, doors])
+hero = Figure("A signal travels from one neuron to the next.", [a, arrow, b])
+a = Chip("Presynaptic neuron", "violet", "brain")
+arrow = Arrow("neurotransmitter")
+b = Chip("Postsynaptic neuron", "cyan", "brain")
+stat = Text("**A synapse is about 20 nanometres wide.**")
+doors = Cards([d1, d2])
+d1 = Card("Cells", "Part of the story: neurons and glia.")
+d2 = Card("Circuits", "Leads to: networks that compute.")
+
+Text-first deep view:
+root = Page([stat, intro, steps, compare])
+stat = Text("**Base editors change one DNA letter without cutting both strands.**")
+intro = Text("A base editor pairs a Cas9 nickase with a deaminase that converts a target base.")
+steps = Steps([s1, s2])
+s1 = StepItem("Find the site", "A guide RNA directs the enzyme to one DNA location.")
+s2 = StepItem("Convert a base", "A deaminase changes C to U, read as T during repair.")
+compare = Table(["Approach", "Change"], [["Base editing", "One letter"], ["Prime editing", "Short rewrites"]])"""
+
+CATALOGUE_NOTE = """\
+The catalogue reference below was written for Kolmi's page mode (turning class notes into a \
+page). Use its component signatures, syntax rules, colour/icon vocabulary and examples for the \
+catalogue's pieces, but ignore its instructions about notes, page sections, roles, "Where it \
+comes from" and page content: in Explore the plan's brief and sources are the material, and the \
+Explore guide above takes precedence."""
+
+EXPLORE_VIEW_CLOSING = """\
+Remember for this Explore view: follow the brief and the Explore guide above, not the page-notes \
+rules from the catalogue reference. Visual-first means a top-level hero Figure or Chart as \
+root's first block; text-first opens with short Text; one striking bold line at most; image \
+URLs only from sources and only inside Cards([Card(..., image)]). Answer with OpenUI Lang only: \
+no prose, no code fence, starting with root = Page([...])."""
 
 REPLACE_GUIDE = """\
-You are replacing ONE statement of an existing Explore view, not writing the whole view. \
-Answer with exactly one OpenUI Lang statement: the same statement name and the same component \
-signature, for example `s1 = Text("...")`. Do not include root, other statements, prose or a \
-code fence. Keep the same component type and argument positions unless the request explicitly \
-changes the form; reuse only names that exist in the current view. Keep the explore style: \
-exploration not tutoring, concise, visual-first when it fits, cite sources already given, never \
-invent facts or URLs."""
-
+You are replacing ONE statement of an existing Explore view, not writing or rewriting the whole \
+view. The Explore guide and catalogue reference above are for component signatures, style and \
+syntax only: ignore their whole-page, root, notes and hoisting instructions here.
+Answer with exactly one line: `<statement name> = Component(args...)`, using the same statement \
+name given as "Statement name to replace" (for example `s1 = Text("...")`). Keep the same \
+component type and argument positions unless the request explicitly changes the form; reuse \
+only component names in the catalogue and only names that already exist in the current view. \
+Do not include root, other statements, prose or a code fence. Keep the Explore style: \
+exploration not tutoring, concise, facts only from the brief and sources, cite sources already \
+given, never invent facts or URLs. Only this statement changes; leave every other block of the \
+view as it is."""
 
 def _catalogue_prompt(llm: LLM) -> str:
     return openui.gateway_prompt() if getattr(llm, "gateway", False) else openui.full_prompt()
 
 
 def view_system(llm: LLM) -> str:
-    return f"{EXPLORE_VIEW_GUIDE}\n\n{_catalogue_prompt(llm)}"
+    return (
+        f"{EXPLORE_VIEW_GUIDE}\n\n{CATALOGUE_NOTE}\n\n{_catalogue_prompt(llm)}"
+        f"\n\n{EXPLORE_VIEW_CLOSING}"
+    )
 
 
 def statement_system(llm: LLM) -> str:
-    return f"{view_system(llm)}\n\n{REPLACE_GUIDE}"
+    return (
+        f"{EXPLORE_VIEW_GUIDE}\n\n{CATALOGUE_NOTE}\n\n{_catalogue_prompt(llm)}"
+        f"\n\n{REPLACE_GUIDE}"
+    )
 
 
 def _icon_list() -> str:
@@ -808,8 +875,37 @@ def _orchestrator_user(run: "Run", *, tools_enabled: bool) -> str:
     if run.gesture == "start":
         parts.append(
             "This is the start of a new session: set the topic's regions (4 to 7) and plan the "
-            "first view."
+            "first view as a breadth overview of the whole territory, with the regions as doors "
+            "whose scent gives their relation word."
         )
+    elif run.gesture in ("what_if", "rewrite") and run.piece and run.piece.get("kind") in (
+        "block",
+        "span",
+    ):
+        parts.append(
+            "This replaces one statement only: keep the current view's title, icon and region, "
+            "leave related and ghosts empty, and write the brief for the new content of the "
+            "statement named by the selected piece's ref."
+        )
+    elif run.gesture == "asked" and run.piece and run.piece.get("kind") in ("block", "span"):
+        parts.append(
+            "This replaces the selected statement only: keep the current view's title, icon and "
+            "region, leave related and ghosts empty, and write the brief for the new content of "
+            "the statement named by the selected piece's ref."
+        )
+    elif run.gesture == "asked":
+        parts.append(
+            "No piece is selected: set in_place true to add to or adjust the current view, or "
+            "false to open a new view when the request is a different topic."
+        )
+    elif run.gesture == "deeper":
+        parts.append("This view goes deeper into the selected piece or related topic.")
+    elif run.gesture == "beside":
+        parts.append("This view opens a related branch beside the current view.")
+    elif run.gesture == "compare":
+        parts.append("This view compares the current view with the view to compare with.")
+    elif run.gesture == "ghost":
+        parts.append("This view opens the ghost topic that was half-made on the map.")
     if tools_enabled and run.monid is not None:
         visual_first = bool((run.prefs or {}).get("visual"))
         media_hint = (
@@ -833,7 +929,9 @@ def _orchestrator_user(run: "Run", *, tools_enabled: bool) -> str:
         )
     parts.append(
         "Icon names available: " + _icon_list() + "\n"
-        "Relations: part_of, leads_to, causes, example_of, contrasts, precedes, used_in, related."
+        "Source kinds: paper, web, news, image, data, video.\n"
+        "Relations: part_of, leads_to, causes, example_of, contrasts, precedes, used_in, related.\n"
+        "Return at most 4 ghosts."
     )
     return "\n\n".join(parts)
 
@@ -898,10 +996,13 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
         )
     elif run.gesture == "start":
         parts.append(
-            "\nInstruction: Write the first view for this session. A visual-first hero (Figure "
-            "or Chart, drawn instantly from the catalogue; Diagram only for a real picture like "
-            "a molecule, an anatomy or a mechanism) when the plan or preferences call for it; "
-            "one short bold line for a striking fact; short supporting blocks."
+            "\nInstruction: Write the first view for this session. Give breadth: a short "
+            "overview and the session's regions as doors with relation words (Cards or a Figure "
+            "grid). When the plan or preferences call for visual-first, root's first block is a "
+            "top-level hero Figure or Chart (Figure for a concept or flow; Chart only with real "
+            "numbers and axes); Diagram only for a real picture like a molecule, an anatomy or "
+            "a mechanism. Add one short bold line for a striking fact, then short supporting "
+            "blocks."
         )
     elif run.gesture == "deeper":
         parts.append(
@@ -931,10 +1032,11 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
         parts.append("\nInstruction: Write a new Explore view for this step.")
     if any(source.get("image") for source in plan.sources):
         parts.append(
-            "\nImage placement: a fetched image is listed above with its URL. Put it in the "
-            "view once as Card(title, text?, href?, image?) with image set to that source's "
-            "image URL, or in the hero when the catalogue's hero component supports an image. "
-            "Use only image URLs listed in sources; never add any other image URL."
+            "\nImage placement: a fetched image is listed above with its URL. The only image "
+            "prop in the catalogue is Card's. Put it in the view once inside a Cards block: "
+            "`Cards([card])` with `card = Card(title, text?, href?, image?)` and `image` set to "
+            "that source's image URL. There is no hero image prop. Use only image URLs listed "
+            "in sources; never add any other image URL."
         )
     else:
         parts.append(
@@ -972,7 +1074,12 @@ def _statement_user(run: "Run", plan: "Plan", ref: str, statement: str) -> str:
             _sources_text(list(current.get("sources") or plan.sources or [])),
             "Full current view source for context (do not rewrite it):\n"
             f"<current>\n{(current.get('source') or '')[:SOURCE_CONTEXT]}\n</current>",
-            f"Return only the replacement statement for `{ref}`, for example `{ref} = Text(\"...\")`.",
+            (
+                f"Return exactly one statement line for `{ref}` only, with the same statement "
+                f"name and component signature: `{ref} = Text(\"...\")` (or the component the "
+                "statement uses). No root, no other statements, no code fence, no prose. The "
+                f"statement-only rule: only `{ref}` changes; every other block stays as it is."
+            ),
         ]
     )
 
@@ -1408,6 +1515,7 @@ def run_plan(run: Run) -> Plan:
         topic=run.topic,
         text=run.text,
     )
+    plan = ml.rank_plan(run, plan)
     if run.gesture == "start":
         updated = run.store.update_session(run.session["id"], {"regions": plan.regions})
         run.session = updated or {**run.session, "regions": plan.regions}
@@ -1633,7 +1741,7 @@ def save_full_view(run: Run, target: Target, source: str) -> tuple[dict[str, Any
         row = run.store.update_view(target.view_id, fields)
         if row is None:
             raise ValueError("the view to replace disappeared")
-        return row, True
+        return ml.enrich_view(run.store, row), True
     row = run.store.create_view(
         run.session["id"],
         view_id=target.view_id,
@@ -1651,7 +1759,7 @@ def save_full_view(run: Run, target: Target, source: str) -> tuple[dict[str, Any
     updated = run.store.append_trail(run.session["id"], row["id"])
     if updated:
         run.session = updated
-    return row, False
+    return ml.enrich_view(run.store, row), False
 
 
 def save_statement_view(run: Run, target: Target, source: str) -> dict[str, Any]:
@@ -1938,6 +2046,138 @@ def finalize_source(raw: str, sources: list[dict[str, Any]] | None = None) -> st
     return _clean_source(source, sources)
 
 
+_LINE_PROBLEM = re.compile(r"^Line (\d+):")
+_ROOT_BLOCK_ITEM = re.compile(r"^Page's blocks, item (\d+) ")
+
+
+def _prune_refs(value: Any, dropped: set[str]) -> Any:
+    """A value without references to dropped statements: refs in lists go, other refs become None."""
+    if isinstance(value, openui.Node):
+        return openui.Node(value.name, [_prune_refs(arg, dropped) for arg in value.args])
+    if isinstance(value, openui.Ref):
+        return None if value.name in dropped else value
+    if isinstance(value, list):
+        return [
+            _prune_refs(item, dropped)
+            for item in value
+            if not (isinstance(item, openui.Ref) and item.name in dropped)
+        ]
+    if isinstance(value, dict):
+        return {key: _prune_refs(item, dropped) for key, item in value.items()}
+    return value
+
+
+def _statement_lines(source: str) -> tuple[dict[int, str], str | None, list[tuple[str, Any]]]:
+    """Maps a source line to the statement beginning there, with the root's statement name."""
+    text = openui.strip_fence(source or "")
+    parsed, _ = openui.recover_statements(text)
+    by_line: dict[int, str] = {}
+    names: list[str] = []
+    for name, _expr, start, _end in parsed:
+        line = text.count("\n", 0, start) + 1
+        by_line.setdefault(line, name)
+        names.append(name)
+    root_name = "root" if "root" in names else (names[0] if names else None)
+    return by_line, root_name, [(name, expr) for name, expr, _, _ in parsed]
+
+
+def _rebuild_without(
+    source: str,
+    drop: set[str],
+    root_items: set[int] = frozenset(),
+) -> str | None:
+    """Source without the dropped statements, dropped root block items and refs to them."""
+    text = openui.strip_fence(source or "")
+    parsed, _ = openui.recover_statements(text)
+    if not parsed:
+        return None
+    names = [name for name, *_ in parsed]
+    root_name = "root" if "root" in names else names[0]
+    kept: list[tuple[str, Any]] = []
+    for name, expr, _, _ in parsed:
+        if name in drop:
+            continue
+        if name == root_name and root_items and isinstance(expr, openui.Node):
+            blocks = expr.args[0] if expr.args else None
+            if isinstance(blocks, list):
+                kept_blocks = [block for index, block in enumerate(blocks) if index not in root_items]
+                args = list(expr.args)
+                args[0] = kept_blocks
+                expr = openui.Node(expr.name, args)
+        kept.append((name, _prune_refs(expr, drop)))
+    return openui.dump(kept)
+
+
+def _strict_repair(source: str) -> tuple[str, list[str]]:
+    """Run the strict catalogue check (`openui.problems`) and drop what it blames.
+
+    A statement with schema problems is dropped along with references to it. A root block that
+    the check rejects (for example a top-level `Card`) is dropped too, keeping the root valid.
+    Returns the repaired source and any problems left at the root: empty when the view holds up.
+    A non-empty list means the root itself needs the model's one retry.
+    """
+    text = source
+    for _ in range(64):
+        found = openui.problems(text)
+        if not found:
+            return text, []
+        lines, root_name, _parsed = _statement_lines(text)
+        parsed, _ = openui.recover_statements(openui.strip_fence(text))
+        root_expr = next((expr for name, expr, _, _ in parsed if name == root_name), None)
+        root_blocks = (
+            root_expr.args[0]
+            if isinstance(root_expr, openui.Node) and root_expr.args and isinstance(root_expr.args[0], list)
+            else []
+        )
+        drop: set[str] = set()
+        drop_root_items: set[int] = set()
+        root_problems: list[str] = []
+        for problem in found:
+            match = _LINE_PROBLEM.match(problem)
+            name = lines.get(int(match.group(1))) if match else None
+            if not match or name is None:
+                root_problems.append(problem)
+                continue
+            if name != root_name:
+                drop.add(name)
+                continue
+            item = _ROOT_BLOCK_ITEM.match(problem[match.end() :].lstrip())
+            if item:
+                index = int(item.group(1)) - 1
+                block = root_blocks[index] if 0 <= index < len(root_blocks) else None
+                if isinstance(block, openui.Ref) and block.name != root_name:
+                    drop.add(block.name)
+                    continue
+                if isinstance(block, openui.Node):
+                    drop_root_items.add(index)
+                    continue
+            root_problems.append(problem)
+        if drop or drop_root_items:
+            rebuilt = _rebuild_without(text, drop, drop_root_items)
+            if rebuilt is not None:
+                if drop:
+                    log.warning("dropping Explore statements blamed by the catalogue check: %s", sorted(drop))
+                text = rebuilt
+                continue
+        return text, root_problems or found
+    return text, openui.problems(text)
+
+
+def _retry_user(user: str, answer: str, problems: list[str], *, whole_view: bool) -> str:
+    """The brief again with the model's previous answer and the problems the check found."""
+    listed = "\n".join(f"- {problem}" for problem in problems)
+    ask = (
+        "Answer again with the whole view, fixing only what the problems point at. "
+        "Keep Diagram and Artifact briefs without a drawing."
+        if whole_view
+        else "Answer again with the corrected statement only."
+    )
+    return (
+        f"{user}\n\nYour previous answer:\n{answer}\n\n"
+        f"It cannot be used because the catalogue check found problems:\n{listed}\n{ask}"
+    )
+
+
 def _root_partial_ok(raw: str) -> bool:
     try:
         statements, _ = openui.recover_statements(raw)
@@ -1953,23 +2193,34 @@ def _root_partial_ok(raw: str) -> bool:
 
 
 def write_full_source(llm: LLM, run: Run, plan: Plan, *, add_to_current: bool = False) -> str:
-    user = _view_user(run, plan, add_to_current=add_to_current)
+    base_user = _view_user(run, plan, add_to_current=add_to_current)
+    user = base_user
     system = view_system(llm)
     for attempt in range(2):
         raw = llm.complete_text(system, user)
+        problems: list[str]
         try:
-            return finalize_source(raw, plan.sources)
-        except RootBrokenError:
-            if attempt == 0:
-                log.warning("explore view root was broken; retrying once")
-                continue
-            raise ValueError("the model wrote a broken view root")
+            source = finalize_source(raw, plan.sources)
+        except RootBrokenError as exc:
+            source = None
+            problems = [str(exc)]
+        else:
+            source, problems = _strict_repair(source)
+            if not problems and source is not None:
+                return source
+        if attempt == 0:
+            log.warning("explore view did not hold up the catalogue check; retrying once: %s", problems)
+            user = _retry_user(base_user, raw, problems, whole_view=True)
+            continue
+        log.warning("explore view still breaks the catalogue after retry: %s", problems)
+        raise ValueError("the model wrote a view that breaks the catalogue")
 
 
 def stream_full_source(
     llm: LLM, run: Run, plan: Plan, *, add_to_current: bool = False
 ) -> Iterator[str]:
-    user = _view_user(run, plan, add_to_current=add_to_current)
+    base_user = _view_user(run, plan, add_to_current=add_to_current)
+    user = base_user
     system = view_system(llm)
     for attempt in range(2):
         raw = ""
@@ -1996,12 +2247,29 @@ def stream_full_source(
                 for piece in pending:
                     yield piece
                 pending.clear()
+                confirmed = True
             else:
+                problems = ["the view root is missing, unparseable or not Page([...])."]
                 if attempt == 0:
                     log.warning("explore view root was broken while streaming; retrying once")
+                    user = _retry_user(base_user, raw, problems, whole_view=True)
                     continue
                 raise ValueError("the model wrote a broken view root")
-        return
+        try:
+            source = finalize_source(raw, plan.sources)
+        except RootBrokenError as exc:
+            source = None
+            problems = [str(exc)]
+        else:
+            source, problems = _strict_repair(source)
+            if not problems and source is not None:
+                return source
+        if attempt == 0:
+            log.warning("explore view did not hold up the catalogue check; retrying once: %s", problems)
+            user = _retry_user(base_user, raw, problems, whole_view=True)
+            continue
+        log.warning("explore view still breaks the catalogue after retry: %s", problems)
+        raise ValueError("the model wrote a view that breaks the catalogue")
 
 
 def _statement_spans(source: str) -> list[tuple[str, int, int]]:
@@ -2037,6 +2305,44 @@ def statement_text(source: str, name: str) -> str:
     return ""
 
 
+def _statement_update(
+    source: str,
+    name: str,
+    new_statement: str,
+    sources: list[dict[str, Any]] | None = None,
+) -> tuple[str | None, list[str]]:
+    """Try one replacement statement: returns `(updated_source, [])`, or `(None, problems)`."""
+    text = openui.strip_fence(source or "")
+    raw = openui.strip_fence(new_statement or "")
+    if not raw.strip():
+        return None, [f"There is no replacement statement for {name}."]
+    try:
+        parsed = openui.statements(raw)
+    except openui.ParseError as exc:
+        return None, [f"The replacement statement doesn't parse ({exc})."]
+    if not parsed:
+        return None, [f"There is no replacement statement for {name}."]
+    matching = next((expr for found, expr in parsed if found == name), None)
+    if matching is None:
+        matching = parsed[0][1]
+    replacement = openui.dump([(name, matching)])
+    for found, start, end in _statement_spans(text):
+        if found == name:
+            updated = text[:start] + replacement + text[end:]
+            problems = openui.problems(updated)
+            if problems:
+                return None, problems
+            try:
+                cleaned = _clean_source(updated, sources)
+            except RootBrokenError as exc:
+                return None, [f"The updated view would have a broken root: {exc}."]
+            problems = openui.problems(cleaned)
+            if problems:
+                return None, problems
+            return cleaned, []
+    raise ValueError(f"statement {name!r} is not in the view")
+
+
 def apply_statement(
     source: str,
     name: str,
@@ -2044,64 +2350,86 @@ def apply_statement(
     sources: list[dict[str, Any]] | None = None,
 ) -> str:
     text = openui.strip_fence(source or "")
-    try:
-        parsed = openui.statements(openui.strip_fence(new_statement or ""))
-    except openui.ParseError:
-        parsed = []
-    if not parsed:
-        log.warning("keeping the existing Explore statement: the replacement did not parse")
+    updated, problems = _statement_update(text, name, new_statement, sources)
+    if updated is None:
+        log.warning("keeping the existing Explore statement: %s", "; ".join(problems))
         return text
-    matching = next((expr for found, expr in parsed if found == name), None)
-    if matching is None:
-        matching = parsed[0][1]
-    if not _expr_components_ok(matching, openui.component_names()):
-        log.warning("keeping the existing Explore statement: replacement uses a component outside the catalogue")
-        return text
-    replacement = openui.dump([(name, matching)])
-    for found, start, end in _statement_spans(text):
-        if found == name:
-            updated = text[:start] + replacement + text[end:]
-            try:
-                return _clean_source(updated, sources)
-            except RootBrokenError:
-                log.warning("keeping the existing Explore statement: the updated view root was broken")
-                return text
-    raise ValueError(f"statement {name!r} is not in the view")
+    return updated
 
 
-def write_statement(llm: LLM, run: Run, plan: Plan, ref: str) -> str:
+def write_statement(
+    llm: LLM,
+    run: Run,
+    plan: Plan,
+    ref: str,
+    sources: list[dict[str, Any]] | None = None,
+) -> str:
+    """Write one replacement statement with one retry; keeps the old view source when it fails."""
     source = (run.current_view or {}).get("source") or ""
-    user = _statement_user(run, plan, ref, statement_text(source, ref))
-    return llm.complete_text(statement_system(llm), user)
+    base_user = _statement_user(run, plan, ref, statement_text(source, ref))
+    user = base_user
+    system = statement_system(llm)
+    for attempt in range(2):
+        raw = llm.complete_text(system, user)
+        updated, problems = _statement_update(source, ref, raw, sources)
+        if updated is not None:
+            return updated
+        if attempt == 0:
+            log.warning("Explore statement for %r had problems; retrying once: %s", ref, problems)
+            user = _retry_user(base_user, raw, problems, whole_view=False)
+            continue
+        log.warning("keeping the existing Explore statement: %s", "; ".join(problems))
+    return source
 
 
-def stream_statement(llm: LLM, run: Run, plan: Plan, ref: str) -> Iterator[str]:
+def stream_statement(
+    llm: LLM,
+    run: Run,
+    plan: Plan,
+    ref: str,
+    sources: list[dict[str, Any]] | None = None,
+) -> Iterator[str]:
     source = (run.current_view or {}).get("source") or ""
-    user = _statement_user(run, plan, ref, statement_text(source, ref))
-    for event in llm.stream_with_tools(statement_system(llm), user, [], _no_tools):
-        if event.get("type") == "token":
-            text = event.get("text") or ""
-            if text:
-                yield text
+    base_user = _statement_user(run, plan, ref, statement_text(source, ref))
+    user = base_user
+    system = statement_system(llm)
+    for attempt in range(2):
+        chunks: list[str] = []
+        for event in llm.stream_with_tools(system, user, [], _no_tools):
+            if event.get("type") == "token":
+                text = event.get("text") or ""
+                if text:
+                    chunks.append(text)
+        raw = "".join(chunks)
+        updated, problems = _statement_update(source, ref, raw, sources)
+        if updated is not None:
+            for chunk in chunks:
+                yield chunk
+            return updated
+        if attempt == 0:
+            log.warning("Explore statement for %r had problems; retrying once: %s", ref, problems)
+            user = _retry_user(base_user, raw, problems, whole_view=False)
+            continue
+        log.warning("keeping the existing Explore statement: %s", "; ".join(problems))
+        return source
 
 
 # -- non-streaming paths -----------------------------------------------------------------------
 
 
 def _execute_once(ctx: Any, store: ExploreStore, run: Run) -> Result:
+    preview = provisional_target(run)
+    revisit = ml.find_revisit(run, preview)
+    if revisit is not None:
+        view = ml.record_revisit(run, revisit)
+        return Result(session=run.session, view=view, replaced=False)
     plan = run_plan(run)
     target = build_target(run, plan)
     ui = get_explore_web_llm()
     if target.one_statement:
         assert target.existing_view is not None
-        raw = write_statement(ui, run, plan, target.one_statement)
         statement_sources = list(target.existing_view.get("sources") or target.sources or [])
-        source = apply_statement(
-            target.existing_view.get("source") or "",
-            target.one_statement,
-            raw,
-            statement_sources,
-        )
+        source = write_statement(ui, run, plan, target.one_statement, statement_sources)
         view = save_statement_view(run, target, source)
         drawn = draw_view_visuals(run, view)
         if drawn is not None:

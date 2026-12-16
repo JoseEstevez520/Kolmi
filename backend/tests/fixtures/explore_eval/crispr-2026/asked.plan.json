@@ -1,0 +1,38 @@
+{
+  "title": "Base editing vs gene therapy",
+  "icon": "pencil",
+  "region": "editing",
+  "summary": "Base editing permanently changes one DNA letter; traditional gene therapy adds a working copy of a gene.",
+  "brief": "Add one Table comparing base editing with traditional gene therapy (what changes, tools, typical use, persistence in the genome) below the existing blocks. Keep the current blocks and statement names; change only what the comparison needs. Cite the sources.",
+  "sources": [
+    {
+      "title": "Gene therapy",
+      "url": "https://www.nih.gov/research-training/genome-editing",
+      "kind": "web",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "How gene therapy adds or replaces a gene copy in target cells."
+    }
+  ],
+  "related": [
+    {
+      "title": "Gene therapy",
+      "icon": "flask",
+      "relation": "contrasts"
+    },
+    {
+      "title": "Prime editing",
+      "icon": "pencil",
+      "relation": "related"
+    }
+  ],
+  "ghosts": [
+    {
+      "title": "Viral vectors",
+      "icon": "package",
+      "region": "therapy",
+      "relation": "used_in"
+    }
+  ],
+  "in_place": true
+}
