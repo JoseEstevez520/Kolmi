@@ -440,3 +440,30 @@ The ones that matter most:
   clean up an empty session;
 - frontend: link guards; a reset on sign-out; run and load tokens; `done` is final; `asked` on a
   block streams one statement; a new `reset` event.
+
+## 2026-12-16 09:55 UTC: Monid live, for the first time
+
+Jose sent a Monid key (10 € of credit). It's stored outside every repo (`chmod 600`) and never committed.
+I ran Kolmi's own `MonidClient` against the real API: discovery, inspection and four real runs,
+each with `maxCost` 0.02 USD. **Total spent: 0.0053 USD** (balance 11 → 10.9947 USD).
+
+| endpoint | time | cost | what came back |
+|---|---|---|---|
+| exa `/search` (lite, 5) | 2.2 s | $0.004 | real, recent results: Space.com on JWST, 10 Dec 2026 |
+| parallel `/image-search` (fast) | 2.9 s | $0.001 | JWST deep-field images, `image_url` + size |
+| litescrape `/google/scholar` | **10.4 s** | $0.00015 | papers from days ago, with snippets |
+| litescrape `/wikipedia/article` | 4.9 s | $0.00015 | the full article (~20 KB) |
+
+The client is confirmed live: auth, discover → `items[]`, inspect → input schema, run with
+`maxCost`, and billed cost read exactly as priced.
+
+**A real bug the fakes couldn't show.** The image search answers with `image_url` (snake_case), and
+our extractor only looks for `image`, `imageUrl`, `thumbnail`… So every real image would have been
+lost. Also learned:
+- discovery ranking is noisy (Zillow came first for "scientific papers"), so the agent should see
+  each tool's health, p50 runtime and price;
+- Scholar is slow, close to our 12 s cap;
+- Wikipedia returns 20 KB, so the output cap is right.
+
+Details: [research/monid-live-run.md](research/monid-live-run.md). These fixes go in right after the
+hardening branch lands, since both touch the same code, with the real outputs kept as test fixtures.
