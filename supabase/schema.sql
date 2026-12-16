@@ -87,6 +87,20 @@ create table if not exists files (
 create index if not exists files_node_id_idx on files (node_id);
 create index if not exists files_note_id_idx on files (note_id);
 
+-- Videos on a Route's nodes: the whole course, a group or a topic. Also in
+-- migrations/20261216150000_route_videos.sql.
+create table if not exists route_videos (
+  id bigserial primary key,
+  node_id bigint not null references nodes(id) on delete cascade,
+  file_id bigint not null unique references files(id) on delete cascade,
+  title text,
+  duration_seconds double precision,
+  position integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists route_videos_node_id_idx on route_videos (node_id, position, id);
+
 -- One row per daily AI pass.
 create table if not exists ai_passes (
   id bigserial primary key,

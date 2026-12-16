@@ -5,8 +5,10 @@ from ..auth import Context
 from ..files import (
     BUCKET,
     DOWNLOAD_URL_SECONDS,
+    VIDEO_URL_SECONDS,
     files_guard,
     is_admin,
+    kind_of,
     own_pending_note,
     read_access,
 )
@@ -72,6 +74,26 @@ def download_file(ctx: Context, params: FileIdParams):
     with files_guard():
         signed = ctx.client.storage.from_(BUCKET).create_signed_url(
             file["path"], DOWNLOAD_URL_SECONDS, {"download": file["name"]}
+        )
+    return {"url": signed.get("signedURL") or signed.get("signedUrl"), "name": file["name"]}
+
+
+@action(
+    name="watch_file",
+    read_only=True,
+    description="A signed link to play a video inline, valid long enough to watch it.",
+    params=FileIdParams,
+    method="GET",
+    path="/files/watch",
+)
+def watch_file(ctx: Context, params: FileIdParams):
+    file = _file(ctx, params.file_id)
+    read_access(ctx, file)
+    if kind_of(file["name"]) != "video":
+        raise HTTPException(415, "Only a video can be played inline")
+    with files_guard():
+        signed = ctx.client.storage.from_(BUCKET).create_signed_url(
+            file["path"], VIDEO_URL_SECONDS
         )
     return {"url": signed.get("signedURL") or signed.get("signedUrl"), "name": file["name"]}
 

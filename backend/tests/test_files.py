@@ -9,10 +9,10 @@ from fastapi import HTTPException
 from postgrest.exceptions import APIError
 
 from app.actions import get_registry, invoke
-from app.actions.files import FileIdParams, NoteFilesParams, delete_file, download_file, note_files
+from app.actions.files import FileIdParams, NoteFilesParams, delete_file, download_file, note_files, watch_file
 from app.agents.gatekeeper import _notes, build_index, run_gatekeeper
 from app.auth import Context
-from app.files import MAX_FILE_BYTES, MAX_FILES_PER_NOTE, check_file, node_files, peek
+from app.files import MAX_FILE_BYTES, MAX_FILES_PER_NOTE, VIDEO_URL_SECONDS, check_file, node_files, peek
 from app.files_api import store_upload
 from app.passes.daily import run_daily_pass
 from tests.fakes import FakeLLM, FakeStore
@@ -62,6 +62,7 @@ class _Table:
 class _Bucket:
     def __init__(self):
         self.objects: dict[str, bytes] = {}
+        self.links: list[tuple[str, int, dict | None]] = []
 
     def upload(self, path, data, options=None):
         self.objects[path] = data
@@ -71,7 +72,9 @@ class _Bucket:
             self.objects.pop(path, None)
 
     def create_signed_url(self, path, seconds, options=None):
-        return {"signedURL": f"https://storage/{path}?token=t&download={options['download']}"}
+        self.links.append((path, seconds, options))
+        query = "&download=" + str(options["download"]) if options else ""
+        return {"signedURL": f"https://storage/{path}?token=t{query}"}
 
 
 class _Client:
@@ -105,6 +108,7 @@ def put(client, who=None, **kw):
     ("a.zip", "application/zip"), ("a.pdf", "application/pdf"), ("main.py", ""),
     ("n.md", "text/markdown"), ("x.json", "application/json"),
     ("t.csv", "application/vnd.ms-excel"), ("p.PNG", "image/png"), ("c.yaml", "application/octet-stream"),
+    ("clip.mp4", "video/mp4"), ("clip.webm", "video/webm"),
 ])
 def test_the_allowed_kinds_pass(name, mime):
     check_file(name, mime, 10)
@@ -135,6 +139,34 @@ def test_the_bytes_must_match_the_kind():
         check_file("a.pdf", "application/pdf", 5, b"hello")
     with pytest.raises(HTTPException):
         check_file("a.zip", "application/zip", 5, b"hello")
+
+
+def test_videos_are_for_pages_not_notes():
+    client = _Client()
+    with pytest.raises(HTTPException) as error:
+        put(client, name="clip.mp4", mime="video/mp4", data=b"video", note_id=1)
+    assert error.value.status_code == 415
+    assert not client.bucket.objects
+    row = put(client, ctx(client, "a1", "admin"), name="clip.webm", mime="video/webm", data=b"video", node_id=20, note_id=None)
+    assert row["mime"] == "video/webm" and row["node_id"] == 20
+    assert put(client, ctx(client, "a1", "admin"), name="clip.mp4", mime="video/mp4", data=b"video", node_id=20, note_id=None)["mime"] == "video/mp4"
+
+
+def test_a_video_has_a_long_signed_link_without_download():
+    client = _Client()
+    admin = ctx(client, "a1", "admin")
+    video = put(client, admin, name="clip.mp4", mime="video/mp4", data=b"video", node_id=20, note_id=None)
+    other = put(client, admin, name="notes.pdf", mime="application/pdf", data=b"%PDF", node_id=20, note_id=None)
+
+    link = watch_file(ctx(client, "u2"), FileIdParams(file_id=video["id"]))
+    assert link["url"].startswith("https://storage/nodes/20/")
+    assert "download=" not in link["url"]
+    assert client.bucket.links[-1][1] == VIDEO_URL_SECONDS == 3600
+    assert client.bucket.links[-1][2] is None
+
+    with pytest.raises(HTTPException) as error:
+        watch_file(ctx(client, "u2"), FileIdParams(file_id=other["id"]))
+    assert error.value.status_code == 415
 
 
 def test_a_note_carries_a_few_files():
@@ -283,11 +315,41 @@ def _zip(*names):
     return buffer.getvalue()
 
 
+def test_the_pass_lists_a_video_without_downloading_it():
+    from app.store import SupabaseStore
+
+    class Files:
+        def select(self, *_):
+            return self
+
+        def in_(self, *_):
+            return self
+
+        def order(self, *_):
+            return self
+
+        def execute(self):
+            return type("R", (), {"data": [{
+                "id": 1, "note_id": 1, "name": "clip.mp4", "size": 5,
+                "mime": "video/mp4", "path": "notes/1/clip.mp4",
+            }]})()
+
+    class Storage:
+        def from_(self, _name):
+            raise AssertionError("a video must not be downloaded for the pass")
+
+    client = type("C", (), {"table": lambda _self, _name: Files(), "storage": Storage()})()
+    notes = SupabaseStore(client)._with_files([{"id": 1}])
+    assert notes[0]["files"][0]["kind"] == "video" and notes[0]["files"][0]["peek"] == ""
+
+
 def test_the_peek_lists_a_zip_and_starts_a_text_file():
     assert peek("p.zip", _zip("src/a.py", "README.md")).startswith("Entries: src/a.py, README.md")
     assert peek("a.py", b"print('hi')") == "print('hi')"
     assert peek("a.pdf", b"%PDF") == ""
     assert peek("bad.zip", b"nope") == ""
+    assert peek("clip.mp4", b"not really a video") == ""
+    assert peek("clip.webm", b"not really a video") == ""
 
 
 NODES = [

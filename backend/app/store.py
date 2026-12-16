@@ -168,17 +168,20 @@ class SupabaseStore:
             note["files"] = []
         by_id = {n["id"]: n for n in notes}
         for row in rows:
+            kind = filelib.kind_of(row["name"])
+            if kind == "video":
+                # A video is binary and large: the pass lists it and never reads its bytes.
+                by_id[row["note_id"]]["files"].append({**row, "kind": kind, "peek": ""})
+                continue
             try:
                 data = self.client.storage.from_(filelib.BUCKET).download(row["path"])
                 peek = filelib.peek(row["name"], data)
-                if filelib.kind_of(row["name"]) == "image":
+                if kind == "image":
                     from .file_vision import describe_image
                     peek = describe_image(data, row.get("mime") or "image/png")
             except Exception:  # the file is listed without a peek
                 peek = ""
-            by_id[row["note_id"]]["files"].append(
-                {**row, "kind": filelib.kind_of(row["name"]), "peek": peek}
-            )
+            by_id[row["note_id"]]["files"].append({**row, "kind": kind, "peek": peek})
         return notes
 
     def attach_file(self, file_id: int, node_id: int, note_ids: list[int]) -> bool:

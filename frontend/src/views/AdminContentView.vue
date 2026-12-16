@@ -7,6 +7,7 @@ import { Plus, Search } from '@lucide/vue'
 import ListSkeleton from '../components/ListSkeleton.vue'
 import AdminCreateDialog from '../components/AdminCreateDialog.vue'
 import AdminNode from '../components/AdminNode.vue'
+import AdminRouteVideos from '../components/AdminRouteVideos.vue'
 import AdminPanel from '../components/AdminPanel.vue'
 import AdminSearch from '../components/AdminSearch.vue'
 import { api } from '../lib/api.js'
@@ -293,6 +294,7 @@ const searching = ref(false)
             </template>
           </AdminCreateDialog>
         </span>
+        <AdminRouteVideos />
       </template>
     </Teleport>
 

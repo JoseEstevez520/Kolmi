@@ -19,6 +19,7 @@ export default {
     cancel: 'Cancelar',
     save: 'Guardar',
     add: 'Añadir',
+    close: 'Cerrar',
     somethingWrong: 'Algo ha fallado',
     somethingWrongLong: 'Algo ha fallado.',
     contentError: 'No se ha podido cargar el contenido',
@@ -32,8 +33,10 @@ export default {
 
   files: {
     downloads: 'Descargas',
+    videos: 'Vídeos',
     label: 'Archivos',
     hint: 'Zips, PDFs, código e imágenes, hasta 20 MB cada uno. Salen al final de la página.',
+    pageHint: 'Zips, PDFs, código, imágenes y vídeos cortos, hasta 20 MB cada uno. Salen al final de la página.',
     attach: 'Suelta aquí los archivos o búscalos',
     attachButton: 'Adjuntar',
     count: '1 archivo | {n} archivos',
@@ -41,6 +44,7 @@ export default {
     loadError: 'No se han podido cargar los archivos.',
     removeError: 'No se ha podido quitar el archivo.',
     downloadError: 'No se ha podido descargar el archivo.',
+    videoError: 'No se ha podido cargar el vídeo.',
   },
 
   sidebar: {
@@ -168,6 +172,21 @@ export default {
     topicsCount: '{n} temas',
     extras: 'Extras',
     pagesDone: '{done} de {total} páginas hechas',
+    video: 'Vídeo',
+    videos: {
+      title: 'Vídeos del curso',
+      course: 'Curso',
+      node: 'Dónde sale',
+      courseNode: '{title} (curso entero)',
+      groupNode: 'Grupo: {title}',
+      topicNode: 'Tema: {title}',
+      upload: 'Añadir un vídeo',
+      hint: 'MP4 o WebM, hasta 20 MB. Sale en el índice del curso como una píldora.',
+      remove: 'Quitar {name}',
+      loadError: 'No se han podido cargar los cursos.',
+      uploadError: 'No se ha podido subir el vídeo.',
+      removeError: 'No se ha podido quitar el vídeo.',
+    },
     theory: 'Teoría',
     practice: 'Práctica',
     states: { done: 'Hecha', open: 'Disponible', locked: 'Bloqueada' },

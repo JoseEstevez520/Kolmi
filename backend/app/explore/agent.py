@@ -895,7 +895,7 @@ class MonidTools:
                             card["metrics"] = compact_metrics
                     cards.append(card)
                     self._remember_card(
-                        str(item.get("provider") or provider),
+                        str(item.get("provider") or ""),
                         str(item.get("endpoint") or ""),
                         card,
                     )
