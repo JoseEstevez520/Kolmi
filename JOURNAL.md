@@ -412,3 +412,31 @@ Runbook update: record from `explore/phase-3` (newest), and apply both migration
    title. The key becomes gesture-agnostic for those two.
 2. Ghost hover was read from bubbling events on the map's wrapper, which is a patch. `SpatialMap`
    gets a proper `hover(id|null)` event (elastic-ui 0.38.4).
+
+## 2026-12-16 09:45 UTC: Phase 4 PR #35; a correctness review before the first live run
+
+[PR #35](https://github.com/JoseEstevez520/Kolmi/pull/35) (base `explore/phase-3`). Verified: backend
+834, frontend 96, frontend and landing builds OK. The merge had no conflicts. Both migrations hold
+every new column exactly once. The ask guard also applies to prefetched plans. elastic-ui#5 is now
+at 0.38.4 (`offset`, `hover`).
+
+**Why a review now.** All the planned work is built. What the fake-based tests can't see is
+concurrency, cancellation, spend under races and hostile tool output: exactly what a first live
+deploy would hit. A reviewer agent (DeepSeek, max effort, read-only) traced the whole diff against
+`main`. It reported **15 findings, 14 confirmed** ([research/review-findings.md](research/review-findings.md)).
+The ones that matter most:
+1. **Raw HTML from tool output could reach the screen.** elastic-ui's Markdown runs with `html: true`
+   and inserts HTML with `innerHTML` (I checked it myself). Page notes are written by the class,
+   but Explore pulls text from the web through Monid, so that's a real injection path.
+2. **The budget could be overshot.** Spend was a read-modify-write, and the budget was snapshotted
+   per run, so parallel runs (a prefetch plus a click) could each spend what was left.
+3. **A dropped connection left a phantom trail entry**, and the planner kept spending.
+4. Frontend races: a stale aborted stream or session load overwrote the current one; an error
+   after `done` threw away a saved view; Explore state survived sign-out on a shared tab.
+
+**Decision.** Fix all 14 now, before anything else. A `explore/hardening` branch with two agents:
+- backend: sanitise HTML and URLs at save; anchor ghosts and validate ids; atomic reserve and adjust
+  of spend through a SQL function (a new migration); cancel on disconnect; bounded caches;
+  clean up an empty session;
+- frontend: link guards; a reset on sign-out; run and load tokens; `done` is final; `asked` on a
+  block streams one statement; a new `reset` event.
