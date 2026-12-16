@@ -95,7 +95,10 @@ START_PLAN: dict[str, Any] = {
             "provider": "exa",
         }
     ],
-    "related": [{"title": "Glia", "icon": "brain", "relation": "part_of"}],
+    "related": [
+        {"title": "Glia", "icon": "brain", "relation": "part_of", "blurb": "Support cells that feed and insulate neurons."},
+        {"title": "Receptors", "icon": "flask", "relation": "leads_to", "blurb": "Proteins that catch the signal on the other side."},
+    ],
     "ghosts": [{"title": "Dopamine", "icon": "flask", "region": "cells", "relation": "related"}],
     "regions": REGIONS,
 }
@@ -107,7 +110,7 @@ DEEPER_PLAN: dict[str, Any] = {
     "summary": "Vesicles and receptors.",
     "brief": "Show the steps of release and reception.",
     "sources": [],
-    "related": [{"title": "Receptors", "icon": "brain", "relation": "part_of"}],
+    "related": [{"title": "Receptors", "icon": "brain", "relation": "part_of", "blurb": "Proteins that catch neurotransmitters."}],
     "ghosts": [],
 }
 

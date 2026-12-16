@@ -3,7 +3,8 @@
 Explore views are drawn with elastic-ui's Markdown renderer, which allows raw HTML. Content in
 Text, Callout, captions, card text, table cells and similar string arguments is sanitized here:
 HTML comments and tags are stripped (their text is kept), and Markdown links/images are kept only
-when they point at http(s) URLs. Links with other targets lose the link and keep their text.
+when they point at http(s) URLs, plus internal `concept:` links in Markdown with a valid slug.
+Links with other targets lose the link and keep their text.
 """
 
 from __future__ import annotations
@@ -11,6 +12,10 @@ from __future__ import annotations
 import re
 
 _HTTP_URL = re.compile(r"^https?://", re.I)
+_CONCEPT_LINK = re.compile(
+    r"^(?:<concept:[a-z0-9-]{1,60}>|concept:[a-z0-9-]{1,60})"
+    r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?$"
+)
 _HTML_COMMENT = re.compile(r"<!--.*?(?:-->|$)", re.S)
 _HTML_TAG = re.compile(
     r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*|/[^>]*)?>|<![A-Za-z][^>]*>|<\?[^>]*>",
@@ -103,10 +108,14 @@ def _sanitize_links(text: str, allowed_images: set[str] | None) -> str:
             index += 1
             continue
         label = text[label_start:close]
-        target = _markdown_target(text[close + 2 : end])
-        allowed = is_http_url(target)
-        if image and allowed and allowed_images is not None:
-            allowed = target in allowed_images
+        inner = text[close + 2 : end].strip()
+        target = _markdown_target(inner)
+        if image:
+            allowed = is_http_url(target)
+            if allowed and allowed_images is not None:
+                allowed = target in allowed_images
+        else:
+            allowed = is_http_url(target) or bool(_CONCEPT_LINK.match(inner))
         if allowed:
             out.append(text[index : end + 1])
         else:
@@ -118,7 +127,9 @@ def _sanitize_links(text: str, allowed_images: set[str] | None) -> str:
 def sanitize_markdown(text: str, *, allowed_images: set[str] | None = None) -> str:
     """Strip raw HTML and invalid Markdown link/image targets from Markdown text.
 
-    `allowed_images`, when provided, is the exact set of image URLs the text may keep.
+    Links may point at http(s) URLs or internal `concept:` slugs (`[a-z0-9-]{1,60}`);
+    images stay http(s) only. `allowed_images`, when provided, is the exact set of image URLs
+    the text may keep.
     """
     cleaned = strip_html(text)
     if "[" in cleaned:
