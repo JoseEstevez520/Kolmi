@@ -116,14 +116,34 @@ export async function streamExplore(params, onEvent, signal) {
   }
 }
 
+// The action registry mounts each action at `/<action_name>` unless it sets a path; accept the
+// slash-style explore paths as a fallback too so the screen talks to whichever convention the
+// backend uses. A real failure (not a missing route) is rethrown as is.
+async function requestEither(primary, alternate, options) {
+  try {
+    return await request(primary, options)
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
+      return request(alternate, options)
+    }
+    throw error
+  }
+}
+
 export const liveTransport = {
-  sessions: () => request('/explore_sessions'),
-  session: (id) => request(`/explore_session?session_id=${encodeURIComponent(id)}`),
+  sessions: () => requestEither('/explore_sessions', '/explore/sessions'),
+  session: (id) => {
+    const query = `session_id=${encodeURIComponent(id)}`
+    return requestEither(`/explore_session?${query}`, `/explore/session?${query}`)
+  },
   start: (params, onEvent, signal) => streamExplore({ ...params, gesture: 'start' }, onEvent, signal),
   step: (params, onEvent, signal) => streamExplore(params, onEvent, signal),
-  known: ({ view_id, known }) => request('/explore_known', { method: 'POST', body: { view_id, known } }),
-  prefs: (prefs) => request('/explore_prefs', { method: 'POST', body: { prefs } }),
-  remove: (session_id) => request('/explore_delete', { method: 'POST', body: { session_id } }),
+  known: ({ view_id, known }) =>
+    requestEither('/explore_known', '/explore/known', { method: 'POST', body: { view_id, known } }),
+  prefs: (prefs) =>
+    requestEither('/explore_prefs', '/explore/prefs', { method: 'POST', body: { prefs } }),
+  remove: (session_id) =>
+    requestEither('/explore_delete', '/explore/delete', { method: 'POST', body: { session_id } }),
 }
 
 const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
