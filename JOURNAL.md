@@ -550,3 +550,14 @@ Ten options, lettered for Jose to pick ([research/improvement-options.html](rese
 **Recommended for the video: A + C + B.** A fills the wait with real Monid material; C turns
 "beside" into a fan of real candidates; B is a live "what if" handle. Nothing gets built until
 Jose chooses.
+
+## 2026-12-16 14:38 UTC: clickable prototypes of the ten options
+
+Jose asked to see all ten before choosing. Two agents built one standalone HTML prototype per
+option ([prototypes/improvements/](prototypes/improvements/)). Each has J's look, real data from
+the live passkeys Monid trace, a ▶ demo button, no console errors, and was checked at 1440×900.
+Simulated numbers carry a `sim` chip: the adoption curve in B/D and some snippets in C. Their
+*source labels are real but the numbers aren't*. In the product, the numbers would come from
+what Monid actually fetched.
+
+Video of all ten demos in a row (2:28): [video/explore-options-A-J.mp4](video/explore-options-A-J.mp4).

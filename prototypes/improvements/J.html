@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kolmi Explore · J · Feedforward while typing</title>
+<style>
+:root{--bg:#f8f7f4;--bg2:#f3f2ee;--mut:#efeee9;--ins:#e6e4dd;--sunk:#e1dfd7;--raise:#fff;--fg:#1d1d1b;--fg2:#51554c;--fg3:#686d62;--fg4:#a5a79c;--bd:#dedcd4;--honey:#EFA220;--honey-soft:rgba(239,162,32,.2);--ease:cubic-bezier(.2,.7,.2,1);--bar:52px}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+[hidden]{display:none!important}
+.ic{flex:none;display:block}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+
+/* top bar */
+.bar{position:fixed;inset:0 0 auto 0;height:var(--bar);display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--bg);z-index:90}
+.bar .mark{display:flex;align-items:center;gap:8px;color:var(--fg3)}
+.bar .nm{color:var(--fg3);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .sp{flex:1}
+.demo{height:30px;padding:0 11px 0 9px;border-radius:15px;background:var(--mut);color:var(--fg2);font-size:12.5px;font-weight:500;display:inline-flex;align-items:center;gap:5px;transition:background .2s,color .2s,transform .2s var(--ease);flex:none}
+.demo:hover{background:var(--ins);color:var(--fg)}
+.demo:active{transform:scale(.96)}
+.demo.playing{background:var(--ins);color:var(--fg)}
+
+/* app + focus */
+.proto{position:fixed;inset:var(--bar) 0 0 0;overflow:hidden;background:var(--bg)}
+.fm{position:absolute;inset:0;overflow:hidden;background:var(--bg)}
+.fm-stage{position:absolute;inset:0;overflow:hidden}
+.fm:not(.inmap)::before{content:"";position:absolute;left:0;right:0;top:0;height:56px;background:linear-gradient(to bottom,var(--bg) 55%,transparent);z-index:28;pointer-events:none}
+.fm:not(.inmap)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:100px;background:linear-gradient(to bottom,transparent,var(--bg) 72%);z-index:35;pointer-events:none}
+.fm-host{position:absolute;inset:0;overflow:auto;background:var(--bg);padding:62px max(24px,calc((100% - 1120px)/2)) 150px;overscroll-behavior:contain;transform-origin:0 0}
+.fm-inner{display:block;max-width:1120px;margin:0 auto}
+.head{display:flex;align-items:center;gap:14px;min-width:0}
+.hd-tile{width:48px;height:48px;border-radius:15px;background:var(--ins);display:grid;place-items:center;color:var(--fg);flex:none}
+.head h2{font-size:clamp(30px,3.1vw,38px);line-height:1.08;font-weight:600;letter-spacing:-.025em;min-width:0}
+.head .chip{margin-left:2px}
+.src-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;min-height:24px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 8px;border-radius:12px;background:var(--ins);color:var(--fg2);font-size:12px;white-space:nowrap}
+.src-row .chip{background:var(--mut)}
+.chip.sim{height:18px;padding:0 7px;font-size:10px;font-weight:600;letter-spacing:.02em;background:#fff3dc;color:#a56f12;border-radius:9px}
+.chip.load{background:linear-gradient(90deg,var(--mut) 35%,var(--honey-soft) 50%,var(--mut) 65%) 0 0/300% 100%;animation:shim 1.1s linear infinite;color:var(--fg3)}
+.fm-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 40px;align-items:start;margin-top:22px}
+.fm-main{display:grid;gap:18px;align-content:start;min-width:0}
+.fm-side{display:grid;gap:10px;align-content:start;min-width:0}
+.lead{font-size:18px;line-height:1.55;color:var(--fg);max-width:56ch;margin:0}
+.fig{background:var(--raise);border-radius:24px;padding:14px 16px;position:relative;margin:0}
+.fig .box{border-radius:14px;overflow:hidden;background:var(--bg2);display:grid;place-items:center;min-height:80px}
+.fig .box img{display:block;width:100%;height:340px;object-fit:contain;background:#fff}
+.fig .box svg{display:block;width:100%;height:auto}
+.fig .cite{position:absolute;left:26px;bottom:26px;background:var(--raise);z-index:2}
+.fig .simtag{position:absolute;right:26px;top:26px;z-index:2}
+.fig .grab{position:absolute;right:22px;top:22px;width:30px;height:30px;border-radius:50%;background:var(--mut);display:grid;place-items:center;color:var(--fg3);opacity:0;transition:opacity .25s;pointer-events:none}
+.figcap{display:flex;align-items:center;gap:8px;padding:10px 4px 2px;color:var(--fg3);font-size:13px}
+.figcap .ic{margin-left:auto;color:var(--fg4)}
+.kf{display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap;background:var(--mut);border-radius:22px;padding:18px 22px}
+.kf .kn{font-size:34px;font-weight:600;letter-spacing:-.035em;line-height:1.05}
+.kf .kl{color:var(--fg2);flex:1;min-width:150px;font-size:15px}
+.kf .chip{background:var(--bg)}
+.tl{list-style:none;margin:0;padding:4px 0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+.tl .st{display:grid;justify-items:start;gap:10px;position:relative}
+.tl .dot{width:28px;height:28px;border-radius:50%;background:var(--ins);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--fg2);position:relative;z-index:1}
+.tl .st:not(:last-child)::after{content:"";position:absolute;left:34px;right:6px;top:13px;height:2px;border-radius:1px;background:var(--ins)}
+.tl .lb{font-size:13px;color:var(--fg2);line-height:1.25;max-width:13ch}
+
+/* related list */
+.kids{display:grid;gap:8px}
+.kid{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--mut);border-radius:18px;padding:10px 12px 10px 10px;transition:background .2s,transform .3s var(--ease),outline-color .2s}
+.kid:hover{background:var(--ins)}
+.kid .tile{width:38px;height:38px;border-radius:12px;background:var(--bg);display:grid;place-items:center;flex:none;color:var(--fg);transition:background .2s}
+.kid:hover .tile{background:var(--raise)}
+.kid .t{flex:1;font-weight:500;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kid .rel{display:flex;align-items:center;gap:4px;color:var(--fg3);font-size:12px;flex:none}
+.kid .rel .ic{color:var(--fg4)}
+.kid.ghost{background:transparent;outline:1.5px dashed var(--fg4);outline-offset:-1.5px;color:var(--fg3)}
+.kid.ghost .tile{background:var(--mut);color:var(--fg3)}
+.kid.ghost:hover{background:var(--mut)}
+.kid.static{cursor:default}
+
+/* composer */
+.fm-cmp{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(560px,calc(100% - 24px));z-index:45;transition:opacity .3s var(--ease),transform .3s var(--ease)}
+.fm-cmp .cc{display:flex;align-items:center;gap:8px;height:52px;padding:6px 6px 6px 18px;border-radius:26px;background:var(--raise);outline:2px solid transparent;outline-offset:-2px;transition:outline-color .25s}
+.fm-cmp .cc:focus-within{outline-color:var(--sunk)}
+.fm-cmp input{flex:1;min-width:0;height:100%;border:0;background:none;outline:0;font:400 15px Inter,system-ui,sans-serif;color:var(--fg)}
+.fm-cmp input::placeholder{color:var(--fg3)}
+.fm-cmp .send{width:40px;height:40px;border-radius:50%;background:var(--mut);color:var(--fg3);display:grid;place-items:center;flex:none;transition:background .2s,color .2s,transform .3s var(--ease)}
+.fm-cmp.typing .send{background:var(--sunk);color:var(--fg)}
+.fm-cmp .send:hover{background:var(--ins);color:var(--fg)}
+.fm-cmp .send:active{transform:scale(.92)}
+.fm-cmp.hide{opacity:0;pointer-events:none;transform:translateX(-50%) translateY(8px)}
+
+/* top-left controls */
+.fm-top{position:absolute;left:16px;top:12px;z-index:40;display:flex;gap:8px;align-items:center;max-width:calc(100% - 32px)}
+.btn-ic{width:34px;height:34px;border-radius:11px;background:var(--mut);display:grid;place-items:center;color:var(--fg);transition:background .2s,transform .2s var(--ease);flex:none}
+.btn-ic:hover{background:var(--ins)}
+.btn-ic:active{transform:scale(.94)}
+.btn-ic[disabled]{opacity:.35;pointer-events:none}
+.fm-top .chip{height:32px;border-radius:10px;background:var(--mut);color:var(--fg);font-size:13px;overflow:hidden;text-overflow:ellipsis;max-width:300px}
+
+/* skeleton + motion */
+.skel{display:grid;gap:12px}
+.skel i{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--ins) 0%,var(--ins) 35%,var(--honey-soft) 50%,var(--ins) 65%,var(--ins) 100%) 0 0/300% 100%;animation:shim 1.1s linear infinite}
+.skel i.b{height:110px;border-radius:16px}
+.skel i.k{height:40px;border-radius:12px}
+@keyframes shim{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rise{animation:rise .5s var(--ease) both}
+@keyframes pop{from{opacity:0;transform:scale(.82) translateY(6px)}to{opacity:1;transform:none}}
+.ph{background:var(--mut);border-radius:18px;overflow:hidden}
+.ph i{display:block;height:100%;background:linear-gradient(90deg,transparent 30%,var(--honey-soft) 50%,transparent 70%) 0 0/300% 100%;animation:shim 1.2s linear infinite}
+
+/* streaming skeleton lines */
+.fm-skel .hd-tile{background:linear-gradient(90deg,var(--ins) 35%,var(--honey-soft) 50%,var(--ins) 65%) 0 0/300% 100%;animation:shim 1.1s linear infinite}
+.skline,.skpill{display:block;border-radius:8px;background:linear-gradient(90deg,var(--ins) 0%,var(--ins) 35%,var(--honey-soft) 50%,var(--ins) 65%,var(--ins) 100%) 0 0/300% 100%;animation:shim 1.1s linear infinite;height:16px}
+.skpill{height:24px;width:170px;border-radius:12px}
+.j-cards{position:absolute;left:0;top:0;width:0;height:0}
+
+/* svg diagram tokens */
+svg .ln{fill:none;stroke:var(--fg2);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+svg .ln2{fill:none;stroke:var(--fg4);stroke-width:1.2;stroke-linecap:round}
+svg .mem{fill:var(--ins)}
+svg .mem2{fill:var(--sunk)}
+svg .wh{fill:var(--raise);stroke:var(--fg2);stroke-width:1.5}
+svg .sig{fill:var(--honey)}
+svg .sigl{fill:none;stroke:var(--honey);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+svg .tx{font:500 10px Inter,system-ui,sans-serif;fill:var(--fg3)}
+
+/* map (prototype J look) */
+.fm.inmap::before,.fm.inmap::after{display:none}
+.fm-map{position:absolute;inset:0;background:var(--bg);visibility:hidden;opacity:0;z-index:10;transition:opacity .3s var(--ease),visibility 0s .3s}
+.fm-map.on{visibility:visible;opacity:1;transition:opacity .3s var(--ease)}
+.fm-vp{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none}
+.fm-vp.pan{cursor:grabbing}
+.fm-world{position:absolute;left:0;top:0;transform-origin:0 0;--inv:1}
+.j-blobs,.j-edges,.j-trail,.j-labels,.j-badges{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+.j-cl{position:absolute;transform:translate(-50%,-50%);font-weight:600;color:var(--fg3);font-size:calc(16px * var(--inv,1));letter-spacing:-.015em;white-space:nowrap;opacity:.85;pointer-events:none}
+.j-nodes{position:absolute;left:0;top:0;width:0;height:0}
+.j-mk{position:absolute;transform:translate(-50%,-50%);width:170px;display:grid;justify-items:center;gap:6px;cursor:pointer;user-select:none;text-align:center;transition:opacity .35s}
+.j-mk .j-ic{width:56px;height:56px;border-radius:17px;background:var(--raise);outline:1px solid var(--bd);display:grid;place-items:center;color:var(--fg);transition:outline-color .2s,background .2s,transform .3s var(--ease)}
+.j-mk:hover .j-ic{background:#fff;outline-color:var(--fg4);transform:scale(1.04)}
+.j-mk .j-lb{font-size:15px;font-weight:500;line-height:1.15;color:var(--fg);background:var(--bg);padding:1px 6px;border-radius:8px;max-width:170px}
+.j-mk.cur .j-ic{outline:2px solid var(--fg4)}
+.j-mk.ghost .j-ic{background:var(--bg);outline:1.5px dashed var(--fg4);outline-offset:-1.5px;color:var(--fg3)}
+.j-mk.ghost .j-lb{color:var(--fg3);background:transparent}
+.j-mk.ctx{opacity:.55;pointer-events:none}
+.j-mk.ctx .j-ic{width:44px;height:44px;border-radius:14px;background:var(--bg);outline:1.5px dashed var(--fg4);outline-offset:-1.5px;color:var(--fg3)}
+.j-mk.ctx .j-lb{font-size:13px;color:var(--fg3);background:transparent;font-weight:400}
+.j-mk.ctx:hover .j-ic{transform:none;background:var(--bg)}
+.j-edges path.je{fill:none;stroke:var(--fg4);stroke-width:1.8;stroke-linecap:round;opacity:.55}
+.j-edges path.je.rt-contrasts-with{stroke-dasharray:8 4 2 4}
+.j-edges path.je.rt-part-of{stroke-dasharray:7 5}
+.j-edges path.ghost-edge{stroke-dasharray:2 7;opacity:.45}
+.b-ctl{position:absolute;right:16px;bottom:20px;display:flex;flex-direction:column;gap:6px;z-index:40}
+.b-ctl .btn-ic{border-radius:11px;background:var(--mut)}
+.b-ctl .btn-ic:hover{background:var(--ins)}
+
+/* minimap (G) */
+.mini{position:absolute;right:16px;bottom:16px;width:256px;padding:8px 8px 6px;background:var(--raise);border-radius:20px;outline:1px solid var(--bd);z-index:44;cursor:pointer;transition:outline-color .2s,transform .3s var(--ease)}
+.mini:hover{outline-color:var(--fg4)}
+.mini svg{display:block;width:240px;height:160px;overflow:visible}
+.mini-here{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--honey);transform:translate(-50%,-50%);transition:left .6s var(--ease),top .6s var(--ease);pointer-events:none;z-index:3}
+.mini-here::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--honey);opacity:0;animation:herep 2s var(--ease) infinite}
+@keyframes herep{0%{transform:scale(.6);opacity:.9}70%{transform:scale(1.9);opacity:0}100%{opacity:0}}
+.mini-you{position:absolute;font-size:10px;font-weight:500;color:var(--fg2);background:var(--bg);padding:0 4px;border-radius:5px;transform:translate(5px,-50%);transition:left .6s var(--ease),top .6s var(--ease);pointer-events:none;z-index:4;white-space:nowrap}
+.mini .mini-tag{position:absolute;left:14px;top:12px;color:var(--fg3);display:flex;align-items:center;gap:5px;font-size:11px;pointer-events:none}
+
+@media (max-width:800px){
+  .fm-host{padding:56px 18px 140px}
+  .fm-grid,.g-blocks{grid-template-columns:minmax(0,1fr)}
+  .fig .box img{height:300px}
+  .cmp-row{grid-template-columns:110px 1fr 1fr}
+  .mini{width:200px}.mini svg{width:184px;height:124px}
+  .bar .nm{max-width:46vw}
+}
+@media (prefers-reduced-motion:reduce){
+  .rise,.skel i,.ph i,.mini-here::after,.g-tool,.cmp-row,.cmp-card,.cmp-sum,.i-card{animation:none!important}
+  .fm-host,.mini-here,.mini-you,.kid,.btn-ic,.fig,.demo{transition:none!important}
+}
+
+/* ---------- J · feedforward while typing ---------- */
+.fm-host.dimmed{opacity:.06;transition:opacity .3s var(--ease);pointer-events:none}
+.g-layer{position:absolute;inset:0;z-index:20;pointer-events:none;opacity:0;transition:opacity .28s var(--ease);overflow:hidden;background:var(--bg)}
+.g-layer.on{opacity:1}
+.g-host{position:absolute;inset:0;padding:62px max(24px,calc((100% - 1120px)/2)) 150px;max-width:1120px;margin:0 auto;left:0;right:0;box-sizing:border-box}
+.g-host .head{gap:14px}
+.ghost-tile{width:48px;height:48px;border-radius:15px;outline:1.5px dashed var(--fg4);outline-offset:-1.5px;display:grid;place-items:center;color:var(--fg4);flex:none}
+.g-title{font-size:clamp(30px,3.1vw,38px);line-height:1.08;font-weight:600;letter-spacing:-.025em;color:var(--fg4);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;min-height:26px}
+.g-tool{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 8px;border-radius:13px;outline:1.5px dashed var(--fg4);outline-offset:-1.5px;color:var(--fg3);font-size:12px;background:transparent;animation:pop .32s var(--ease) both}
+.g-tool .ic{color:var(--fg3)}
+.g-blocks{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 40px;margin-top:22px;align-items:start}
+.g-main{display:grid;gap:14px;align-content:start}
+.g-side{display:grid;gap:10px;align-content:start}
+.g-line{height:16px;border-radius:8px;outline:1.5px dashed var(--fg4);outline-offset:-1.5px;background:transparent}
+.g-line.short{width:66%}
+.g-fig{height:244px;border-radius:24px;outline:1.5px dashed var(--fg4);outline-offset:-1.5px;display:grid;place-items:center;align-content:center;gap:8px;color:var(--fg4);background:transparent}
+.g-fig .cap{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg4)}
+.g-news{display:grid;gap:7px}
+.g-news .g-row{height:42px;border-radius:14px;outline:1.5px dashed var(--fg4);outline-offset:-1.5px;display:flex;align-items:center;gap:10px;padding:0 12px;color:var(--fg4);font-size:11.5px}
+.g-news .g-row i{display:block;height:8px;border-radius:4px;outline:1.5px dashed var(--fg4);outline-offset:-1.5px;background:transparent}
+.g-kid{height:58px;border-radius:18px;outline:1.5px dashed var(--fg4);outline-offset:-1.5px;display:flex;align-items:center;gap:10px;padding:0 10px;color:var(--fg4);font-size:12px}
+.g-kid .sq{width:38px;height:38px;border-radius:12px;outline:1.5px dashed var(--fg4);outline-offset:-1.5px;display:grid;place-items:center;flex:none}
+.g-kid .bar{display:block;flex:1;height:10px;min-width:60px;border-radius:5px;outline:1.5px dashed var(--fg4);outline-offset:-1.5px;background:transparent;max-width:140px}
+.g-kid .bar.short{max-width:90px}
+
+/* materialised result view */
+.fm-host.res-host{transition:opacity .3s var(--ease),transform .35s var(--ease)}
+.news-list{display:grid;gap:6px;background:var(--mut);border-radius:22px;padding:8px}
+.news-item{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:15px;background:var(--raise);text-align:left;text-decoration:none;transition:background .2s;color:inherit}
+.news-item:hover{background:#fff}
+.news-item .dt{font-size:11.5px;color:var(--fg3);display:flex;align-items:center;gap:6px}
+.news-item .tt{font-size:14px;font-weight:500;line-height:1.32;color:var(--fg)}
+.news-skel{background:var(--raise);border-radius:15px;padding:12px;display:grid;gap:8px}
+.img-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.img-strip .im{background:var(--raise);border-radius:16px;padding:8px;display:grid;gap:6px;min-width:0}
+.img-strip .im .box{height:96px;border-radius:10px;overflow:hidden;background:var(--bg2);display:grid;place-items:center}
+.img-strip .im img{width:100%;height:100%;object-fit:cover;display:block}
+.img-strip .im span{font-size:11.5px;color:var(--fg3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.ok-line{display:flex;align-items:center;gap:8px;color:var(--fg3);font-size:13px;flex-wrap:wrap}
+.ok-line .chip{background:var(--mut)}
+.res-note{display:flex;align-items:center;gap:8px;color:var(--fg2);font-size:14px;line-height:1.45;background:var(--mut);border-radius:18px;padding:12px 14px}
+.res-note .sim{margin-left:auto;flex:none}
+.res-err{display:flex;align-items:center;gap:8px;color:var(--fg3);font-size:13px}
+.res-err .chip{background:var(--mut)}
+@media (max-width:800px){.g-blocks{grid-template-columns:minmax(0,1fr)}.img-strip{grid-template-columns:1fr}.g-host{padding:56px 18px 140px}}
+@media (prefers-reduced-motion:reduce){.g-tool{animation:none}.fm-host.dimmed,.g-layer{transition:none}}
+
+</style>
+</head>
+<body>
+<header class="bar">
+ <span class="mark" title="Explore"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+ <span class="nm">J · Feedforward while typing</span>
+ <span class="sp"></span>
+ <button class="demo" id="demo" title="Play demo"><svg class="ic" width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3 20 12 6 21z"/></svg>demo</button>
+</header>
+<main><section class="proto" id="app"></section></main>
+<script>
+'use strict';
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const h=html=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+
+/* ---------- icons (24px, stroke) — from Kolmi Explore prototype J ---------- */
+const P={
+ 'arrow-right':'<path d="M5 12h14M12 5l7 7-7 7"/>','chevron-right':'<path d="m9 18 6-6-6-6"/>','chevron-left':'<path d="m15 18-6-6 6-6"/>',
+ plus:'<path d="M5 12h14M12 5v14"/>',minus:'<path d="M5 12h14"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',
+ zap:'<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+ search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+ fit:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>',
+ file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"/>',
+ db:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/>',
+ brain:'<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M12 5v13"/>',
+ neuron:'<circle cx="12" cy="12" r="3"/><path d="M12 9V4M12 15v5M9 12H4M15 12h5M9.9 9.9 6.5 6.5M14.1 14.1l3.4 3.4"/>',
+ synapse:'<circle cx="5.5" cy="12" r="3"/><circle cx="18.5" cy="12" r="3"/><path d="M9 12h1.5M13.5 12H15"/>',
+ branch:'<path d="M12 21V10M12 14 5 8M12 14l7-6M12 10V3"/>',
+ axon:'<path d="M3 12h13"/><circle cx="19" cy="12" r="2.5"/>',
+ activity:'<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+ channel:'<path d="M3 8h7M14 8h7M3 16h7M14 16h7M12 9v6"/>',
+ layers:'<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.66 0l8.6-3.91A1 1 0 0 0 22 12"/>',
+ hex:'<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>',
+ receptor:'<path d="M7 3v6a5 5 0 0 0 10 0V3M12 14v7"/>',
+ target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+ repeat:'<path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/>',
+ history:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+ net:'<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v3M10.5 12.5l-4 5M13.5 12.5l4 5"/>',
+ moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+ sprout:'<path d="M7 20h10M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>',
+ trend:'<path d="m22 7-8.5 8.5-5-5L2 17M16 7h6v6"/>',
+ link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+ scissors:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/>',
+ hippo:'<path d="M6 4c5 0 7 3.5 4.5 7S9 17 13 17s5 2 4 4"/>',
+ pin:'<path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+ play:'<path d="M6 3 20 12 6 21z"/>',rotate:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+ trash:'<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+ bot:'<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>',
+ cpu:'<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/>',
+ wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>',
+ image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+ chart:'<path d="M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3"/>',
+ click:'<path d="m9 9 5 12 1.8-5.2L21 14zM7.2 2.2 8 5.1M5.1 8l-2.9-.8M14 4.1 12 6M6 12l-1.9 2"/>',
+ eye:'<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',
+ flag:'<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.33 2q2.1 0 4.07-.7a.5.5 0 0 1 .6.5v9a1 1 0 0 1-.4.8A6 6 0 0 1 16 14c-3 0-5-2-8-2a6 6 0 0 0-4 1.5"/>',
+ blocks:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 17.5h7M17.5 14v7"/>',
+ copy:'<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+ gap:'<circle cx="5" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 12h2M15 12h2" stroke-dasharray="1 3"/>',
+ dna:'<path d="M5 3c0 6 14 6 14 12s-14 6-14 6M19 3c0 6-14 6-14 12"/><path d="M8 7h8M8 17h8"/>',
+ ruler:'<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/>',
+ sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+ shuffle:'<path d="m18 14 4 4-4 4M18 2l4 4-4 4M2 18h1.97a4 4 0 0 0 3.3-1.7l5.46-7.6A4 4 0 0 1 16.03 7H22M2 6h1.97a4 4 0 0 1 3.3 1.7M22 18h-6.04a4 4 0 0 1-3.2-1.6"/>',
+ down:'<path d="M12 5v14M5 12l7 7 7-7"/>',
+ compare:'<rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/>',
+ dots:'<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+ map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
+ check:'<path d="M20 6 9 17l-5-5"/>',
+ zin:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/>',
+ send:'<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+ ask:'<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+ pen:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+ lr:'<path d="m8 7-5 5 5 5M16 7l5 5-5 5M3 12h18"/>',
+ like:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+ unlike:'<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+ bar1:'<path d="M5 18h14"/>',bar2:'<path d="M5 18h14M5 12h14"/>',bar3:'<path d="M5 18h14M5 12h14M5 6h14"/>',
+ text:'<path d="M4 6h16M4 12h16M4 18h10"/>',
+ steps:'<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 12h3M14 12h3"/>',
+ table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/>',
+ calm:'<path d="M3 12h4M10 12h4M17 12h4"/>',fast:'<path d="m13 17 5-5-5-5M6 17l5-5-5-5"/>',
+ /* small additions in the same stroke style */
+ key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+ lock:'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+ shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'
+};
+const ico=(n,s=18,sw=1.75)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]||P.hex}</svg>`;
+
+/* ---------- real Monid trace material (passkeys-trace.json) ---------- */
+const NEWS=[
+ {date:'2026-10-20',day:'20 Oct 2026',title:'Amazon is making it easier and safer for you to access your account with passwordless sign-in',source:'FIDO Alliance',url:'https://fidoalliance.org/amazon-is-making-it-easier-and-safer-for-you-to-access-your-account-with-passwordless-sign-in-2/'},
+ {date:'2026-10-15',day:'15 Oct 2026',title:'Passkey Index 2026 | FIDO Alliance',source:'FIDO Alliance',url:'https://fidoalliance.org/passkey-index-2026/'},
+ {date:'2026-10-13',day:'13 Oct 2026',title:'Dashlane Report Names Google, GitHub and HubSpot as Passkey Leaders, yet Adoption Gap Emerges',source:'Dashlane',url:'https://www.dashlane.com/press-releases/dashlane-passkey-power-20-report-adoption-gap-emerges'},
+ {date:'2026-09-13',day:'13 Sep 2026',title:'Millions of people to benefit from simpler, more secure way to sign in to government services',source:'GOV.UK',url:'https://www.gov.uk/government/news/millions-of-people-to-benefit-from-simpler-more-secure-way-to-sign-in-to-government-services'},
+ {date:'2026-09-10',day:'10 Sep 2026',title:'Singapore expands Singpass passkeys to Android users',source:'Biometric Update',url:'https://www.biometricupdate.com/202609/singapore-expands-singpass-passkeys-to-android-users'}
+];
+const IMAGES=[
+ {title:'Create a passkey for passwordless logins | web.dev',src:'https://web.dev/static/articles/passkey-registration/image/passkey-sequence-diagram.png',page:'https://web.dev/articles/passkey-registration',w:2578,h:3058},
+ {title:'How passkeys work | Yubico',src:'https://developers.yubico.com/Passkeys/images/passkey_sequence.jpg',page:'https://developers.yubico.com/Passkeys/How_passkeys_work.html',w:1095,h:1680},
+ {title:'Web Authentication API · W3C',src:'https://www.w3.org/TR/webauthn-3/images/webauthn-registration-flow-01.svg',page:'https://www.w3.org/TR/webauthn-3/',w:1118,h:547},
+ {title:'What Is WebAuthn and How Does It Work? | FusionAuth Articles',src:'https://fusionauth.io/img/articles/authentication/webauthn/articles-authentication-authentication-fido2-ceremony-diagram.png',page:'https://fusionauth.io/articles/authentication/webauthn',w:2400,h:1892},
+ {title:'Passkey Examples: Real-World Use Cases and Implementation',src:'https://supertokens.com/static/656226a1cfa2b3357f1945c24c0de93e/ac25d/How-does-passkey-work.png',page:'https://supertokens.com/blog/passkey-examples',w:2342,h:1553},
+ {title:'What is a passkey and how does it work? | ManageEngine ADSelfService Plus',src:'https://blogscdn.manageengine.com/sites/meblogs/images/iam/adselfservice-plus/passkey-working-24.png',page:'https://www.manageengine.com/products/self-service-password/blog/mfa/what-is-a-passkey-and-how-does-it-work.html',w:1341,h:660}
+];
+const TRACE_MS={news:5622,images:6864,wiki:6972,scholar:9847};
+
+/* ---------- diagram art ---------- */
+const SVG_PASSWORDS=`<svg viewBox="0 0 320 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A password is a shared secret sent to every site">
+ <rect class="mem" x="14" y="28" width="92" height="70" rx="16"/>
+ <circle cx="36" cy="52" r="7" fill="var(--sunk)"/><path class="ln2" d="M48 52h34M48 62h22"/>
+ <text class="tx" x="60" y="86" text-anchor="middle">You</text>
+ <path class="ln" d="M112 60h94"/><path class="ln" d="M199 54l7 6-7 6"/>
+ <circle class="sig" cx="138" cy="60" r="4"/><circle class="sig" cx="156" cy="60" r="4"/><circle class="sig" cx="174" cy="60" r="4"/>
+ <text class="tx" x="160" y="46" text-anchor="middle">shared secret</text>
+ <rect class="mem" x="214" y="28" width="92" height="70" rx="16"/>
+ <rect class="mem2" x="232" y="44" width="56" height="34" rx="8"/>
+ <path class="ln2" d="M232 55h56M232 66h56"/>
+ <text class="tx" x="260" y="90" text-anchor="middle">Site</text>
+ <path class="ln2" d="M60 98v42h146" stroke-dasharray="3 5"/><path class="ln2" d="M199 134l7 6-7 6"/>
+ <rect class="wh" x="214" y="120" width="92" height="34" rx="12" stroke-dasharray="4 4"/>
+ <text class="tx" x="260" y="141" text-anchor="middle">look-alike site</text>
+</svg>`;
+const SVG_PHISHING=`<svg viewBox="0 0 320 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A passkey is only offered to the site it was registered on">
+ <rect class="mem" x="14" y="14" width="132" height="142" rx="16"/>
+ <rect class="mem2" x="24" y="24" width="112" height="22" rx="8"/>
+ <circle cx="34" cy="35" r="3" fill="var(--fg4)"/><text class="tx" x="44" y="39" style="font-size:9px">accounts.example</text>
+ <rect class="wh" x="28" y="56" width="104" height="30" rx="10"/>
+ <text class="tx" x="80" y="75" text-anchor="middle" style="fill:var(--fg)">Sign in</text>
+ <circle cx="80" cy="112" r="11" fill="#fff3dc" stroke="var(--honey)" stroke-width="1.8"/>
+ <path class="sigl" d="M75 112l4 4 7-8"/>
+ <text class="tx" x="80" y="140" text-anchor="middle" style="fill:var(--fg2)">passkey offered</text>
+ <rect class="mem" x="174" y="14" width="132" height="142" rx="16"/>
+ <rect class="mem2" x="184" y="24" width="112" height="22" rx="8"/>
+ <circle cx="194" cy="35" r="3" fill="var(--fg4)"/><text class="tx" x="204" y="39" style="font-size:9px">accounts.examp1e</text>
+ <rect class="wh" x="188" y="56" width="104" height="30" rx="10" stroke-dasharray="4 4"/>
+ <text class="tx" x="240" y="75" text-anchor="middle" style="fill:var(--fg)">Sign in</text>
+ <circle cx="240" cy="112" r="11" fill="var(--bg2)" stroke="var(--fg4)" stroke-width="1.5"/>
+ <path class="ln2" d="M235 107l10 10M245 107l-10 10"/>
+ <text class="tx" x="240" y="140" text-anchor="middle">no passkey for this origin</text>
+</svg>`;
+const SVG_FIDO2=`<svg viewBox="0 0 320 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FIDO2: WebAuthn in the browser and CTAP for authenticators">
+ <rect class="mem" x="18" y="16" width="120" height="56" rx="14"/>
+ <text class="tx" x="78" y="40" text-anchor="middle" style="fill:var(--fg);font-size:11px">WebAuthn</text>
+ <text class="tx" x="78" y="56" text-anchor="middle">browser API · W3C</text>
+ <rect class="mem" x="182" y="16" width="120" height="56" rx="14"/>
+ <text class="tx" x="242" y="40" text-anchor="middle" style="fill:var(--fg);font-size:11px">CTAP</text>
+ <text class="tx" x="242" y="56" text-anchor="middle">USB · BLE · NFC</text>
+ <path class="ln" d="M78 72v16h164V72M160 88v16"/>
+ <rect class="wh" x="92" y="104" width="136" height="46" rx="14"/>
+ <text class="tx" x="160" y="124" text-anchor="middle" style="fill:var(--fg);font-size:11px">FIDO2</text>
+ <text class="tx" x="160" y="140" text-anchor="middle">FIDO Alliance project</text>
+</svg>`;
+
+/* ---------- views ---------- */
+const VIEWS={
+ passkeys:{
+  t:'Passkeys',i:'key',
+  sources:[['search','via Monid · exa /search'],['image','via Monid · parallel /image-search'],['file','via Monid · litescrape /wikipedia/article']],
+  lead:'Passkeys are WebAuthn credentials kept on your device. The site verifies a digital signature instead of a password, so there is no shared secret to leak, reuse or type into a fake page.',
+  leadH:'Passkeys are <button class="piece-link" data-piece="webauthn">WebAuthn</button> credentials kept on your device. The site verifies a digital signature instead of a password, so there is no shared secret to leak, reuse or type into a fake page.',
+  fig:{type:'img',src:IMAGES[0].src,alt:'Create a passkey — web.dev sequence diagram',cite:'via Monid · parallel /image-search',citeIcon:'image',cap:'Create a passkey for passwordless logins · web.dev'},
+  figPiece:'webauthn',
+  kf:{n:'2022',l:'Apple brought passkeys to the public',chip:['file','via Monid · litescrape /wikipedia/article']},
+  steps:['Create','Verify','Sign','Store public key'],
+  related:[
+   {id:'webauthn',rel:'deeper',label:'part of',icon:'down'},
+   {id:'passwords',rel:'beside',label:'contrasts with',icon:'compare'},
+   {id:'phishing',rel:'beside',label:'resists',icon:'shield',ghost:true},
+   {id:'fido2',rel:'deeper',label:'part of',icon:'layers'}
+  ]
+ },
+ webauthn:{
+  t:'WebAuthn',i:'hex',
+  sources:[['file','via Monid · litescrape /wikipedia/article'],['image','via Monid · parallel /image-search']],
+  lead:'A W3C standard that defines an API websites use to register and authenticate credentials with public-key signatures, and what authenticators must do.',
+  leadH:'A W3C standard that defines an API websites use to register and authenticate credentials with public-key signatures. It grew out of the <button class="piece-link" data-piece="fido2">FIDO2</button> project.',
+  fig:{type:'img',src:IMAGES[2].src,alt:'WebAuthn registration flow — W3C',cite:'via Monid · parallel /image-search',citeIcon:'image',cap:'Web Authentication: Level 3 · registration flow · W3C'},
+  kf:{n:'4 Mar 2019',l:'WebAuthn Level 1 published as a W3C Recommendation',chip:['file','via Monid · litescrape /wikipedia/article']},
+  steps:['Register','Attest','Authenticate','Verify'],
+  related:[
+   {id:'passkeys',rel:'beside',label:'commonly called',icon:'key'},
+   {id:'passwords',rel:'beside',label:'contrasts with',icon:'compare'},
+   {id:'phishing',rel:'beside',label:'resists',icon:'shield',ghost:true},
+   {id:'fido2',rel:'deeper',label:'part of',icon:'layers'}
+  ]
+ },
+ passwords:{
+  t:'Passwords',i:'lock',
+  sources:[['file','via Monid · litescrape /wikipedia/article']],
+  lead:'A password is a shared secret: you remember it and the site stores it. Reuse, weak choices and server-side storage flaws make it leak, guessable and phishable.',
+  fig:{type:'svg',svg:SVG_PASSWORDS,sim:true},
+  kf:{n:'2012',l:'Google and Yubico started U2F to move past passwords',chip:['file','via Monid · litescrape /wikipedia/article']},
+  steps:['Choose','Reuse','Type','Leak'],
+  related:[
+   {id:'passkeys',rel:'beside',label:'contrasts with',icon:'compare'},
+   {id:'phishing',rel:'deeper',label:'targeted by',icon:'target',ghost:true},
+   {id:'webauthn',rel:'beside',label:'superseded by',icon:'hex'},
+   {id:'fido2',rel:'beside',label:'related',icon:'link'}
+  ]
+ },
+ phishing:{
+  t:'Phishing',i:'target',
+  sources:[['file','via Monid · litescrape /wikipedia/article']],
+  lead:'A fake site asks you to sign in. A password can be typed into it; a passkey is only offered to the origin where it was registered, so a look-alike gets nothing to steal or replay.',
+  fig:{type:'svg',svg:SVG_PHISHING,sim:true},
+  kf:{n:'Origin',l:'bound per site: the authenticator only offers credentials registered to the same website',chip:['file','via Monid · litescrape /wikipedia/article']},
+  steps:['Fake page','Ask to sign in','No matching passkey','Blocked'],
+  related:[
+   {id:'passwords',rel:'beside',label:'targets',icon:'lock'},
+   {id:'fido2',rel:'beside',label:'resists',icon:'shield'},
+   {id:'webauthn',rel:'beside',label:'resists',icon:'hex'},
+   {id:'passkeys',rel:'beside',label:'resisted by',icon:'key'}
+  ]
+ },
+ fido2:{
+  t:'FIDO2',i:'layers',
+  sources:[['file','via Monid · litescrape /wikipedia/article']],
+  lead:'The FIDO Alliance project submitted to the W3C in 2015. Its authentication framework became WebAuthn; CTAP connects external authenticators such as security keys.',
+  fig:{type:'svg',svg:SVG_FIDO2,sim:true},
+  kf:{n:'2015',l:'FIDO 2 submitted to the W3C as a proposed standard',chip:['file','via Monid · litescrape /wikipedia/article']},
+  steps:['Project','W3C','WebAuthn','CTAP'],
+  related:[
+   {id:'webauthn',rel:'beside',label:'built on',icon:'hex'},
+   {id:'passkeys',rel:'beside',label:'credentials',icon:'key'},
+   {id:'phishing',rel:'beside',label:'resists',icon:'shield'},
+   {id:'passwords',rel:'beside',label:'replaces',icon:'lock'}
+  ]
+ }
+};
+Object.keys(VIEWS).forEach(k=>VIEWS[k].id=k);
+
+function kidHTML(r,o={}){
+ if(!r.label)return '';
+ const isG = r.ghost && (!o.isGhost || o.isGhost(r.id));
+ const icon = r.icon || 'arrow-right';
+ const cls = 'kid relrow'+(isG?' ghost':'')+(o.kidsStatic?' static':'');
+ return `<button class="${cls}" data-id="${r.id}" data-rel="${r.rel}" title="${VIEWS[r.id].t}"${o.kidsStatic?' tabindex="-1"':''}><span class="tile">${ico(VIEWS[r.id].i,18)}</span><span class="t">${VIEWS[r.id].t}</span><span class="rel">${ico(icon,15)}<span>${r.label}</span></span></button>`;
+}
+function figHTML(v,o={}){
+ const f=v.fig;
+ const box = f.type==='img'
+   ? `<img src="${f.src}" alt="${f.alt||v.t}" draggable="false">`
+   : `<div class="box svgbox">${f.svg}</div>`;
+ const cap = f.cap?`<div class="figcap"><span>${f.cap}</span>${ico('link',14)}</div>`:'';
+ const piece = (o.figPiece && v.figPiece) ? ` piece" data-piece="${v.figPiece}` : '';
+ return `<figure class="fig${piece}${f.type==='svg'?' svgfig':''}"><div class="box">${box}</div>${f.cite?`<span class="chip cite">${ico(f.citeIcon||'image',13)}${f.cite}</span>`:''}${f.sim?`<span class="chip sim simtag">sim</span>`:''}${o.figPiece&&v.figPiece?`<span class="grab">${ico('lr',14)}</span>`:''}${cap}</figure>`;
+}
+function viewHTML(id,o={}){
+ const v=VIEWS[id];
+ const lead = (o.leadH && v.leadH) ? v.leadH : v.lead;
+ const head=`<div class="head"><span class="hd-tile">${ico(v.i,26)}</span><h2>${v.t}</h2>${v.simTitle?'<span class="chip sim">sim</span>':''}</div>`;
+ const srcs=`<div class="src-row">${v.sources.map(([ic,t])=>`<span class="chip">${ico(ic,14)}${t}</span>`).join('')}</div>`;
+ const kf=`<div class="kf"><span class="kn">${v.kf.n}</span><span class="kl">${v.kf.l}</span>${v.kf.chip?`<span class="chip">${ico(v.kf.chip[0]||'file',13)}${v.kf.chip[1]||''}</span>`:''}</div>`;
+ const steps=`<ol class="tl">${v.steps.map((t,i)=>`<li class="st"><span class="dot">${i+1}</span><span class="lb">${t}</span></li>`).join('')}</ol>`;
+ const kids=`<div class="kids">${v.related.map(r=>kidHTML(r,o)).join('')}</div>`;
+ return `<div class="fm-inner">${head}${srcs}<div class="fm-grid"><div class="fm-main"><p class="lead">${lead}</p>${figHTML(v,o)}${kf}${steps}</div><div class="fm-side">${kids}</div></div></div>`;
+}
+
+async function streamView(host,id,o={}){
+ const tok=host._tok=Symbol();
+ const live=()=>host._tok===tok;
+ host.innerHTML=`<div class="fm-inner fm-skel"><div class="head"><span class="hd-tile"></span><i class="skline" style="width:220px;height:28px;margin:8px 0"></i></div><div class="src-row"><i class="skpill"></i><i class="skpill" style="width:140px"></i></div><div class="fm-grid"><div class="fm-main"><i class="skline"></i><i class="skline" style="width:68%"></i><div class="ph" style="height:360px"><i></i></div><div class="ph" style="height:82px;border-radius:22px"><i></i></div></div><div class="fm-side">${Array.from({length:4}).map(()=>'<div class="ph" style="height:58px"><i></i></div>').join('')}</div></div></div>`;
+ await sleep(rm()?40:430+Math.random()*120);
+ if(!live())return false;
+ host.innerHTML=viewHTML(id,o);
+ const inner=host.firstElementChild;
+ const pieces=$('.fm-skel',inner)?[]:[$('.head',inner),$('.src-row',inner),...$$('.fm-main > *',inner),...$$('.fm-side > *',inner)].filter(Boolean);
+ pieces.forEach((el,i)=>{if(rm())return;el.classList.add('rise');el.style.animationDelay=(i*75)+'ms';});
+ await sleep(rm()?20:pieces.length*75+220);
+ return live();
+}
+function wireImgFallback(root){
+ $$('img',root).forEach(img=>{
+  img.addEventListener('error',()=>{
+   const box=img.closest('.box');
+   if(!box)return;
+   const label=img.alt||'diagram';
+   box.innerHTML=`<div style="height:100%;min-height:120px;display:grid;place-items:center;gap:8px;padding:18px;color:var(--fg4);font-size:13px">${ico('image',28)}<span>${label}</span></div>`;
+  },{once:true});
+ });
+}
+
+/* ---------- focus view plumbing ---------- */
+function mountShell(root,{withMap=true,placeholder='Ask or steer…',onEnter=null,onInput=null}={}){
+ const fm=h(`<div class="fm"><div class="fm-stage"></div>
+  ${withMap?`<div class="fm-map"><div class="fm-vp"><div class="fm-world"></div></div>
+    <div class="b-ctl"><button class="btn-ic" data-a="in" title="Zoom in" aria-label="Zoom in">${ico('plus',16)}</button><button class="btn-ic" data-a="out" title="Zoom out" aria-label="Zoom out">${ico('minus',16)}</button><button class="btn-ic" data-a="fit" title="Fit all" aria-label="Fit all">${ico('fit',16)}</button></div></div>`:''}
+  <div class="fm-top"></div>
+  <div class="fm-cmp"><div class="cc"><input type="text" autocomplete="off" spellcheck="false" placeholder="${placeholder}" aria-label="Ask or steer"><button class="send" aria-label="Send" title="Send">${ico('send',16)}</button></div></div>
+ </div>`);
+ root.appendChild(fm);
+ const stage=$('.fm-stage',fm), top=$('.fm-top',fm), cmp=$('.fm-cmp',fm), input=$('input',cmp), send=$('.send',cmp);
+ input.addEventListener('input',()=>{cmp.classList.toggle('typing',!!input.value.trim());if(onInput)onInput(input.value)});
+ input.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();if(onEnter)onEnter(input.value.trim());}});
+ send.addEventListener('click',()=>{if(onEnter)onEnter(input.value.trim())});
+ return {fm,stage,top,cmp,input,send};
+}
+
+/* ---------- shared semantic map for passkeys ---------- */
+const MAP={
+ regions:[
+  {k:'standards',n:'Standards',cx:330,cy:200,rx:320,ry:210,lx:330,ly:12},
+  {k:'security',n:'Security',cx:800,cy:200,rx:270,ry:200,lx:800,ly:22},
+  {k:'adoption',n:'Adoption',cx:1220,cy:200,rx:235,ry:200,lx:1220,ly:16},
+  {k:'ux',n:'UX',cx:420,cy:610,rx:300,ry:175,lx:420,ly:448},
+  {k:'devices',n:'Devices',cx:1020,cy:610,rx:320,ry:175,lx:1130,ly:444}
+ ],
+ nodes:{
+  passkeys:{x:340,y:210,region:'standards',i:'key',t:'Passkeys',session:true},
+  webauthn:{x:160,y:330,region:'standards',i:'hex',t:'WebAuthn',session:true},
+  fido2:{x:500,y:330,region:'standards',i:'layers',t:'FIDO2',session:true},
+  ctap:{x:520,y:110,region:'standards',i:'link',t:'CTAP'},
+  w3c:{x:170,y:90,region:'standards',i:'file',t:'W3C'},
+  passwords:{x:690,y:150,region:'security',i:'lock',t:'Passwords',session:true},
+  phishing:{x:900,y:260,region:'security',i:'target',t:'Phishing',session:true},
+  stuffing:{x:900,y:100,region:'security',i:'zap',t:'Credential stuffing'},
+  mfa:{x:690,y:376,region:'security',i:'layers',t:'MFA'},
+  index:{x:1190,y:130,region:'adoption',i:'chart',t:'Passkey Index 2026'},
+  dashlane:{x:1110,y:290,region:'adoption',i:'trend',t:'Dashlane report'},
+  singpass:{x:1290,y:280,region:'adoption',i:'pin',t:'Singpass'},
+  speed:{x:360,y:610,region:'ux',i:'activity',t:'Sign-in speed'},
+  recovery:{x:520,y:650,region:'ux',i:'repeat',t:'Recovery'},
+  prompt:{x:340,y:710,region:'ux',i:'eye',t:'Trust prompt'},
+  key:{x:940,y:600,region:'devices',i:'hex',t:'Hardware key'},
+  platform:{x:1120,y:570,region:'devices',i:'cpu',t:'Platform authenticator'},
+  manager:{x:1080,y:690,region:'devices',i:'db',t:'Password manager'}
+ },
+ session:['passkeys','webauthn','passwords','phishing','fido2'],
+ sessionEdges:[
+  {a:'passkeys',b:'webauthn',rel:'part-of'},
+  {a:'webauthn',b:'fido2',rel:'part-of'},
+  {a:'passkeys',b:'passwords',rel:'contrasts-with'},
+  {a:'passwords',b:'phishing',rel:'targeted-by'},
+  {a:'passkeys',b:'phishing',rel:'resists'},
+  {a:'phishing',b:'fido2',rel:'resists'}
+ ],
+ bounds:{x0:20,y0:-10,x1:1460,y1:800}
+};
+function curve(a,b,i){
+ const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,o=(i%2?1:-1)*l*.1,cx=mx-dy/l*o,cy=my+dx/l*o;
+ return {d:`M${a.x} ${a.y}Q${cx} ${cy} ${b.x} ${b.y}`,m:{x:(a.x+2*cx+b.x)/4,y:(a.y+2*cy+b.y)/4}};
+}
+const mix=(c1,c2,t)=>`rgb(${Math.round(c1[0]+(c2[0]-c1[0])*t)},${Math.round(c1[1]+(c2[1]-c1[1])*t)},${Math.round(c1[2]+(c2[2]-c1[2])*t)})`;
+const MAPN=MAP.nodes;
+const REGION=Object.fromEntries(MAP.regions.map(r=>[r.k,r]));
+
+function mapPathThrough(ids){
+ let out='';
+ for(let i=1;i<ids.length;i++){
+  const a=MAPN[ids[i-1]],b=MAPN[ids[i]];
+  if(!a||!b)continue;
+  out+=curve(a,b,i).d;
+ }
+ return out;
+}
+function buildWorld(worldEl,state){
+ const opened=state.opened||new Set();
+ const trail=state.trail||[];
+ const current=state.current||null;
+ const trailPairs=new Set();
+ for(let i=1;i<trail.length;i++)trailPairs.add([trail[i-1],trail[i]].sort().join('|'));
+ const blobs=`<defs><filter id="blurMap" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="28"/></filter></defs>`+
+  MAP.regions.map((c,i)=>`<ellipse cx="${c.cx}" cy="${c.cy}" rx="${c.rx}" ry="${c.ry}" fill="${i%2?'var(--bg2)':'var(--mut)'}" filter="url(#blurMap)"/>`).join('');
+ const labels=MAP.regions.map(c=>`<div class="j-cl" style="left:${c.lx}px;top:${c.ly}px">${c.n}</div>`).join('');
+ let edges='';
+ MAP.sessionEdges.forEach((e,i)=>{
+  const key=[e.a,e.b].sort().join('|');
+  if(trailPairs.has(key))return;
+  if(!(opened.has(e.a)&&opened.has(e.b)))return;
+  const c=curve(MAPN[e.a],MAPN[e.b],i);
+  edges+=`<path class="je rt-${e.rel}" d="${c.d}"><title>${VIEWS[e.a].t} — ${e.rel.replace(/-/g,' ')} — ${VIEWS[e.b].t}</title></path>`;
+ });
+ let nodes='';
+ const order=[...Object.entries(MAPN)].sort((a,b)=>(a[1].session?1:0)-(b[1].session?1:0));
+ order.forEach(([id,n])=>{
+  if(!n.session){
+   nodes+=`<div class="j-mk ctx" style="left:${n.x}px;top:${n.y}px" title="${n.t}"><span class="j-ic">${ico(n.i,20)}</span><span class="j-lb">${n.t}</span></div>`;
+  }else{
+   const isGhost=!opened.has(id);
+   const cls='j-mk'+(isGhost?' ghost':'')+(id===current?' cur':'');
+   nodes+=`<div class="${cls}" data-id="${id}" style="left:${n.x}px;top:${n.y}px" title="${n.t}"><span class="j-ic">${ico(n.i,24)}</span><span class="j-lb">${n.t}</span></div>`;
+  }
+ });
+ let trailSvg='';
+ if(trail.length>1){
+  const mx=Math.max(1,trail.length-1);
+  for(let i=1;i<trail.length;i++){
+   const a=MAPN[trail[i-1]],b=MAPN[trail[i]];if(!a||!b)continue;
+   const t=(i-1)/mx,col=mix([165,167,156],[239,162,32],t),c=curve(a,b,i);
+   trailSvg+=`<path d="${c.d}" fill="none" stroke="${col}" stroke-width="3.4" stroke-linecap="round" opacity=".95"/>`;
+  }
+ }
+ let badges='';
+ if(trail.length){
+  const count=new Map();
+  trail.forEach((id,i)=>{
+   const p=MAPN[id];if(!p)return;
+   const k=count.get(id)||0;count.set(id,k+1);
+   const x=p.x-30-(k%3)*20,y=p.y-34-Math.floor(k/3)*20;
+   badges+=`<g transform="translate(${x} ${y})"><circle r="12" fill="var(--honey)"/><text y="4" text-anchor="middle" font-size="11" font-weight="600" fill="var(--fg)">${i+1}</text></g>`;
+  });
+ }
+ worldEl.innerHTML=`<svg class="j-blobs">${blobs}</svg>${labels}<svg class="j-edges">${edges}</svg><div class="j-cards"></div><svg class="j-trail">${trailSvg}</svg><div class="j-nodes">${nodes}</div><svg class="j-badges">${badges}</svg>`;
+ $$('.j-mk[data-id]',worldEl).forEach(el=>{
+  el.addEventListener('click',e=>{
+   e.stopPropagation();
+   const id=el.dataset.id;
+   if(state.onNode)state.onNode(id);
+  });
+ });
+ return worldEl;
+}
+
+/* minimap */
+const MINI={W:240,H:160,sc:240/1360,mx:x=>(x-40)*(240/1360),my:y=>y*(240/1360)+((160-800*(240/1360))/2)};
+function buildMini(miniEl,onClick){
+ miniEl.classList.add('mini');
+ const blobs=MAP.regions.map((c,i)=>`<ellipse cx="${MINI.mx(c.cx)}" cy="${MINI.my(c.cy)}" rx="${c.rx*MINI.sc}" ry="${c.ry*MINI.sc}" fill="${i%2?'var(--bg2)':'var(--mut)'}"/>`).join('');
+ const labels=MAP.regions.map(c=>`<text x="${MINI.mx(c.lx)}" y="${MINI.my(c.ly)+2}" text-anchor="middle" style="font:600 6.6px Inter,system-ui,sans-serif;fill:var(--fg3)">${c.n}</text>`).join('');
+ const ctx=Object.entries(MAPN).filter(([id,n])=>!n.session).map(([id,n])=>`<circle cx="${MINI.mx(n.x)}" cy="${MINI.my(n.y)}" r="1.6" fill="var(--fg4)" opacity=".55"/>`).join('');
+ miniEl.innerHTML=`<svg viewBox="0 0 240 160" aria-hidden="true">${blobs}<g class="mini-labels">${labels}</g><g class="mini-dots">${ctx}</g><path class="mini-trail" d="" fill="none" stroke="var(--honey)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><g class="mini-sess"></g></svg><div class="mini-here"></div><div class="mini-you">you</div>`;
+ const here=$('.mini-here',miniEl),you=$('.mini-you',miniEl),trail=$('.mini-trail',miniEl),sess=$('.mini-sess',miniEl);
+ miniEl.addEventListener('click',()=>{if(onClick)onClick()});
+ function update(opened,trailIds,current){
+  sess.innerHTML='';
+  MAP.session.forEach(id=>{
+   const n=MAPN[id];
+   if(!opened.has(id))sess.insertAdjacentHTML('beforeend',`<circle cx="${MINI.mx(n.x)}" cy="${MINI.my(n.y)}" r="2.5" fill="var(--bg)" stroke="var(--fg4)" stroke-width="1.2" stroke-dasharray="1.4 1.4"/>`);
+   else if(id!==current)sess.insertAdjacentHTML('beforeend',`<circle cx="${MINI.mx(n.x)}" cy="${MINI.my(n.y)}" r="2.7" fill="var(--fg2)"/>`);
+  });
+  trail.setAttribute('d',trailIds.length>1?miniPath(trailIds):'');
+  const cur=MAPN[current]||MAPN.passkeys;
+  const left=8+MINI.mx(cur.x),top=8+MINI.my(cur.y);
+  here.style.left=left+'px';here.style.top=top+'px';
+  you.style.left=left+'px';you.style.top=top+'px';
+  miniEl.dataset.current=current;
+ }
+ function miniPath(ids){
+  let d='';
+  for(let i=1;i<ids.length;i++){
+   const a=MAPN[ids[i-1]],b=MAPN[ids[i]];
+   const p={x:MINI.mx(a.x),y:MINI.my(a.y)},q={x:MINI.mx(b.x),y:MINI.my(b.y)};
+   const mx=(p.x+q.x)/2,my=(p.y+q.y)/2,dx=q.x-p.x,dy=q.y-p.y,l=Math.hypot(dx,dy)||1,o=(i%2?1:-1)*l*.12,cx=mx-dy/l*o,cy=my+dx/l*o;
+   d+=`M${p.x} ${p.y}Q${cx} ${cy} ${q.x} ${q.y}`;
+  }
+  return d;
+ }
+ return {update};
+}
+function fitCam(rect,bounds,pad=50,maxK=1.15){
+ const k=clamp(Math.min((rect.width-pad*2)/(bounds.x1-bounds.x0),(rect.height-pad*2)/(bounds.y1-bounds.y0)),.22,maxK);
+ return {k,x:(rect.width-(bounds.x1-bounds.x0)*k)/2-bounds.x0*k,y:(rect.height-(bounds.y1-bounds.y0)*k)/2-bounds.y0*k};
+}
+function wireMap(vp,cam,apply){
+ let ptr=null,moved=0;
+ const zoomAt=(mx,my,f)=>{const nk=clamp(cam.k*f,.25,2.6),r=nk/cam.k;cam.x=mx-(mx-cam.x)*r;cam.y=my-(my-cam.y)*r;cam.k=nk;apply()};
+ vp.addEventListener('pointerdown',e=>{if(e.target.closest('.j-mk,.i-card,button'))return;ptr={id:e.pointerId,x:e.clientX,y:e.clientY};moved=0;try{vp.setPointerCapture(e.pointerId)}catch(_){};vp.classList.add('pan')});
+ vp.addEventListener('pointermove',e=>{if(!ptr||e.pointerId!==ptr.id)return;cam.x+=e.clientX-ptr.x;cam.y+=e.clientY-ptr.y;moved+=Math.abs(e.clientX-ptr.x)+Math.abs(e.clientY-ptr.y);ptr.x=e.clientX;ptr.y=e.clientY;apply()});
+ const end=e=>{if(ptr&&e.pointerId===ptr.id){ptr=null;vp.classList.remove('pan')}};
+ vp.addEventListener('pointerup',end);vp.addEventListener('pointercancel',end);
+ vp.addEventListener('click',e=>{if(moved>6){e.stopPropagation();e.preventDefault();moved=0}},true);
+ vp.addEventListener('wheel',e=>{e.preventDefault();const r=vp.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*.0016))},{passive:false});
+ return {zoomAt};
+}
+function animateCam(cam,from,to,apply,dur=800){
+ return new Promise(res=>{
+  if(rm()){Object.assign(cam,to);apply();return res()}
+  const t0=performance.now();
+  (function step(now){
+   const t=clamp((now-t0)/dur,0,1),e=ease(t);
+   cam.x=from.x+(to.x-from.x)*e;cam.y=from.y+(to.y-from.y)*e;cam.k=from.k+(to.k-from.k)*e;
+   apply();
+   if(t<1)requestAnimationFrame(step);else res();
+  })(t0);
+ });
+}
+
+/* ============================================================
+   J. Feedforward while typing
+   Typing shows a faint outline of what will come — ghost header,
+   block outlines, the tools Monid would call — and Enter
+   materialises it with the trace's real timings and material.
+   ============================================================ */
+(function(){
+ const root=$('#app');
+ const shell=mountShell(root,{withMap:false,placeholder:'Ask or steer…',onInput:v=>handleInput(v),onEnter:v=>handleEnter(v)});
+ const {fm,stage,cmp,top,input}=shell;
+ let demoToken=0,renderToken=0,baseHost=null,materialised=false,busy=false,currentRes=null;
+ const alive=t=>t===demoToken;
+ const ghostLayer=h('<div class="g-layer" aria-live="polite"></div>');
+ fm.insertBefore(ghostLayer,cmp);
+
+ function makeBase(){
+  const host=h(`<div class="fm-host">${viewHTML('passkeys',{isGhost:()=>false,kidsStatic:true})}</div>`);
+  $$('.kid[data-id]',host).forEach(b=>{b.classList.add('static');b.tabIndex=-1});
+  wireImgFallback(host);
+  return host;
+ }
+ function restoreBase(clear=true){
+  renderToken++;
+  busy=false;materialised=false;currentRes=null;
+  stage.innerHTML='';top.innerHTML='';
+  ghostLayer.classList.remove('on');ghostLayer.innerHTML='';
+  baseHost=makeBase();
+  stage.appendChild(baseHost);
+  if(clear){input.value='';cmp.classList.remove('typing')}
+ }
+ function paintTop(){
+  top.innerHTML='';
+  if(materialised){
+   const bk=h(`<button class="btn-ic" data-a="back" title="Back" aria-label="Back">${ico('chevron-left',16)}</button>`);
+   bk.onclick=()=>restoreBase();
+   top.appendChild(bk);
+  }
+ }
+
+ function deriveTitle(q){
+  const t=q.trim().toLowerCase();
+  if(!t)return '';
+  if(/phish/.test(t))return 'Phishing resistance';
+  if(/adopt|news|report|index|2026/.test(t))return 'Passkeys adoption';
+  if(/how|work|diagram|explain/.test(t))return 'How passkeys work';
+  if(/password/.test(t))return 'Passwords';
+  if(/fido/.test(t))return 'FIDO2';
+  if(/webauthn/.test(t))return 'WebAuthn';
+  const w=q.trim().replace(/[?.!,]+$/,'').split(/\s+/).slice(0,3).map(x=>x?x.charAt(0).toUpperCase()+x.slice(1):'');
+  const s=w.join(' ');
+  return s.length>26?s.slice(0,25)+'…':s;
+ }
+ function detectTools(q){
+  const t=q.toLowerCase(),out=[];
+  if(q.trim().length>=2)out.push({key:'news',i:'search',n:'exa /search'});
+  if(/adopt|image|diagram|how|picture|visual|work|photo|news|chart/.test(t))out.push({key:'images',i:'image',n:'parallel /image-search'});
+  if(/passkey|webauthn|password|phish|fido|standard|what|wiki|security/.test(t))out.push({key:'wiki',i:'file',n:'litescrape /wikipedia/article'});
+  if(/paper|study|research|scholar|evidence|user/.test(t))out.push({key:'scholar',i:'file',n:'litescrape /google/scholar'});
+  return out;
+ }
+ function iconForTitle(title){
+  if(/phish/i.test(title))return 'shield';
+  if(/adopt/i.test(title))return 'trend';
+  if(/password/i.test(title))return 'lock';
+  if(/webauthn|fido/i.test(title))return 'hex';
+  return 'key';
+ }
+ function ghostHTML(q,title,tools){
+  return `<div class="g-host">
+   <div class="head"><span class="ghost-tile">${ico(iconForTitle(title),26)}</span><span class="g-title">${title}${q.length<2?'…':''}</span></div>
+   <div class="g-tools">${tools.map(t=>`<span class="g-tool">${ico(t.i,14)}${t.n}</span>`).join('')}</div>
+   <div class="g-blocks">
+    <div class="g-main">
+     <div class="g-line"></div><div class="g-line short"></div>
+     <div class="g-fig">${ico('image',28)}<span class="cap">${ico('image',14)}parallel /image-search</span></div>
+     <div class="g-news">
+      <div class="g-row">${ico('file',14)}<i style="width:56%"></i></div>
+      <div class="g-row">${ico('file',14)}<i style="width:72%"></i></div>
+      <div class="g-row">${ico('file',14)}<i style="width:44%"></i></div>
+     </div>
+    </div>
+    <div class="g-side">
+     ${[['key',110],['hex',90],['lock',120],['target',84]].map(([i,w])=>`<div class="g-kid"><span class="sq">${ico(i,17)}</span><span class="bar" style="max-width:${w}px"></span></div>`).join('')}
+    </div>
+   </div>
+  </div>`;
+ }
+ function handleInput(v){
+  const q=v;
+  if(materialised||busy){restoreBase(false);input.value=q;cmp.classList.toggle('typing',!!q.trim())}
+  if(!q.trim()){ghostLayer.classList.remove('on');ghostLayer.innerHTML='';baseHost.classList.remove('dimmed');return}
+  const title=deriveTitle(q),tools=detectTools(q);
+  ghostLayer.innerHTML=ghostHTML(q,title,tools);
+  ghostLayer.classList.add('on');
+  baseHost.classList.add('dimmed');
+ }
+ function wait(ms,tok){
+  return new Promise(res=>{
+   const end=performance.now()+ms;
+   (function tick(){
+    const left=end-performance.now();
+    if(left<=0||tok!==renderToken)return res(tok===renderToken);
+    setTimeout(tick,Math.min(120,left));
+   })();
+  });
+ }
+ function chipDone(host,tool){
+  const c=host.querySelector(`.res-chips .chip[data-tool="${tool.n}"]`);
+  if(!c)return;
+  c.classList.remove('load');
+  c.innerHTML=`${ico('check',13)}via Monid · ${tool.n}`;
+ }
+ async function handleEnter(q){
+  q=q.trim();if(!q)return;
+  const tok=++renderToken;
+  materialised=true;busy=true;
+  ghostLayer.classList.remove('on');
+  const title=deriveTitle(q),tools=detectTools(q);
+  const hasNews=tools.some(t=>t.key==='news');
+  const hasImages=tools.some(t=>t.key==='images');
+  const hasWiki=tools.some(t=>t.key==='wiki');
+  const hasScholar=tools.some(t=>t.key==='scholar');
+  input.value='';cmp.classList.remove('typing');
+  $$('.fm-host',stage).forEach(e=>e.remove());
+  top.innerHTML='';
+  const host=h(`<div class="fm-host res-host">
+   <div class="fm-inner">
+    <div class="head"><span class="hd-tile">${ico(iconForTitle(title),26)}</span><h2>${title}</h2></div>
+    <div class="src-row res-chips">${tools.map(t=>`<span class="chip load" data-tool="${t.n}">${ico(t.i,14)}${t.n}</span>`).join('')}</div>
+    <div class="fm-grid">
+     <div class="fm-main">
+      <div data-slot="lead"><i class="skline"></i><i class="skline" style="width:74%;margin-top:10px"></i></div>
+      <div data-slot="news" class="news-list">
+       ${Array.from({length:3}).map(()=>`<div class="news-skel"><i class="skline" style="width:86%"></i><i class="skline" style="width:38%;height:10px"></i></div>`).join('')}
+      </div>
+      <div data-slot="images" class="img-strip">
+       ${[0,1,2].map(()=>`<div class="im"><div class="box ph"><i></i></div><span><i class="skline" style="width:70%;height:10px"></i></span></div>`).join('')}
+      </div>
+      <div data-slot="note"><i class="skpill" style="width:58%"></i></div>
+      ${hasScholar?'<div data-slot="err"><i class="skpill" style="width:44%"></i></div>':''}
+     </div>
+     <div class="fm-side" data-slot="kids">${Array.from({length:4}).map(()=>`<div class="ph" style="height:58px"><i></i></div>`).join('')}</div>
+    </div>
+   </div>
+  </div>`);
+  stage.appendChild(host);
+  host.style.opacity='0';host.style.transform='scale(.985)';
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   host.style.transition=rm()?'none':'opacity .45s var(--ease), transform .5s var(--ease)';
+   host.style.opacity='1';host.style.transform='none';
+  }));
+  currentRes=host;
+  wireImgFallback(host);
+  const live=()=>tok===renderToken&&host.isConnected;
+  /* related list fills early */
+  setTimeout(()=>{
+   if(!live())return;
+   const k=$('[data-slot=kids]',host);if(!k)return;
+   const v=VIEWS.passkeys,rows=v.related.map(r=>kidHTML({...r,ghost:false},{})).join('');
+   k.innerHTML=`<div class="kids">${rows}</div>`;
+   k.firstElementChild.querySelectorAll('.kid').forEach(b=>b.classList.add('static'));
+  },rm()?0:520);
+
+  const tasks=[];
+  if(hasNews)tasks.push((async()=>{
+   for(let i=0;i<NEWS.length;i++)setTimeout(()=>{if(!live())return;const el=$$('.news-skel',host)[i];if(el)el.classList.add('rise')},rm()?0:i*60);
+   const ok=await wait(TRACE_MS.news,tok);if(!ok||!live())return;
+   const slot=$('[data-slot=news]',host);
+   slot.innerHTML=NEWS.map(n=>`<a class="news-item" href="${n.url}" target="_blank" rel="noopener"><span class="dt">${ico('file',12)}${n.day} · ${n.source}</span><span class="tt">${n.title}</span></a>`).join('');
+   chipDone(host,{n:'exa /search'});
+  })());
+  if(hasImages)tasks.push((async()=>{
+   const ok=await wait(TRACE_MS.images,tok);if(!ok||!live())return;
+   const slot=$('[data-slot=images]',host);
+   const picks=[IMAGES[1],IMAGES[3],IMAGES[2]];
+   slot.innerHTML=picks.map(im=>`<div class="im rise"><div class="box"><img src="${im.src}" alt="${im.title}" draggable="false"></div><span>${ico('image',12)}${im.title}</span></div>`).join('');
+   wireImgFallback(slot);
+   chipDone(host,{n:'parallel /image-search'});
+  })());
+  if(hasWiki)tasks.push((async()=>{
+   const ok=await wait(TRACE_MS.wiki,tok);if(!ok||!live())return;
+   const slot=$('[data-slot=lead]',host);
+   const line=/adopt/i.test(title)
+    ? 'Passkeys are the non-technical name for WebAuthn credentials. Most websites that implement WebAuthn still keep passwords for some cases.'
+    : 'Passkeys are WebAuthn credentials: the site verifies a digital signature instead of a password. Most websites that implement WebAuthn still keep passwords for some cases.';
+   slot.innerHTML=`<p class="lead rise">${line}</p>`;
+   chipDone(host,{n:'litescrape /wikipedia/article'});
+  })());
+  if(hasScholar)tasks.push((async()=>{
+   const ok=await wait(TRACE_MS.scholar,tok);if(!ok||!live())return;
+   const slot=$('[data-slot=err]',host);
+   slot.innerHTML=`<div class="res-err rise"><span class="chip">${ico('x',13)}via Monid · litescrape /google/scholar · HTTP 503 · provider unavailable</span></div>`;
+   const c=host.querySelector(`.res-chips .chip[data-tool="litescrape /google/scholar"]`);
+   if(c){c.classList.remove('load');c.innerHTML=`${ico('x',13)}${'litescrape /google/scholar · 503'}`}
+  })());
+  /* note + summary line once default results are in */
+  const noteDelay=hasScholar?Math.max(TRACE_MS.wiki,TRACE_MS.images,TRACE_MS.news):Math.max(TRACE_MS.wiki,TRACE_MS.images,TRACE_MS.news,hasWiki?TRACE_MS.wiki:0);
+  if(!hasScholar)tasks.push((async()=>{
+   const ok=await wait(noteDelay+160,tok);if(!ok||!live())return;
+   const slot=$('[data-slot=note]',host);
+   const line=/adopt/i.test(title)
+    ? 'Adoption is uneven: Google, GitHub and HubSpot lead, while Amazon, GOV.UK and Singpass are rolling passkeys out.'
+    : 'WebAuthn Level 1 became a W3C Recommendation on 4 March 2019; passkeys are its non-technical name.';
+   slot.innerHTML=`<div class="res-note rise">${ico('zap',16)}<span>${line}</span><span class="chip sim">sim</span></div>`;
+  })());
+  await Promise.all(tasks);
+  if(tok!==renderToken||!host.isConnected)return;
+  busy=false;materialised=true;
+  paintTop();
+  if(hasScholar){
+   const c=host.querySelector(`.res-chips .chip[data-tool="litescrape /google/scholar"]`);
+  }
+ }
+
+ function resetState(){
+  renderToken++;busy=false;materialised=false;currentRes=null;
+  stage.innerHTML='';top.innerHTML='';ghostLayer.classList.remove('on');ghostLayer.innerHTML='';
+  input.value='';cmp.classList.remove('typing');
+  baseHost=makeBase();stage.appendChild(baseHost);
+ }
+ async function waitAlive(ms,tok){
+  const end=performance.now()+ms;
+  while(performance.now()<end){
+   await sleep(Math.min(90,end-performance.now()));
+   if(!alive(tok))return false;
+  }
+  return true;
+ }
+ async function playDemo(){
+  const tok=++demoToken;
+  const btn=$('#demo');btn.classList.add('playing');
+  resetState();
+  await waitAlive(520,tok);if(!alive(tok))return;
+  const q='passkeys adoption 2026';
+  input.focus();
+  for(const ch of q){
+   if(!alive(tok))return;
+   input.value+=ch;
+   cmp.classList.toggle('typing',!!input.value.trim());
+   handleInput(input.value);
+   await waitAlive(ch===' '?150:58,tok);
+  }
+  if(!alive(tok))return;
+  await waitAlive(720,tok);if(!alive(tok))return;
+  /* materialise: run handleEnter and wait for the trace's real timings */
+  handleEnter(input.value);
+  const done=await waitAlive(7400,tok);if(!done)return;
+  btn.classList.remove('playing');
+ }
+ $('#demo').addEventListener('click',playDemo);
+ addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const a=document.activeElement;
+  if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable))return;
+  if(e.key.length===1&&!/\s/.test(e.key)){input.focus();input.value+=e.key;cmp.classList.add('typing');handleInput(input.value);e.preventDefault()}
+ });
+ resetState();
+})();
+
+</script>
+</body>
+</html>
