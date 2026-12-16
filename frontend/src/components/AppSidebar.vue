@@ -2,10 +2,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { NavTree, NavTreeItem, Sidebar } from 'elastic-ui'
+import { ConfirmButton, NavTree, NavTreeGroup, NavTreeItem, Sidebar } from 'elastic-ui'
 import {
   CalendarDays,
   Bell,
+  Compass,
   FileText,
   Folder,
   Home,
@@ -19,6 +20,7 @@ import {
 import { api } from '../lib/api.js'
 import { profile, signOut } from '../lib/auth.js'
 import { loadNodes, nodes, prefetchNode, trailTo } from '../lib/content.js'
+import { useExploreStore } from '../lib/explore.js'
 import { libraryLabels } from '../lib/i18n.js'
 import { nodeIcon } from '../lib/icons.js'
 import { liveCount } from '../lib/liveCount.js'
@@ -27,9 +29,15 @@ import { liveCount } from '../lib/liveCount.js'
 // top-level nodes with their icon and colour (never the whole tree; the pages
 // inside are reached from a section and the header's breadcrumbs), the admin
 // panel for admins, and, at the bottom, Settings and sign out.
+const props = defineProps({
+  // The dev gallery hands its fixture store in; the app uses the shared one.
+  store: { type: Object, default: null },
+})
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
+const explore = props.store || useExploreStore()
+const sessions = computed(() => explore.state.sessions)
 
 // Reading a node keeps its top-level section lit, so the tab stays on the
 // section while you move between its pages.
@@ -43,6 +51,7 @@ const active = computed(() => {
   // Live notes are notes: they keep the Notes tab lit.
   if (route.path.startsWith('/live')) return '/notes'
   if (route.path.startsWith('/routes')) return '/routes'
+  if (route.path.startsWith('/explore')) return '/explore'
   return route.path
 })
 
@@ -59,11 +68,20 @@ const showSchedule = computed(() => scheduleEnabled.value || profile.value?.role
 
 onMounted(() => {
   loadNodes().catch(() => {})
+  explore.loadSessions()
   api
     .settings()
     .then((settings) => (scheduleEnabled.value = settings.schedule_enabled))
     .catch(() => {})
 })
+
+async function removeSession(session) {
+  const id = String(session.id)
+  const wasOpen =
+    String(explore.state.session?.id || '') === id || String(route.params.sessionId || '') === id
+  await explore.deleteSession(session.id)
+  if (wasOpen && route.path.startsWith('/explore')) router.replace('/explore').catch(() => {})
+}
 
 async function handleSignOut() {
   await signOut()
@@ -86,6 +104,33 @@ async function handleSignOut() {
       <NavTreeItem value="/notes" to="/notes" :icon="NotebookPen" :count="liveCount" data-tour="nav-notes">
         {{ t('sidebar.notes') }}
       </NavTreeItem>
+      <NavTreeGroup
+        value="/explore"
+        to="/explore"
+        :icon="Compass"
+        :label="t('sidebar.explore')"
+        :toggle-label="t('sidebar.explore')"
+        default-open
+      >
+        <NavTreeItem
+          v-for="session in sessions"
+          :key="session.id"
+          :value="`/explore/${session.id}`"
+          :to="`/explore/${session.id}`"
+        >
+          {{ session.topic }}
+          <template #actions>
+            <ConfirmButton
+              variant="ghost"
+              tone="danger"
+              :label="t('explore.sessions.delete', { topic: session.topic })"
+              :confirm-label="t('explore.sessions.confirmDelete')"
+              :cancel-label="t('common.cancel')"
+              :action="() => removeSession(session)"
+            />
+          </template>
+        </NavTreeItem>
+      </NavTreeGroup>
       <NavTreeItem v-if="showSchedule" value="/schedule" to="/schedule" :icon="CalendarDays">
         {{ t('sidebar.schedule') }}
       </NavTreeItem>

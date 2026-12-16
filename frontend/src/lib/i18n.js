@@ -54,7 +54,7 @@ function applyToDocument(locale) {
   document.title = t('app.title')
 }
 
-applyToDocument(initial)
+if (typeof document !== 'undefined') applyToDocument(initial)
 
 export function setLocale(locale) {
   if (!(locale in LOCALES) || locale === currentLocale()) return
