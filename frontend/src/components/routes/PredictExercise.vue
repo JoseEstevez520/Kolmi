@@ -3,7 +3,8 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight } from '@lucide/vue'
 import { Quiz, QuizOption } from 'elastic-ui'
-import { useGate } from './reader.js'
+import { useGate, useSolution } from './reader.js'
+import { quizSolution } from './solutions.js'
 import RCode from './RCode.vue'
 import RText from './RText.vue'
 import RTerminal from './RTerminal.vue'
@@ -21,6 +22,7 @@ const at = ref(0)
 const solved = ref(false)
 const round = computed(() => props.rounds[at.value])
 const last = computed(() => at.value === props.rounds.length - 1)
+useSolution(() => quizSolution(round.value))
 
 function onAnswer({ correct, settled }) {
   if (settled) return

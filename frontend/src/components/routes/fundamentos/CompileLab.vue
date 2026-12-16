@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight, FileCode2, FilePlus2 } from '@lucide/vue'
-import { useGate } from '../reader.js'
+import { useGate, useSolution } from '../reader.js'
+import { compileLabSolution } from '../solutions.js'
 import { tokens } from '../highlight.js'
 import ExFeedback from '../ExFeedback.vue'
 import RText from '../RText.vue'
@@ -34,6 +35,7 @@ const added = ref(false)
 const solved = ref(false)
 
 const round = computed(() => props.rounds[at.value])
+useSolution(() => compileLabSolution(round.value))
 const last = computed(() => at.value === props.rounds.length - 1)
 const hasBad = computed(() => src.value.some((l) => l.bad))
 const canFix = computed(() => round.value.lines.some((l) => l.bad) && !solved.value)

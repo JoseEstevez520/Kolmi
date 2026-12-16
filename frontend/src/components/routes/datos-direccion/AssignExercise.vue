@@ -2,7 +2,8 @@
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight, X } from '@lucide/vue'
-import { useGate } from '../reader.js'
+import { useGate, useSolution } from '../reader.js'
+import { assignSolution } from '../solutions.js'
 import ExFeedback from '../ExFeedback.vue'
 import AddressBar from './AddressBar.vue'
 import RCode from '../RCode.vue'
@@ -21,6 +22,7 @@ const { t } = useI18n()
 const gate = useGate()
 const at = ref(0)
 const round = computed(() => props.rounds[at.value])
+useSolution(() => assignSolution(round.value))
 const picked = reactive({}) // param index -> choice
 const state = reactive({}) // param index -> 'good' | 'bad'
 const checked = ref(false)

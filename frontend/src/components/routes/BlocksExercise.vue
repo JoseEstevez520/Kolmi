@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight, Undo2 } from '@lucide/vue'
-import { shuffle, useGate } from './reader.js'
+import { shuffle, useGate, useSolution } from './reader.js'
+import { blocksSolution } from './solutions.js'
 import { firstMismatch, isAccepted } from './checks.js'
 import ExFeedback from './ExFeedback.vue'
 import RText from './RText.vue'
@@ -18,6 +19,7 @@ const { t } = useI18n()
 const gate = useGate()
 const at = ref(0)
 const round = computed(() => props.rounds[at.value])
+useSolution(() => blocksSolution(round.value))
 const pools = props.rounds.map((r) => shuffle([...r.answer, ...(r.extra || [])].map((text, id) => ({ id, text }))))
 const line = ref([])
 const result = ref(null) // 'good' | 'bad'

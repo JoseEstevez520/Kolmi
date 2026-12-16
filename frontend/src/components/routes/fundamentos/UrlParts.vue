@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight } from '@lucide/vue'
-import { useGate } from '../reader.js'
+import { useGate, useSolution } from '../reader.js'
+import { urlPartsSolution } from '../solutions.js'
 import RText from '../RText.vue'
 import RWhy from '../RWhy.vue'
 
@@ -16,6 +17,7 @@ const gate = useGate()
 const at = ref(0)
 const picked = ref(null)
 const round = computed(() => props.rounds[at.value])
+useSolution(() => urlPartsSolution(round.value))
 const right = computed(() => picked.value === round.value.answer)
 const parts = computed(() => {
   const r = round.value

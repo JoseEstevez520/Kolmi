@@ -2,7 +2,8 @@
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, X } from '@lucide/vue'
-import { useGate } from '../reader.js'
+import { useGate, useSolution } from '../reader.js'
+import { planSolution } from '../solutions.js'
 import ExFeedback from '../ExFeedback.vue'
 import RText from '../RText.vue'
 import { lookup } from './icons.js'
@@ -19,6 +20,7 @@ const props = defineProps({
 })
 const { t } = useI18n()
 const gate = useGate()
+useSolution(() => planSolution(props))
 const state = reactive(props.items.map(() => ({ ok: false, tried: [] })))
 const picked = ref(null)
 const shaking = ref('')

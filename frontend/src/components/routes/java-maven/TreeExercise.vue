@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, File, Folder } from '@lucide/vue'
-import { useGate } from '../reader.js'
+import { useGate, useSolution } from '../reader.js'
+import { treeSolution } from '../solutions.js'
 import { useDrag } from '../drag.js'
 import RText from '../RText.vue'
 import RWhy from '../RWhy.vue'
@@ -19,6 +20,7 @@ const at = ref(0)
 const wrong = ref('')
 const placed = ref([]) // [{ name, answer }]
 const file = computed(() => props.files[at.value])
+useSolution(() => treeSolution(props))
 const done = computed(() => placed.value.length === props.files.length)
 
 function pick(id) {
