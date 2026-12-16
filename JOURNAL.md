@@ -260,7 +260,7 @@ show their own diff.
 kolmi.es deploys only from `main`, and nothing here is merged. So record from a local run, or
 from a staging deploy of `explore/demo` (the newest branch, which contains everything).
 
-1. **Migration**: apply `supabase/migrations/20261216120000_explore.sql` to the instance's Supabase
+1. **Migrations**, in order: `supabase/migrations/20261216120000_explore.sql`, then `20261216130000_explore_embeddings.sql` (pgvector), to the instance's Supabase
    (SQL editor, or `psql "$SUPABASE_DB_URL" -f <file>`). Safe to run twice.
 2. **backend/.env** (no values in git): `MONID_API_KEY=` (from app.monid.ai). Optional:
    `EXPLORE_MODEL=` (orchestrator; empty → chat model → main), `EXPLORE_WEB_MODEL=` (empty →
@@ -360,3 +360,34 @@ session. With no embeddings key, nothing changes. Backend 802, frontend 85, all 
 
 Running: merge prompt-eval + ml into `explore/phase-3`, plus the strict catalogue check, the
 links and the 0.38.3 offsets.
+
+## 2026-12-16 11:20 UTC: Phase 3 closed: reflection
+
+[PR #34](https://github.com/JoseEstevez520/Kolmi/pull/34) (base `explore/demo`) and elastic-ui
+0.38.3 (`offset` on `SpatialNode`) in PR #5. Verified on the branch: backend 812, frontend 88,
+builds OK. ML merged cleanly with the prompt fixes. The strict catalogue check (`openui.problems`,
+the pages' own) now guards every saved view and statement.
+
+![map with offsets and sidebar sessions](shots/p3-map.png)
+
+**Reflection.** The core is solid and checked as far as this machine allows. What's left from
+the brief:
+- **Preferences that emerge while exploring** (Elicitive UI, research decision 6). Decided in the
+  brief, not built yet. Without it, personalisation is just the first setup.
+- **Prefetching the likely click** (latency research). On camera, the gap between a click and the
+  header is fine, but the gap until the body arrives is the orchestrator plus Monid. Doing those two
+  on hover intent hides most of it.
+- Touch and phone gestures come after. The brief says desktop first.
+
+**Phase 4, decided** (two branches, merged after, as in Phase 3):
+1. **Elicitation.** The orchestrator may attach at most one `ask` to a view, on one piece: a
+   proposition with two options (e.g. "Less text here?" yes/no, or a half-made alternative). Answering
+   updates prefs and regenerates only that piece. Ignored twice in a session, it stops asking.
+   The Preferences button shows the profile as 3–4 plain controls. What you do (skips, "I know this",
+   compares) already feeds the plan through the trail and `known`.
+2. **Prefetch.** After 500 ms of hover or keyboard focus on a related item or ghost, the server
+   runs the orchestrator (plan + Monid) for it and keeps the plan for 2 min. A click then skips
+   straight to writing the view. At most 2 in flight per session; spend counts against the
+   session budget; setting `EXPLORE_PREFETCH` (on by default). This is the cost checkpoint for it.
+
+Runbook update: record from `explore/phase-3` (newest), and apply both migrations in order.
