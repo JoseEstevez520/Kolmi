@@ -321,6 +321,60 @@ def statements(source: str) -> list[tuple[str, Any]]:
     return _Parser(strip_fence(source)).statements()
 
 
+_STATEMENT_START = re.compile(r"^\$?[A-Za-z_][A-Za-z0-9_]*\s*=")
+
+
+def recover_statements(source: str) -> tuple[list[tuple[str, Any, int, int]], bool]:
+    """Parse statements one by one, skipping any that fail to parse.
+
+    Returns `(statements, failed)` where each statement carries its `(name, expression, start, end)`
+    span in the stripped text, and `failed` is true when at least one statement could not be
+    parsed or was skipped while recovering to the next statement line.
+    """
+    text = strip_fence(source)
+    parser = _Parser(text)
+    out: list[tuple[str, Any, int, int]] = []
+    failed = False
+    pos = 0
+    while pos < len(text):
+        parser.pos = pos
+        try:
+            parser._skip()
+            if parser.pos >= len(text):
+                break
+            start = parser.pos
+            if parser._peek() == "$":
+                parser.pos += 1
+            name = parser._ident()
+            parser._expect("=")
+            expr = parser.expr()
+            end = parser.pos
+            out.append((name, expr, start, end))
+            pos = end if end > pos else pos + 1
+        except ParseError:
+            failed = True
+            # Resume at the next statement line after the line where this statement began.
+            newline = text.find("\n", start)
+            if newline == -1:
+                break
+            candidate = newline + 1
+            next_pos = None
+            while candidate < len(text):
+                line_end = text.find("\n", candidate)
+                line = text[candidate : line_end if line_end != -1 else len(text)]
+                stripped = line.lstrip(" \t")
+                if _STATEMENT_START.match(stripped):
+                    next_pos = candidate + (len(line) - len(stripped))
+                    break
+                if line_end == -1:
+                    break
+                candidate = line_end + 1
+            if next_pos is None or next_pos <= pos:
+                break
+            pos = next_pos
+    return out, failed
+
+
 def _dump(value: Any) -> str:
     if isinstance(value, Node):
         args = list(value.args)

@@ -292,6 +292,123 @@ create table if not exists course_runs (
 create index if not exists course_runs_user_id_idx on course_runs (user_id, started_at desc);
 create index if not exists course_runs_route_id_idx on course_runs (route_id) where route_id is not null;
 
+-- Explore mode: private wanderings, one generated OpenUI view at a time. Also in
+-- migrations/20261216120000_explore.sql. Embeddings are added by
+-- migrations/20261216130000_explore_embeddings.sql and the atomic budget functions by
+-- migrations/20261216140000_explore_budget.sql.
+create extension if not exists vector with schema extensions;
+
+create table if not exists explore_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references profiles(id) on delete cascade,
+  topic text not null default '',
+  regions jsonb not null default '[]'::jsonb,
+  prefs jsonb not null default '{}'::jsonb,
+  trail jsonb not null default '[]'::jsonb,
+  -- Revisit links {from, to, kind}, so reusing a view adds an edge without rewriting it.
+  links jsonb not null default '[]'::jsonb,
+  -- Elicitive UI counters and implicit behaviour signals (also in the embeddings migration).
+  asks jsonb not null default '{"asks_shown": 0, "asks_answered": 0}'::jsonb,
+  signals jsonb not null default '{}'::jsonb,
+  cost_usd numeric not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists explore_views (
+  id uuid primary key default gen_random_uuid(),
+  session_id uuid not null references explore_sessions(id) on delete cascade,
+  parent_id uuid references explore_views(id) on delete set null,
+  edge text not null check (edge in ('start', 'deeper', 'beside', 'compare', 'what_if', 'rewrite', 'asked', 'ghost')),
+  title text not null default '',
+  icon text not null default '',
+  region text not null default '',
+  summary text not null default '',
+  source text not null default '',
+  sources jsonb not null default '[]'::jsonb,
+  related jsonb not null default '[]'::jsonb,
+  ghosts jsonb not null default '[]'::jsonb,
+  known boolean not null default false,
+  position jsonb,
+  -- Title + summary embedding (nullable; also in migrations/20261216130000_explore_embeddings.sql).
+  embedding extensions.vector(1536),
+  -- Optional elicitive ask {piece, axis, prompt, options, answered} attached to one piece.
+  ask jsonb,
+  created_at timestamptz not null default now()
+);
+
+-- Each person's default preferences for new Explore sessions.
+create table if not exists explore_prefs (
+  user_id uuid primary key references profiles(id) on delete cascade,
+  prefs jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists explore_sessions_user_id_idx on explore_sessions (user_id, created_at desc);
+create index if not exists explore_views_session_id_idx on explore_views (session_id, created_at);
+create index if not exists explore_views_parent_id_idx on explore_views (parent_id) where parent_id is not null;
+
+-- Explore's atomic Monid budget: reserve a run's maximum cost before it starts, then adjust to
+-- the reported cost (also in migrations/20261216140000_explore_budget.sql). Concurrent runs
+-- cannot take the session past its budget.
+create or replace function explore_reserve_cost(
+  p_session uuid,
+  p_user uuid,
+  p_amount numeric,
+  p_budget numeric
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  reserved boolean := false;
+begin
+  if p_amount is null or p_amount < 0 then
+    return false;
+  end if;
+  update explore_sessions
+     set cost_usd = round(cost_usd + p_amount, 6),
+         updated_at = now()
+   where id = p_session
+     and user_id = p_user
+     and cost_usd + p_amount <= p_budget;
+  if found then
+    reserved := true;
+  end if;
+  return reserved;
+end;
+$$;
+
+create or replace function explore_adjust_cost(
+  p_session uuid,
+  p_user uuid,
+  p_delta numeric
+)
+returns numeric
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  total numeric;
+begin
+  update explore_sessions
+     set cost_usd = greatest(0, round(cost_usd + coalesce(p_delta, 0), 6)),
+         updated_at = now()
+   where id = p_session
+     and user_id = p_user
+   returning cost_usd into total;
+  return total;
+end;
+$$;
+
+revoke all on function explore_reserve_cost(uuid, uuid, numeric, numeric)
+  from public, anon, authenticated;
+revoke all on function explore_adjust_cost(uuid, uuid, numeric)
+  from public, anon, authenticated;
+
 -- One question asked and its answer, so the daily cap can be counted; a student's own history
 -- too, though nothing reads it back yet.
 create table if not exists chat_messages (
@@ -427,6 +544,9 @@ alter table files enable row level security;
 alter table schedule_events enable row level security;
 alter table chat_messages enable row level security;
 alter table course_runs enable row level security;
+alter table explore_sessions enable row level security;
+alter table explore_views enable row level security;
+alter table explore_prefs enable row level security;
 alter table chat_proposals enable row level security;
 alter table page_chunks enable row level security;
 alter table api_tokens enable row level security;

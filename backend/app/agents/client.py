@@ -185,14 +185,16 @@ class OpenAILLM:
         ]
         empty_answers = 0
         for _ in range(max_rounds):
-            stream = self._client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                tools=tools,
-                temperature=0.2,
-                stream=True,
-                extra_body=self._no_thinking,
-            )
+            request: dict[str, Any] = {
+                "model": self.model,
+                "messages": messages,
+                "temperature": 0.2,
+                "stream": True,
+                "extra_body": self._no_thinking,
+            }
+            if tools:
+                request["tools"] = tools
+            stream = self._client.chat.completions.create(**request)
             text = ""
             calls: dict[int, dict[str, Any]] = {}
             finish_reason: str | None = None
@@ -366,6 +368,43 @@ def get_web_llm() -> LLM | None:
         base_url=settings.web_base_url or settings.llm_base_url,
         model=settings.web_model,
         gateway=settings.web_prompt == "gateway",
+    )
+
+
+@lru_cache
+def get_explore_llm() -> LLM:
+    """Explore's planner: `explore_model`, else the chat's fast model, else the main one."""
+    settings = get_settings()
+    return OpenAILLM(
+        api_key=settings.llm_api_key,
+        base_url=settings.llm_base_url,
+        model=settings.explore_model or settings.chat_model or settings.llm_model,
+        thinking=settings.explore_thinking,
+    )
+
+
+@lru_cache
+def get_explore_web_llm() -> LLM:
+    """Explore's view writer: `explore_web_model`, else the project's web model, else the main
+    model, on the web endpoint when there is one. Never reasoning first unless `explore_thinking`
+    says so: the person watches the view appear piece by piece."""
+    settings = get_settings()
+    web_model = settings.explore_web_model or (
+        settings.web_model if settings.web_api_key and settings.web_model else ""
+    )
+    if web_model:
+        return OpenAILLM(
+            api_key=settings.web_api_key or settings.llm_api_key,
+            base_url=settings.web_base_url or settings.llm_base_url,
+            model=web_model,
+            gateway=settings.web_prompt == "gateway",
+            thinking=settings.explore_thinking,
+        )
+    return OpenAILLM(
+        api_key=settings.llm_api_key,
+        base_url=settings.llm_base_url,
+        model=settings.llm_model,
+        thinking=settings.explore_thinking,
     )
 
 
