@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font-sans);color:var(--foreground);font-size:13.5px;line-height:1.45}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.c{background:var(--card);border-radius:var(--radius);padding:12px 12px 10px;display:grid;gap:6px;align-content:start;position:relative}
+.c.rec{outline:2px solid #efa220;outline-offset:-2px}
+.l{position:absolute;top:10px;right:12px;font-weight:700;font-size:20px;color:var(--muted-foreground)}
+.c.rec .l{color:#d08a12}
+.t{font-weight:650;font-size:14.5px;padding-right:26px}
+.w{color:var(--muted-foreground);font-size:12.5px}
+.mock{height:64px;border-radius:10px;background:var(--background);position:relative;overflow:hidden}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{font-size:11px;padding:2px 7px;border-radius:999px;background:var(--secondary);color:var(--secondary-foreground)}
+.chip a{color:inherit;text-decoration:none}
+.m{font-size:11.5px;color:var(--muted-foreground)}
+.dots b{color:#efa220;letter-spacing:1px}
+.dots i{color:var(--border);font-style:normal;letter-spacing:1px}
+/* mini mocks */
+.sk{position:absolute;left:10px;right:10px;height:7px;border-radius:4px;background:var(--secondary)}
+.news{position:absolute;left:10px;right:10px;display:flex;gap:6px;font-size:9.5px}
+.news span{background:var(--card);border-radius:6px;padding:3px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.slider{position:absolute;left:14px;right:14px;top:44px;height:4px;border-radius:2px;background:var(--secondary)}
+.slider:after{content:"";position:absolute;left:62%;top:-5px;width:14px;height:14px;border-radius:50%;background:#efa220}
+.fan{position:absolute;top:14px;width:42px;height:36px;border-radius:8px;background:var(--card);border:1px solid var(--border)}
+.foot{margin-top:12px;display:grid;gap:6px}
+.pick{background:var(--card);border-radius:var(--radius);padding:10px 12px}
+.pick b{color:#d08a12}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+
+<div class="grid">
+
+<div class="c rec"><span class="l">A</span>
+  <div class="t">La espera se llena de material real</div>
+  <div class="mock">
+    <div class="sk" style="top:10px;width:40%"></div>
+    <div class="news" style="top:24px"><span>15 oct · FIDO Passkey Index</span><span>20 oct · Amazon</span><span>🖼 web.dev</span></div>
+    <div class="sk" style="top:50px"></div>
+  </div>
+  <div class="w">Mientras el modelo escribe, lo que trae Monid aparece ya: titulares con fecha y miniaturas. Es el «momento Monid» del vídeo.</div>
+  <div class="row"><span class="chip"><a href="https://learning.google.com/experiments/learn-about">Learn About · Google</a></span><span class="chip"><a href="https://reidbarber.com/blog/reverse-engineering-imagine-with-claude">Imagine with Claude</a></span></div>
+  <div class="row m"><span class="dots">demo <b>●●●</b></span>· ~2–3 h</div>
+</div>
+
+<div class="c rec"><span class="l">B</span>
+  <div class="t">«¿Y si…?» con un tirador vivo</div>
+  <div class="mock"><div class="sk" style="top:12px;width:55%"></div><div class="sk" style="top:24px;width:35%"></div><div class="slider"></div></div>
+  <div class="w">Arrastras un control en la pieza (dosis, año, escala) y solo esa pieza se rehace mientras arrastras.</div>
+  <div class="row"><span class="chip"><a href="https://thesephist.com/posts/prism/">Linus Lee · Prism</a></span><span class="chip"><a href="https://worrydream.com/LadderOfAbstraction/">Bret Victor · Ladder</a></span><span class="chip"><a href="https://www.krea.ai/docs/realtime">Krea Realtime</a></span></div>
+  <div class="row m"><span class="dots">demo <b>●●●</b></span>· ~4–6 h</div>
+</div>
+
+<div class="c rec"><span class="l">C</span>
+  <div class="t">Abanico de caminos con material real</div>
+  <div class="mock"><div class="fan" style="left:12px"></div><div class="fan" style="left:60px;top:10px"></div><div class="fan" style="left:108px;top:16px"></div><div class="fan" style="left:156px;top:12px"></div></div>
+  <div class="w">«Al lado» abre 3–4 candidatos con miniatura y extracto (de Monid) y eliges, en vez de un salto a ciegas.</div>
+  <div class="row"><span class="chip"><a href="https://arxiv.org/abs/2505.22831">Orca · Jiang &amp; Xia, CHI 26</a></span><span class="chip"><a href="https://www.kanishksachdev.com/blog/wiki-explorer">Wiki Explorer</a></span></div>
+  <div class="row m"><span class="dots">demo <b>●●●</b></span>· ~4 h</div>
+</div>
+
+<div class="c"><span class="l">D</span>
+  <div class="t">Datos vivos en un gráfico</div>
+  <div class="w">Monid trae números reales (adopción, precios, mediciones) y se dibujan como <i>Chart</i> en la pieza, con fecha y fuente.</div>
+  <div class="row"><span class="chip"><a href="https://www.inkandswitch.com/embark/">Embark · Ink &amp; Switch</a></span></div>
+  <div class="row m"><span class="dots">demo <b>●●</b><i>●</i></span>· ~3 h</div>
+</div>
+
+<div class="c"><span class="l">E</span>
+  <div class="t">Una frase se despliega en su sitio</div>
+  <div class="w">Seleccionas una frase y se abre una mini-explicación dentro del texto, con una línea de resumen. La vista no cambia.</div>
+  <div class="row"><span class="chip"><a href="https://ncase.me/nutshell/">Nicky Case · Nutshell</a></span></div>
+  <div class="row m"><span class="dots">demo <b>●●</b><i>●</i></span>· ~3 h</div>
+</div>
+
+<div class="c"><span class="l">F</span>
+  <div class="t">Comparar como diferencia</div>
+  <div class="w">Arrastras una vista sobre otra: dimensiones alineadas, diferencias marcadas y una línea de resumen. Hoy son dos tarjetas.</div>
+  <div class="row"><span class="chip"><a href="https://graphics.cs.wisc.edu/Papers/2011/GAWJHR11/">Gleicher 2011</a></span></div>
+  <div class="row m"><span class="dots">demo <b>●●</b><i>●</i></span>· ~4 h</div>
+</div>
+
+<div class="c"><span class="l">G</span>
+  <div class="t">Minimapa siempre a la vista</div>
+  <div class="w">Una esquina con «estás aquí». Ahora el mapa solo existe cuando haces zoom out.</div>
+  <div class="row"><span class="chip"><a href="https://dl.acm.org/doi/10.1145/586081.586086">Hornbæk 2002</a></span><span class="chip"><a href="https://wherewiki.org/">WhereWiki</a></span></div>
+  <div class="row m"><span class="dots">demo <b>●●</b><i>●</i></span>· ~2 h</div>
+</div>
+
+<div class="c"><span class="l">H</span>
+  <div class="t">Zoom continuo pieza → vista</div>
+  <div class="w">«Más hondo» crece desde la pieza tocada, sin sustitución en seco. Ayuda a no perder la orientación.</div>
+  <div class="row"><span class="chip"><a href="https://mrl.cs.nyu.edu/publications/jvlc-96-pad/jvlc-96-pad.pdf">Pad++</a></span></div>
+  <div class="row m"><span class="dots">demo <b>●●</b><i>●</i></span>· ~2–3 h</div>
+</div>
+
+<div class="c"><span class="l">I</span>
+  <div class="t">Recorrido que se reproduce</div>
+  <div class="w">Un botón repasa tu camino animado por el mapa. Sirve de cierre del vídeo y para volver otro día.</div>
+  <div class="row"><span class="chip"><a href="https://www.theatlantic.com/magazine/archive/1945/07/as-we-may-think/303881/">Bush · Memex</a></span><span class="chip"><a href="https://getrabbithole.io/">RabbitHole</a></span></div>
+  <div class="row m"><span class="dots">demo <b>●●</b><i>●</i></span>· ~2 h</div>
+</div>
+
+<div class="c"><span class="l">J</span>
+  <div class="t">Anticipo mientras escribes</div>
+  <div class="w">Abajo, al escribir, aparece un contorno de lo que vendrá antes de pulsar Enter.</div>
+  <div class="row"><span class="chip"><a href="https://arxiv.org/abs/2502.14229">Min &amp; Xia 2025</a></span></div>
+  <div class="row m"><span class="dots">demo <b>●</b><i>●●</i></span>· ~3 h</div>
+</div>
+
+</div>
+
+<div class="foot">
+  <div class="pick"><b>Mi recomendación para el vídeo: A + C + B</b>. Las tres enseñan Monid trabajando y hacen que la pantalla se sienta viva. Total ~10–13 h, cabe antes del 20.</div>
+  <div class="m">Las 20 inspiraciones y las 14 lecturas, con enlaces, están en <code>docs/explore-inspiration.md</code> (rama <code>explore/inspiration</code>). Comprobé Orca, Chopin y Wiki Explorer; «ImaginationVellum» (MSR, UIST 25) queda sin verificar porque la ACM bloquea la lectura.</div>
+</div>
+</body></html>

@@ -537,3 +537,16 @@ A 65 s recording of the `/dev/explore` simulator on `explore/hardening`: start �
 source tooltip ("via Monid · wikimedia") → the ask's icons → select Neuron → deeper → the map.
 [video/explore-simulator-flow.mp4](video/explore-simulator-flow.mp4). The content is simulated; the
 live run with keys is still Jose's.
+
+## 2026-12-16 13:26 UTC: inspiration and improvement options (no code)
+
+Jose asked for improvements, UX readings and inspiration from people building similar things.
+A research agent covered 20 projects and 14 readings ([research/inspiration.md](research/inspiration.md),
+also on `explore/inspiration`). I re-checked the doubtful ones: Orca (Jiang & Xia), Chopin
+(GitHub Next) and Wiki Explorer are real. ImaginationVellum (MSR) can't be verified because ACM
+returns 403.
+
+Ten options, lettered for Jose to pick ([research/improvement-options.html](research/improvement-options.html)).
+**Recommended for the video: A + C + B.** A fills the wait with real Monid material; C turns
+"beside" into a fan of real candidates; B is a live "what if" handle. Nothing gets built until
+Jose chooses.
