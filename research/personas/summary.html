@@ -1,0 +1,56 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;font-family:var(--font-sans);color:var(--foreground,#3a3833);font-size:13px;line-height:1.4}
+.top{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.k{background:var(--card,#efeee9);border-radius:var(--radius,12px);padding:12px}
+.k b{font-size:26px;display:block;color:#d08a12;line-height:1}.k span{font-weight:650;display:block;margin:4px 0 2px}.k i{font-style:normal;color:var(--muted-foreground,#8a867d);font-size:12px}
+table{width:100%;border-collapse:separate;border-spacing:0 3px;font-size:12.5px}
+th{font-weight:600;color:var(--muted-foreground,#8a867d);font-size:11.5px;text-align:center;padding:2px}
+th:first-child{text-align:left}
+td{background:var(--card,#efeee9);text-align:center;padding:5px 4px}
+td:first-child{text-align:left;border-radius:8px 0 0 8px;padding-left:10px;white-space:nowrap}
+td:last-child{border-radius:0 8px 8px 0;font-weight:650}
+.y{color:#2e7d4f}.n{color:#b3473a}.m{color:#b08a2a}
+tr.hi td{background:color-mix(in srgb,#efa220 16%,var(--card,#efeee9))}
+.t{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.t div{background:var(--card,#efeee9);border-radius:var(--radius,12px);padding:10px 12px;font-size:12.5px}
+.t b{display:block;margin-bottom:3px}
+.q{margin-top:10px;display:grid;gap:5px}
+.q div{font-size:12.5px;border-left:3px solid #efa220;padding:2px 10px;color:var(--foreground,#3a3833)}
+.q div i{color:var(--muted-foreground,#8a867d);font-style:normal;font-size:11.5px}
+@media(max-width:560px){.top,.t{grid-template-columns:1fr}}
+</style></head><body>
+
+<div class="top">
+  <div class="k"><b>6 / 6</b><span>Guardar un bloque suelto</span><i>Un diagrama, una frase, un dato o un código, no la sesión entera. Es lo que más echan en falta los seis.</i></div>
+  <div class="k"><b>6 / 6</b><span>La fuente pegada a cada bloque</span><i>Con enlace y fecha. Hoy no saben qué fuente respalda qué bloque.</i></div>
+</div>
+
+<table>
+<tr><th></th><th>Lucía</th><th>Marcos</th><th>Iker</th><th>Sara</th><th>Ana</th><th>Nerea</th><th>sí</th></tr>
+<tr class="hi"><td>A · material mientras espera</td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td>6</td></tr>
+<tr class="hi"><td>E · frase que se despliega</td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td class="m">◐</td><td class="m">◐</td><td class="y">●</td><td>4–6</td></tr>
+<tr class="hi"><td>F · comparar como diferencia</td><td class="y">●</td><td class="y">●</td><td class="m">◐</td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td>5</td></tr>
+<tr class="hi"><td>D · datos vivos en gráfico</td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td class="y">●</td><td class="m">◐</td><td class="y">●</td><td>5</td></tr>
+<tr><td>C · abanico de caminos</td><td class="y">●</td><td class="n">○</td><td class="n">○</td><td class="y">●</td><td class="m">◐</td><td class="y">●</td><td>3–4</td></tr>
+<tr><td>B · tirador «¿y si…?»</td><td class="m">◐</td><td class="m">◐</td><td class="m">◐</td><td class="n">○</td><td class="m">◐</td><td class="m">◐</td><td>0</td></tr>
+<tr><td>H · zoom desde la pieza</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td class="m">◐</td><td class="y">●</td><td>1</td></tr>
+<tr><td>G · minimapa fijo</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td>0</td></tr>
+<tr><td>I · repetir recorrido</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td>0</td></tr>
+<tr><td>J · anticipo al escribir</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td class="n">○</td><td>0</td></tr>
+<tr><td>Lienzo para ordenar</td><td class="n">○</td><td class="n">○</td><td class="m">◐</td><td class="n">○</td><td class="m">◐</td><td class="m">◐</td><td>0</td></tr>
+</table>
+
+<div class="t">
+  <div><b>Lienzo = «deberes»</b>Nadie quiere colocar tarjetas. Ana, Iker y Nerea solo lo aceptan si «se llena solo con lo que guardo»: una lista o un tablero automático, no un mural.</div>
+  <div><b>¿Adónde se lo llevan?</b>Lucía e Iker: dentro de Kolmi, junto a la sesión. Marcos: Notion. Sara: Zotero. Nerea: Obsidian. Ana (y a veces Nerea): a los <i>apuntes de clase</i>.</div>
+  <div><b>Columna de relacionados</b>Ana, Lucía e Iker la plegarían o esconderían. Sara la usa mucho, y Nerea a ratos. Cuadra con tu idea de tenerla a mano pero no fija.</div>
+  <div><b>«via Monid»</b>Marcos quiere ver el dominio real, no el sello de Monid. Sara quiere separar lo que dice la fuente de lo que dice el modelo.</div>
+</div>
+
+<div class="q">
+  <div>«El dibujo del token lo quiero guardado, no la sesión entera.» <i>Iker</i></div>
+  <div>«¿Esto es dato o es lo que opina el modelo? Quiero que se note.» <i>Sara</i></div>
+  <div>«Me sobra el tema: yo lo que quiero es llevármelo a los apuntes.» <i>Ana</i></div>
+  <div>«¿Lienzo? No, eso son deberes.» <i>Lucía</i></div>
+</div>
+</body></html>

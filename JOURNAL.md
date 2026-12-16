@@ -561,3 +561,27 @@ Simulated numbers carry a `sim` chip: the adoption curve in B/D and some snippet
 what Monid actually fetched.
 
 Video of all ten demos in a row (2:28): [video/explore-options-A-J.mp4](video/explore-options-A-J.mp4).
+
+## 2026-12-16 14:58 UTC: six simulated users
+
+At Jose's suggestion, six DeepSeek agents each role-played one user, independently, from a neutral
+description ([research/personas/](research/personas/)):
+- Lucía, first-year DAW, visual;
+- Marcos, changing careers, uses Notion;
+- Iker, dyslexic;
+- Sara, a master's student who uses Zotero;
+- Ana, the teacher who pays for Monid;
+- Nerea, curious, uses Obsidian.
+
+They're synthetic, so this is a thinking aid, not user research.
+
+- **6/6 want to keep a single block** (a diagram, a sentence, a number, some code), not whole
+  sessions. It's the top missing thing for every one of them.
+- **6/6 want the source on each block**, with a link and a date. Today the labels sit at the top
+  and nobody can tell which source backs which block.
+- Most wanted ideas: A 6/6, F 5, D 5, E 4–6; C splits them; B, H, G, I and J get almost nothing.
+- **Canvas = homework**, for all six. Three accept it only if it fills itself from what they save.
+- Where saved blocks should go: inside Kolmi (Lucía, Iker), Notion, Zotero, Obsidian, or **the class
+  notes** (Ana, and sometimes Nerea). That last one is a conflict with "Explore never writes into the
+  notes".
+- The related column: three would fold it away. That matches Jose's "centred, on demand".
