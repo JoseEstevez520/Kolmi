@@ -129,10 +129,10 @@ contract are shared with the web through the action registry and one SSE route.
 Two tables, private to the person who made them:
 
 - `explore_sessions` holds the topic, the topic's regions (4 to 7 on start), the person's
-  preferences, the trail of visited view ids, revisit links `{from, to, kind}`, the estimated
-  tool spend and timestamps.
+  preferences, the trail of visited view ids, revisit links `{from, to, kind}`, ask counters,
+  implicit behaviour signals, the estimated tool spend and timestamps.
 - `explore_views` holds one generated view: title, icon, region, summary, OpenUI Lang source,
-  sources, related topics, ghosts, `known` and optional map position. `parent_id` and `edge`
+  sources, related topics, ghosts, `known`, optional map position and an optional elicitive `ask`. `parent_id` and `edge`
   record the gesture that first opened it; a revisit adds a session link and never rewrites
   them.
 
@@ -173,6 +173,25 @@ read and write filters by the caller's `user_id`; sessions are never written int
 Both prompts treat Explore as exploration, not tutoring: no quizzes, objectives or progress.
 They ask for a visual-first view when the plan or preferences call for one, a short text view
 otherwise, one striking bold line for a key fact, cited sources and no invented URLs.
+
+### Elicitive preferences and signals
+
+Following Elicitive User Interfaces (arXiv 2609.23642), a generated view may carry one optional
+`ask` attached to one top-level piece: `{piece, axis, prompt, options, answered}`, with `axis` one of
+`visual`, `depth`, `density`, `pace`, a proposition of at most 6 words and exactly two options whose
+labels are at most 2 words. The orchestrator only proposes one when the trail suggests a preference
+is unclear; both the prompt and a code guard strip it after two asks were ignored in the session
+(`asks_shown - asks_answered >= 2`) and on single-statement replacements. The ask is sent in `meta`,
+saved on the view and rendered quietly under its piece with existing elastic-ui `Button`s; it
+disappears when answered or when the view is left. Answering merges the chosen value into
+`explore_prefs` and the session's `prefs`, marks the ask answered, and rewrites only that piece with
+the new preference through the existing single-statement path.
+
+The profile (3–4 plain controls: visual vs text, depth, density, pace) uses the library's
+`RadioGroup` and saves through `explore_prefs`; changes apply to the next views. Each step may carry
+`dwell_ms` for the view being left and the cumulative `skipped_by_back` count; together with the
+session's view edges, links and known flags these become a compact `Behaviour in this session`
+summary for the orchestrator (deeper, beside, compare, known, skipped_by_back, avg_dwell_ms).
 
 ### ML pieces
 
