@@ -739,7 +739,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     const singleReplace =
       params?.piece?.kind === 'block' &&
       Boolean(params?.piece?.ref) &&
-      (params.gesture === 'what_if' || params.gesture === 'rewrite')
+      (params.gesture === 'what_if' || params.gesture === 'rewrite' || params.gesture === 'asked')
     await runStream('step', body, { singleReplace })
   }
 
