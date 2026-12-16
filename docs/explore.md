@@ -174,10 +174,15 @@ kept as given. A failed or cancelled `start` deletes its session when no view wa
   in string arguments that render as Markdown (`Text`, `Callout`, captions, card text, table
   cells…) is stripped (tags and comments go, the text stays), Markdown links/images keep only
   `http(s)://` targets, `Card`'s `href` is kept only when it is `http(s)://`, and every
-  `sources[].url` must be `http(s)://` or the source is dropped. The same sanitizing runs on
-  streamed tokens before they are sent, and tokens are only emitted once an attempt passes both
-  the parse/recovery pass and the strict catalogue check; an attempt that triggers a retry never
-  leaks its partial tokens, so live source never mixes two attempts.
+  `sources[].url` must be `http(s)://` or the source is dropped. The body streams per statement:
+  as the model's text grows, each statement that is complete (the next one started or a newline
+  ends it) is sanitized with the same sanitizer used on save, checked individually against the
+  catalogue, and yielded with its newline as soon as it passes; a statement that fails is
+  skipped. The root statement is emitted when complete whether it arrives first or last. The
+  single-statement replacement path does the same. When an attempt fails and is retried, the
+  stream yields a sentinel that becomes a `{"type": "reset"}` SSE event before the retry's
+  statements, clearing the live source; `done` still carries the final, fully checked source as
+  the truth.
 - **Visual pass**: after the view is saved, `Diagram`/`Artifact` statements that still have a
   brief and no drawing are drawn with the page visual pass (`draw_visuals` in
   `app/agents/web.py`). The updated source is saved and sent as a `visual` event; a drawing that
@@ -299,9 +304,10 @@ through the same checks and emits one JSON object per `data:` line, in this orde
    orchestrator runs in a worker thread and the generator drains its queue while it works.
 3. The final `plan` once the orchestrator answers, with the real title/icon/region
    (`provisional: false`), and for start a second `session` with the real regions.
-4. `token` per streamed OpenUI Lang chunk (sanitized, and emitted only after an attempt passes
-   the parse/recovery and strict catalogue checks), `meta`, `done` with the saved view, and after
-   `done` a `visual` with the whole updated view when a drawing was added, or a short `error`.
+4. `token` per completed, sanitized and individually checked statement (the root included,
+   wherever it appears) as soon as it is ready; a `reset` before a retry's statements clears the
+   live source; then `meta`, `done` with the final fully checked saved view, and after `done` a
+   `visual` with the whole updated view when a drawing was added, or a short `error`.
 
 The header therefore arrives in well under 2 s, while statuses and sources arrive during the
 slower planning work. If the client closes the stream mid-flight, the generator's `finally`

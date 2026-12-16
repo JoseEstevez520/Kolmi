@@ -621,7 +621,7 @@ def test_planner_cancel_prevents_further_monid_calls(monkeypatch):
 # -- finding 12: retries never concatenate two attempts' tokens --------------------------------
 
 
-def test_stream_full_source_buffers_unusable_attempt_tokens(monkeypatch):
+def test_stream_full_source_resets_before_retry_and_skips_unusable_tokens(monkeypatch):
     client = _Client()
 
     class StrictRetryLLM(FakeLLM):
@@ -647,10 +647,18 @@ def test_stream_full_source_buffers_unusable_attempt_tokens(monkeypatch):
     )
     assert "error" not in [event["type"] for event in events]
     done = next(event for event in events if event["type"] == "done")["view"]
-    tokens = "".join(event["text"] for event in events if event["type"] == "token")
     assert done["source"] == 'root = Page([t])\nt = Text("Recovered.")'
-    assert tokens == done["source"]
-    assert "Text(5)" not in tokens
+    assert "reset" in [event["type"] for event in events]
+    reset_at = next(i for i, event in enumerate(events) if event["type"] == "reset")
+    assert events[reset_at + 1]["type"] == "token"
+    after_reset = "".join(
+        event["text"] for event in events[reset_at + 1 :] if event["type"] == "token"
+    )
+    assert after_reset == done["source"]
+    before_reset = "".join(
+        event["text"] for event in events[:reset_at] if event["type"] == "token"
+    )
+    assert "Text(5)" not in before_reset
 
 
 # -- finding 13 and 14: bounded caches, session purge, prefetch wait timeout ------------------

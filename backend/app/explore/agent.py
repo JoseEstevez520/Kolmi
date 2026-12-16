@@ -2680,16 +2680,88 @@ def _source_chunks(source: str) -> list[str]:
     return lines or [source]
 
 
-def _emit_sanitized_source(source: str, raw_chunks: list[str]) -> Iterator[str]:
-    joined = "".join(raw_chunks)
-    if joined == source:
-        for chunk in raw_chunks:
-            if chunk:
-                yield chunk
-        return
-    for chunk in _source_chunks(source):
-        if chunk:
-            yield chunk
+# Yielded by the streaming agents to ask the SSE layer for a `{"type": "reset"}` event before a
+# retry's statements arrive; never part of a model's source.
+STREAM_RESET = "\x00explore-reset\x00"
+
+
+def _allowed_images(sources: list[dict[str, Any]] | None) -> set[str]:
+    return {
+        str(source_item.get("image") or "").strip()
+        for source_item in (sources or [])
+        if isinstance(source_item, dict)
+        and str(source_item.get("image") or "").strip().startswith("https://")
+    }
+
+
+def _parse_statement_span(span_text: str, expected: str) -> tuple[bool, Any]:
+    try:
+        parsed = openui.statements(span_text)
+    except Exception:
+        return False, None
+    if len(parsed) != 1 or parsed[0][0] != expected:
+        return False, None
+    return True, parsed[0][1]
+
+
+def _statement_passes(name: str, expr: Any) -> bool:
+    """Whether one statement's component and arguments fit the catalogue on their own."""
+    known = openui.component_names()
+    if not _expr_components_ok(expr, known):
+        return False
+    if name == "root" and not (
+        isinstance(expr, openui.Node) and expr.name == openui.ROOT
+    ):
+        return False
+    if not isinstance(expr, openui.Node):
+        return True
+    refs: set[str] = set()
+    _collect_refs(expr, refs)
+    # References may be defined later (the root line can arrive first or last): check the
+    # component and its arguments now, and let the final full check settle the references.
+    table = {ref: openui.Ref(ref) for ref in refs}
+    try:
+        checker = openui._Checker(table, {})
+        checker.node(expr, 1)
+    except Exception:
+        return False
+    return not checker.found
+
+
+def _stream_statement_line(
+    name: str,
+    expr: Any,
+    table: dict[str, Any],
+    allowed: set[str],
+) -> tuple[str | None, Any]:
+    """Sanitize and check one statement; returns its canonical line when it passes."""
+    clean_table = dict(table)
+    clean_table[name] = expr
+    state = {"changed": False}
+    try:
+        sanitized = _sanitize_statement_images(expr, allowed, clean_table, state)
+    except Exception:
+        return None, expr
+    table[name] = sanitized
+    if not _statement_passes(name, sanitized):
+        return None, sanitized
+    return openui.dump([(name, sanitized)]), sanitized
+
+
+def _statement_complete(
+    text: str,
+    spans: list[tuple[str, int, int]],
+    index: int,
+    *,
+    final: bool,
+) -> bool:
+    if final:
+        return True
+    if index < len(spans) - 1:
+        return True
+    end = spans[index][2]
+    after = text[end:]
+    return "\n" in after or bool(after.strip())
 
 
 def stream_full_source(
@@ -2698,9 +2770,35 @@ def stream_full_source(
     base_user = _view_user(run, plan, add_to_current=add_to_current)
     user = base_user
     system = view_system(llm)
+    allowed = _allowed_images(plan.sources)
     for attempt in range(2):
         raw = ""
-        raw_chunks: list[str] = []
+        processed = 0
+        expr_table: dict[str, Any] = {}
+        emitted: list[str] = []
+
+        def emit_ready(*, final: bool) -> Iterator[str]:
+            nonlocal processed
+            text = openui.strip_fence(raw)
+            spans = _statement_spans(text)
+            while processed < len(spans):
+                index = processed
+                if not _statement_complete(text, spans, index, final=final):
+                    break
+                processed += 1
+                name, start, end = spans[index]
+                ok, expr = _parse_statement_span(text[start:end], name)
+                if not ok:
+                    continue
+                line, _sanitized = _stream_statement_line(name, expr, expr_table, allowed)
+                if line is None:
+                    continue
+                after = text[end:]
+                suffix = "\n" if (index < len(spans) - 1 or "\n" in after) else ""
+                chunk = line + suffix
+                emitted.append(chunk)
+                yield chunk
+
         for event in llm.stream_with_tools(system, user, [], _no_tools):
             if event.get("type") != "token":
                 continue
@@ -2708,11 +2806,13 @@ def stream_full_source(
             if not text:
                 continue
             raw += text
-            raw_chunks.append(text)
+            yield from emit_ready(final=False)
+        yield from emit_ready(final=True)
         if not _root_partial_ok(raw):
             problems = ["the view root is missing, unparseable or not Page([...])."]
             if attempt == 0:
                 log.warning("explore view root was broken while streaming; retrying once")
+                yield STREAM_RESET
                 user = _retry_user(base_user, raw, problems, whole_view=True)
                 continue
             raise ValueError("the model wrote a broken view root")
@@ -2724,11 +2824,16 @@ def stream_full_source(
         else:
             source, problems = _strict_repair(source)
             if not problems and source is not None:
-                for chunk in _emit_sanitized_source(source, raw_chunks):
-                    yield chunk
+                streamed = "".join(emitted)
+                if streamed != source and streamed.rstrip("\n") != source:
+                    yield STREAM_RESET
+                    for chunk in _source_chunks(source):
+                        if chunk:
+                            yield chunk
                 return source
         if attempt == 0:
             log.warning("explore view did not hold up the catalogue check; retrying once: %s", problems)
+            yield STREAM_RESET
             user = _retry_user(base_user, raw, problems, whole_view=True)
             continue
         log.warning("explore view still breaks the catalogue after retry: %s", problems)
@@ -2857,29 +2962,58 @@ def stream_statement(
     user = base_user
     system = statement_system(llm)
     for attempt in range(2):
-        chunks: list[str] = []
+        raw = ""
+        processed = 0
+        emitted: str | None = None
+
+        def emit_ready(*, final: bool) -> Iterator[str]:
+            nonlocal processed, emitted
+            text = openui.strip_fence(raw)
+            spans = _statement_spans(text)
+            while processed < len(spans):
+                index = processed
+                if not _statement_complete(text, spans, index, final=final):
+                    break
+                processed += 1
+                name, start, end = spans[index]
+                updated, _problems = _statement_update(source, ref, text[start:end], sources)
+                if updated is None:
+                    continue
+                statement = statement_text(updated, ref)
+                if not statement or emitted == statement:
+                    continue
+                if emitted is not None:
+                    yield STREAM_RESET
+                emitted = statement
+                yield statement
+
         for event in llm.stream_with_tools(system, user, [], _no_tools):
-            if event.get("type") == "token":
-                text = event.get("text") or ""
-                if text:
-                    chunks.append(text)
-        raw = "".join(chunks)
+            if event.get("type") != "token":
+                continue
+            text = event.get("text") or ""
+            if not text:
+                continue
+            raw += text
+            yield from emit_ready(final=False)
+        yield from emit_ready(final=True)
         updated, problems = _statement_update(source, ref, raw, sources)
         if updated is not None:
             statement = statement_text(updated, ref)
-            if "".join(chunks) == statement:
-                out_chunks = chunks
-            else:
-                out_chunks = _source_chunks(statement)
-            for chunk in out_chunks:
-                if chunk:
-                    yield chunk
+            if statement and emitted is None:
+                yield statement
+            elif statement and emitted != statement:
+                if emitted is not None:
+                    yield STREAM_RESET
+                yield statement
             return updated
         if attempt == 0:
             log.warning("Explore statement for %r had problems; retrying once: %s", ref, problems)
+            yield STREAM_RESET
             user = _retry_user(base_user, raw, problems, whole_view=False)
             continue
         log.warning("keeping the existing Explore statement: %s", "; ".join(problems))
+        if emitted is not None and emitted != statement_text(source, ref):
+            yield STREAM_RESET
         return source
 
 

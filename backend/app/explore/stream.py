@@ -20,6 +20,7 @@ from .agent import (
     save_full_view,
     save_statement_view,
     source_key,
+    STREAM_RESET,
     stream_full_source,
     stream_statement,
 )
@@ -148,7 +149,10 @@ def events(run) -> Iterator[str]:
                 except StopIteration as stop:
                     source = stop.value
                     break
-                yield line({"type": "token", "text": token})
+                if token == STREAM_RESET:
+                    yield line({"type": "reset"})
+                else:
+                    yield line({"type": "token", "text": token})
             view = save_statement_view(run, target, source)
         else:
             stream = stream_full_source(ui, run, plan, add_to_current=target.in_place)
@@ -158,7 +162,10 @@ def events(run) -> Iterator[str]:
                 except StopIteration as stop:
                     source = stop.value
                     break
-                yield line({"type": "token", "text": token})
+                if token == STREAM_RESET:
+                    yield line({"type": "reset"})
+                else:
+                    yield line({"type": "token", "text": token})
             view, _ = save_full_view(run, target, source)
         saved = True
         appended = False

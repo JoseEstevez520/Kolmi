@@ -775,11 +775,14 @@ def test_replace_one_statement_streams_only_the_statement(monkeypatch):
     )
     types = [event["type"] for event in events]
     assert "session" not in types
-    assert types == ["plan", "plan", "token", "token", "meta", "done"]
+    assert types == ["plan", "plan", "token", "meta", "done"]
     assert events[0]["view"]["provisional"] is True
     assert events[1]["view"]["provisional"] is False
     assert events[-1]["view"]["id"] == first_id
     assert events[-1]["view"]["source"].endswith('s = Text("New idea.")')
+    token = next(event for event in events if event["type"] == "token")
+    assert token["text"] == 's = Text("New idea.")'
+
 
 
 # -- user isolation, prefs, known, delete ------------------------------------------------------
@@ -1533,7 +1536,7 @@ def test_answer_streams_and_returns_the_answered_ask(monkeypatch):
             )
         )
     )
-    assert [event["type"] for event in events] == ["plan", "plan", "token", "token", "meta", "done"]
+    assert [event["type"] for event in events] == ["plan", "plan", "token", "meta", "done"]
     meta = next(event for event in events if event["type"] == "meta")
     done = events[-1]["view"]
     assert meta["ask"]["answered"] is True
