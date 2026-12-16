@@ -502,3 +502,69 @@ test('after 10 seconds without a token the last good view stays visible with the
   assert.equal(store.state.views.slow, undefined)
   assert.deepEqual(store.state.session.trail, ['good'])
 })
+
+test('a transport error after done keeps the saved view', async () => {
+  const baseSession = {
+    id: 'sess-1',
+    topic: 'neuroscience',
+    regions: [],
+    prefs: {},
+    trail: ['good'],
+    created_at: '2026-12-16T10:00:00Z',
+  }
+  const goodView = {
+    id: 'good',
+    session_id: 'sess-1',
+    parent_id: null,
+    edge: 'start',
+    title: 'Saved view',
+    icon: 'brain',
+    region: 'cells',
+    summary: 'Saved.',
+    source: 'root = Page([t])\nt = Text("Saved.")',
+    sources: [],
+    related: [],
+    ghosts: [],
+    known: false,
+    position: null,
+  }
+  const transport = {
+    async profile() {
+      return { prefs: {}, has_prefs: true }
+    },
+    async sessions() {
+      return []
+    },
+    async start(params, onEvent) {
+      onEvent('session', { type: 'session', session: baseSession })
+      onEvent('plan', {
+        type: 'plan',
+        view: { id: 'good', title: 'Saved view', icon: 'brain', region: 'cells', parent_id: null, edge: 'start', provisional: false },
+      })
+      onEvent('token', { type: 'token', text: goodView.source })
+      onEvent('done', { type: 'done', view: goodView })
+      throw new Error('connection dropped during the visual pass')
+    },
+    async step() {},
+    async prefs(prefs) {
+      return { prefs }
+    },
+    async known({ view_id, known }) {
+      return { view: { id: view_id, known } }
+    },
+    async remove() {
+      return { ok: true }
+    },
+  }
+  const store = createExploreStore(transport, { slowMs: 0, errorMs: 0 })
+  await store.startTopic('neuroscience')
+
+  assert.equal(store.state.streaming, false)
+  assert.equal(store.state.error, '')
+  assert.equal(store.state.session.id, 'sess-1')
+  assert.equal(store.state.viewId, 'good')
+  assert.equal(store.state.views.good.title, 'Saved view')
+  assert.equal(store.currentSource, goodView.source)
+  assert.deepEqual(store.state.session.trail, ['good'])
+  assert.equal(store.state.views.good._streaming, false)
+})

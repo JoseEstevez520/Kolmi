@@ -664,10 +664,12 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       return
     }
 
-    if (!finished && !failure) failure = t('explore.dropped')
-    if (failure) {
+    // Once `done` arrived the view is saved: a later transport error (the visual pass) is
+    // non-fatal and must not roll back to the pre-stream snapshot.
+    const fatalFailure = finished ? '' : failure || t('explore.dropped')
+    if (fatalFailure) {
       restoreBefore()
-      setError(failure)
+      setError(fatalFailure)
     }
     for (const view of Object.values(state.views)) {
       if (view._streaming) view._streaming = false
@@ -678,7 +680,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     state._controller = null
     state.slow = false
     state.slowViewId = null
-    if (!failure && state.session?.id) rememberCurrentSession()
+    if (!fatalFailure && state.session?.id) rememberCurrentSession()
   }
 
   function rememberCurrentSession() {
