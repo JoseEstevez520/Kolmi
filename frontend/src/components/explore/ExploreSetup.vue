@@ -19,11 +19,13 @@ const { t } = useI18n()
 const draft = reactive({
   format: 'visual',
   depth: DEFAULT_PREFS.depth,
+  density: DEFAULT_PREFS.density,
   pace: DEFAULT_PREFS.pace,
   known: [],
 })
 
 const DEPTHS = ['overview', 'balanced', 'deep']
+const DENSITIES = ['concise', 'balanced', 'rich']
 
 watch(
   () => props.open,
@@ -34,6 +36,7 @@ watch(
     draft.format = visual ? 'visual' : 'text'
     const legacyDepth = { 1: 'overview', 2: 'balanced', 3: 'deep' }[Number(source.depth)]
     draft.depth = DEPTHS.includes(source.depth) ? source.depth : legacyDepth || DEFAULT_PREFS.depth
+    draft.density = DENSITIES.includes(source.density) ? source.density : DEFAULT_PREFS.density
     draft.pace = ['calm', 'steady', 'fast'].includes(source.pace) ? source.pace : DEFAULT_PREFS.pace
     draft.known = Array.isArray(source.known) ? [...source.known] : []
   },
@@ -44,6 +47,7 @@ function save() {
   emit('save', {
     visual: draft.format === 'visual',
     depth: draft.depth,
+    density: draft.density,
     pace: draft.pace,
     known: draft.known.map((item) => String(item).trim()).filter(Boolean),
   })
@@ -85,6 +89,15 @@ function save() {
         </section>
 
         <section class="flex flex-col gap-2">
+          <span class="text-label text-fg-muted">{{ t('explore.setup.density') }}</span>
+          <RadioGroup v-model="draft.density" row :label="t('explore.setup.density')">
+            <RadioGroupItem value="concise">{{ t('explore.setup.concise') }}</RadioGroupItem>
+            <RadioGroupItem value="balanced">{{ t('explore.setup.balanced') }}</RadioGroupItem>
+            <RadioGroupItem value="rich">{{ t('explore.setup.rich') }}</RadioGroupItem>
+          </RadioGroup>
+        </section>
+
+        <section v-if="first" class="flex flex-col gap-2">
           <span class="text-label text-fg-muted">{{ t('explore.setup.known') }}</span>
           <TagsInput
             v-model="draft.known"

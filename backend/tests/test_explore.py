@@ -1363,3 +1363,205 @@ def test_stream_deeper_has_no_session_event_and_plan_before_tokens(monkeypatch):
     assert events[0]["view"]["edge"] == "deeper"
     assert events[0]["view"]["provisional"] is True
     assert events[1]["view"]["provisional"] is False
+
+
+# -- elicitive asks, profile prefs and implicit signals ---------------------------------------
+
+ASK = {
+    "piece": "s",
+    "axis": "density",
+    "prompt": "Less text here?",
+    "options": [{"label": "Less", "value": "concise"}, {"label": "More", "value": "rich"}],
+}
+
+
+def test_ask_shape_is_saved_sent_with_meta_and_prompted(monkeypatch):
+    client = _Client()
+    plan = {**START_PLAN, "ask": ASK}
+    orchestrator = _orch(plan)
+    ui = _ui(tokens=["root = Page([t, s])\n", 't = Text("**Fast.** Neurons signal fast.")\n', 's = Text("Old idea.")'])
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    events = _parse(
+        list(stream_explore(_ctx(client), ExploreStreamParams(gesture="start", topic="neuroscience")))
+    )
+    meta = next(event for event in events if event["type"] == "meta")
+    done = next(event for event in events if event["type"] == "done")
+    expected = {**ASK, "answered": False}
+    assert meta["ask"] == expected
+    assert done["view"]["ask"] == expected
+    assert client.rows("explore_sessions")[0]["asks"] == {"asks_shown": 1, "asks_answered": 0}
+
+    system, user = orchestrator.calls[0][1], orchestrator.calls[0][2]
+    assert "optional \"ask\"" in system
+    assert "at most 6 words" in system and "at most 2 words" in system
+    assert "density concise, balanced or rich" in system
+    assert "Asks in this session: shown 0, answered 0, ignored 0." in user
+    assert "Behaviour in this session:" in user
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {**ASK, "piece": "missing"},
+        {**ASK, "axis": "colour"},
+        {**ASK, "prompt": "This question has far too many words in it"},
+        {**ASK, "options": [{"label": "Less", "value": "concise"}]},
+        {**ASK, "options": [{"label": "Less words here", "value": "concise"}, {"label": "More", "value": "rich"}]},
+        {**ASK, "options": [{"label": "Less", "value": "concise"}, {"label": "More", "value": "concise"}]},
+    ],
+)
+def test_invalid_or_unattached_asks_are_stripped(monkeypatch, bad):
+    client = _Client()
+    plan = {**START_PLAN, "ask": bad}
+    orchestrator = _orch(plan)
+    ui = _ui(SOURCE)
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    result = invoke(get_action("explore_start"), _ctx(client), {"topic": "neuroscience"})
+    assert result["view"]["ask"] is None
+    assert client.rows("explore_sessions")[0]["asks"]["asks_shown"] == 0
+
+
+def test_ask_guard_strips_the_third_ask_after_two_were_ignored(monkeypatch):
+    client = _Client()
+    ask_plan = {**START_PLAN, "ask": ASK}
+    _wire(monkeypatch, _orch(ask_plan), _ui(SOURCE))
+    started = invoke(get_action("explore_start"), _ctx(client), {"topic": "neuroscience"})
+    session_id = started["session"]["id"]
+    first_id = started["view"]["id"]
+    assert started["view"]["ask"] is not None
+
+    deeper_ask = {**DEEPER_PLAN, "ask": {**ASK, "piece": "t"}}
+    _wire(monkeypatch, _orch(deeper_ask), _ui(SOURCE2))
+    second = invoke(
+        get_action("explore_step"),
+        _ctx(client),
+        {"session_id": session_id, "from_view_id": first_id, "gesture": "deeper", "text": "more"},
+    )
+    assert second["view"]["ask"] is not None
+    assert client.rows("explore_sessions")[0]["asks"] == {"asks_shown": 2, "asks_answered": 0}
+
+    orchestrator = _orch(deeper_ask)
+    _wire(monkeypatch, orchestrator, _ui(SOURCE2))
+    third = invoke(
+        get_action("explore_step"),
+        _ctx(client),
+        {"session_id": session_id, "from_view_id": second["view"]["id"], "gesture": "deeper", "text": "more"},
+    )
+    assert third["view"]["ask"] is None
+    assert client.rows("explore_sessions")[0]["asks"] == {"asks_shown": 2, "asks_answered": 0}
+    assert "Two asks were already ignored: do not include an ask." in orchestrator.calls[0][2]
+
+
+def test_answer_updates_prefs_and_rewrites_only_that_piece(monkeypatch):
+    client = _Client()
+    _wire(monkeypatch, _orch({**START_PLAN, "ask": ASK}), _ui(SOURCE))
+    started = invoke(get_action("explore_start"), _ctx(client), {"topic": "neuroscience"})
+    session_id = started["session"]["id"]
+    first_id = started["view"]["id"]
+    assert started["view"]["ask"]["piece"] == "s"
+
+    orchestrator = _orch(REWRITE_PLAN)
+    ui = _ui(REWRITTEN)
+    _wire(monkeypatch, orchestrator, ui)
+    answered = invoke(
+        get_action("explore_step"),
+        _ctx(client),
+        {
+            "session_id": session_id,
+            "from_view_id": first_id,
+            "gesture": "rewrite",
+            "answer": {"value": "concise"},
+        },
+    )
+
+    assert answered["replaced"] is True
+    view = answered["view"]
+    assert view["id"] == first_id
+    assert view["ask"] == {**ASK, "answered": True}
+    assert view["source"].endswith('s = Text("New idea.")')
+    assert 't = Text("**Fast.** Neurons signal fast.")' in view["source"]
+    assert invoke(get_action("explore_profile"), _ctx(client), {})["prefs"] == {"density": "concise"}
+    session_row = client.rows("explore_sessions")[0]
+    assert session_row["prefs"] == {"density": "concise"}
+    assert session_row["asks"] == {"asks_shown": 1, "asks_answered": 1}
+    assert '"density": "concise"' in ui.calls[0][2]
+    assert "New preference from the ask: density = Less (concise)" in ui.calls[0][2]
+    assert "Statement name to replace: s" in ui.calls[0][2]
+
+    with pytest.raises(HTTPException) as exc:
+        invoke(
+            get_action("explore_step"),
+            _ctx(client),
+            {
+                "session_id": session_id,
+                "from_view_id": first_id,
+                "gesture": "rewrite",
+                "answer": {"value": "concise"},
+            },
+        )
+    assert exc.value.status_code == 422
+
+
+def test_answer_streams_and_returns_the_answered_ask(monkeypatch):
+    client = _Client()
+    _wire(monkeypatch, _orch({**START_PLAN, "ask": ASK}), _ui(SOURCE))
+    started = invoke(get_action("explore_start"), _ctx(client), {"topic": "neuroscience"})
+    session_id = started["session"]["id"]
+    first_id = started["view"]["id"]
+
+    _wire(monkeypatch, _orch(REWRITE_PLAN), _ui(tokens=['s = Text("New ', 'idea.")']))
+    events = _parse(
+        list(
+            stream_explore(
+                _ctx(client),
+                ExploreStreamParams(
+                    session_id=session_id,
+                    from_view_id=first_id,
+                    gesture="rewrite",
+                    answer={"value": "concise"},
+                ),
+            )
+        )
+    )
+    assert [event["type"] for event in events] == ["plan", "plan", "token", "token", "meta", "done"]
+    meta = next(event for event in events if event["type"] == "meta")
+    done = events[-1]["view"]
+    assert meta["ask"]["answered"] is True
+    assert done["ask"]["answered"] is True
+    assert done["ask"]["axis"] == "density"
+
+
+def test_implicit_signals_and_dwell_reach_the_orchestrator(monkeypatch):
+    client = _Client()
+    _wire(monkeypatch, _orch(START_PLAN), _ui(SOURCE))
+    started = invoke(get_action("explore_start"), _ctx(client), {"topic": "neuroscience"})
+    session_id = started["session"]["id"]
+    first_id = started["view"]["id"]
+    invoke(get_action("explore_known"), _ctx(client), {"view_id": first_id, "known": True})
+
+    orchestrator = _orch(DEEPER_PLAN)
+    _wire(monkeypatch, orchestrator, _ui(SOURCE2))
+    invoke(
+        get_action("explore_step"),
+        _ctx(client),
+        {
+            "session_id": session_id,
+            "from_view_id": first_id,
+            "gesture": "deeper",
+            "text": "more",
+            "dwell_ms": 12000,
+            "skipped_by_back": 1,
+        },
+    )
+    session_row = client.rows("explore_sessions")[0]
+    assert session_row["signals"] == {"dwell_ms": 12000, "dwell_count": 1, "skipped_by_back": 1}
+    user = orchestrator.calls[0][2]
+    assert '"known": 1' in user
+    assert '"skipped_by_back": 1' in user
+    assert '"avg_dwell_ms": 12000' in user

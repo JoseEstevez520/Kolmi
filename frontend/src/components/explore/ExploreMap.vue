@@ -16,7 +16,7 @@ const props = defineProps({
   trail: { type: Array, default: () => [] },
   links: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['open', 'open-ghost', 'compare'])
+const emit = defineEmits(['open', 'open-ghost', 'compare', 'prefetch-ghost', 'prefetch-cancel'])
 const { t } = useI18n()
 
 const MAX_GHOSTS = 4
@@ -121,6 +121,14 @@ function onCompare(ids) {
   if (Array.isArray(ids) && ids.length >= 2) emit('compare', ids[0], ids[1])
 }
 
+// Ghost hover on the wide map comes from SpatialMap's `hover` event, which ignores touch and
+// also reports keyboard focus; only ghosts warm a plan and leaving any node cancels it.
+function onMapHover(id) {
+  const ghost = id ? ghostByNodeId.value.get(id) : null
+  if (ghost) emit('prefetch-ghost', { ghost })
+  else emit('prefetch-cancel')
+}
+
 const regionGroups = computed(() => {
   const groups = props.regions.map((region) => ({ region, views: [], ghosts: [] }))
   const byId = new Map(groups.map((group) => [group.region.id, group]))
@@ -180,6 +188,11 @@ const regionGroups = computed(() => {
               class="h-auto w-full justify-start gap-2.5 border border-dashed border-border-strong bg-transparent px-3 py-2.5 font-normal text-fg-muted hover:bg-bg-muted hover:text-fg"
               :title="RELATION_LABEL[ghost.relation] || ghost.relation || t('explore.map.ghost')"
               @click="emit('open-ghost', ghost)"
+              @pointerenter="emit('prefetch-ghost', { ghost, event: $event })"
+              @pointerleave="emit('prefetch-cancel')"
+              @pointercancel="emit('prefetch-cancel')"
+              @focus="emit('prefetch-ghost', { ghost, event: $event })"
+              @blur="emit('prefetch-cancel')"
             >
               <TruncatedText class="min-w-0 flex-1 text-left text-label">{{ ghost.title }}</TruncatedText>
             </Button>
@@ -200,6 +213,7 @@ const regionGroups = computed(() => {
       @open="onOpen"
       @open-ghost="onOpenGhost"
       @compare="onCompare"
+      @hover="onMapHover"
     >
       <template #node="{ node }">
         <div class="flex size-full flex-col gap-1 overflow-hidden p-3 pt-8">

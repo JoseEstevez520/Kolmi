@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { Button, TruncatedText } from 'elastic-ui'
 import { exploreIcon } from '../../lib/explore-icons.js'
 import { RELATION_LABEL } from '../../lib/explore.js'
+import { isIntentEvent } from '../../lib/explore-prefetch.js'
 
 // The side list of related topics. Each row is a piece: clicking selects it and opens the
 // gesture bar, the same as clicking a block in the view.
@@ -11,7 +12,7 @@ const props = defineProps({
   selectedTitle: { type: String, default: null },
   disabled: { type: Boolean, default: false },
 })
-const emit = defineEmits(['select'])
+const emit = defineEmits(['select', 'intent', 'cancel'])
 const { t, te } = useI18n()
 
 function relationLabel(relation) {
@@ -21,6 +22,10 @@ function relationLabel(relation) {
 
 function pick(item, event) {
   emit('select', { item, element: event.currentTarget })
+}
+
+function intent(item, event) {
+  if (isIntentEvent(event)) emit('intent', { item, event })
 }
 </script>
 
@@ -39,6 +44,11 @@ function pick(item, event) {
       ]"
       :title="relationLabel(item.relation) ? `${item.title} · ${relationLabel(item.relation)}` : item.title"
       @click="pick(item, $event)"
+      @pointerenter="intent(item, $event)"
+      @pointerleave="emit('cancel')"
+      @pointercancel="emit('cancel')"
+      @focus="intent(item, $event)"
+      @blur="emit('cancel')"
     >
       <TruncatedText class="min-w-0 flex-1 text-left text-label text-fg">{{ item.title }}</TruncatedText>
       <span v-if="item.relation" class="shrink-0 text-meta text-fg-muted">{{ relationLabel(item.relation) }}</span>

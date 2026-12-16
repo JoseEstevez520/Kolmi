@@ -129,10 +129,10 @@ contract are shared with the web through the action registry and one SSE route.
 Two tables, private to the person who made them:
 
 - `explore_sessions` holds the topic, the topic's regions (4 to 7 on start), the person's
-  preferences, the trail of visited view ids, revisit links `{from, to, kind}`, the estimated
-  tool spend and timestamps.
+  preferences, the trail of visited view ids, revisit links `{from, to, kind}`, ask counters,
+  implicit behaviour signals, the estimated tool spend and timestamps.
 - `explore_views` holds one generated view: title, icon, region, summary, OpenUI Lang source,
-  sources, related topics, ghosts, `known` and optional map position. `parent_id` and `edge`
+  sources, related topics, ghosts, `known`, optional map position and an optional elicitive `ask`. `parent_id` and `edge`
   record the gesture that first opened it; a revisit adds a session link and never rewrites
   them.
 
@@ -173,6 +173,25 @@ read and write filters by the caller's `user_id`; sessions are never written int
 Both prompts treat Explore as exploration, not tutoring: no quizzes, objectives or progress.
 They ask for a visual-first view when the plan or preferences call for one, a short text view
 otherwise, one striking bold line for a key fact, cited sources and no invented URLs.
+
+### Elicitive preferences and signals
+
+Following Elicitive User Interfaces (arXiv 2609.23642), a generated view may carry one optional
+`ask` attached to one top-level piece: `{piece, axis, prompt, options, answered}`, with `axis` one of
+`visual`, `depth`, `density`, `pace`, a proposition of at most 6 words and exactly two options whose
+labels are at most 2 words. The orchestrator only proposes one when the trail suggests a preference
+is unclear; both the prompt and a code guard strip it after two asks were ignored in the session
+(`asks_shown - asks_answered >= 2`) and on single-statement replacements. The ask is sent in `meta`,
+saved on the view and rendered quietly under its piece with existing elastic-ui `Button`s; it
+disappears when answered or when the view is left. Answering merges the chosen value into
+`explore_prefs` and the session's `prefs`, marks the ask answered, and rewrites only that piece with
+the new preference through the existing single-statement path.
+
+The profile (3–4 plain controls: visual vs text, depth, density, pace) uses the library's
+`RadioGroup` and saves through `explore_prefs`; changes apply to the next views. Each step may carry
+`dwell_ms` for the view being left and the cumulative `skipped_by_back` count; together with the
+session's view edges, links and known flags these become a compact `Behaviour in this session`
+summary for the orchestrator (deeper, beside, compare, known, skipped_by_back, avg_dwell_ms).
 
 ### ML pieces
 
@@ -218,11 +237,31 @@ Plan speed is bounded in the orchestrator: at most 3 tool calls per view (discov
 each call timed out after about 12 s, and `find_tools` results are cached per process for 10
 minutes keyed by the query, so repeated discovery is free.
 
+### Prefetch and its cost checkpoint
+
+Hovering or keyboard-focusing a related item or a ghost for 500 ms calls `explore_prefetch`
+with the session, view, gesture, piece or ghost. The web debounces it, cancels it when the pointer
+leaves first and never fires it on touch; on the map, ghost hover comes from `SpatialMap`'s
+`hover` event. The action returns `{ok, key}` quickly and runs the orchestrator (plan plus Monid
+tools) in a background thread. The resulting plan, statuses and sources are kept in a process
+cache keyed by `(user, session, from view, gesture, normalized title)` for 2 minutes. `deeper`
+and `beside` on the same target title share one key, so hovering a related item warms the plan
+for a `deeper` click too while the saved view keeps the edge of the actual click. A matching
+stream still checks revisit dedupe first, then reuses the cached plan (waiting for an in-flight
+one instead of starting another), replays its statuses and sources, and goes straight to the UI
+agent with no second orchestrator call; the prefetched plan still passes the ask guard before it
+is saved. Hits and misses are logged per session as structured `explore prefetch` lines.
+
+This is the cost checkpoint for prefetch: at most 2 prefetches in flight per session and at most
+6 per view; a prefetch's Monid spend is charged to the session's `cost_usd` budget whether or
+not the target is clicked. `explore_prefetch` (env `EXPLORE_PREFETCH`, default true) turns the
+whole path off without changing the normal Explore flow.
+
 ### Streaming and cost control
 
 Actions are registered in `backend/app/actions/explore.py` (`min_role="student"`, not chat or MCP
-tools): `explore_sessions`, `explore_session`, `explore_start`, `explore_step`, `explore_known`,
-`explore_prefs`, `explore_profile` and `explore_delete`. `explore_profile` returns
+tools): `explore_sessions`, `explore_session`, `explore_start`, `explore_step`, `explore_prefetch`,
+`explore_known`, `explore_prefs`, `explore_profile` and `explore_delete`. `explore_profile` returns
 `{prefs, has_prefs}` so the first-time setup follows the person. `POST /explore/stream` runs
 through the same checks and emits one JSON object per `data:` line, in this order:
 
