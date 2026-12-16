@@ -61,6 +61,15 @@ const routes = [
   { path: '/schedule', name: 'schedule', component: ScheduleView, meta: { layout: 'app' } },
   // Routes: guided courses. The reader is a full-screen view of its own (it folds the shell).
   { path: '/routes', name: 'routes', component: () => import('../views/RoutesHomeView.vue'), meta: { layout: 'app' } },
+  // Explore: a session of its own, kept as one page (`meta.page`) so starting a session and
+  // taking its id in the URL doesn't remount the screen or drop its stream.
+  { path: '/explore', name: 'explore', component: () => import('../views/ExploreView.vue'), meta: { layout: 'app', page: 'explore' } },
+  {
+    path: '/explore/:sessionId',
+    name: 'explore-session',
+    component: () => import('../views/ExploreView.vue'),
+    meta: { layout: 'app', page: 'explore' },
+  },
   { path: '/routes/new', name: 'route-new', component: () => import('../views/RouteNewView.vue'), meta: { layout: 'app' } },
   { path: '/routes/:id(\\d+)', name: 'route-index', component: () => import('../views/RouteIndexView.vue'), meta: { layout: 'app' } },
   { path: '/routes/:id(\\d+)/leaderboard', name: 'route-leaderboard', component: () => import('../views/RouteLeaderboardView.vue'), meta: { layout: 'app' } },
@@ -136,6 +145,12 @@ const routes = [
           path: '/dev/curio',
           name: 'dev-curio',
           component: () => import('../views/DevCurioView.vue'),
+          meta: { public: true },
+        },
+        {
+          path: '/dev/explore',
+          name: 'dev-explore',
+          component: () => import('../views/DevExploreView.vue'),
           meta: { public: true },
         },
       ]
