@@ -35,3 +35,11 @@ decisions, and a night of DeepSeek agents building the wrong thing costs more th
 1. Copy the brief folder to `/home/agent/explore-brief/` on this machine, or link the PC
    environment in T3.
 2. A Monid API key in Kolmi's `.env` (`MONID_API_KEY`), for a live demo before 2026-12-20.
+
+## 2026-12-16 02:47 UTC: two hours later, still no brief
+
+The watcher ran for its full two hours and expired. `/home/agent/explore-brief/` still doesn't
+exist, and nothing new turned up in a fresh search. No code was written and no agents were
+launched. The night's work is paused here until Jose provides the brief (copy it to this machine
+or link the PC) and a Monid key. The deadline is 2026-12-20, so recording the core will need the
+brief by the 18th.
