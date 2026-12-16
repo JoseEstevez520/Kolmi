@@ -10,6 +10,7 @@ import CardGridSkeleton from '../components/CardGridSkeleton.vue'
 import PageCard from '../components/PageCard.vue'
 import PageLayout from '../components/PageLayout.vue'
 import { SpringBootLogo } from '../components/routes/logos.js'
+import { continueRoute } from '../lib/routeProgress.js'
 import { listRoutes } from '../lib/routes.js'
 
 // The course is in Spanish: the interface around it speaks Spanish too, without saving that choice.
@@ -34,11 +35,8 @@ const HONEY = '#efa220'
 // A Route about one technology wears its logo.
 const iconFor = (r) => (r.title === 'Spring Boot' ? SpringBootLogo : RouteIcon)
 
-// The Route to pick up: the one with the latest page done that still has a page to open.
-const resume = computed(() => {
-  const started = (routes.value || []).filter((r) => r.last_page_id && r.next_page_id)
-  return started[0] || null
-})
+// The Route to pick up: the one worked on most recently that still has a page to open.
+const resume = computed(() => continueRoute(routes.value || []))
 </script>
 
 <template>

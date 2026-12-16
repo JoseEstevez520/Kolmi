@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight, Database } from '@lucide/vue'
-import { useGate } from '../reader.js'
+import { useGate, useSolution } from '../reader.js'
+import { traceSolution } from '../solutions.js'
 import ExFeedback from '../ExFeedback.vue'
 import RCode from '../RCode.vue'
 
@@ -24,6 +25,7 @@ const mem = ref({ ...props.memory })
 const changed = ref([])
 
 const step = computed(() => props.steps[at.value])
+useSolution(() => traceSolution(step.value))
 const right = computed(() => picked.value !== null && picked.value === step.value.response)
 const ran = computed(() => done.value > at.value)
 const last = computed(() => at.value === props.steps.length - 1)

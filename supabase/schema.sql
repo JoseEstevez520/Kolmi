@@ -13,6 +13,9 @@ create table if not exists profiles (
   avatar_path text,
   -- Opt-in for Route leaderboards. Also in migrations/20261201120000_routes.sql.
   leaderboard_enabled boolean not null default false,
+  -- When their first steps (a first note, connecting their AI) were done or skipped; null: not yet.
+  -- Also in migrations/20261215130000_first_run.sql.
+  first_run_done_at timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -83,6 +86,20 @@ create table if not exists files (
 
 create index if not exists files_node_id_idx on files (node_id);
 create index if not exists files_note_id_idx on files (note_id);
+
+-- Videos on a Route's nodes: the whole course, a group or a topic. Also in
+-- migrations/20261216150000_route_videos.sql.
+create table if not exists route_videos (
+  id bigserial primary key,
+  node_id bigint not null references nodes(id) on delete cascade,
+  file_id bigint not null unique references files(id) on delete cascade,
+  title text,
+  duration_seconds double precision,
+  position integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists route_videos_node_id_idx on route_videos (node_id, position, id);
 
 -- One row per daily AI pass.
 create table if not exists ai_passes (
@@ -449,11 +466,11 @@ drop policy if exists "settings_admin_update" on settings;
 create policy "settings_admin_update" on settings
   for update to authenticated using (public.is_admin()) with check (public.is_admin());
 
--- Signing up: whoever signs up first on an instance with no admin becomes one, let in at once;
--- anyone else is a student, pending while the class asks for approval. One function decides and
--- inserts under a lock, so two sign-ups at once can't both become the first admin. Also in
--- migrations/20261008120000_first_admin.sql.
-create or replace function sign_up_profile(p_id uuid, p_name text)
+-- Signing up: on an instance with no admin, a sign-up that presents the setup token becomes the
+-- admin, let in at once; anyone else is a student, pending while the class asks for approval. One
+-- function decides and inserts under a lock, so two sign-ups at once can't both become the admin.
+-- Also in migrations/20261215120000_setup_token_admin.sql.
+create or replace function sign_up_profile(p_id uuid, p_name text, p_admin boolean default false)
 returns profiles
 language plpgsql
 security definer
@@ -463,7 +480,7 @@ declare
   created profiles;
 begin
   perform pg_advisory_xact_lock(hashtext('kolmi.sign_up_profile'));
-  if not exists (select 1 from profiles where role = 'admin') then
+  if p_admin and not exists (select 1 from profiles where role = 'admin') then
     insert into profiles (id, name, role, status)
     values (p_id, p_name, 'admin', 'active')
     returning * into created;
@@ -485,7 +502,7 @@ end;
 $$;
 
 -- Only the backend calls it, with the service role.
-revoke all on function sign_up_profile(uuid, text) from public, anon, authenticated;
+revoke all on function sign_up_profile(uuid, text, boolean) from public, anon, authenticated;
 
 -- Private bucket: the backend uploads, and hands out short-lived signed links to download.
 insert into storage.buckets (id, name, public) values ('files', 'files', false)

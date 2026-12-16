@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { FileUpload } from 'elastic-ui'
 import { api } from '../lib/api.js'
-import { ACCEPT, MAX_FILE_BYTES, MAX_FILES_PER_NOTE } from '../lib/files.js'
+import { MAX_FILE_BYTES, MAX_FILES_PER_NOTE, NOTE_ACCEPT } from '../lib/files.js'
 
 // The files on one note or one page: the ones already there, and a picker to add more. A file
 // is saved the moment it goes up, and taking it off the list deletes it on the server: there
@@ -133,7 +133,7 @@ const label = computed(() => {
       ref="upper"
       v-model="rows"
       :compact="compact"
-      :accept="ACCEPT"
+      :accept="NOTE_ACCEPT"
       :max-size="MAX_FILE_BYTES"
       :upload="upload"
       :drop-label="label"

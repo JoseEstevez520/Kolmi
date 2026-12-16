@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://kolmi.es">Web</a> ·
-  <a href="#en-local">En local</a> ·
+  <a href="#ponerlo-en-marcha">Ponerlo en marcha</a> ·
   <a href="README.md">English</a>
 </p>
 
@@ -72,27 +72,20 @@ El chat responde a partir de las páginas de la clase y cita las fuentes que ha 
 |---|---|
 | Kolmi incluye un servidor MCP. Desde **Ajustes → Conecta tu IA**, genera un token para Claude Code, Gemini CLI, Codex CLI o cualquier cliente compatible.<br><br>Tu asistente puede leer el árbol de la clase, cruzarlo con material externo (como Moodle o GitHub) y dejar notas o actualizar páginas con tu rol. Más en [docs/mcp.md](docs/mcp.md). | • **Apuntes en directo:** comparte lo que escribes durante una clase en tiempo real ([docs/live-notes.md](docs/live-notes.md)).<br>• **Horario:** cuadrícula semanal editable arrastrando los bloques.<br>• **Descargas y exportación:** adjunta archivos a notas y páginas, o descarga cualquier sección en Markdown (para guardarla o subirla a NotebookLM).<br>• **Autohospedado:** una instancia por clase, sin cuenta de profesor, interfaz en español e inglés construida con [elastic-ui](https://github.com/JoseEstevez520/elastic-ui). |
 
-## En local
+## Ponerlo en marcha
 
-Necesitas Python 3, Node 20+, un proyecto de Supabase y una clave de API de un modelo compatible con OpenAI.
+Necesitas un proyecto de Supabase (sirve el plan gratis) y una clave de cualquier modelo compatible con OpenAI (DeepSeek por defecto).
 
-1. Aplica [supabase/schema.sql](supabase/schema.sql) en tu proyecto de Supabase.
-2. Arranca la API y la aplicación web:
+1. Ejecuta el instalador. Pide los valores de Supabase y del modelo, prepara el código de la clase y el enlace de configuración, escribe los ficheros `.env` y arranca la app con Docker. Las migraciones de la base de datos se aplican antes:
 
-```bash
-# Backend (:8000)
-cd backend
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp .env.example .env    # Credenciales de Supabase, CLASS_CODE y claves del modelo
-uvicorn app.main:app --reload
+   ```bash
+   python3 scripts/setup.py
+   ```
 
-# Frontend (:5173)
-cd frontend
-npm install
-cp .env.example .env
-npm run dev
-```
+2. Abre el enlace de configuración que imprime y regístrate. Esa cuenta será la admin. Dale a la clase el código.
+3. En la página Clase del admin, pulsa **Comprobar**. Si marca Confirmar correo, desactívalo en Supabase Auth y vuelve a comprobar.
+
+Para desarrollar sin Docker, arranca el backend y la web a mano. El backend empieza con `python -m app.migrate` y luego `uvicorn app.main:app --reload`; la web con `npm run dev` dentro de `frontend/`. Los dos pasos, con las migraciones y la comprobación, están en [backend/README.md](backend/README.md).
 
 El despliegue con Docker y la programación de la pasada diaria están en [backend/README.md](backend/README.md). El trabajo pendiente está en [ROADMAP.md](ROADMAP.md).
 

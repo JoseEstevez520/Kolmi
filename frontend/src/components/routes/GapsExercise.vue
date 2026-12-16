@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { CodeBlock, CodeGap, CodeGaps } from 'elastic-ui'
-import { useGate } from './reader.js'
+import { useGate, useSolution } from './reader.js'
+import { gapsSolution } from './solutions.js'
 import { splitGaps } from './gaps.js'
 import { tokens } from './highlight.js'
 import RText from './RText.vue'
@@ -17,6 +18,7 @@ const props = defineProps({
   title: { type: String, default: undefined },
 })
 const gate = useGate()
+useSolution(() => gapsSolution(props))
 const lines = computed(() => props.code.replace(/\n$/, '').split('\n').map(splitGaps))
 
 function onCheck({ right, total }) {

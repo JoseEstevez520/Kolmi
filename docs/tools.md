@@ -30,7 +30,7 @@ accident:
 `tools.offered(ctx, surface)` gives the actions a caller has on a surface (`chat` or `mcp`):
 those with `tool` (and `mcp`, for the MCP) whose `min_role` the caller has.
 
-Never tools: signing up (`register_profile`), a file's signed link (`download_file`), the chat
+Never tools: signing up (`register_profile`), a file's signed link (`download_file`, `watch_file`), placing a course video (`add_route_video`), the chat
 itself (`ask_chat`, which spends the class's model), the settings form (`update_settings`) and
 the caller's own profile (`get_profile`). The live notes' writes (`start_live_note`, `save_live_note`,
 `end_live_note`, `delete_live_note`) are not tools either: the web saves a note every second or
@@ -234,12 +234,15 @@ table ("Reported by 3 people so far."), and the report is `issue` with that issu
 `verdict.duplicate_of`. If the list can't be fetched, the report is filed normally. The token
 needs only Issues read and write.
 
-Admins see the whole queue. `list_bug_reports` (read only, admin, not a tool) returns every report
-with its author's name, status, reason and issue link. `file_bug_report(id)` and
-`discard_bug_report(id, reason?)` (admin, confirmed, web only, never a tool or MCP) file a
-pending, failed or discarded report now, skipping the genuine check, through the same filing path
-(a discarded or failed one with no write-up is judged once more for a clean title and body), or
-discard it; a filed report can't be filed again or discarded. The UI is `/admin/reports`.
+Admins see the whole queue in the Reports tab only when the server has `GITHUB_TOKEN` and
+`GITHUB_REPO` set (the same config that files the issues): on any other instance the tab is hidden,
+so a class admin never sees the maintainer's queue. `list_bug_reports` (read only, admin, not a
+tool) returns every report with its author's name, status, reason and issue link.
+`file_bug_report(id)` and `discard_bug_report(id, reason?)` (admin, confirmed, web only, never a
+tool or MCP) file a pending, failed or discarded report now, skipping the genuine check, through
+the same filing path (a discarded or failed one with no write-up is judged once more for a clean
+title and body), or discard it; a filed report can't be filed again or discarded. The UI is
+`/admin/reports`, shown only when the GitHub config is set.
 
 Apply `supabase/migrations/20261013120000_bug_reports.sql` and `supabase/migrations/20261013140000_bug_report_environment.sql` before deploying.
 

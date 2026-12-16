@@ -13,19 +13,35 @@ actions as tools to a model. See [docs/tools.md](../docs/tools.md).
 
 ## Setup
 
+The quickest way is the installer at the repo root, `python3 scripts/setup.py`: it asks for the
+Supabase and model keys, writes the `.env` files, and starts the app (see the
+[root README](../README.md#run-it)). By hand:
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt   # includes requirements.txt
 cp .env.example .env                  # fill it in
+python -m app.migrate                 # the database: see Migrations below
 ```
 
-Create the tables by pasting [`../supabase/schema.sql`](../supabase/schema.sql)
-into the Supabase SQL editor. An instance created before a change to the schema
-gets it from the matching file in [`../supabase/migrations/`](../supabase/migrations/),
-pasted the same way (each one is safe to run twice).
-Or run them with `psql "$SUPABASE_DB_URL" -f <file>`, where `SUPABASE_DB_URL` is the
-session pooler URI from the project's Connect dialog (the direct host is IPv6-only).
+## Migrations
+
+The database changes are the files in [`../supabase/migrations/`](../supabase/migrations/), applied
+by `python -m app.migrate` in timestamp order. Each one runs in its own transaction, and is recorded
+in `supabase_migrations.schema_migrations` (the table the Supabase CLI keeps too). It needs
+`SUPABASE_DB_URL`: the session pooler URI from the project's Connect dialog (the direct host is
+IPv6-only).
+
+- `python -m app.migrate status` lists what is applied and what is pending.
+- A new database starts from [`../supabase/schema.sql`](../supabase/schema.sql), which holds every
+  migration, and all of them are recorded.
+- **An instance set up before the runner** has every migration applied by hand and none recorded. Not
+  every migration is safe to run twice (several `add constraint` and `create policy` steps are not), so
+  the runner refuses to run anything there. Check that every file is applied, then run
+  `python -m app.migrate baseline` once. That records them all, and runs no SQL.
+- `docker compose up` runs the same thing first, in a `migrate` service that the API waits for: a
+  migration that fails stops the start before the new code runs.
 
 ## Files
 
@@ -62,8 +78,9 @@ so the suite spends no tokens and touches no network.
 
 ## Environment variables
 
-`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `CLASS_CODE`, the model (`LLM_API_KEY`,
-`LLM_BASE_URL`, `LLM_MODEL`) and, optionally, a faster model for the chat only (`CHAT_MODEL`,
+`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_DB_URL` (the migrations), `CLASS_CODE`,
+`SETUP_TOKEN` (the first admin's link, see [docs/authentication.md](../docs/authentication.md)), the
+model (`LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`) and, optionally, a faster model for the chat only (`CHAT_MODEL`,
 same endpoint and key), the web model (`WEB_*`), `CORS_ORIGINS` and
 `CLASS_LANGUAGE`. In `.env`, never in git.
 
@@ -229,7 +246,7 @@ API's secrets; the repo root's own `.env` holds the frontend's build-time `VITE_
 # Build the images
 docker compose build
 
-# Start the API and the frontend (each restarts on crash)
+# Start the API and the frontend (each restarts on crash). The migrate service runs first.
 docker compose up -d api web
 
 # Run the daily pass by hand
@@ -245,6 +262,13 @@ cron wakes it every hour, and `--if-due` decides whether the admin's schedule as
 ```
 
 The API healthcheck hits `GET /health` every 30s.
+
+## Checking an instance
+
+`python -m app.doctor` (inside the API container: `docker compose exec api python -m app.doctor`)
+checks the database, the migrations, that an admin exists, whether Supabase's Confirm email is off, that
+the model key answers (one short call), and which optional keys are set. It exits 1 if one fails. The
+same checks are on the admin's Class page as `GET /doctor`, for admins only.
 
 ### Going public
 

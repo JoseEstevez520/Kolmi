@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight, Server, Unplug } from '@lucide/vue'
-import { useGate } from '../reader.js'
+import { useGate, useSolution } from '../reader.js'
+import { tryAppSolution } from '../solutions.js'
 import { reducedMotion } from '../scroll.js'
 import RBrowser from '../RBrowser.vue'
 import RWhy from '../RWhy.vue'
@@ -23,6 +24,7 @@ const at = ref(0)
 const guess = ref(null)
 const phase = ref('ask') // ask | going | there | back
 const round = computed(() => props.rounds[at.value])
+useSolution(() => tryAppSolution(round.value, props.choices))
 const right = computed(() => guess.value === round.value.answer)
 const page = computed(() => props.routes.find((r) => r.path === round.value.path)?.page)
 let timers = []

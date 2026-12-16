@@ -82,6 +82,12 @@ import qr from './qr.svg?raw'
 
 ## Build it
 
+The invitation itself is built into the app: the admin's first steps download it as a 1080 px PNG,
+drawn on a canvas from the instance's invite link and class code (`frontend/src/lib/invitationImage.js`).
+It lays down the same lights and tokens by hand, in the light scheme, so every browser and theme
+gets the same image, and the QR is `uqr`'s matrix. The steps below are for making one by hand,
+outside the app (a poster, a handout).
+
 Do it in a scratch folder outside the repo, so nothing real ends up in git.
 
 1. A small Vite project with the Vue and Tailwind plugins, the same two as

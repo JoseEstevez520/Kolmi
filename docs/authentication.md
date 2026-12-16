@@ -26,7 +26,8 @@ them. The email form calls `supabase.auth.signUp` / `signInWithPassword` directl
 frontend. To recover a password, `resetPasswordForEmail`.
 
 In Supabase, Authentication → Providers → Email, turn "Confirm email" off on sign-up, or set
-up your own SMTP (Resend, Brevo) if you want it on.
+up your own SMTP (Resend, Brevo) if you want it on. The doctor (the admin's Class page, or
+`python -m app.doctor`) says which way it is set, as far as Supabase tells it.
 
 ## Class code and profile
 
@@ -44,11 +45,22 @@ anything, checked once, in `invoke`, and in the two routes that aren't actions (
 and the export). Someone pending or blocked only sees a waiting screen, signs out or deletes their
 account.
 
-- **The first admin** is whoever signs up first on an instance with no admin: they come in as an
-  active admin, whatever the approval setting. Signing up already needs the class code, which keeps
-  strangers out. The database decides it, in `sign_up_profile`, which takes one sign-up at a time
-  under a lock, so two at once can't both become the first admin. Accounts that already exist
-  keep their role.
+- **The first admin** comes with a setup token, not with being first. While an instance has no
+  admin, the backend logs a setup link at the app's web address, `<web>/register?setup=<SETUP_TOKEN>`
+  (from `PUBLIC_URL`, without the public API's `/api` suffix). Whoever signs up
+  through that link becomes an active admin, whatever the approval setting. A sign-up without the
+  token is a student, even when it is the first one. The installer (`scripts/setup.py`) writes the
+  token; without `SETUP_TOKEN`, the backend makes one for each run and logs it. A wrong token is
+  refused while there is no admin, and ignored once there is one. Signing up already needs the class
+  code, which keeps strangers out. The database decides the role, in `sign_up_profile`, which takes one
+  sign-up at a time under a lock, so two at once can't both become the admin. Accounts that already
+  exist keep their role, and an instance with an admin never prints the link.
+- **The invite link:** the admin's first steps (Home) show `<app>/login#join=<CLASS_CODE>` with a copy
+  button and a download button that makes the invitation image (`lib/invitationImage.js`), read
+  through `get_first_steps` (admin only). The code sits in the fragment, which never
+  reaches a server, a log or a Referer; the app keeps it for that tab (`lib/invite.js`), cleans the
+  address, and the Register screen prefills it, also after a Google sign-in. Nothing else changes:
+  the code is still checked on `/register` and the approval setting still applies.
 - **Approval:** with the class setting "New sign-ups need approval" on (for when the class code
   leaks), a new sign-up starts as pending and shows up in the admin's Users list.
 - **The last admin stays:** the last active admin can't be made a student, blocked or deleted.
@@ -99,7 +111,7 @@ The link is only handed out to signed-in members (the profile and the followers 
 never on pages, notes or the AI's tools. The tradeoff: anyone who has the link can open it, and it
 doesn't expire. Replacing or removing the photo, or deleting the account, deletes the object.
 
-Environment variables: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `CLASS_CODE`. The service key
+Environment variables: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `CLASS_CODE`, and `SETUP_TOKEN` while there is no admin. The service key
 never leaves the backend.
 
 ## Frontend

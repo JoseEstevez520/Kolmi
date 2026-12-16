@@ -1,7 +1,8 @@
 <script setup>
 import { ref } from 'vue'
 import { Order } from 'elastic-ui'
-import { useGate } from './reader.js'
+import { useGate, useSolution } from './reader.js'
+import { orderSolution } from './solutions.js'
 import RText from './RText.vue'
 
 // Put the steps in order: the library's Order, shown shuffled and moved by each step's grip (or
@@ -12,6 +13,7 @@ const props = defineProps({
   explanation: { type: String, default: '' },
 })
 const gate = useGate()
+useSolution(() => orderSolution(props))
 const values = props.steps.map((_, i) => String(i))
 const solved = ref(false)
 

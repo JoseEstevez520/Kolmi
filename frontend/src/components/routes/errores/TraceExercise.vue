@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight, X } from '@lucide/vue'
-import { useGate } from '../reader.js'
+import { useGate, useSolution } from '../reader.js'
+import { exceptionTraceSolution } from '../solutions.js'
 import ExFeedback from '../ExFeedback.vue'
 import RText from '../RText.vue'
 import { tokens } from './highlight.js'
@@ -30,6 +31,7 @@ const message = ref(null)
 const done = ref(false)
 
 const round = computed(() => props.rounds[at.value])
+useSolution(() => exceptionTraceSolution(round.value, props.labels))
 const key = (file, line) => `${file}:${line}`
 const right = computed(() => ({
   throw: round.value.throwAt ? key(...round.value.throwAt) : 'none',
