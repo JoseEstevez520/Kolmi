@@ -1,7 +1,7 @@
 import { accessToken, authReady, freshToken, isWaiting, profile, ready } from './auth.js'
 import { t } from './i18n.js'
 
-export const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+export const BASE_URL = import.meta.env?.VITE_API_URL || 'http://localhost:8000'
 
 export class ApiError extends Error {
   constructor(status, message) {
