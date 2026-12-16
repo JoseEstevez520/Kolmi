@@ -308,7 +308,8 @@ export function createExploreStore(transport = liveTransport, options = {}) {
   function noteTrail(id) {
     if (!state.session || !id) return
     if (!Array.isArray(state.session.trail)) state.session.trail = []
-    if (!state.session.trail.includes(id)) state.session.trail.push(id)
+    const trail = state.session.trail
+    if (trail[trail.length - 1] !== id) trail.push(id)
   }
 
   async function runStream(mode, requestParams, { singleReplace = false } = {}) {
