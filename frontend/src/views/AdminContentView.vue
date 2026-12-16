@@ -301,7 +301,10 @@ const searching = ref(false)
     <template v-else>
       <Callout v-if="error" type="caution" :title="t('common.somethingWrong')" class="mb-6">{{ error }}</Callout>
 
-      <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+      <div
+        class="grid items-start gap-8"
+        :class="selected && 'lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]'"
+      >
         <TreeDrag @move="moved" @reveal="reveal">
           <ul role="tree" :aria-label="t('admin.sections.content.tab')" class="flex flex-col gap-0.5" @keydown="onTreeKey" @focusin="onTreeFocus">
             <AdminNode v-for="(node, i) in tree" :key="node.id" :node="node" :siblings="tree" :index="i" :level="1" />

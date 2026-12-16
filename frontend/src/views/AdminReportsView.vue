@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ConfirmButton, Empty, Status, StatusText, TruncatedText } from 'elastic-ui'
-import { Bug } from '@lucide/vue'
+import { Bug, FilePlus2 } from '@lucide/vue'
 import { api } from '../lib/api.js'
 import ListSkeleton from '../components/ListSkeleton.vue'
 import { invalidate, useCached } from '../lib/cached.js'
@@ -78,7 +78,9 @@ onMounted(refresh)
         <div v-if="report.status !== 'issue'" class="flex items-center gap-1 pr-6 max-sm:pr-24">
           <ConfirmButton
             variant="ghost"
-            :label="t('admin.reports.issueIt')"
+            tone="neutral"
+            :icon="FilePlus2"
+            :label="t('admin.reports.issueTitle', { title: report.title })"
             :confirm-label="t('admin.reports.confirmIssue')"
             :cancel-label="t('common.cancel')"
             :disabled="busy === report.id"
@@ -87,7 +89,7 @@ onMounted(refresh)
           <ConfirmButton
             variant="ghost"
             tone="danger"
-            :label="t('admin.reports.discard')"
+            :label="t('admin.reports.discardTitle', { title: report.title })"
             :confirm-label="t('admin.reports.confirmDiscard')"
             :cancel-label="t('common.cancel')"
             :disabled="busy === report.id"
