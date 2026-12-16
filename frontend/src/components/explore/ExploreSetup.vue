@@ -17,19 +17,23 @@ const emit = defineEmits(['save', 'skip'])
 const { t } = useI18n()
 
 const draft = reactive({
-  fmt: DEFAULT_PREFS.fmt,
-  depth: String(DEFAULT_PREFS.depth),
+  format: 'visual',
+  depth: DEFAULT_PREFS.depth,
   pace: DEFAULT_PREFS.pace,
   known: [],
 })
+
+const DEPTHS = ['overview', 'balanced', 'deep']
 
 watch(
   () => props.open,
   (open) => {
     if (!open) return
     const source = { ...DEFAULT_PREFS, ...(props.prefs || {}) }
-    draft.fmt = source.fmt === 'text' ? 'text' : 'visual'
-    draft.depth = String([1, 2, 3].includes(Number(source.depth)) ? Number(source.depth) : DEFAULT_PREFS.depth)
+    const visual = typeof source.visual === 'boolean' ? source.visual : source.format !== 'text' && source.fmt !== 'text'
+    draft.format = visual ? 'visual' : 'text'
+    const legacyDepth = { 1: 'overview', 2: 'balanced', 3: 'deep' }[Number(source.depth)]
+    draft.depth = DEPTHS.includes(source.depth) ? source.depth : legacyDepth || DEFAULT_PREFS.depth
     draft.pace = ['calm', 'steady', 'fast'].includes(source.pace) ? source.pace : DEFAULT_PREFS.pace
     draft.known = Array.isArray(source.known) ? [...source.known] : []
   },
@@ -38,8 +42,8 @@ watch(
 
 function save() {
   emit('save', {
-    fmt: draft.fmt,
-    depth: Number(draft.depth),
+    visual: draft.format === 'visual',
+    depth: draft.depth,
     pace: draft.pace,
     known: draft.known.map((item) => String(item).trim()).filter(Boolean),
   })
@@ -65,7 +69,7 @@ function save() {
 
         <section class="flex flex-col gap-2">
           <span class="text-label text-fg-muted">{{ t('explore.setup.format') }}</span>
-          <RadioGroup v-model="draft.fmt" row :label="t('explore.setup.format')">
+          <RadioGroup v-model="draft.format" row :label="t('explore.setup.format')">
             <RadioGroupItem value="text">{{ t('explore.setup.text') }}</RadioGroupItem>
             <RadioGroupItem value="visual">{{ t('explore.setup.visual') }}</RadioGroupItem>
           </RadioGroup>
@@ -74,9 +78,9 @@ function save() {
         <section class="flex flex-col gap-2">
           <span class="text-label text-fg-muted">{{ t('explore.setup.depth') }}</span>
           <RadioGroup v-model="draft.depth" row :label="t('explore.setup.depth')">
-            <RadioGroupItem value="1">{{ t('explore.setup.overview') }}</RadioGroupItem>
-            <RadioGroupItem value="2">{{ t('explore.setup.balanced') }}</RadioGroupItem>
-            <RadioGroupItem value="3">{{ t('explore.setup.deep') }}</RadioGroupItem>
+            <RadioGroupItem value="overview">{{ t('explore.setup.overview') }}</RadioGroupItem>
+            <RadioGroupItem value="balanced">{{ t('explore.setup.balanced') }}</RadioGroupItem>
+            <RadioGroupItem value="deep">{{ t('explore.setup.deep') }}</RadioGroupItem>
           </RadioGroup>
         </section>
 

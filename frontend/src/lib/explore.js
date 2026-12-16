@@ -8,7 +8,7 @@ import { t } from './i18n.js'
 // is instant. `createExploreStore` takes a transport so the dev gallery can run the same screen
 // against a fixture, with the stream simulated and no backend.
 
-export const DEFAULT_PREFS = { fmt: 'visual', depth: 2, pace: 'steady', known: [] }
+export const DEFAULT_PREFS = { visual: true, depth: 'balanced', pace: 'steady', known: [] }
 
 export const RELATION_LABEL = {
   part_of: 'part of',
@@ -40,9 +40,55 @@ const emptyView = (id, extra = {}) => ({
   ...extra,
 })
 
-// Reads an SSE response the same way the chat does: `data:` lines carry JSON, and the event's
-// kind is its `type` field (the explore stream names every payload) or, as a fallback, an SSE
-// `event:` line. A refusal before the stream starts throws an ApiError with the server's detail.
+// Reads Explore's SSE stream: `data:` lines carry one JSON object each, and the event's kind is
+// its `type` field (or, as a fallback, an SSE `event:` line). Chunks may split anywhere; the
+// parser keeps the unfinished tail until the next one. A malformed event is skipped, as in chat.
+export function createSSEParser(onEvent) {
+  let pending = ''
+
+  function emit(raw) {
+    let name = 'message'
+    let data = ''
+    let named = false
+    for (const line of raw.split(/\r?\n/)) {
+      if (line.startsWith('event:')) {
+        name = line.slice(6).trim()
+        named = true
+      } else if (line.startsWith('data:')) {
+        const piece = line.slice(5)
+        data += (data ? '\n' : '') + piece.replace(/^ /, '')
+      }
+    }
+    if (!named && !data) return
+    let payload
+    try {
+      payload = data ? JSON.parse(data) : {}
+    } catch {
+      return
+    }
+    const type = payload?.type || name
+    try {
+      onEvent(type, payload)
+    } catch (e) {
+      console.error('explore event handler failed', e)
+    }
+  }
+
+  return {
+    push(chunk) {
+      if (chunk == null) return
+      pending += String(chunk)
+      const blocks = pending.split(/\r?\n\r?\n/)
+      pending = blocks.pop() ?? ''
+      for (const raw of blocks) emit(raw)
+    },
+    flush() {
+      if (pending.trim()) emit(pending)
+      pending = ''
+    },
+  }
+}
+
 export async function streamExplore(params, onEvent, signal) {
   const token = await freshToken()
   let response
@@ -70,8 +116,8 @@ export async function streamExplore(params, onEvent, signal) {
     }
     throw new ApiError(response.status, (typeof detail === 'string' && detail) || t('api.failed'))
   }
+  const parser = createSSEParser(onEvent)
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-  let pending = ''
   for (;;) {
     let chunk
     try {
@@ -82,68 +128,22 @@ export async function streamExplore(params, onEvent, signal) {
     }
     const { done, value } = chunk
     if (done) break
-    pending += value
-    const blocks = pending.split(/\r?\n\r?\n/)
-    pending = blocks.pop() ?? ''
-    for (const raw of blocks) {
-      let name = 'message'
-      let data = ''
-      let named = false
-      for (const line of raw.split(/\r?\n/)) {
-        if (line.startsWith('event:')) {
-          name = line.slice(6).trim()
-          named = true
-        } else if (line.startsWith('data:')) {
-          const piece = line.slice(5)
-          data += (data ? '\n' : '') + piece.replace(/^ /, '')
-        }
-      }
-      if (!named && !data) continue
-      let payload
-      try {
-        payload = data ? JSON.parse(data) : {}
-      } catch {
-        // A malformed event is skipped, as in the chat.
-        continue
-      }
-      const type = payload?.type || name
-      try {
-        onEvent(type, payload)
-      } catch (e) {
-        console.error('explore event handler failed', e)
-      }
-    }
+    parser.push(value)
   }
+  parser.flush()
 }
 
-// The action registry mounts each action at `/<action_name>` unless it sets a path; accept the
-// slash-style explore paths as a fallback too so the screen talks to whichever convention the
-// backend uses. A real failure (not a missing route) is rethrown as is.
-async function requestEither(primary, alternate, options) {
-  try {
-    return await request(primary, options)
-  } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
-      return request(alternate, options)
-    }
-    throw error
-  }
-}
-
+// Every Explore action is mounted by the registry at `/<action_name>`; the stream is its own
+// route. Params and field names match backend/app/actions/explore.py exactly.
 export const liveTransport = {
-  sessions: () => requestEither('/explore_sessions', '/explore/sessions'),
-  session: (id) => {
-    const query = `session_id=${encodeURIComponent(id)}`
-    return requestEither(`/explore_session?${query}`, `/explore/session?${query}`)
-  },
+  profile: () => request('/explore_profile'),
+  sessions: () => request('/explore_sessions'),
+  session: (id) => request(`/explore_session?session_id=${encodeURIComponent(id)}`),
   start: (params, onEvent, signal) => streamExplore({ ...params, gesture: 'start' }, onEvent, signal),
   step: (params, onEvent, signal) => streamExplore(params, onEvent, signal),
-  known: ({ view_id, known }) =>
-    requestEither('/explore_known', '/explore/known', { method: 'POST', body: { view_id, known } }),
-  prefs: (prefs) =>
-    requestEither('/explore_prefs', '/explore/prefs', { method: 'POST', body: { prefs } }),
-  remove: (session_id) =>
-    requestEither('/explore_delete', '/explore/delete', { method: 'POST', body: { session_id } }),
+  known: ({ view_id, known }) => request('/explore_known', { method: 'POST', body: { view_id, known } }),
+  prefs: (prefs) => request('/explore_prefs', { method: 'POST', body: { prefs } }),
+  remove: (session_id) => request('/explore_delete', { method: 'POST', body: { session_id } }),
 }
 
 const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -170,7 +170,9 @@ export function mergeStatement(base, name, chunk) {
   return `${base.slice(0, span.start)}${statement}${base.slice(span.end)}`
 }
 
-export function createExploreStore(transport = liveTransport) {
+export function createExploreStore(transport = liveTransport, options = {}) {
+  const slowMs = options.slowMs ?? 10000
+  const errorMs = options.errorMs ?? 4500
   const state = reactive({
     session: null,
     viewId: null,
@@ -184,17 +186,24 @@ export function createExploreStore(transport = liveTransport) {
     loading: false,
     mapOpen: false,
     prefs: {},
+    hasPrefs: false,
+    profileLoaded: false,
+    slow: false,
+    slowViewId: null,
     _controller: null,
   })
 
-  const currentView = computed(() => (state.viewId ? state.views[state.viewId] ?? null : null))
+  const currentView = computed(() => {
+    const id = state.slow && state.slowViewId ? state.slowViewId : state.viewId
+    return id ? state.views[id] ?? null : null
+  })
   const currentSource = computed(() => {
     const view = currentView.value
     if (!view) return ''
     const live = state.live
     if (live && live.viewId === view.id) {
       if (live.replaceBase != null && live.replaceRef) {
-        return mergeStatement(live.replaceBase, live.replaceRef, live.source)
+        return live.source ? mergeStatement(live.replaceBase, live.replaceRef, live.source) : live.replaceBase
       }
       if (live.source) return live.source
     }
@@ -234,13 +243,41 @@ export function createExploreStore(transport = liveTransport) {
   })
   const seenViews = computed(() => Object.values(state.views).filter((view) => !view._streaming))
 
+  let errorTimer = null
+  let slowTimer = null
+
+  function clearSlowTimer() {
+    clearTimeout(slowTimer)
+    slowTimer = null
+  }
+
+  function clearError() {
+    state.error = ''
+    clearTimeout(errorTimer)
+    errorTimer = null
+  }
+
+  function setError(message) {
+    state.error = message || ''
+    clearTimeout(errorTimer)
+    errorTimer = null
+    if (state.error && errorMs > 0) {
+      errorTimer = setTimeout(() => {
+        if (state.error === message) state.error = ''
+      }, errorMs)
+      errorTimer?.unref?.()
+    }
+  }
+
   function abort() {
     state._controller?.abort?.()
     state._controller = null
+    clearSlowTimer()
   }
 
   function reset() {
     abort()
+    clearError()
     state.session = null
     state.viewId = null
     state.views = {}
@@ -252,6 +289,8 @@ export function createExploreStore(transport = liveTransport) {
     state.error = ''
     state.loading = false
     state.mapOpen = false
+    state.slow = false
+    state.slowViewId = null
   }
 
   function enterView(id) {
@@ -270,19 +309,34 @@ export function createExploreStore(transport = liveTransport) {
 
   async function runStream(mode, requestParams, { singleReplace = false } = {}) {
     if (state.streaming) return
+    clearError()
+    clearSlowTimer()
     const before = {
-      session: state.session,
+      session: state.session ? { ...state.session, trail: [...(state.session.trail || [])] } : null,
       viewId: state.viewId,
       history: [...state.history],
       index: state.index,
       trail: state.session?.trail ? [...state.session.trail] : [],
+      prefs: { ...(state.prefs || {}) },
+      views: Object.fromEntries(
+        Object.entries(state.views).map(([id, view]) => [
+          id,
+          {
+            ...view,
+            sources: [...(view.sources ?? [])],
+            related: [...(view.related ?? [])],
+            ghosts: [...(view.ghosts ?? [])],
+          },
+        ]),
+      ),
     }
     const controller = new AbortController()
     state._controller = controller
     state.streaming = true
-    state.error = ''
     state.status = ''
     state.mapOpen = false
+    state.slow = false
+    state.slowViewId = null
     const live = reactive({
       viewId: null,
       source: '',
@@ -297,27 +351,82 @@ export function createExploreStore(transport = liveTransport) {
     state.live = live
     let finished = false
     let failure = ''
-    let newViewId = null
+    let createdViewId = null
+    let tokenSeen = false
+
+    function restoreBefore() {
+      if (!before.session) {
+        state.session = null
+        state.views = {}
+        state.history = []
+        state.index = -1
+        state.viewId = null
+        state.prefs = { ...before.prefs }
+        return
+      }
+      state.views = { ...before.views }
+      state.session = { ...before.session, trail: [...before.trail] }
+      state.viewId = before.viewId
+      state.history = [...before.history]
+      state.index = before.index
+    }
+
+    function clearSlow() {
+      clearSlowTimer()
+      state.slow = false
+      state.slowViewId = null
+    }
+
+    if (slowMs > 0) {
+      slowTimer = setTimeout(() => {
+        if (controller.signal.aborted || tokenSeen) return
+        const goodId = before.viewId
+        if (goodId && before.views[goodId]) {
+          state.slow = true
+          state.slowViewId = goodId
+        }
+      }, slowMs)
+      slowTimer?.unref?.()
+    }
 
     const onEvent = (type, data) => {
       if (controller.signal.aborted) return
       if (type === 'session') {
         const session = data.session
         if (!session) return
-        state.session = { ...session, trail: Array.isArray(session.trail) ? [...session.trail] : [] }
-        state.prefs = { ...(session.prefs || {}) }
-        state.views = {}
-        state.history = []
-        state.index = -1
-        state.viewId = null
+        const same = Boolean(state.session && String(state.session.id) === String(session.id))
+        const incomingTrail = Array.isArray(session.trail) ? [...session.trail] : []
+        if (!same) {
+          state.views = {}
+          state.history = []
+          state.index = -1
+          state.viewId = null
+          createdViewId = null
+          state.prefs = { ...(session.prefs || {}) }
+        }
+        const trail = incomingTrail.length
+          ? incomingTrail
+          : same
+            ? [...(state.session?.trail ?? [])]
+            : []
+        if (same) {
+          state.session = { ...state.session, ...session, trail }
+          if (state.viewId && !state.session.trail.includes(state.viewId)) {
+            state.session.trail.push(state.viewId)
+          }
+          if (session.prefs && Object.keys(session.prefs).length) state.prefs = { ...session.prefs }
+        } else {
+          state.session = { ...session, trail }
+        }
         return
       }
       if (type === 'plan') {
         const plan = data.view
         if (!plan?.id) return
-        const same = state.viewId === plan.id && Boolean(state.views[plan.id])
+        const existing = state.views[plan.id]
+        const same = state.viewId === plan.id && Boolean(existing)
         if (!same) {
-          if (!state.views[plan.id]) {
+          if (!existing) {
             state.views[plan.id] = emptyView(plan.id, {
               session_id: state.session?.id ?? null,
               parent_id: plan.parent_id ?? null,
@@ -326,24 +435,23 @@ export function createExploreStore(transport = liveTransport) {
               icon: plan.icon || '',
               region: plan.region || '',
             })
+            createdViewId = plan.id
           }
           enterView(plan.id)
           noteTrail(plan.id)
-          newViewId = plan.id
-        } else {
-          const view = state.views[plan.id]
-          if (plan.title) view.title = plan.title
-          if (plan.icon) view.icon = plan.icon
-          if (plan.region != null) view.region = plan.region
-          if (plan.parent_id != null) view.parent_id = plan.parent_id
-          if (plan.edge != null) view.edge = plan.edge
         }
         const view = state.views[plan.id]
+        if (!view) return
+        if (plan.title) view.title = plan.title
+        if (plan.icon) view.icon = plan.icon
+        if (plan.region) view.region = plan.region
+        if (plan.parent_id != null) view.parent_id = plan.parent_id
+        if (plan.edge != null) view.edge = plan.edge
         view._streaming = true
         live.viewId = plan.id
         live.plan = plan
-        if (singleReplace && same) {
-          live.replaceBase = view.source || ''
+        if (singleReplace) {
+          live.replaceBase = before.views[plan.id]?.source ?? view.source ?? ''
           live.replaceRef = requestParams.piece?.ref || null
         }
         return
@@ -361,6 +469,10 @@ export function createExploreStore(transport = liveTransport) {
         return
       }
       if (type === 'token') {
+        if (!tokenSeen) {
+          tokenSeen = true
+          clearSlow()
+        }
         live.source += data.text || ''
         state.status = ''
         return
@@ -381,7 +493,7 @@ export function createExploreStore(transport = liveTransport) {
         finished = true
         const answer = data.view
         if (answer?.id) {
-          const previous = state.views[answer.id] ?? emptyView(answer.id)
+          const previous = state.views[answer.id] ?? before.views[answer.id] ?? emptyView(answer.id)
           state.views[answer.id] = {
             ...previous,
             ...answer,
@@ -402,8 +514,26 @@ export function createExploreStore(transport = liveTransport) {
               }
             }
           }
+          live.viewId = null
         }
         state.status = ''
+        clearSlow()
+        return
+      }
+      if (type === 'visual') {
+        const answer = data.view
+        if (answer?.id) {
+          const previous = state.views[answer.id] ?? emptyView(answer.id)
+          state.views[answer.id] = {
+            ...previous,
+            ...answer,
+            sources: Array.isArray(answer.sources) ? answer.sources : previous.sources ?? [],
+            related: Array.isArray(answer.related) ? answer.related : previous.related ?? [],
+            ghosts: Array.isArray(answer.ghosts) ? answer.ghosts : previous.ghosts ?? [],
+            _streaming: false,
+          }
+          if (live.viewId === answer.id) live.viewId = null
+        }
         return
       }
       if (type === 'error') {
@@ -417,36 +547,26 @@ export function createExploreStore(transport = liveTransport) {
     } catch (e) {
       if (!controller.signal.aborted) failure = e?.message || t('explore.error')
     }
+    clearSlow()
 
     if (controller.signal.aborted) {
-      if (newViewId && newViewId !== before.viewId) {
-        delete state.views[newViewId]
+      if (!finished) restoreBefore()
+      for (const view of Object.values(state.views)) {
+        if (view._streaming) view._streaming = false
       }
       state.streaming = false
       state.live = null
       state.status = ''
       state._controller = null
+      state.slow = false
+      state.slowViewId = null
       return
     }
 
     if (!finished && !failure) failure = t('explore.dropped')
     if (failure) {
-      state.error = failure
-      if (newViewId && newViewId !== before.viewId) {
-        delete state.views[newViewId]
-        if (!before.session) {
-          state.session = null
-          state.views = {}
-          state.history = []
-          state.index = -1
-          state.viewId = null
-        } else {
-          state.viewId = before.viewId
-          state.history = before.history
-          state.index = before.index
-          if (state.session) state.session.trail = before.trail
-        }
-      }
+      restoreBefore()
+      setError(failure)
     }
     for (const view of Object.values(state.views)) {
       if (view._streaming) view._streaming = false
@@ -455,6 +575,28 @@ export function createExploreStore(transport = liveTransport) {
     state.status = ''
     state.live = null
     state._controller = null
+    state.slow = false
+    state.slowViewId = null
+  }
+
+  async function loadProfile({ force = false } = {}) {
+    if (state.profileLoaded && !force) {
+      return { prefs: state.prefs, has_prefs: state.hasPrefs }
+    }
+    try {
+      if (typeof transport.profile === 'function') {
+        const answer = await transport.profile()
+        if (answer) {
+          state.prefs = { ...(answer.prefs || {}) }
+          state.hasPrefs = Boolean(answer.has_prefs)
+        }
+      }
+    } catch {
+      // Defaults still let the screen start if the profile read fails.
+    } finally {
+      state.profileLoaded = true
+    }
+    return { prefs: state.prefs, has_prefs: state.hasPrefs }
   }
 
   async function startTopic(topic, prefs = null) {
@@ -487,14 +629,14 @@ export function createExploreStore(transport = liveTransport) {
   function openView(id) {
     if (!id || !state.views[id]) return
     state.mapOpen = false
-    state.error = ''
+    clearError()
     enterView(id)
   }
 
   function back() {
     if (!canBack.value) return
     state.mapOpen = false
-    state.error = ''
+    clearError()
     state.index -= 1
     state.viewId = state.history[state.index] ?? null
   }
@@ -502,7 +644,7 @@ export function createExploreStore(transport = liveTransport) {
   function forward() {
     if (!canForward.value) return
     state.mapOpen = false
-    state.error = ''
+    clearError()
     state.index += 1
     state.viewId = state.history[state.index] ?? null
   }
@@ -518,10 +660,17 @@ export function createExploreStore(transport = liveTransport) {
 
   function openGhost(ghost, fromViewId = null) {
     if (!ghost) return
+    const from = ghost.from || fromViewId || state.viewId || ''
     return step({
       gesture: 'ghost',
-      from_view_id: ghost.from || fromViewId || state.viewId,
-      ghost,
+      from_view_id: from || undefined,
+      ghost: {
+        title: ghost.title || '',
+        icon: ghost.icon || '',
+        region: ghost.region || '',
+        relation: ghost.relation || 'related',
+        from,
+      },
     })
   }
 
@@ -549,18 +698,20 @@ export function createExploreStore(transport = liveTransport) {
         state.views[view.id].known = !view.known
       }
     } catch (e) {
-      state.error = e?.message || t('explore.error')
+      setError(e?.message || t('explore.error'))
     }
   }
 
   async function updatePrefs(patch) {
-    const next = { ...(state.prefs || {}), ...(patch || {}) }
-    state.prefs = next
+    const partial = { ...(patch || {}) }
+    state.hasPrefs = true
     try {
-      const answer = await transport.prefs(next)
-      if (answer?.prefs) state.prefs = { ...next, ...answer.prefs }
+      const answer = await transport.prefs(partial)
+      if (answer?.prefs && typeof answer.prefs === 'object') state.prefs = { ...answer.prefs }
+      else state.prefs = { ...(state.prefs || {}), ...partial }
     } catch (e) {
-      state.error = e?.message || t('explore.error')
+      state.prefs = { ...(state.prefs || {}), ...partial }
+      setError(e?.message || t('explore.error'))
       throw e
     }
     return state.prefs
@@ -595,9 +746,9 @@ export function createExploreStore(transport = liveTransport) {
       state.index = state.history.length - 1
       state.viewId = trailIds.at(-1) ?? null
       state.mapOpen = false
-      state.error = ''
+      clearError()
     } catch (e) {
-      state.error = e?.message || t('explore.error')
+      setError(e?.message || t('explore.error'))
     } finally {
       state.loading = false
     }
@@ -613,10 +764,6 @@ export function createExploreStore(transport = liveTransport) {
     return answer
   }
 
-  function clearError() {
-    state.error = ''
-  }
-
   return reactive({
     state,
     transport,
@@ -630,6 +777,7 @@ export function createExploreStore(transport = liveTransport) {
     trailViews,
     seenViews,
     reset,
+    loadProfile,
     startTopic,
     step,
     openView,

@@ -5,7 +5,6 @@ import { useI18n } from 'vue-i18n'
 import {
   Badge,
   Button,
-  Callout,
   Input,
   Skeleton,
   SkeletonText,
@@ -19,7 +18,6 @@ import {
   ChevronRight,
   Map as MapIcon,
   SlidersHorizontal,
-  X,
 } from '@lucide/vue'
 import ExploreComposer from '../components/explore/ExploreComposer.vue'
 import ExploreGestureBar from '../components/explore/ExploreGestureBar.vue'
@@ -45,23 +43,6 @@ const { t } = useI18n()
 const store = props.store || useExploreStore()
 const state = store.state
 
-const SETUP_KEY = 'kolmi.explore.setup'
-
-function setupSeen() {
-  try {
-    return localStorage.getItem(SETUP_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-function markSetupSeen() {
-  try {
-    localStorage.setItem(SETUP_KEY, '1')
-  } catch {
-    // Blocked storage: the setup may show again in this tab.
-  }
-}
-
 const topicInput = ref('')
 const pendingTopic = ref('')
 const setupOpen = ref(false)
@@ -77,9 +58,7 @@ const scroller = ref(null)
 const showStart = computed(() => !state.loading && !state.streaming && !state.session)
 const view = computed(() => store.currentView)
 const source = computed(() => store.currentSource)
-const showSkeleton = computed(
-  () => state.streaming && !source.value && !state.status && !state.error,
-)
+const showSkeleton = computed(() => state.streaming && !source.value && !state.error)
 const showStatus = computed(() => Boolean(state.status) && !state.mapOpen)
 const knownViews = computed(() => store.seenViews)
 const trailIds = computed(() => state.session?.trail ?? [])
@@ -157,11 +136,12 @@ function startTopic(topic, prefs) {
   store.startTopic(clean, { ...DEFAULT_PREFS, ...(prefs || {}) })
 }
 
-function submitTopic() {
+async function submitTopic() {
   const clean = topicInput.value.trim()
   if (!clean) return
   store.clearError()
-  if (!setupSeen()) {
+  await store.loadProfile()
+  if (!state.hasPrefs) {
     pendingTopic.value = clean
     setupFirst.value = true
     setupOpen.value = true
@@ -179,22 +159,22 @@ function openProfile() {
 
 async function onSetupSave(prefs) {
   setupOpen.value = false
-  markSetupSeen()
-  store.updatePrefs(prefs).catch(() => {})
+  const saved = await store.updatePrefs(prefs).catch(() => prefs)
   if (pendingTopic.value) {
     const topic = pendingTopic.value
     pendingTopic.value = ''
-    startTopic(topic, prefs)
+    startTopic(topic, saved || prefs)
   }
 }
 
-function onSetupSkip() {
+async function onSetupSkip() {
   const first = setupFirst.value
   setupOpen.value = false
   if (first) {
-    markSetupSeen()
     const prefs = { ...DEFAULT_PREFS, ...(state.prefs || {}) }
-    if (!Object.keys(state.prefs || {}).length) store.updatePrefs(prefs).catch(() => {})
+    if (!state.hasPrefs || !Object.keys(state.prefs || {}).length) {
+      await store.updatePrefs(prefs).catch(() => {})
+    }
     if (pendingTopic.value) {
       const topic = pendingTopic.value
       pendingTopic.value = ''
@@ -395,6 +375,11 @@ function onTouchEnd() {
 
 function onKeydown(event) {
   if (event.key === 'Escape') {
+    if (state.streaming) {
+      event.preventDefault()
+      stopStream()
+      return
+    }
     if (setupOpen.value) {
       event.preventDefault()
       onSetupSkip()
@@ -447,6 +432,7 @@ function onScroll() {
 }
 
 onMounted(() => {
+  store.loadProfile()
   window.addEventListener('wheel', onWheel, { passive: false })
   window.addEventListener('touchstart', onTouchStart, { passive: true })
   window.addEventListener('touchmove', onTouchMove, { passive: true })
@@ -510,20 +496,7 @@ function onGestureOpen(open) {
             :title="t('explore.startAction')"
           />
         </form>
-        <Callout v-if="state.error" type="caution">
-          <div class="flex items-center justify-between gap-3">
-            <span>{{ state.error }}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              class="size-7 shrink-0"
-              :icon="X"
-              :aria-label="t('explore.dismiss')"
-              :title="t('explore.dismiss')"
-              @click="store.clearError()"
-            />
-          </div>
-        </Callout>
+        <StatusText v-if="state.error" :text="state.error" error class="text-label" />
       </div>
     </div>
 
@@ -621,20 +594,7 @@ function onGestureOpen(open) {
         <div v-show="!state.mapOpen" class="pb-56">
           <Transition name="explore-swap" mode="out-in" :css="motionOn">
           <div :key="view?.id || 'pending'" class="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-8">
-            <Callout v-if="state.error" type="caution" class="mb-6">
-              <div class="flex items-center justify-between gap-3">
-                <span>{{ state.error }}</span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="size-7 shrink-0"
-                  :icon="X"
-                  :aria-label="t('explore.dismiss')"
-                  :title="t('explore.dismiss')"
-                  @click="store.clearError()"
-                />
-              </div>
-            </Callout>
+            <StatusText v-if="state.error" :text="state.error" error class="mb-4 text-label" />
 
             <div v-if="!view" class="flex flex-col gap-5" aria-busy="true">
               <div class="flex items-center gap-3">
@@ -752,6 +712,9 @@ function onGestureOpen(open) {
 </template>
 
 <style scoped>
+.explore {
+  --spatial-map-trail: #efa220;
+}
 .explore-swap-enter-active,
 .explore-swap-leave-active {
   transition:
