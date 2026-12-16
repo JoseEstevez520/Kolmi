@@ -11,6 +11,7 @@ import {
   SkeletonText,
   StatusText,
   Tooltip,
+  TrailScrubber,
 } from 'elastic-ui'
 import {
   ArrowRight,
@@ -26,7 +27,6 @@ import ExploreMap from '../components/explore/ExploreMap.vue'
 import ExploreRelated from '../components/explore/ExploreRelated.vue'
 import ExploreSetup from '../components/explore/ExploreSetup.vue'
 import ExploreSources from '../components/explore/ExploreSources.vue'
-import ExploreTrail from '../components/explore/ExploreTrail.vue'
 import ExploreViewBody from '../components/explore/ExploreViewBody.vue'
 import { DEFAULT_PREFS, useExploreStore } from '../lib/explore.js'
 import { exploreIcon } from '../lib/explore-icons.js'
@@ -83,6 +83,18 @@ const showSkeleton = computed(
 const showStatus = computed(() => Boolean(state.status) && !state.mapOpen)
 const knownViews = computed(() => store.seenViews)
 const trailIds = computed(() => state.session?.trail ?? [])
+const trailTitles = computed(() => {
+  const titles = {}
+  for (const id of trailIds.value) {
+    const title = state.views[id]?.title
+    if (title) titles[id] = title
+  }
+  return titles
+})
+const trailCurrent = computed(() => {
+  const index = trailIds.value.indexOf(state.viewId)
+  return index >= 0 ? index : Math.max(0, trailIds.value.length - 1)
+})
 
 const allGhosts = computed(() => {
   const out = []
@@ -92,6 +104,7 @@ const allGhosts = computed(() => {
       const key = String(ghost.title || '').toLowerCase()
       if (!key || seen.has(key) || out.some((one) => String(one.title).toLowerCase() === key)) continue
       out.push(ghost)
+      if (out.length >= 4) return out
     }
   }
   return out
@@ -316,6 +329,10 @@ function goForward() {
 
 function openFromMap(id) {
   store.openView(id)
+}
+function seekTrail(index) {
+  const id = trailIds.value[index]
+  if (id) openFromMap(id)
 }
 function openGhost(ghost) {
   if (state.streaming) return
@@ -580,26 +597,29 @@ function onGestureOpen(open) {
         <SkeletonText :lines="4" />
       </div>
 
-      <!-- Map: regions, seen views, ghosts, typed edges and the trail. -->
-      <div
-        v-else-if="state.mapOpen"
-        class="relative h-[calc(100dvh-var(--page-header-height,0px)-9.5rem)] min-h-[26rem] w-full"
-      >
-        <ExploreMap
-          :regions="state.session?.regions ?? []"
-          :views="knownViews"
-          :ghosts="allGhosts"
-          :current-id="state.viewId"
-          :trail="trailIds"
-          @open="openFromMap"
-          @open-ghost="openGhost"
-          @compare="compareFromMap"
-        />
-      </div>
+      <template v-else>
+        <!-- Map: regions, seen views, ghosts, typed edges and the trail. Kept mounted while a view
+             is in focus so its viewport is still there when the map is opened again. -->
+        <div
+          v-if="state.session"
+          v-show="state.mapOpen"
+          class="relative h-[calc(100dvh-var(--page-header-height,0px)-9.5rem)] min-h-[26rem] w-full"
+        >
+          <ExploreMap
+            :regions="state.session?.regions ?? []"
+            :views="knownViews"
+            :ghosts="allGhosts"
+            :current-id="state.viewId"
+            :trail="trailIds"
+            @open="openFromMap"
+            @open-ghost="openGhost"
+            @compare="compareFromMap"
+          />
+        </div>
 
-      <!-- Focus: one generated view at a time, replaced in place. -->
-      <div v-else class="pb-44">
-        <Transition name="explore-swap" mode="out-in" :css="motionOn">
+        <!-- Focus: one generated view at a time, replaced in place. -->
+        <div v-show="!state.mapOpen" class="pb-56">
+          <Transition name="explore-swap" mode="out-in" :css="motionOn">
           <div :key="view?.id || 'pending'" class="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-8">
             <Callout v-if="state.error" type="caution" class="mb-6">
               <div class="flex items-center justify-between gap-3">
@@ -678,14 +698,24 @@ function onGestureOpen(open) {
             </template>
           </div>
         </Transition>
-      </div>
+        </div>
+      </template>
 
-      <!-- Timeline and the always-there bottom input. -->
+      <!-- Trail scrubber and the always-there bottom input. -->
       <div
         class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
-        <div v-if="state.mapOpen" class="explore-composer pointer-events-auto w-full max-w-[560px]">
-          <ExploreTrail :trail-views="store.trailViews" :current-id="state.viewId" @open="openFromMap" />
+        <div
+          v-if="state.mapOpen && trailIds.length"
+          class="explore-composer pointer-events-auto w-full max-w-[560px] rounded-full bg-surface-raised px-2"
+        >
+          <TrailScrubber
+            :trail="trailIds"
+            :titles="trailTitles"
+            :current="trailCurrent"
+            :label="t('explore.trail')"
+            @seek="seekTrail"
+          />
         </div>
         <div class="explore-composer pointer-events-auto w-full max-w-[560px]">
           <ExploreComposer

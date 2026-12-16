@@ -168,6 +168,43 @@ kinds = Table(["Kind", "When", "What changes"], [["Synaptic plasticity", "Learni
 
 note = Callout("tip", "Long-term potentiation is a cellular model of learning: strong, repeated stimulation makes a synapse respond more strongly to the same input.")`
 
+const sourceHippocampus = `root = Page([lead, pathway, parts, note])
+
+lead = Text("The **hippocampus** is a curved structure in the medial temporal lobe that builds a map of space and binds experiences into lasting memories.")
+
+pathway = Figure("Cortex sends information through the entorhinal cortex; the hippocampus processes it and projects back out.", [cortex, arrow1, entorhinal, arrow2, hippocampus, arrow3, output], "row")
+cortex = Chip("Cortex", "blue", "brain")
+arrow1 = Arrow("sends to")
+entorhinal = Area("Entorhinal cortex", [grid, place], "violet", "layers", "Gateway into the hippocampus.")
+grid = Chip("Grid cells", "violet")
+place = Chip("Place cells", "violet")
+arrow2 = Arrow("drives")
+hippocampus = Area("Hippocampus", [dentate, ca3, ca1], "amber", "brain", "Forms and recalls memories.")
+dentate = Chip("Dentate gyrus", "amber")
+ca3 = Chip("CA3", "amber")
+ca1 = Chip("CA1", "amber")
+arrow3 = Arrow("projects to")
+output = Chip("Cortex and subcortex", "teal")
+parts = Table(["Part", "Role"], [["Dentate gyrus", "Separates overlapping inputs"], ["CA3", "Completes patterns from partial cues"], ["CA1", "Outputs the processed memory signal"], ["Entorhinal cortex", "Carries input and output"]])
+
+note = Callout("note", "The dentate gyrus is one of the few places in the adult brain where new neurons are born.")`
+
+const sourceAlzheimer = `root = Page([lead, pathway, signs, note])
+
+lead = Text("**Alzheimer’s disease** is a progressive condition in which connections in the brain weaken, especially in memory circuits, as amyloid plaques and tau tangles accumulate.")
+
+pathway = Figure("Amyloid gathers between neurons and tau tangles form inside them; synapses then fail and whole circuits are lost.", [amyloid, arrow1, tau, arrow2, synapse, arrow3, loss], "row")
+amyloid = Chip("Amyloid plaques", "blue", "bug", "between cells")
+arrow1 = Arrow("with")
+tau = Chip("Tau tangles", "violet", "zap", "inside neurons")
+arrow2 = Arrow("damage")
+synapse = Chip("Synapses", "amber", "network", "connections fail")
+arrow3 = Arrow("leads to")
+loss = Chip("Circuit loss", "teal", "layers", "memory and cognition decline")
+signs = Table(["What changes", "Early sign"], [["Hippocampus and entorhinal cortex", "Trouble forming new memories"], ["Temporal and parietal cortex", "Word finding and spatial confusion"], ["Frontal cortex", "Planning and judgement"]])
+
+note = Callout("warning", "Most cases are late-onset and involve age plus many genes; rare early-onset forms follow single mutations.")`
+
 const SOURCES = {
   neuro: [
     { title: 'Neuroscience — Nature Reviews', url: 'https://www.nature.com/subjects/neuroscience', kind: 'web', via: 'monid/web/search' },
@@ -193,20 +230,27 @@ const SOURCES = {
     { title: 'Synaptic plasticity — Cold Spring Harbor', url: 'https://www.ncbi.nlm.nih.gov/books/NBK11157/', kind: 'paper', via: 'monid/web/search' },
     { title: 'Experience-dependent plasticity', url: 'https://www.nature.com/subjects/neuroplasticity', kind: 'web', via: 'monid/web/search' },
   ],
+  hippocampus: [
+    { title: 'The Hippocampus — Purves, Neuroscience', url: 'https://www.ncbi.nlm.nih.gov/books/NBK11011/', kind: 'paper', via: 'monid/web/search' },
+    { title: 'Memory and the hippocampus — Nature Reviews', url: 'https://www.nature.com/subjects/hippocampus', kind: 'web', via: 'monid/web/search' },
+  ],
+  alzheimer: [
+    { title: 'Alzheimer’s disease — Nature Reviews', url: 'https://www.nature.com/subjects/alzheimers-disease', kind: 'web', via: 'monid/web/search' },
+    { title: 'Amyloid, tau and neurodegeneration', url: 'https://www.nature.com/articles/nrn.2018.1', kind: 'paper', via: 'monid/web/search' },
+  ],
 }
 
 const GHOSTS = {
   'v-neuro': [
-    { title: 'Hippocampus', icon: 'brain', region: 'brain', relation: 'part_of', from: 'v-neuro' },
     { title: 'Glia', icon: 'layers', region: 'cells', relation: 'part_of', from: 'v-neuro' },
+    { title: 'Attention', icon: 'eye', region: 'behaviour', relation: 'related', from: 'v-neuro' },
   ],
   'v-neuron': [
     { title: 'Myelin', icon: 'layers', region: 'cells', relation: 'part_of', from: 'v-neuron' },
-    { title: 'Action potential', icon: 'zap', region: 'cells', relation: 'leads_to', from: 'v-neuron' },
   ],
   'v-synapse': [
-    { title: 'Receptor', icon: 'key', region: 'cells', relation: 'part_of', from: 'v-synapse' },
     { title: 'Addiction', icon: 'repeat', region: 'disease', relation: 'related', from: 'v-synapse' },
+    { title: 'Receptor', icon: 'key', region: 'cells', relation: 'part_of', from: 'v-synapse' },
   ],
   'v-dopamine': [
     { title: 'Parkinson’s disease', icon: 'bug', region: 'disease', relation: 'related', from: 'v-dopamine' },
@@ -254,6 +298,16 @@ const RELATED = {
     { title: 'Synapse', icon: 'zap', relation: 'part_of' },
     { title: 'Memory', icon: 'clock', relation: 'used_in' },
     { title: 'Learning', icon: 'graduation-cap', relation: 'leads_to' },
+  ],
+  'v-hippocampus': [
+    { title: 'Memory', icon: 'clock', relation: 'part_of' },
+    { title: 'Neuron', icon: 'network', relation: 'related' },
+    { title: 'Plasticity', icon: 'repeat', relation: 'related' },
+  ],
+  'v-alzheimer': [
+    { title: 'Memory', icon: 'clock', relation: 'related' },
+    { title: 'Synapse', icon: 'zap', relation: 'causes' },
+    { title: 'Hippocampus', icon: 'brain', relation: 'related' },
   ],
 }
 
@@ -354,6 +408,38 @@ const BASE_VIEWS = [
     known: false,
     position: null,
   },
+  {
+    id: 'v-hippocampus',
+    session_id: 'fixture-neuro',
+    parent_id: 'v-neuro',
+    edge: 'deeper',
+    title: 'Hippocampus',
+    icon: 'brain',
+    region: 'brain',
+    summary: 'The curved structure that maps space and binds experiences into memories.',
+    source: sourceHippocampus,
+    sources: SOURCES.hippocampus,
+    related: RELATED['v-hippocampus'],
+    ghosts: [],
+    known: false,
+    position: null,
+  },
+  {
+    id: 'v-alzheimer',
+    session_id: 'fixture-neuro',
+    parent_id: 'v-memory',
+    edge: 'beside',
+    title: 'Alzheimer’s disease',
+    icon: 'bug',
+    region: 'disease',
+    summary: 'A progressive condition that weakens synapses and memory circuits as plaques and tangles build.',
+    source: sourceAlzheimer,
+    sources: SOURCES.alzheimer,
+    related: RELATED['v-alzheimer'],
+    ghosts: [],
+    known: false,
+    position: null,
+  },
 ]
 
 export const FIXTURE_SESSION = {
@@ -361,7 +447,7 @@ export const FIXTURE_SESSION = {
   topic: 'Neuroscience',
   regions: FIXTURE_REGIONS,
   prefs: { ...DEFAULT_PREFS },
-  trail: ['v-neuro', 'v-neuron', 'v-synapse', 'v-dopamine', 'v-memory'],
+  trail: ['v-neuro', 'v-neuron', 'v-synapse', 'v-dopamine', 'v-memory', 'v-hippocampus', 'v-alzheimer'],
   created_at: '2026-12-16T09:00:00Z',
 }
 
