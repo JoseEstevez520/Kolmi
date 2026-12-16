@@ -14,9 +14,9 @@ import { profile, session } from '../lib/auth.js'
 import { formatDuration, formatSize, videoUrl } from '../lib/files.js'
 import { markVideoWatched, readVideoWatched } from '../lib/watched.js'
 
-// One video of a course, group or topic: a sunk-tone pill with a play icon and its duration,
-// muted once it has been watched in this browser. Its dialog is the library's, playing the
-// native video with a signed link that lasts long enough to watch.
+// One video of a course, group or topic: a sunk-tone icon circle whose title and duration appear
+// in its tooltip on hover and focus, muted once watched in this browser. Its dialog is the
+// library's, playing the native video with a signed link that lasts long enough to watch.
 const props = defineProps({
   video: { type: Object, required: true },
 })
@@ -28,11 +28,14 @@ const url = ref('')
 const error = ref('')
 const duration = computed(() => formatDuration(props.video.duration_seconds))
 const name = computed(() => props.video.title || props.video.name || t('routes.video'))
+const label = computed(() => (duration.value ? `${name.value} · ${duration.value}` : name.value))
 const pillClass = computed(() => [
-  'h-8 gap-1.5 rounded-full px-3 text-label font-medium',
-  'bg-[color:var(--button-bg,var(--color-bg-inset))] text-[color:var(--button-fg,var(--color-fg))]',
+  'size-8 rounded-full p-0',
+  'bg-[color:var(--button-bg,var(--color-bg-inset))]',
   'hover:bg-[color:var(--button-bg-hover,var(--color-surface-sunk))]',
-  watched.value && 'text-fg-muted hover:text-fg-muted',
+  watched.value
+    ? 'text-fg-muted hover:text-fg-secondary'
+    : 'text-[color:var(--button-fg,var(--color-fg))] hover:text-fg',
 ])
 
 function markWatched() {
@@ -62,16 +65,16 @@ watch([() => props.video.file_id, userId], () => {
   <DialogMorph
     v-model:open="open"
     variant="ghost"
+    size="icon"
     class="[--dialog-width:48rem]"
     :trigger-class="pillClass"
+    :trigger-label="label"
     trigger-radius="9999px"
   >
     <template #trigger>
-      <Play class="size-3.5" aria-hidden="true" />
-      <span>{{ duration || t('routes.video') }}</span>
-      <span class="sr-only">{{ name }}</span>
+      <Play class="size-3.5 translate-x-[0.5px]" aria-hidden="true" />
     </template>
-    <template #default="{ close }">
+    <template #default>
       <DialogMorphTitle>{{ name }}</DialogMorphTitle>
       <div class="mt-4">
         <Video

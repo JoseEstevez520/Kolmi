@@ -4,7 +4,7 @@ import { borrowLocale } from '../lib/i18n.js'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Button, Callout } from 'elastic-ui'
+import { Button, Callout, TooltipGroup } from 'elastic-ui'
 import { Check, ChevronRight, Lock, Trophy } from '@lucide/vue'
 import PageLayout from '../components/PageLayout.vue'
 import VideoPill from '../components/VideoPill.vue'
@@ -78,7 +78,7 @@ function why(page) {
           <Button variant="ghost" size="sm" @click="load">{{ t('routes.retry') }}</Button>
         </template>
       </Callout>
-      <template v-else-if="data">
+      <TooltipGroup v-else-if="data">
         <div class="not-prose mb-8">
           <div class="flex gap-1" aria-hidden="true">
             <span v-for="p in allPages" :key="p.id" class="h-2 flex-1 rounded-full" :class="p.state === 'done' ? 'bg-[#efa220]' : 'bg-bg-inset'" />
@@ -138,7 +138,7 @@ function why(page) {
             </div>
           </template>
         </section>
-      </template>
+      </TooltipGroup>
     </PageLayout>
   </main>
 </template>
