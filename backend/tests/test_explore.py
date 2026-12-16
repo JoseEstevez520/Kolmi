@@ -92,6 +92,7 @@ START_PLAN: dict[str, Any] = {
             "url": "https://example.com/paper",
             "kind": "paper",
             "via": "monid/exa/search",
+            "provider": "exa",
         }
     ],
     "related": [{"title": "Glia", "icon": "brain", "relation": "part_of"}],
@@ -326,8 +327,9 @@ def test_statuses_and_sources_arrive_live_while_slow_orchestrator_runs(monkeypat
 
     marks = dict(slow.log)
     assert len(statuses) == 2
-    assert statuses[0][1]["text"] == "Searching slow discovery query"
-    assert statuses[1][1]["text"] == "Running exa /search"
+    assert statuses[0][1]["text"] == "Searching slow discovery query · Monid"
+    assert statuses[1][1]["text"] == "Reading Web search · Monid"
+    assert all("/" not in status[1]["text"] for status in statuses)
     # A status reaches the client before the slow call it announces has returned.
     assert statuses[0][0] < marks["discover_end"]
     assert statuses[1][0] < marks["run_end"]
@@ -886,6 +888,348 @@ def test_monid_errors_become_short_tool_results(monkeypatch):
     assert "rate limited" in api._error(httpx.Response(429, headers={"retry-after": "3"}), 0.05).args[0].lower()
     cost_err = api._error(httpx.Response(400, json={"code": 400, "message": "estimate", "errorCode": "MAX_COST_EXCEEDED"}), 0.05)
     assert "per-run limit" in str(cost_err) and "$0.05" in str(cost_err)
+
+
+def test_monid_run_asks_for_sliced_output_and_reads_reported_cost():
+    seen: list[tuple[str, str, dict[str, str]]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path, dict(request.url.params)))
+        if request.url.path == "/v1/run":
+            return httpx.Response(
+                200,
+                json={
+                    "runId": "r1",
+                    "status": "COMPLETED",
+                    "output": {"ok": True},
+                    "billing": {"reportedCost": {"value": 15000, "unit": "MICRO_DOLLAR"}},
+                },
+            )
+        return httpx.Response(404, json={})
+
+    api = MonidClient("k", "https://api.monid.ai", transport=httpx.MockTransport(handler))
+    result = api.run("exa", "/search", {"body": {"q": "x"}}, max_cost=0.05)
+    assert result["cost"] == pytest.approx(0.015)
+    assert seen == [
+        ("POST", "/v1/run", {"output": "slice", "outputMaxBytes": "24000"}),
+    ]
+
+
+def test_monid_poll_also_requests_sliced_output():
+    seen: list[tuple[str, dict[str, str]]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.path, dict(request.url.params)))
+        if request.url.path == "/v1/run":
+            return httpx.Response(202, json={"runId": "r2", "status": "READY"})
+        if request.url.path == "/v1/runs/r2":
+            return httpx.Response(
+                200,
+                json={
+                    "runId": "r2",
+                    "status": "COMPLETED",
+                    "output": {"ok": True},
+                    "cost": {"value": 0.01, "currency": "USD"},
+                },
+            )
+        return httpx.Response(404, json={})
+
+    api = MonidClient(
+        "k",
+        "https://api.monid.ai",
+        transport=httpx.MockTransport(handler),
+        poll_interval=0,
+    )
+    result = api.run("exa", "/search", {}, max_cost=0.05)
+    assert result["cost"] == pytest.approx(0.01)
+    assert seen == [
+        ("/v1/run", {"output": "slice", "outputMaxBytes": "24000"}),
+        ("/v1/runs/r2", {"output": "slice", "outputMaxBytes": "24000"}),
+    ]
+
+
+def test_sources_v3_fields_are_extracted_and_normalized():
+    output = {
+        "results": [
+            {
+                "title": "An image",
+                "url": "https://example.com/page",
+                "description": "x" * 300,
+                "imageUrl": "https://cdn.example.com/a.jpg",
+                "kind": "image",
+            },
+            {
+                "title": "Thumbnail fallback",
+                "url": "https://example.com/two",
+                "og:image": "http://insecure.example/x.jpg",
+                "thumbnail": "https://cdn.example.com/b.png",
+                "snippet": "  short   snippet ",
+            },
+            {
+                "title": "Images list",
+                "url": "https://example.com/three",
+                "images": ["http://bad.example/x.jpg", "https://cdn.example.com/c.webp"],
+            },
+            {
+                "title": "Plain page",
+                "url": "https://example.com/four",
+                "image": "http://bad.example/y.jpg",
+                "snippet": "hi there",
+            },
+        ]
+    }
+    sources = agent._sources_from_output(output, provider="exa", endpoint="/search")
+    assert len(sources) == 4
+    assert all(source["provider"] == "exa" for source in sources)
+    assert all(source["via"] == "monid/exa/search" for source in sources)
+    assert sources[0]["image"] == "https://cdn.example.com/a.jpg"
+    assert len(sources[0]["snippet"]) == 200
+    assert sources[1]["image"] == "https://cdn.example.com/b.png"
+    assert sources[1]["snippet"] == "short snippet"
+    assert sources[2]["image"] == "https://cdn.example.com/c.webp"
+    assert "image" not in sources[3]
+    assert "snippet" in sources[3] and sources[3]["snippet"] == "hi there"
+
+    normalized = agent._normalize_sources(
+        [
+            {
+                "title": "Paper",
+                "url": "https://example.com/p",
+                "kind": "paper",
+                "via": "monid/exa/search",
+                "image": "http://evil.example/x.jpg",
+                "snippet": "y" * 250,
+            },
+            {
+                "title": "Picture",
+                "url": "https://example.com/i.jpg",
+                "kind": "image",
+                "via": "monid/img/fetch",
+            },
+            {
+                "title": "Good",
+                "url": "https://example.com/ok",
+                "kind": "web",
+                "via": "monid/exa/search",
+                "provider": "exa",
+                "image": "https://cdn.example.com/ok.png",
+                "snippet": " fine ",
+            },
+        ]
+    )
+    assert normalized[0]["provider"] == "exa"
+    assert "image" not in normalized[0]
+    assert len(normalized[0]["snippet"]) == 200
+    assert normalized[1]["provider"] == "img"
+    assert normalized[1]["image"] == "https://example.com/i.jpg"
+    assert normalized[2]["image"] == "https://cdn.example.com/ok.png"
+    assert normalized[2]["snippet"] == "fine"
+
+
+def test_human_monid_statuses_use_display_names_and_image_label():
+    client = _Client()
+    store = agent.ExploreStore(client, "u1")
+
+    class ImageClient:
+        def discover(self, query: str, limit: int = 5) -> dict[str, Any]:
+            return {
+                "items": [
+                    {
+                        "provider": "img",
+                        "endpoint": "/fetch",
+                        "displayName": "Image search",
+                        "categories": ["images"],
+                    }
+                ],
+                "total": 1,
+            }
+
+        def inspect(self, provider: str, endpoint: str) -> dict[str, Any]:
+            return {"provider": provider, "endpoint": endpoint, "displayName": "Image search"}
+
+        def run(self, provider: str, endpoint: str, input: dict[str, Any], max_cost=None):
+            return {
+                "status": "COMPLETED",
+                "output": {
+                    "url": "https://example.com/x",
+                    "imageUrl": "https://cdn.example.com/x.jpg",
+                },
+                "cost": 0.0,
+                "httpStatus": 200,
+                "runId": "r",
+            }
+
+    statuses: list[str] = []
+    tools = agent.MonidTools(
+        ImageClient(),
+        max_cost=0.05,
+        budget_left=1.0,
+        store=store,
+        session_id="missing",
+        statuses=statuses,
+    )
+    tools("find_tools", {"query": "synapse images"})
+    tools("tool_input", {"provider": "img", "endpoint": "/fetch"})
+    tools("run_tool", {"provider": "img", "endpoint": "/fetch", "input": {}})
+    assert statuses == [
+        "Searching synapse images · Monid",
+        "Checking Image search · Monid",
+        "Fetching an image · Monid",
+    ]
+    assert all("/" not in status for status in statuses)
+
+
+def test_monid_run_cost_is_logged_with_session_total(monkeypatch, caplog):
+    client = _Client()
+    seen: list[dict[str, Any]] = []
+    api = MonidClient("test-key", "https://api.monid.ai", transport=_monid_transport(seen), poll_interval=0)
+    plan = {**START_PLAN, "sources": []}
+    orchestrator = _orch(
+        plan,
+        rounds=[
+            [
+                (
+                    "run_tool",
+                    {"provider": "exa", "endpoint": "/search", "input": {"body": {"query": "synapse"}}},
+                )
+            ]
+        ],
+    )
+    ui = _ui(SOURCE2)
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: api)
+
+    with caplog.at_level("INFO", logger="app.explore.agent"):
+        invoke(get_action("explore_start"), _ctx(client), {"topic": "neuroscience"})
+
+    row = client.rows("explore_sessions")[0]
+    assert float(row["cost_usd"]) == pytest.approx(0.01)
+    messages = [record.getMessage() for record in caplog.records if "explore monid run" in record.getMessage()]
+    assert messages
+    assert "cost_usd=0.010000" in messages[0]
+    assert "session_cost_usd=0.010000" in messages[0]
+    assert "provider=exa" in messages[0]
+
+
+def test_media_prompt_carries_images_and_removes_unknown_media(monkeypatch):
+    client = _Client()
+    image = "https://cdn.example.com/neuron.jpg"
+    plan = {
+        **START_PLAN,
+        "sources": [
+            {
+                "title": "An image",
+                "url": "https://example.com/image",
+                "kind": "image",
+                "via": "monid/img/fetch",
+                "provider": "img",
+                "image": image,
+                "snippet": "A real neuron.",
+            }
+        ],
+    }
+    bad_source = (
+        'root = Page([t, c1, c2])\n'
+        't = Text("![bad](https://evil.example/x.png) and ![ok](https://cdn.example.com/neuron.jpg)")\n'
+        f'c1 = Card("Good", "line", "https://example.com", "{image}")\n'
+        'c2 = Card("Bad", "line", null, "https://evil.example/x.png")'
+    )
+    orchestrator = _orch(plan)
+    ui = _ui(bad_source)
+    api = MonidClient(
+        "k",
+        "https://api.monid.ai",
+        transport=httpx.MockTransport(lambda r: httpx.Response(404, json={})),
+    )
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: api)
+
+    result = invoke(
+        get_action("explore_start"),
+        _ctx(client),
+        {"topic": "neuroscience", "prefs": {"visual": True}},
+    )
+    system, user = orchestrator.calls[0][1], orchestrator.calls[0][2]
+    assert "one real image" in system and "number/dataset" in system
+    assert "always consider fetching one real image" in user
+    ui_user = ui.calls[0][2]
+    assert "Card(title, text?, href?, image?)" in ui_user
+    assert image in ui_user
+
+    source = result["view"]["source"]
+    assert "evil.example" not in source
+    assert image in source
+    statements = dict(openui.statements(source))
+    assert statements["c1"].args[3] == image
+    assert len(statements["c2"].args) <= 2
+    assert openui.parse(source).name == "Page"
+
+
+def test_ui_agent_bad_root_retries_once_non_streaming(monkeypatch):
+    client = _Client()
+    orchestrator = _orch(START_PLAN)
+    ui = _ui(['root = Text("not a page")', SOURCE])
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    result = invoke(get_action("explore_start"), _ctx(client), {"topic": "neuroscience"})
+    assert result["view"]["source"] == SOURCE
+    assert len([call for call in ui.calls if call[0] == "text"]) == 2
+
+
+def test_finalize_source_drops_malformed_and_unknown_statements():
+    raw = (
+        'root = Page([t, bad, weird, kept])\n'
+        't = Text("Hello.")\n'
+        'bad = Text(\n'
+        'weird = Fancy("x")\n'
+        'kept = Text("Kept.")'
+    )
+    cleaned = agent.finalize_source(raw)
+    assert "Fancy" not in cleaned
+    statements = dict(openui.statements(cleaned))
+    assert [block.name for block in statements["root"].args[0]] == ["t", "kept"]
+    root = openui.parse(cleaned)
+    assert root.name == "Page" and len(root.args[0]) == 2
+    assert list(statements) == ["root", "t", "kept"]
+
+
+def test_stream_ui_agent_bad_root_retries_once(monkeypatch):
+    client = _Client()
+
+    class RetryStreamLLM(FakeLLM):
+        def __init__(self) -> None:
+            super().__init__(text_response="")
+            self.stream_attempts = [
+                ['root = Text("not a page")'],
+                ['root = Page([t])\n', 't = Text("Recovered.")'],
+            ]
+
+        def stream_with_tools(self, system, user, tools, run_tool, max_rounds=50):
+            self.calls.append(("stream", system, user))
+            self.offered_tools.append([t["function"]["name"] for t in tools])
+            tokens = self.stream_attempts.pop(0) if self.stream_attempts else []
+            for token in tokens:
+                yield {"type": "token", "text": token}
+
+    orchestrator = _orch(START_PLAN)
+    ui = RetryStreamLLM()
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    events = _parse(
+        list(stream_explore(_ctx(client), ExploreStreamParams(gesture="start", topic="neuroscience")))
+    )
+    assert "error" not in [event["type"] for event in events]
+    done = next(event for event in events if event["type"] == "done")
+    assert done["view"]["source"] == 'root = Page([t])\nt = Text("Recovered.")'
+    tokens = "".join(event["text"] for event in events if event["type"] == "token")
+    assert tokens == done["view"]["source"]
+    assert "not a page" not in tokens
 
 
 def test_stream_deeper_has_no_session_event_and_plan_before_tokens(monkeypatch):
