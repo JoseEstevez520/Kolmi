@@ -323,6 +323,16 @@ export const api = {
       body: { page_id: pageId, exercise_id: exerciseId, correct, used_assistant: usedAssistant },
     }),
   completeRoutePage: (pageId) => request('/route/complete', { method: 'POST', body: { page_id: pageId } }),
+  addRouteVideo: ({ nodeId, fileId, title, durationSeconds }) =>
+    request('/route/videos/add', {
+      method: 'POST',
+      body: {
+        node_id: nodeId,
+        file_id: fileId,
+        ...(title ? { title } : {}),
+        ...(durationSeconds != null ? { duration_seconds: durationSeconds } : {}),
+      },
+    }),
   getRouteLeaderboard: (routeId) => request(`/route/leaderboard?route_id=${encodeURIComponent(routeId)}`),
   // The course generator: start one and follow it.
   createCourse: ({ request: text, settings }) => request('/course/create', { method: 'POST', body: { request: text, settings } }),
@@ -478,6 +488,8 @@ export const api = {
   deleteFile: (fileId) => request('/files/delete', { method: 'POST', body: { file_id: fileId } }),
 
   fileLink: (fileId) => request(`/files/download?file_id=${encodeURIComponent(fileId)}`),
+  // A video's signed link lasts an hour, so seeking does not break while it plays.
+  videoLink: (fileId) => request(`/files/watch?file_id=${encodeURIComponent(fileId)}`),
 
   // The shared pages as a zip of Markdown files: all of them, or the ones under a section.
   exportNotes: () => fetchFile('/exports/notes'),

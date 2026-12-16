@@ -96,6 +96,12 @@ What we're building and what's next. Open to whatever the class needs.
   refused key, other) and the notes waiting; it goes once a pass works (`pass_health`).
 - [x] **No empty page from a broken pass** — a new page enters the tree only once its content is
   written, so a pass that fails halfway leaves no empty page for the next one to duplicate.
+- [x] **Study videos** — a page can carry short mp4/webm videos (up to 20 MB, admin only, never on
+  notes): they play inline before its downloads with a signed link that lasts an hour. A course
+  also keeps videos on its whole node, on a group or on a topic, in order; they show on its index
+  as sunk-tone pills with a native player in a dialog, and an admin places them from Admin → Content.
+  The nightly pass skips a video like any binary. Apply
+  `supabase/migrations/20261216120000_route_videos.sql` before deploying.
 
 ## Next: actions as tools, users and the MCP
 
@@ -359,6 +365,7 @@ Same tools, same loop, another trigger.
 
 ## Later
 
+- [ ] **Artifacts**: a place for study material made outside the pages (videos, exercises, interactive pieces), and later generating them in Kolmi.
 - [ ] **Live notes: follow the class through someone's notes** — during a class, one person takes
   notes and the rest watch them appear in real time, to keep up when they get lost, miss a moment
   or aren't there. It's a new space next to the notes, not a replacement for them, and the note

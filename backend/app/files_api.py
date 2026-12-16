@@ -8,6 +8,7 @@ from .files import (
     MAX_FILE_BYTES,
     MAX_FILES_PER_NOTE,
     check_file,
+    check_video_target,
     files_guard,
     is_admin,
     object_key,
@@ -52,7 +53,8 @@ def store_upload(
         if not ctx.client.table("nodes").select("id").eq("id", node_id).limit(1).execute().data:
             raise HTTPException(404, "Node not found")
 
-    check_file(name, mime, len(data), data)
+    kind = check_file(name, mime, len(data), data)
+    check_video_target(kind, note_id)
     mime = stored_mime(name, mime)
 
     with files_guard():
@@ -86,6 +88,7 @@ async def upload(
 ):
     mime = request.headers.get("content-type", "")
     # Who and what first, so a stranger's body is never read; the body is checked again in full.
-    check_file(name, mime, 1)
+    kind = check_file(name, mime, 1)
+    check_video_target(kind, note_id)
     data = await _body(request)
     return store_upload(ctx, name=name, mime=mime, data=data, note_id=note_id, node_id=node_id)

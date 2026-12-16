@@ -156,7 +156,9 @@ class _Query:
         return self
 
     def insert(self, row):
-        self.table_rows.append(row)
+        stored = {"id": len(self.table_rows) + 1, **row}
+        self.table_rows.append(stored)
+        self.rows = [stored]
         return self
 
     def execute(self):
@@ -164,11 +166,15 @@ class _Query:
 
 
 class _Db:
-    def __init__(self, done=()):
+    def __init__(self, done=(), files=(), route_videos=()):
+        self.files = list(files)
+        self.route_videos = list(route_videos)
         self.tables = {
             "nodes": _course(),
             "route_page_progress": [{"user_id": "u1", "page_id": p, "completed_at": f"2026-01-{i + 1:02}"} for i, p in enumerate(done)],
             "route_exercise_results": [],
+            "files": self.files,
+            "route_videos": self.route_videos,
         }
 
     def table(self, name):
@@ -206,6 +212,45 @@ def test_a_route_says_which_topics_are_extra():
     topics = _call("get_route", _Db(), route_id=1)["topics"]
     assert [t["extra"] for t in topics] == [False, True, False]
     assert [p["state"] for t in topics for p in t["pages"]] == ["open", "locked", "open", "open", "locked", "locked"]
+
+
+def test_a_route_lists_videos_by_course_group_and_topic_in_order():
+    files = [
+        {"id": 1, "node_id": 1, "name": "welcome.mp4", "size": 900, "mime": "video/mp4"},
+        {"id": 2, "node_id": 20, "name": "scope.webm", "size": 700, "mime": "video/webm"},
+        {"id": 3, "node_id": 2, "name": "math.mp4", "size": 800, "mime": "video/mp4"},
+        {"id": 4, "node_id": 20, "name": "scope-2.mp4", "size": 500, "mime": "video/mp4"},
+        {"id": 5, "node_id": 20, "name": "notes.pdf", "size": 10, "mime": "application/pdf"},
+    ]
+    rows = [
+        {"id": 1, "node_id": 1, "file_id": 1, "title": None, "duration_seconds": 42.0, "position": 0, "created_at": "2026-12-16T10:00:00Z"},
+        {"id": 2, "node_id": 20, "file_id": 2, "title": "Scope", "duration_seconds": 15.0, "position": 1, "created_at": "2026-12-16T10:00:00Z"},
+        {"id": 3, "node_id": 2, "file_id": 3, "title": None, "duration_seconds": 60.0, "position": 0, "created_at": "2026-12-16T10:00:00Z"},
+        {"id": 4, "node_id": 20, "file_id": 4, "title": None, "duration_seconds": 7.5, "position": 0, "created_at": "2026-12-16T10:00:00Z"},
+    ]
+    data = _call("get_route", _Db(files=files, route_videos=rows), route_id=1)
+    assert [v["name"] for v in data["videos"][1]] == ["welcome.mp4"]
+    assert [v["name"] for v in data["videos"][2]] == ["math.mp4"]
+    assert [v["name"] for v in data["videos"][20]] == ["scope-2.mp4", "scope.webm"]
+    assert data["videos"][20][1]["title"] == "Scope"
+    assert data["videos"][20][1]["duration_seconds"] == 15.0
+    assert "path" not in data["videos"][1][0]
+    assert [g["title"] for g in data["groups"]] == ["n2", "n3", "n4"]
+    assert [t["group_id"] for t in data["topics"]] == [2, 3, 4]
+
+
+def test_an_admin_places_a_video_on_a_route_node_and_others_cannot():
+    files = [{"id": 9, "node_id": 20, "name": "scope.mp4", "size": 900, "mime": "video/mp4", "path": "nodes/20/x.mp4", "user_id": "a1"}]
+    db = _Db(files=files)
+    with pytest.raises(HTTPException) as error:
+        _call("add_route_video", db, node_id=20, file_id=9, duration_seconds=12.5)
+    assert error.value.status_code == 403
+    admin = Context(user_id="a1", email=None, profile={"id": "a1", "role": "admin", "status": "active"}, client=db)  # type: ignore[arg-type]
+    placed = invoke(get_action("add_route_video"), admin, {"node_id": 20, "file_id": 9, "duration_seconds": 12.5})
+    assert placed["name"] == "scope.mp4" and placed["duration_seconds"] == 12.5
+    assert placed["position"] == 0 and placed["file_id"] == 9 and placed["node_id"] == 20
+    second = invoke(get_action("add_route_video"), admin, {"node_id": 20, "file_id": 9})
+    assert second["position"] == 1
 
 
 @pytest.mark.parametrize(
