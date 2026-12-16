@@ -71,6 +71,8 @@ class Settings(BaseSettings):
     # Cost control: maximum USD for one Monid run, and per Explore session.
     explore_max_cost_per_run: float = 0.05
     explore_session_budget: float = 1.0
+    # Cosine similarity at or above which a new view reuses an existing one instead of generating.
+    explore_dedupe_threshold: float = 0.90
 
     # Search by meaning (app/rag), optional: without a key the chat and search_pages match words,
     # as they always have. Any OpenAI-compatible embeddings endpoint; DeepSeek has none.

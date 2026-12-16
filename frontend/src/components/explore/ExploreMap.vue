@@ -61,6 +61,9 @@ const SLOTS = [
   { x: -220, y: 115 },
   { x: 220, y: 115 },
 ]
+// The region box SpatialMap lays a region out in: 950 x 650 cells, ellipse radii 378 x 207.
+const REGION_RX = 378
+const REGION_RY = 207
 const positions = new Map()
 const occupied = new Map()
 
@@ -112,10 +115,15 @@ function placeNode(id, regionId) {
 function positionFor(node) {
   const cached = positions.get(node.id)
   if (cached) return cached
-  const position =
-    Number.isFinite(node.x) && Number.isFinite(node.y)
-      ? { x: node.x, y: node.y }
-      : placeNode(node.id, node.region)
+  let position
+  if (Number.isFinite(node.x) && Number.isFinite(node.y)) {
+    // Saved positions are offsets in [-1, 1] from the region centre, mapped into the same
+    // region box SpatialMap uses so the node stays inside its region.
+    const center = regionCenters.value.get(node.region) ?? { x: 0, y: 0 }
+    position = { x: center.x + node.x * REGION_RX, y: center.y + node.y * REGION_RY }
+  } else {
+    position = placeNode(node.id, node.region)
+  }
   positions.set(node.id, position)
   return position
 }
