@@ -467,3 +467,25 @@ lost. Also learned:
 
 Details: [research/monid-live-run.md](research/monid-live-run.md). These fixes go in right after the
 hardening branch lands, since both touch the same code, with the real outputs kept as test fixtures.
+
+## 2026-12-16 10:07 UTC: hardening landed; one regression caught and sent back
+
+`explore/hardening`:
+- **backend** (`8b8fcca`, 851 passed, 17 new tests in `test_explore_hardening.py`): HTML and URL
+  sanitising at save; id ownership; atomic spend through SQL `explore_reserve_cost` /
+  `explore_adjust_cost` (new migration `20261216140000_explore_budget.sql`); each run reserves
+  `min(cap, remaining)` and sends it as `maxCost`; cleanup and planner cancel on disconnect; billing
+  on failures and timeouts; bounded caches; failed starts leave no empty session.
+- **frontend** (`b037cdd`, then `7296dff`, 105 passing): link guards, a reset on sign-out with the
+  cache keyed by user, run and load tokens, `done` is final, `asked` on a block streams one
+  statement, empty sessions go back to the start field, the `reset` event.
+- **elastic-ui 0.38.5**: `Markdown` gets an `html` prop (default `true`). Explore passes `false`, so raw
+  HTML shows as text there even if the backend sanitiser ever misses something. Pages are unchanged
+  (a regression test covers both).
+
+**Regression caught.** To keep unsafe text off the wire, the backend agent buffered the model's
+whole answer and sent it at the end. That's safe, but the body no longer streams, which undoes the
+latency ladder, the core of the demo. **Decision:** stream **per statement**. Each statement is sent
+as soon as it's complete, sanitised and checked on its own; a retry sends `reset`, which the
+frontend already handles. That's running now, together with the Monid live fixes (`image_url`;
+tool health, p50 and price shown to the agent; real outputs kept as fixtures).
