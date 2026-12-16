@@ -14,9 +14,15 @@ export const FIXTURE_REGIONS = [
   { id: 'disease', title: 'Disease', icon: 'bug' },
 ]
 
-const sourceNeuroscience = `root = Page([lead, fig, scale, areas, closing])
+const DIAGRAM_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 220' role='img'><rect width='640' height='220' rx='16' fill='var(--color-bg-subtle)'/><rect x='40' y='70' width='150' height='80' rx='12' fill='var(--color-bg-muted)' stroke='var(--color-border-strong)'/><text x='115' y='115' text-anchor='middle' font-family='Inter,sans-serif' font-size='15' fill='var(--color-fg)'>Axon terminal</text><line x1='200' y1='110' x2='270' y2='110' stroke='var(--color-fg-muted)' stroke-width='3'/><polygon points='270,102 286,110 270,118' fill='var(--color-fg-muted)'/><text x='235' y='95' text-anchor='middle' font-family='Inter,sans-serif' font-size='12' fill='var(--color-fg-secondary)'>releases</text><circle cx='320' cy='110' r='14' fill='#EFA220' opacity='0.25'/><circle cx='320' cy='110' r='5' fill='#EFA220'/><circle cx='356' cy='94' r='4' fill='#EFA220'/><circle cx='366' cy='126' r='4' fill='#EFA220'/><rect x='420' y='70' width='180' height='80' rx='12' fill='var(--color-bg-muted)' stroke='var(--color-border-strong)'/><text x='510' y='115' text-anchor='middle' font-family='Inter,sans-serif' font-size='15' fill='var(--color-fg)'>Postsynaptic cell</text></svg>"
+
+const DIAGRAM_BRIEF = "Draw an axon terminal on the left, an arrow labelled releases, neurotransmitter dots in the cleft and a postsynaptic membrane on the right."
+
+const sourceNeuroscience = `root = Page([lead, sketch, fig, scale, areas, closing])
 
 lead = Text("The nervous system is a network of cells that carries signals through the body. It runs from single molecules and ion channels up to circuits, behaviour and disease.")
+
+sketch = Diagram("How a signal crosses a synapse", ${json(DIAGRAM_BRIEF)})
 
 fig = Figure("Signals travel from molecules to cells, through circuits, into the brain and out as behaviour.", [molecules, arrow1, cells, arrow2, circuits, arrow3, brain, arrow4, behaviour], "row")
 molecules = Area("Molecules", [dopamine, glutamate], "blue", "flask", "Neurotransmitters and channels.")
@@ -46,6 +52,11 @@ dDopamine = DescriptionItem("Dopamine", "A neurotransmitter tied to movement, mo
 dMemory = DescriptionItem("Memory", "The lasting change in circuits that lets experience shape what comes next.")
 
 closing = Callout("note", "Every level studies the same event at a different scale: a signal crossing a synapse can be described as a molecule, a cell, a circuit or a behaviour.")`
+
+const sourceNeuroscienceDrawn = sourceNeuroscience.replace(
+  `sketch = Diagram("How a signal crosses a synapse", ${json(DIAGRAM_BRIEF)})`,
+  `sketch = Diagram("How a signal crosses a synapse", ${json(DIAGRAM_BRIEF)}, "A signal crosses the synapse", ${json(DIAGRAM_SVG)})`,
+)
 
 const sourceNeuron = `root = Page([lead, anatomy, parts, table, note])
 
@@ -526,7 +537,7 @@ note = Callout("note", "Comparing views keeps both in the same place on the map 
   }
 }
 
-export function createFixtureTransport({ tick = 14, statusTick = 160 } = {}) {
+export function createFixtureTransport({ tick = 16, statusTick = 220, visualTick = 1600, hasPrefs = true } = {}) {
   let session = clone(FIXTURE_SESSION)
   session.trail = []
   const views = new Map(BASE_VIEWS.map((view) => [view.id, clone(view)]))
@@ -542,6 +553,14 @@ export function createFixtureTransport({ tick = 14, statusTick = 160 } = {}) {
     if (signal?.aborted) throw new Error('aborted')
   }
 
+  function visualFor(view) {
+    if (!view) return null
+    if ((view.id === 'v-neuro' || view.title === 'Neuroscience') && view.source.includes('sketch = Diagram') && !/<\/svg>/.test(view.source)) {
+      return { ...clone(view), source: sourceNeuroscienceDrawn }
+    }
+    return null
+  }
+
   async function emitTokens(text, onEvent, signal) {
     const size = Math.max(24, Math.ceil(text.length / 46))
     for (let i = 0; i < text.length; i += size) {
@@ -551,22 +570,37 @@ export function createFixtureTransport({ tick = 14, statusTick = 160 } = {}) {
     }
   }
 
-  async function streamView(view, onEvent, signal, { single, sourceText } = {}) {
+  async function streamView(view, onEvent, signal, opts = {}) {
+    const { single = false, sourceText = '', provisionalTitle, startSession = false } = opts
+    // Contract v2: provisional plan arrives at once, before any slow work, with the final id.
     onEvent('plan', {
       type: 'plan',
       view: {
         id: view.id,
-        title: view.title,
-        icon: view.icon,
-        region: view.region,
+        title: provisionalTitle ?? view.title,
+        icon: '',
+        region: '',
         parent_id: view.parent_id,
         edge: view.edge,
+        provisional: true,
       },
     })
     await waitStatus(signal)
     if (single) {
       onEvent('status', { type: 'status', text: 'Rewriting the piece' })
       await waitStatus(signal)
+      onEvent('plan', {
+        type: 'plan',
+        view: {
+          id: view.id,
+          title: view.title,
+          icon: view.icon,
+          region: view.region,
+          parent_id: view.parent_id,
+          edge: view.edge,
+          provisional: false,
+        },
+      })
       await emitTokens(sourceText, onEvent, signal)
       onEvent('meta', { type: 'meta', related: view.related, ghosts: view.ghosts, summary: view.summary })
       await sleep(Math.max(30, tick * 2))
@@ -581,10 +615,33 @@ export function createFixtureTransport({ tick = 14, statusTick = 160 } = {}) {
     }
     onEvent('status', { type: 'status', text: 'Reading sources and sketching the view' })
     await waitStatus(signal)
+    onEvent('plan', {
+      type: 'plan',
+      view: {
+        id: view.id,
+        title: view.title,
+        icon: view.icon,
+        region: view.region,
+        parent_id: view.parent_id,
+        edge: view.edge,
+        provisional: false,
+      },
+    })
+    if (startSession) {
+      session.regions = clone(FIXTURE_REGIONS)
+      onEvent('session', { type: 'session', session: clone(session) })
+    }
     await emitTokens(view.source, onEvent, signal)
     onEvent('meta', { type: 'meta', related: view.related, ghosts: view.ghosts, summary: view.summary })
     await sleep(Math.max(24, tick * 2))
     onEvent('done', { type: 'done', view })
+    const drawn = visualFor(view)
+    if (drawn) {
+      await sleep(visualTick)
+      if (signal?.aborted) throw new Error('aborted')
+      views.set(drawn.id, clone(drawn))
+      onEvent('visual', { type: 'visual', view: clone(drawn) })
+    }
   }
 
   function findNextView(fromId, gesture, text = '') {
@@ -649,13 +706,19 @@ export function createFixtureTransport({ tick = 14, statusTick = 160 } = {}) {
   }
 
   const transport = {
+    async profile() {
+      return { prefs: clone(session.prefs), has_prefs: hasPrefs }
+    },
     async sessions() {
       return [{ id: session.id, topic: session.topic, created_at: session.created_at, views: views.size }]
     },
     async session(id) {
       const base = clone(FIXTURE_SESSION)
       if (id && id !== base.id) base.id = id
-      return { session: base, views: [...views.values()].map((view) => clone(view)) }
+      return {
+        session: base,
+        views: [...views.values()].map((view) => clone(visualFor(view) ?? view)),
+      }
     },
     async prefs(prefs) {
       session.prefs = { ...(session.prefs || {}), ...(prefs || {}) }
@@ -674,14 +737,19 @@ export function createFixtureTransport({ tick = 14, statusTick = 160 } = {}) {
       const topic = String(params.topic || 'neuroscience').trim()
       session = clone(FIXTURE_SESSION)
       session.topic = topic.charAt(0).toUpperCase() + topic.slice(1)
+      session.regions = []
       session.trail = []
       session.prefs = { ...(session.prefs || {}), ...(params.prefs || {}) }
-      // start with a fresh copy of the first view
-      views.set('v-neuro', clone(BASE_VIEWS[0]))
+      // start with a fresh copy of the first view, still without its drawing
+      views.set('v-neuro', { ...clone(BASE_VIEWS[0]), source: sourceNeuroscience })
       onEvent('session', { type: 'session', session: clone(session) })
-      await waitStatus(signal)
       const first = views.get('v-neuro')
-      await writeView(first, onEvent, signal, { fromId: null, gesture: 'start' })
+      await writeView(first, onEvent, signal, {
+        fromId: null,
+        gesture: 'start',
+        provisionalTitle: session.topic,
+        startSession: true,
+      })
     },
     async step(params, onEvent, signal) {
       const fromId = params.from_view_id || session.trail.at(-1) || 'v-neuro'
@@ -692,7 +760,7 @@ export function createFixtureTransport({ tick = 14, statusTick = 160 } = {}) {
         const other = views.get(params.compare_with)
         if (!other) throw new Error('Pick another view to compare')
         const view = comparisonView(from, other)
-        await writeView(view, onEvent, signal, { fromId, gesture })
+        await writeView(view, onEvent, signal, { fromId, gesture, provisionalTitle: view.title })
         return
       }
       if (gesture === 'ghost') {
@@ -704,7 +772,7 @@ export function createFixtureTransport({ tick = 14, statusTick = 160 } = {}) {
           edge: 'ghost',
           description: ghost.title ? `${ghost.title} sits near ${from?.title || 'the current view'}.` : undefined,
         })
-        await writeView(view, onEvent, signal, { fromId, gesture })
+        await writeView(view, onEvent, signal, { fromId, gesture, provisionalTitle: ghost.title || view.title })
         return
       }
       const single = piece?.kind === 'block' && (gesture === 'what_if' || gesture === 'rewrite')
@@ -712,7 +780,11 @@ export function createFixtureTransport({ tick = 14, statusTick = 160 } = {}) {
         const replacement = replacementFor(from, piece, gesture, params.text)
         if (replacement) {
           const updated = { ...clone(from), source: replacement.source }
-          await streamView(updated, onEvent, signal, { single: true, sourceText: replacement.statement })
+          await streamView(updated, onEvent, signal, {
+            single: true,
+            sourceText: replacement.statement,
+            provisionalTitle: from.title,
+          })
           views.set(updated.id, clone(updated))
           return
         }
@@ -720,20 +792,34 @@ export function createFixtureTransport({ tick = 14, statusTick = 160 } = {}) {
       if (gesture === 'asked' && piece?.kind === 'block' && !params.text?.trim()) {
         // Nothing to ask; just keep the current view.
         const updated = clone(from)
-        await streamView(updated, onEvent, signal, { single: true, sourceText: '' })
+        await streamView(updated, onEvent, signal, {
+          single: true,
+          sourceText: '',
+          provisionalTitle: from.title,
+        })
         return
       }
       if (gesture === 'asked' && piece?.kind === 'block') {
         const replacement = replacementFor(from, piece, 'asked', params.text)
         if (replacement) {
           const updated = { ...clone(from), source: replacement.source }
-          await streamView(updated, onEvent, signal, { single: true, sourceText: replacement.statement })
+          await streamView(updated, onEvent, signal, {
+            single: true,
+            sourceText: replacement.statement,
+            provisionalTitle: from.title,
+          })
           views.set(updated.id, clone(updated))
           return
         }
       }
       const next = findNextView(fromId, gesture, params.text || piece?.text || '')
-      await writeView(next, onEvent, signal, { fromId, gesture })
+      const provisionalTitle =
+        gesture === 'asked' && params.text?.trim()
+          ? params.text.trim()
+          : piece?.kind === 'related'
+            ? piece.ref
+            : from?.title || next.title
+      await writeView(next, onEvent, signal, { fromId, gesture, provisionalTitle })
     },
   }
   return transport
