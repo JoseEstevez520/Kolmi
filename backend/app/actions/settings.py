@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel
 
 from ..auth import Context
+from ..bugs import github_configured
 from ..class_settings import LANGUAGES, SETTINGS_ID, read_settings
 from .registry import action
 
@@ -17,6 +18,12 @@ class ScheduleBreak(BaseModel):
     start: str
     end: str
     label: str
+
+
+def _with_operator_flags(settings: dict) -> dict:
+    """Settings plus what this server's operator has configured: the GitHub issue queue needs both
+    GITHUB_TOKEN and GITHUB_REPO, and only then is the Reports tab shown to an admin."""
+    return {**settings, "bug_reports_enabled": github_configured()}
 
 
 class UpdateSettingsParams(BaseModel):
@@ -47,7 +54,7 @@ class UpdateSettingsParams(BaseModel):
     path="/settings",
 )
 def get_settings(ctx: Context, params: None):
-    return read_settings(ctx.client)
+    return _with_operator_flags(read_settings(ctx.client))
 
 
 @action(
@@ -145,4 +152,4 @@ def update_settings(ctx: Context, params: UpdateSettingsParams):
         raise HTTPException(
             503, "The settings table is missing. Apply the settings migration first."
         ) from exc
-    return read_settings(ctx.client)
+    return _with_operator_flags(read_settings(ctx.client))

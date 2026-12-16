@@ -1,0 +1,10 @@
+{
+  "title": "Reading exoplanet air",
+  "icon": "globe",
+  "region": "exoplanets",
+  "summary": "Transit spectroscopy splits starlight filtered through an exoplanet's atmosphere to reveal its molecules.",
+  "brief": "Replace statement t only: explain that without an atmosphere the transit spectrum would be nearly flat, with no molecular absorption lines, just the planet's outline blocking starlight. Keep it to one concise Text block.",
+  "sources": [],
+  "related": [],
+  "ghosts": []
+}

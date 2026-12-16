@@ -2,7 +2,8 @@
 import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, X } from '@lucide/vue'
-import { useGate } from '../reader.js'
+import { useGate, useSolution } from '../reader.js'
+import { routeMapSolution } from '../solutions.js'
 import ExFeedback from '../ExFeedback.vue'
 import RCode from '../RCode.vue'
 import RText from '../RText.vue'
@@ -16,6 +17,7 @@ const props = defineProps({
 })
 const { t } = useI18n()
 const gate = useGate()
+useSolution(() => routeMapSolution(props))
 const answers = reactive(props.candidates.map(() => null)) // true | false | null
 const state = reactive(props.candidates.map(() => '')) // '' | 'good' | 'bad'
 const first = computed(() => state.findIndex((s) => s === 'bad'))

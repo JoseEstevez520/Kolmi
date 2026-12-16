@@ -24,6 +24,8 @@ BUCKET = "files"
 MAX_FILE_BYTES = 20 * 1024 * 1024
 MAX_FILES_PER_NOTE = 5
 DOWNLOAD_URL_SECONDS = 60
+# Videos are streamed with range requests while they play: the signed link must outlast a lesson.
+VIDEO_URL_SECONDS = 60 * 60
 
 # Extension to kind. Nothing executable: no scripts for a shell, no binaries, no installers.
 KINDS: dict[str, tuple[str, ...]] = {
@@ -40,6 +42,7 @@ KINDS: dict[str, tuple[str, ...]] = {
         "kt", "c", "h", "cpp", "hpp", "cs", "go", "rs", "rb", "php", "swift", "sql", "r", "lua",
         "dart", "ipynb",
     ),
+    "video": ("mp4", "webm"),
 }
 EXTENSIONS: dict[str, str] = {ext: kind for kind, exts in KINDS.items() for ext in exts}
 
@@ -55,6 +58,7 @@ _MIMES: dict[str, tuple[str, ...]] = {
     "config": ("text/", "application/x-yaml", "application/yaml", "application/toml"),
     "code": ("text/", "application/javascript", "application/typescript", "application/json",
              "application/x-httpd-php", "application/x-ipynb+json", "application/sql"),
+    "video": ("video/mp4", "video/webm"),
 }
 _TEXT_KINDS = ("text", "data", "config", "code")
 PEEK_CHARS = 1500
@@ -90,6 +94,15 @@ def check_file(name: str, mime: str, size: int, data: bytes | None = None) -> st
         if kind == "pdf" and not data.startswith(b"%PDF"):
             raise HTTPException(415, "That is not a PDF")
     return kind
+
+
+ROUTE_VIDEO_KINDS = ("route", "group", "topic")
+
+
+def check_video_target(kind: str, note_id: int | None, route_kind: str | None = None) -> None:
+    """Videos are study material on a Route node: the whole course, a group or a topic only."""
+    if kind == "video" and (note_id is not None or route_kind not in ROUTE_VIDEO_KINDS):
+        raise HTTPException(415, "Videos can only be attached to a course, group or topic")
 
 
 def stored_mime(name: str, mime: str) -> str:

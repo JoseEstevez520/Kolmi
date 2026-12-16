@@ -1,0 +1,56 @@
+{
+  "title": "Glia: the brain's support cells",
+  "icon": "layers",
+  "region": "cells",
+  "summary": "Astrocytes, oligodendrocytes and microglia keep neurons fed, insulated and pruned.",
+  "brief": "Go deeper on Glia. Open with a Figure or a DescriptionList of the three main glial types and what each does, then a bold line on how numerous glia are. Keep one short Text block with two sources. Do not repeat basic neuron anatomy from the current view.",
+  "sources": [
+    {
+      "title": "Glial cells",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK26876/",
+      "kind": "web",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "A textbook overview of astrocytes, oligodendrocytes and microglia."
+    },
+    {
+      "title": "Glia",
+      "url": "https://www.nature.com/subjects/glia",
+      "kind": "paper",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "Recent reviews on glia in brain development and disease."
+    }
+  ],
+  "related": [
+    {
+      "title": "Microglia",
+      "icon": "shield",
+      "relation": "part_of"
+    },
+    {
+      "title": "Myelin",
+      "icon": "layers",
+      "relation": "part_of"
+    },
+    {
+      "title": "Astrocytes",
+      "icon": "network",
+      "relation": "part_of"
+    }
+  ],
+  "ghosts": [
+    {
+      "title": "Oligodendrocytes",
+      "icon": "layers",
+      "region": "cells",
+      "relation": "part_of"
+    },
+    {
+      "title": "Neuroinflammation",
+      "icon": "bug",
+      "region": "disease",
+      "relation": "leads_to"
+    }
+  ]
+}

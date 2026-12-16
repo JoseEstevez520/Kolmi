@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronRight, X } from '@lucide/vue'
-import { useGate } from '../reader.js'
+import { useGate, useSolution } from '../reader.js'
+import { pagePickSolution } from '../solutions.js'
 import ExFeedback from '../ExFeedback.vue'
 import RCode from '../RCode.vue'
 import RText from '../RText.vue'
@@ -39,6 +40,7 @@ const pages = computed(() => {
   list.splice(r.right ?? 0, 0, good)
   return list
 })
+useSolution(() => pagePickSolution(pages.value))
 const solved = computed(() => picked.value.some((i) => pages.value[i].ok))
 const code = computed(() => {
   const lines = modelLines(round.value.model)

@@ -114,9 +114,21 @@ formats live in `frontend/src/lib/mcp-clients.js`, each with the official page i
 Codex keeps the token in an environment variable rather than its config; an `export` typed in a
 shell stays in its history, so it is better set where the shell's own secrets go.
 
-Editors with an install link (Cursor, VS Code) and their own JSON (Windsurf) aren't listed yet:
-their official pages couldn't be read when this was written, and their formats change, so they wait
-until checked. Chat apps (Claude, ChatGPT) want the OAuth sign-in, still to come.
+On top of that sits a row of one-click buttons for the chat apps (`ConnectQuick`), also offered in
+a new student's first steps (`WelcomeView`, shown once; `profiles.first_run_done_at`). The click
+copies the address and opens the app, where it is added as a custom connector and the app signs
+the person in over OAuth. They show only when OAuth is on (`get_mcp_connection` says so): without
+it, the token flow above is the way in.
+
+| Client | Where it is added | Source |
+|---|---|---|
+| ChatGPT | chatgpt.com, Plugins > Add custom MCP server | https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors |
+| Claude | claude.ai/customize/connectors, Add custom connector | https://claude.com/docs/connectors/custom/add-unlisted |
+| Gemini | gemini.google.com, Settings > Connected apps > Add a custom app (web only) | https://support.google.com/gemini/answer/17209137 |
+
+The editors keep their install links in the list below (Cursor's `cursor://anysphere.cursor-deeplink/mcp/install`,
+VS Code's `vscode:mcp/install`).
+Windsurf's JSON stays in the manual list below.
 
 ## Evals
 
@@ -144,8 +156,7 @@ from the app don't count.
 
 ## Not yet
 
-Text only: files over the MCP come later. The OAuth sign-in for chat apps, and the editors' install
-links once their formats are checked.
+Text only: files over the MCP come later.
 
 ## OAuth connectors (optional)
 

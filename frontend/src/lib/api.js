@@ -1,7 +1,7 @@
 import { accessToken, authReady, freshToken, isWaiting, profile, ready } from './auth.js'
 import { t } from './i18n.js'
 
-export const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+export const BASE_URL = import.meta.env?.VITE_API_URL || 'http://localhost:8000'
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -27,7 +27,7 @@ async function checkAccess() {
 }
 
 // `keepalive` lets a request outlive the page, for a save as the tab closes.
-async function request(path, { method = 'GET', body, keepalive = false, renewed = false } = {}) {
+export async function request(path, { method = 'GET', body, keepalive = false, renewed = false, signal } = {}) {
   // A reload draws the shell before Supabase has refreshed a stale token: wait for it.
   if (!ready.value) await authReady
   const token = await freshToken({ force: renewed })
@@ -42,6 +42,7 @@ async function request(path, { method = 'GET', body, keepalive = false, renewed 
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       keepalive,
+      ...(signal ? { signal } : {}),
     })
   } catch {
     throw new ApiError(0, t('api.unreachable'))
@@ -59,7 +60,7 @@ async function request(path, { method = 'GET', body, keepalive = false, renewed 
 
   // A token the server no longer takes: renew the session once and ask again.
   if (response.status === 401 && token && !renewed) {
-    return request(path, { method, body, keepalive, renewed: true })
+    return request(path, { method, body, keepalive, renewed: true, signal })
   }
 
   if (!response.ok) {
@@ -159,7 +160,9 @@ export const api = {
   setAvatar: (blob) => avatar('POST', blob),
   removeAvatar: () => avatar('DELETE'),
 
-  register: ({ code, name }) => request('/register', { method: 'POST', body: { code, name } }),
+  register: ({ code, name, setupToken }) =>
+    request('/register', { method: 'POST', body: { code, name, setup_token: setupToken || null } }),
+  doctor: () => request('/doctor'),
 
   // The class's people (admin): who they are, their role and whether they were let in. A change
   // answers with the updated row; one that would leave the class with no active admin is a 409.
@@ -323,10 +326,24 @@ export const api = {
       body: { page_id: pageId, exercise_id: exerciseId, correct, used_assistant: usedAssistant },
     }),
   completeRoutePage: (pageId) => request('/route/complete', { method: 'POST', body: { page_id: pageId } }),
+  addRouteVideo: ({ nodeId, fileId, title, durationSeconds }) =>
+    request('/route/videos/add', {
+      method: 'POST',
+      body: {
+        node_id: nodeId,
+        file_id: fileId,
+        ...(title ? { title } : {}),
+        ...(durationSeconds != null ? { duration_seconds: durationSeconds } : {}),
+      },
+    }),
   getRouteLeaderboard: (routeId) => request(`/route/leaderboard?route_id=${encodeURIComponent(routeId)}`),
   // The course generator: start one and follow it.
   createCourse: ({ request: text, settings }) => request('/course/create', { method: 'POST', body: { request: text, settings } }),
   getCourseRun: (runId) => request(runId ? `/course/run?run_id=${encodeURIComponent(runId)}` : '/course/run'),
+  // The first steps (a first note, connecting an AI) are offered once; the instance's MCP address and
+  // whether chat apps can sign in over OAuth.
+  finishFirstRun: () => request('/profile/first-run', { method: 'PUT' }),
+  mcpConnection: () => request('/mcp-connection'),
   setLeaderboard: (enabled) => request('/profile/leaderboard', { method: 'PUT', body: { enabled } }),
 
   askChat: (question, history = [], nodeId = null, liveId = null) =>
@@ -400,6 +417,9 @@ export const api = {
       }
     }
   },
+
+  // An admin's first steps: where the instance stands, and the class code for the invite link.
+  firstSteps: () => request('/first-steps'),
 
   // A change the chat proposed: confirm it (with `args` only when the person edited them) or
   // cancel it. Both answer with the proposal, as /chat lists it.
@@ -478,6 +498,8 @@ export const api = {
   deleteFile: (fileId) => request('/files/delete', { method: 'POST', body: { file_id: fileId } }),
 
   fileLink: (fileId) => request(`/files/download?file_id=${encodeURIComponent(fileId)}`),
+  // A video's signed link lasts an hour, so seeking does not break while it plays.
+  videoLink: (fileId) => request(`/files/watch?file_id=${encodeURIComponent(fileId)}`),
 
   // The shared pages as a zip of Markdown files: all of them, or the ones under a section.
   exportNotes: () => fetchFile('/exports/notes'),

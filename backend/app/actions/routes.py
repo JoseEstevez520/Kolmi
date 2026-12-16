@@ -15,6 +15,8 @@ from pydantic import BaseModel, Field
 from ..auth import Context, forget_profile
 from ..config import get_settings
 from ..avatars import with_avatar
+from .. import files as filelib
+from .. import route_videos as rv
 from .. import route_exercises
 from .. import route_store as rs
 from .registry import action
@@ -75,7 +77,7 @@ def _page_context(ctx: Context, page_id: int):
 @action(
     name="list_routes",
     read_only=True,
-    description="The Routes (guided courses) of the class, with this person's progress in each: pages done and the next one to open.",
+    description="The Routes (guided courses) of the class, with this person's progress in each: pages done, the next one to open and when it was last worked on.",
     method="GET",
     path="/routes",
 )
@@ -85,12 +87,15 @@ def list_routes(ctx: Context, params: None):
     pages_by_route = {r["id"]: rs.route_pages(kids, r["id"]) for r in routes}
     all_ids = [p["id"] for pages in pages_by_route.values() for p in pages]
     done = rs.completed(ctx.client, ctx.user_id, all_ids)
+    activity = rs.last_activity(ctx.client, ctx.user_id, all_ids, done)
     out = []
     for route in sorted(routes, key=lambda n: (n.get("position") or 0, n["id"])):
-        states = rs.page_states(pages_by_route[route["id"]], set(done), unlock_all=get_settings().routes_unlock_all)
-        pages = rs.main_path(pages_by_route[route["id"]])
+        route_pages = pages_by_route[route["id"]]
+        states = rs.page_states(route_pages, set(done), unlock_all=get_settings().routes_unlock_all)
+        pages = rs.main_path(route_pages)
         topics = [t for t in _topics(kids, route["id"]) if not t["_extra"]]
         finished = [(done[p["id"]], p["id"]) for p in pages if p["id"] in done]
+        times = [activity[p["id"]] for p in route_pages if activity.get(p["id"])]
         out.append(
             {
                 "id": route["id"],
@@ -101,21 +106,22 @@ def list_routes(ctx: Context, params: None):
                 "pages_done": len(finished),
                 "next_page_id": next((p["id"] for p in pages if states[p["id"]] == "open"), None),
                 "last_page_id": max(finished)[1] if finished else None,
+                "last_activity_at": max(times) if times else None,
             }
         )
     return {"routes": out}
 
 
 def _topics(kids: dict[int | None, list[dict[str, Any]]], route_id: int):
-    """The topics of a Route in order, each with the name of its group, if it has one, and whether
-    that group is extra."""
+    """The topics of a Route in order, each with its group's name and id, if it has one, and
+    whether that group is extra."""
     for child in kids.get(route_id, []):
         if child.get("route_kind") == "group":
             for topic in kids.get(child["id"], []):
                 if topic.get("route_kind") == "topic":
-                    yield {**topic, "_group": child["title"], "_extra": bool(child.get("extra"))}
+                    yield {**topic, "_group": child["title"], "_group_id": child["id"], "_extra": bool(child.get("extra"))}
         elif child.get("route_kind") == "topic":
-            yield {**child, "_group": None, "_extra": False}
+            yield {**child, "_group": None, "_group_id": None, "_extra": False}
 
 
 @action(
@@ -134,14 +140,19 @@ def get_route(ctx: Context, params: RouteIdParams):
     pages = rs.route_pages(kids, route["id"])
     done = rs.completed(ctx.client, ctx.user_id, [p["id"] for p in pages])
     states = rs.page_states(pages, set(done), unlock_all=get_settings().routes_unlock_all)
+    topic_rows = list(_topics(kids, route["id"]))
+    groups = [c for c in kids.get(route["id"], []) if c.get("route_kind") == "group"]
+    node_ids = [route["id"], *[g["id"] for g in groups], *[t["id"] for t in topic_rows]]
+    videos = rv.videos_for_nodes(ctx.client, node_ids)
     topics = []
-    for topic in _topics(kids, route["id"]):
+    for topic in topic_rows:
         topics.append(
             {
                 "id": topic["id"],
                 "title": topic["title"],
                 "description": topic.get("description") or "",
                 "group": topic["_group"],
+                "group_id": topic["_group_id"],
                 "extra": topic["_extra"],
                 "pages": [
                     {
@@ -160,8 +171,60 @@ def get_route(ctx: Context, params: RouteIdParams):
         "id": route["id"],
         "title": route["title"],
         "description": route.get("description") or "",
+        "groups": [{"id": g["id"], "title": g["title"], "extra": bool(g.get("extra"))} for g in groups],
         "topics": topics,
+        "videos": videos,
     }
+
+
+class AddRouteVideoParams(BaseModel):
+    node_id: int = Field(..., description="The Route, group or topic the video belongs to.")
+    file_id: int = Field(..., description="The stored video file, already uploaded to that node.")
+    title: str | None = Field(None, max_length=200, description="Its title; the file name by default.")
+    duration_seconds: float | None = Field(None, ge=0, description="How long it lasts, in seconds.")
+
+
+@action(
+    name="add_route_video",
+    description="Place a stored video on a Route: the whole course, a group or a topic. Admin only. Upload the video to that node first with the files upload route.",
+    params=AddRouteVideoParams,
+    path="/route/videos/add",
+    min_role="admin",
+)
+def add_route_video(ctx: Context, params: AddRouteVideoParams):
+    with filelib.files_guard():
+        nodes = (
+            ctx.client.table("nodes")
+            .select("id, route_kind")
+            .eq("id", params.node_id)
+            .limit(1)
+            .execute()
+            .data
+        )
+        if not nodes or nodes[0].get("route_kind") not in ("route", "group", "topic"):
+            raise HTTPException(404, "There is no course, group or topic with that id")
+        rows = (
+            ctx.client.table("files")
+            .select("id, node_id, name, mime, path")
+            .eq("id", params.file_id)
+            .limit(1)
+            .execute()
+            .data
+        )
+        if not rows:
+            raise HTTPException(404, "File not found")
+        file = rows[0]
+        if file.get("node_id") != params.node_id:
+            raise HTTPException(422, "The video must be attached to that node first")
+        if filelib.kind_of(file["name"]) != "video":
+            raise HTTPException(415, "Only a video can be placed on a course")
+        return rv.add(
+            ctx.client,
+            node_id=params.node_id,
+            file_id=params.file_id,
+            title=params.title,
+            duration_seconds=params.duration_seconds,
+        )
 
 
 @action(
@@ -228,7 +291,7 @@ def get_route_exercise(ctx: Context, params: ExerciseParams):
 
 @action(
     name="post_route_result",
-    description="Record an attempt at an exercise of a Route page. The browser says whether it was right; used_assistant is true if the person asked the assistant while the exercise was open. A locked page is refused with 403.",
+    description="Record an attempt at an exercise of a Route page. The browser says whether it was right; used_assistant is true if the person asked the assistant or revealed the solution while the exercise was open. A locked page is refused with 403.",
     params=ResultParams,
     path="/route/result",
 )

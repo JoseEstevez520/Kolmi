@@ -2,7 +2,8 @@
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check } from '@lucide/vue'
-import { shuffle, useGate } from './reader.js'
+import { shuffle, useGate, useSolution } from './reader.js'
+import { relateSolution } from './solutions.js'
 import ExFeedback from './ExFeedback.vue'
 import RText from './RText.vue'
 
@@ -13,6 +14,7 @@ const props = defineProps({
 })
 const { t } = useI18n()
 const gate = useGate()
+useSolution(() => relateSolution(props))
 const right = shuffle(props.pairs)
 const left = ref(null) // id of the word picked
 const side = ref(null) // id of the description picked

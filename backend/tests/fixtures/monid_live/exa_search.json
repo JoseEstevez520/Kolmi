@@ -1,0 +1,44 @@
+{
+  "runId": "01M9Z43ZZ3C0MC07XHNKJXZZ95",
+  "status": "COMPLETED",
+  "output": {
+    "requestId": "9e32d72456d864de49cd958e79e84863",
+    "resolvedSearchType": "",
+    "results": [
+      {
+        "id": "https://www.space.com/astronomy/exoplanets/james-webb-space-telescope-discovers-some-planets-might-flare-like-stars-were-seeing-a-lot-of-things-that-weve-never-seen-before",
+        "title": "James Webb Space Telescope discovers some planets might flare like stars: 'We're seeing a lot of things that we've never seen before' | Space",
+        "url": "https://www.space.com/astronomy/exoplanets/james-webb-space-telescope-discovers-some-planets-might-flare-like-stars-were-seeing-a-lot-of-things-that-weve-never-seen-before",
+        "publishedDate": "2026-12-10T17:00:00.000Z",
+        "author": "Robert Lea"
+      },
+      {
+        "id": "https://esawebb.org/news/archive/year/2026/",
+        "title": "Press Releases 2026 | ESA/Webb",
+        "url": "https://esawebb.org/news/archive/year/2026/"
+      },
+      {
+        "id": "https://science.nasa.gov/science-org-term/webb-science-releases/",
+        "title": "Webb: Science Release Archives - NASA Science",
+        "url": "https://science.nasa.gov/science-org-term/webb-science-releases/"
+      },
+      {
+        "id": "https://science.nasa.gov/science-org-term/webb-org/",
+        "title": "Webb Archives - NASA Science",
+        "url": "https://science.nasa.gov/science-org-term/webb-org/"
+      },
+      {
+        "id": "https://www.livescience.com/space/astronomy/james-webb-telescope-discovers-surprising-trove-of-metals-around-the-milky-ways-supermassive-black-hole",
+        "title": "James Webb telescope detects heavy metals surrounding the Milky Way's black hole — deepening a mystery about our local monster | Live Science",
+        "url": "https://www.livescience.com/space/astronomy/james-webb-telescope-discovers-surprising-trove-of-metals-around-the-milky-ways-supermassive-black-hole",
+        "publishedDate": "2026-10-21T21:33:50.000Z",
+        "author": "Elizabeth Howell"
+      }
+    ],
+    "searchTime": 86
+  },
+  "cost": 0.004,
+  "httpStatus": 200,
+  "provider": "exa",
+  "endpoint": "/search"
+}

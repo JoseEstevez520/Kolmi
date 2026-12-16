@@ -15,9 +15,28 @@ x-backend: &backend
         cpus: "0.5"
 
 services:
+  # Applies the database migrations (supabase/migrations/, recorded in the database) and exits. The
+  # API starts only after it succeeds, so a deploy with a pending migration stops before the new code
+  # runs. It needs SUPABASE_DB_URL in backend/.env. The Supabase folder is mounted, not copied in.
+  migrate:
+    <<: *backend
+    command: python -m app.migrate
+    restart: "no"
+    environment:
+      SUPABASE_DIR: /supabase
+    volumes:
+      - ./supabase:/supabase:ro
+
   api:
     <<: *backend
     restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      SUPABASE_DIR: /supabase
+    volumes:
+      - ./supabase:/supabase:ro
     # No host port: web (nginx) reaches it on the compose network as http://api:8000,
     # under /api/. The host and the internet never see it directly.
     expose:

@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     supabase_service_key: str
     class_code: str
     cors_origins: str = "http://localhost:5173"
+    # The session pooler URI of the database, for the migrations (app/migrate.py) and the doctor's
+    # migration check. Empty, the migrations must be run another way and the doctor can't check them.
+    supabase_db_url: str = ""
+    # The first admin's key (app/first_run.py): while no admin exists, whoever signs up with it becomes
+    # the admin. The installer writes one; empty, the backend makes one for the run and logs it.
+    setup_token: str = ""
 
     # The language the AI writes the shared notes and pages in, until an admin sets it in the
     # admin panel (stored in the `settings` table). A code from app/class_settings.LANGUAGES.
@@ -61,6 +67,24 @@ class Settings(BaseSettings):
     web_model: str = ""
     web_prompt: Literal["full", "gateway"] = "full"
 
+    # Explore mode (app/explore). Its planner falls back to chat_model, then llm_model; its view
+    # writer falls back to the project's current web model, then llm_model.
+    explore_model: str = ""
+    explore_web_model: str = ""
+    # Whether Explore's models reason before they answer (DeepSeek's `thinking`). Off: someone is
+    # watching the view appear, and reasoning first held the first piece back 10-25 s.
+    explore_thinking: bool = False
+    # Monid: the REST API that discovers and runs external tools. Empty key turns the tools off.
+    monid_api_key: str = ""
+    monid_base_url: str = "https://api.monid.ai"
+    # Cost control: maximum USD for one Monid run, and per Explore session.
+    explore_max_cost_per_run: float = 0.05
+    explore_session_budget: float = 1.0
+    # Whether hovering/focusing a related item or ghost warms its plan in the background.
+    explore_prefetch: bool = True
+    # Cosine similarity at or above which a new view reuses an existing one instead of generating.
+    explore_dedupe_threshold: float = 0.90
+
     # Search by meaning (app/rag), optional: without a key the chat and search_pages match words,
     # as they always have. Any OpenAI-compatible embeddings endpoint; DeepSeek has none.
     embedding_api_key: str = ""
@@ -80,14 +104,24 @@ class Settings(BaseSettings):
 
     # Sign in over OAuth for chat apps on /mcp (app/mcp_server.py, docs/mcp.md), off by default.
     # When on, /mcp accepts Supabase OAuth 2.1 access tokens alongside personal `kolmi_...` tokens
-    # and serves RFC 9728 protected-resource metadata. PUBLIC_URL sets the canonical origin (e.g.
-    # https://class.example.com) when a reverse proxy hides it; empty, the request's origin is used.
+    # and serves RFC 9728 protected-resource metadata. PUBLIC_URL is the canonical public API base
+    # (e.g. https://class.example.com/api behind the Docker proxy, or http://localhost:8000
+    # directly); the MCP URL is PUBLIC_URL + "/mcp". Empty, the request's origin is used.
     mcp_oauth_enabled: bool = False
     public_url: str = ""
 
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+def web_public_url(public_url: str) -> str:
+    """The web app address from PUBLIC_URL, which is the public API base (often ending in /api)."""
+    base = public_url.strip().rstrip("/")
+    for suffix in ("/mcp", "/api"):
+        if base.endswith(suffix):
+            base = base[: -len(suffix)]
+    return base
 
 
 @lru_cache

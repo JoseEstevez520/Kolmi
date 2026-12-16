@@ -2,6 +2,18 @@
 
 What we're building and what's next. Open to whatever the class needs.
 
+## Before deploying
+
+Apply these migrations before deploying this integration, in this order (in the Supabase SQL
+editor or with `python -m app.migrate`):
+
+1. `supabase/migrations/20261215120000_setup_token_admin.sql`
+2. `supabase/migrations/20261215130000_first_run.sql`
+3. `supabase/migrations/20261216120000_explore.sql`
+4. `supabase/migrations/20261216130000_explore_embeddings.sql`
+5. `supabase/migrations/20261216140000_explore_budget.sql`
+6. `supabase/migrations/20261216150000_route_videos.sql`
+
 ## Done
 
 - [x] **Frontend** — Vue 3 + Vite + elastic-ui: login, register (class code + name), leave a
@@ -96,6 +108,22 @@ What we're building and what's next. Open to whatever the class needs.
   refused key, other) and the notes waiting; it goes once a pass works (`pass_health`).
 - [x] **No empty page from a broken pass** — a new page enters the tree only once its content is
   written, so a pass that fails halfway leaves no empty page for the next one to duplicate.
+- [x] **Study videos** — a course keeps short mp4/webm videos (up to 20 MB, admin only) on its
+  whole node, on a group or on a topic, in order; never inside pages or notes. They show on its
+  index as sunk-tone pills with a native player in a dialog, and an admin places them from Admin
+  → Content. Apply `supabase/migrations/20261216150000_route_videos.sql` before deploying.
+
+## Next: Explore
+
+A space to wander through any topic: one generated OpenUI view at a time, gestures around
+pieces, a semantic map with ghosts and a trail, real material from Monid tools, saved privately
+for each person and never written into notes or pages. Concept and backend contract:
+[docs/explore.md](docs/explore.md). Apply
+`supabase/migrations/20261216120000_explore.sql`,
+`supabase/migrations/20261216130000_explore_embeddings.sql` (view embeddings, elicitive asks,
+session revisit links, ask counters and behaviour signals) and
+`supabase/migrations/20261216140000_explore_budget.sql` (atomic per-session Monid budget
+reservation) in the Supabase SQL editor before deploying.
 
 ## Next: actions as tools, users and the MCP
 
@@ -359,6 +387,7 @@ Same tools, same loop, another trigger.
 
 ## Later
 
+- [ ] **Artifacts**: a place for study material made outside the pages (videos, exercises, interactive pieces), and later generating them in Kolmi.
 - [ ] **Live notes: follow the class through someone's notes** — during a class, one person takes
   notes and the rest watch them appear in real time, to keep up when they get lost, miss a moment
   or aren't there. It's a new space next to the notes, not a replacement for them, and the note

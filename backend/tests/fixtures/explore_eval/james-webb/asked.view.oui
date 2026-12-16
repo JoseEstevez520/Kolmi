@@ -1,0 +1,4 @@
+root = Page([t, cmp, end])
+t = Text("**Webb sees the infrared universe with a 6.5-metre mirror; Hubble sees visible and ultraviolet light with a 2.4-metre mirror.**")
+cmp = Table(["Feature", "Hubble", "Webb"], [["Mirror", "2.4 m", "6.5 m"], ["Wavelengths", "Visible, ultraviolet, some infrared", "Infrared"], ["Orbit", "About 540 km above Earth", "About 1.5 million km at L2"], ["Best for", "Sharp visible images and nearby targets", "Early galaxies, cool objects and exoplanet atmospheres"]], "Two space telescopes compared")
+end = Text("Both are NASA observatories; the [Hubble Space Telescope](https://science.nasa.gov/mission/hubble/) and [James Webb Space Telescope](https://science.nasa.gov/mission/webb/) pages document their instruments.")
