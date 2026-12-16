@@ -530,3 +530,10 @@ relations `Puzzle`, `Zap`, `ArrowLeftRight`…). Frontend 109 passing, build OK.
 
 ![view](shots/icons-view.png)
 ![profile](shots/icons-profile.png)
+
+## 2026-12-16 12:59 UTC: video of the flow
+
+A 65 s recording of the `/dev/explore` simulator on `explore/hardening`: start → streamed view →
+source tooltip ("via Monid · wikimedia") → the ask's icons → select Neuron → deeper → the map.
+[video/explore-simulator-flow.mp4](video/explore-simulator-flow.mp4). The content is simulated; the
+live run with keys is still Jose's.
