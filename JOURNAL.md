@@ -521,3 +521,12 @@ Page: [research/use-case-passkeys.html](research/use-case-passkeys.html). Raw tr
 
 Also running: icons instead of words for the ask options, the profile and the relation labels
 (Jose: "for Less / More it's better to use icons").
+
+## 2026-12-16 12:26 UTC: icons over text
+
+`explore/hardening` `a215d8b`: the ask's options, the profile and setup, and the relation labels
+are icons with tooltips (`Minus`/`Plus`, `Type`/`Image`, `Layers`…, `Turtle`/`Rabbit`;
+relations `Puzzle`, `Zap`, `ArrowLeftRight`…). Frontend 109 passing, build OK. In PR #36.
+
+![view](shots/icons-view.png)
+![profile](shots/icons-profile.png)
