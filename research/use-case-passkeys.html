@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<style>
+:root{--gap:12px}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font-sans);color:var(--foreground);font-size:14px;line-height:1.45}
+.top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:4px 0 14px}
+.top h1{font-size:22px;margin:0;font-weight:650;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 9px;border-radius:999px;background:var(--secondary);color:var(--secondary-foreground)}
+.pill.ok{background:color-mix(in srgb,var(--success) 18%,transparent);color:var(--success)}
+.pill.bad{background:color-mix(in srgb,var(--destructive) 18%,transparent);color:var(--destructive)}
+.pill.honey{background:color-mix(in srgb,#efa220 22%,transparent);color:#c9840f}
+.step{display:grid;grid-template-columns:34px 1fr;gap:10px;margin-bottom:18px}
+.num{width:28px;height:28px;border-radius:50%;background:#efa220;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;margin-top:2px}
+.act{font-weight:600;font-size:15px;margin:3px 0 8px}
+.act small{font-weight:400;color:var(--muted-foreground)}
+.lane{display:flex;flex-direction:column;gap:6px;border-left:2px dashed var(--border);padding-left:12px;margin:6px 0 10px}
+.call{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:start;background:var(--card);border-radius:var(--radius);padding:8px 10px}
+.call .ic{width:18px;height:18px;margin-top:1px;color:var(--muted-foreground)}
+.call b{font-family:var(--font-mono);font-size:12.5px;font-weight:600}
+.call .meta{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.call .out{grid-column:2/4;color:var(--muted-foreground);font-size:12.5px}
+.news{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:3px}
+.news li{display:grid;grid-template-columns:52px 1fr;gap:6px;color:var(--foreground);font-size:12.5px}
+.news li span{color:var(--muted-foreground);font-family:var(--font-mono);font-size:11.5px}
+.screen{background:var(--card);border-radius:var(--radius);padding:14px;display:grid;gap:10px}
+.screen .h{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:650}
+.tile{width:32px;height:32px;border-radius:50%;background:var(--secondary);display:grid;place-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted-foreground)}
+.row{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;align-items:start}
+.card{border-radius:12px;overflow:hidden;background:var(--background)}
+.card img{display:block;width:100%;height:150px;object-fit:cover;object-position:top;background:#fff}
+.card div{padding:8px 10px;font-size:12.5px}
+.rel{display:grid;gap:6px}
+.rel div{display:flex;justify-content:space-between;align-items:center;background:var(--background);border-radius:10px;padding:7px 10px;font-size:12.5px}
+.rel div i{font-style:normal;color:var(--muted-foreground);font-size:11px}
+.quote{font-size:12.5px;border-left:3px solid #efa220;padding-left:10px;color:var(--foreground)}
+.foot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.k{background:var(--card);border-radius:var(--radius);padding:10px 12px}
+.k b{display:block;font-size:20px;font-weight:650}
+.k span{color:var(--muted-foreground);font-size:12px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.vs div{background:var(--card);border-radius:var(--radius);padding:10px 12px;font-size:12.5px}
+.vs div b{display:block;margin-bottom:3px}
+.note{color:var(--muted-foreground);font-size:12px;margin-top:10px}
+svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:560px){.row,.foot,.vs{grid-template-columns:1fr}}
+</style></head><body>
+
+<div class="top">
+  <h1>«passkeys» · un caso real</h1>
+  <span class="pill">alumna de DAW · tema: autenticación</span>
+  <span class="pill honey">Monid en vivo</span>
+</div>
+
+<!-- STEP 1 -->
+<div class="step"><div class="num">1</div><div>
+  <div class="act">Escribe «passkeys» <small>· ajuste: visual primero</small></div>
+  <div class="lane">
+    <div class="call"><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg><div><b>0 ms</b> cabecera «Passkeys» + esqueleto</div><div class="meta"><span class="pill">sin modelo aún</span></div></div>
+    <div class="call"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><div><b>discover</b> «noticias recientes sobre un tema»</div><div class="meta"><span class="pill">1,3 s</span><span class="pill">gratis</span></div></div>
+    <div class="call"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg><div><b>exa /search</b> «passkeys adoption news 2026» · lite · 5</div><div class="meta"><span class="pill">5,6 s</span><span class="pill">$0,004</span><span class="pill ok">OK</span></div>
+      <div class="out"><ul class="news">
+        <li><span>15 oct</span>Passkey Index 2026 — FIDO Alliance</li>
+        <li><span>20 oct</span>Amazon: acceso sin contraseña con passkeys</li>
+        <li><span>13 oct</span>Dashlane: Google, GitHub y HubSpot lideran</li>
+        <li><span>13 sep</span>GOV.UK: passkeys para servicios públicos</li>
+        <li><span>10 sep</span>Singpass amplía passkeys a Android</li>
+      </ul></div></div>
+    <div class="call"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></svg><div><b>parallel /image-search</b> «passkey login flow diagram» · fast</div><div class="meta"><span class="pill">6,9 s</span><span class="pill">$0,001</span><span class="pill ok">OK</span></div>
+      <div class="out">diagramas de web.dev, W3C, Yubico, FusionAuth</div></div>
+  </div>
+  <div class="screen">
+    <div class="h"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M15 8l2 2"/></svg></span>Passkeys</div>
+    <div class="chips"><span class="chip">FIDO Alliance · via Monid · exa</span><span class="chip">GOV.UK · via Monid · exa</span><span class="chip">web.dev · via Monid · parallel</span></div>
+    <div class="row">
+      <div class="card"><img src="https://web.dev/static/articles/passkey-registration/image/passkey-sequence-diagram.png" alt="Diagrama de registro de una passkey (web.dev)"><div><b>Cómo se crea una passkey</b><br>El servidor envía un reto; el dispositivo firma con una clave privada que nunca sale de él.</div></div>
+      <div class="rel">
+        <div>WebAuthn <i>forma parte</i></div>
+        <div>Contraseñas <i>contrasta</i></div>
+        <div>Phishing <i>lleva a</i></div>
+        <div>FIDO2 <i>relacionado</i></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- STEP 2 -->
+<div class="step"><div class="num">2</div><div>
+  <div class="act">Pasa el ratón por «WebAuthn» y pulsa ↓ más hondo <small>· precargado mientras dudaba</small></div>
+  <div class="lane">
+    <div class="call"><svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/></svg><div><b>litescrape /wikipedia/article</b> «WebAuthn»</div><div class="meta"><span class="pill">7,0 s</span><span class="pill">$0,00015</span><span class="pill ok">OK</span></div>
+      <div class="out"><div class="quote">«Web Authentication (WebAuthn) es un estándar web publicado por el W3C. Define una API que los sitios usan para autenticar con credenciales WebAuthn (passkeys)…»</div></div></div>
+  </div>
+  <div class="screen"><div class="h"><span class="tile">↓</span>Cómo funciona WebAuthn</div>
+    <div class="chips"><span class="chip">Wikipedia · via Monid · litescrape</span></div>
+    <div style="font-size:12.5px;color:var(--muted-foreground)">Figura: navegador ↔ autenticador ↔ servidor · registro y login · la clave privada se queda en el dispositivo</div>
+  </div>
+</div></div>
+
+<!-- STEP 3 -->
+<div class="step"><div class="num">3</div><div>
+  <div class="act">En el mapa abre el fantasma «¿Son a prueba de phishing?»</div>
+  <div class="lane">
+    <div class="call"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><div><b>discover</b> «buscar artículos científicos»</div><div class="meta"><span class="pill">1,4 s</span><span class="pill">gratis</span></div></div>
+    <div class="call"><svg class="ic" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div><b>litescrape /google/scholar</b> «passkeys phishing resistance user study»</div><div class="meta"><span class="pill">9,8 s</span><span class="pill">$0</span><span class="pill bad">503 del proveedor</span></div>
+      <div class="out">Monid no lo cobra · el agente recibe «Continue with what you have» y sigue: la vista se construye con lo ya encontrado y el modelo</div></div>
+  </div>
+</div></div>
+
+<div class="foot">
+  <div class="k"><b>$0,00515</b><span>3 pasos · 4 ejecuciones · 3 búsquedas</span></div>
+  <div class="k"><b>1 clave</b><span>MONID_API_KEY en .env · 1 saldo</span></div>
+  <div class="k"><b>$0,05 · $1</b><span>tope por llamada · por sesión, reservado en SQL</span></div>
+</div>
+<div class="vs">
+  <div><b>Sin Monid</b>El modelo explica passkeys con lo que recuerda de su entrenamiento. Sin fechas, sin fuentes y sin imágenes reales.</div>
+  <div><b>Con Monid</b>Noticias de sep–oct 2026, diagramas reales de W3C y web.dev, el estándar citado… y cada fuente dice de dónde viene.</div>
+</div>
+<div class="note">Las llamadas, los tiempos, los costes y los resultados son reales (16 dic, tu clave). La parte del modelo, es decir, qué herramienta elegir y cómo escribir la vista, la hice yo como orquestador. En producción la hace el modelo de la instancia. Las pantallas son un esquema; las capturas reales del simulador están en el diario.</div>
+</body></html>

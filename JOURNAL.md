@@ -503,3 +503,21 @@ from hardening.
 (0.38.0–0.38.5). The summary is draft PR #37 / [SUMMARY.md](SUMMARY.md). The one thing not done is a
 full live run with a real LLM, because there's no LLM key on this machine. The first real run is
 Jose's, with the runbook above.
+
+## 2026-12-16 12:19 UTC: a real use case, traced live
+
+At Jose's request: a DAW student explores "passkeys". I played the orchestrator and made real
+Monid calls with the instance key: discover, then exa `/search`, parallel `/image-search`,
+litescrape `/wikipedia/article` and litescrape `/google/scholar`.
+**0.00515 USD** for 3 steps (balance 10.98955 USD).
+
+Real material came back: FIDO's *Passkey Index 2026* (15 Oct), GOV.UK and Amazon passkey news,
+web.dev and W3C sign-in diagrams, and the WebAuthn article. **Scholar failed with a provider 503.**
+Monid didn't charge for it, our client turned it into "Continue with what you have", and the view
+would build from what was already found. That's the failure path working live.
+
+Page: [research/use-case-passkeys.html](research/use-case-passkeys.html). Raw trace:
+[research/use-case-passkeys-trace.json](research/use-case-passkeys-trace.json).
+
+Also running: icons instead of words for the ask options, the profile and the relation labels
+(Jose: "for Less / More it's better to use icons").
