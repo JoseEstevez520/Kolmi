@@ -285,6 +285,8 @@ export function createExploreStore(transport = liveTransport, options = {}) {
 
   let errorTimer = null
   let slowTimer = null
+  let streamSeq = 0
+  let activeRun = null
 
   function clearSlowTimer() {
     clearTimeout(slowTimer)
@@ -317,6 +319,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
 
   function reset() {
     abort()
+    activeRun = null
     clearError()
     state.session = null
     state.viewId = null
@@ -387,6 +390,9 @@ export function createExploreStore(transport = liveTransport, options = {}) {
         ]),
       ),
     }
+    const runToken = ++streamSeq
+    activeRun = runToken
+    let runSessionId = before.session?.id ?? null
     const controller = new AbortController()
     state._controller = controller
     state.streaming = true
@@ -464,10 +470,11 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     }
 
     const onEvent = (type, data) => {
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted || activeRun !== runToken) return
       if (type === 'session') {
         const session = data.session
         if (!session) return
+        runSessionId = session.id ?? runSessionId
         const same = Boolean(state.session && String(state.session.id) === String(session.id))
         const incomingTrail = Array.isArray(session.trail) ? [...session.trail] : []
         if (!same) {
@@ -627,6 +634,11 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     } catch (e) {
       if (!controller.signal.aborted) failure = e?.message || t('explore.error')
     }
+    // A session load or reset since this run began owns the state now: its late finish must not
+    // restore an old snapshot or clear a newer stream's flags.
+    const stillActive = () =>
+      activeRun === runToken && String(state.session?.id ?? '') === String(runSessionId ?? '')
+    if (!stillActive()) return
     clearSlow()
 
     if (controller.signal.aborted) {

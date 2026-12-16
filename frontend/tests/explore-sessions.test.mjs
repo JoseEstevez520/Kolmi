@@ -144,3 +144,40 @@ test('opening a session loads the last trail view and is instant from cache afte
   assert.equal(store.state.session.id, SESSION_A.id)
   assert.equal(store.state.viewId, VIEW_1.id)
 })
+
+test('a late aborted stream does not overwrite a newly loaded cached session', async () => {
+  const transport = makeTransport()
+  const store = createExploreStore(transport, { slowMs: 0, errorMs: 0 })
+  await store.loadSession(SESSION_A.id)
+  await store.loadSession(SESSION_B.id)
+  await store.loadSession(SESSION_A.id)
+
+  let release
+  const stuck = new Promise((resolve) => (release = resolve))
+  let signal = null
+  transport.step = async (params, onEvent, runSignal) => {
+    signal = runSignal
+    onEvent('plan', {
+      type: 'plan',
+      view: { id: 'view-a-new', title: 'Pending', icon: '', region: '', parent_id: 'view-1', edge: 'deeper', provisional: true },
+    })
+    await stuck
+  }
+
+  const pending = store.step({ gesture: 'deeper' })
+  assert.equal(store.state.streaming, true)
+  assert.equal(store.state.viewId, 'view-a-new')
+
+  await store.loadSession(SESSION_B.id)
+  assert.equal(signal.aborted, true)
+  assert.equal(store.state.session.id, SESSION_B.id)
+  assert.equal(store.state.viewId, VIEW_2.id)
+
+  release()
+  await pending
+  assert.equal(store.state.session.id, SESSION_B.id)
+  assert.equal(store.state.viewId, VIEW_2.id)
+  assert.equal(store.state.streaming, false)
+  assert.deepEqual(store.state.session.trail, ['view-2'])
+  assert.equal(store.state.views['view-a-new'], undefined)
+})
