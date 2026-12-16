@@ -240,15 +240,17 @@ minutes keyed by the query, so repeated discovery is free.
 ### Prefetch and its cost checkpoint
 
 Hovering or keyboard-focusing a related item or a ghost for 500 ms calls `explore_prefetch`
-(POST, student; never a chat or MCP tool) with the session, view, gesture, piece or ghost. The
-web debounces it, cancels it when the pointer leaves first and never fires it on touch. The
-action returns `{ok, key}` quickly and runs the orchestrator (plan plus Monid tools) in a
-background thread. The resulting plan, statuses and sources are kept in a process cache keyed
-by `(user, session, from view, gesture, normalized title)` for 2 minutes. A matching stream
-still checks revisit dedupe first, then reuses the cached plan (waiting for an in-flight one
-instead of starting another), replays its statuses and sources, and goes straight to the UI
-agent with no second orchestrator call. Hits and misses are logged per session as structured
-`explore prefetch` lines.
+with the session, view, gesture, piece or ghost. The web debounces it, cancels it when the pointer
+leaves first and never fires it on touch; on the map, ghost hover comes from `SpatialMap`'s
+`hover` event. The action returns `{ok, key}` quickly and runs the orchestrator (plan plus Monid
+tools) in a background thread. The resulting plan, statuses and sources are kept in a process
+cache keyed by `(user, session, from view, gesture, normalized title)` for 2 minutes. `deeper`
+and `beside` on the same target title share one key, so hovering a related item warms the plan
+for a `deeper` click too while the saved view keeps the edge of the actual click. A matching
+stream still checks revisit dedupe first, then reuses the cached plan (waiting for an in-flight
+one instead of starting another), replays its statuses and sources, and goes straight to the UI
+agent with no second orchestrator call; the prefetched plan still passes the ask guard before it
+is saved. Hits and misses are logged per session as structured `explore prefetch` lines.
 
 This is the cost checkpoint for prefetch: at most 2 prefetches in flight per session and at most
 6 per view; a prefetch's Monid spend is charged to the session's `cost_usd` budget whether or
