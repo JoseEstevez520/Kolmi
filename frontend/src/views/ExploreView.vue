@@ -28,6 +28,11 @@ import ExploreSources from '../components/explore/ExploreSources.vue'
 import ExploreViewBody from '../components/explore/ExploreViewBody.vue'
 import { DEFAULT_PREFS, useExploreStore } from '../lib/explore.js'
 import { exploreIcon } from '../lib/explore-icons.js'
+import {
+  createPrefetchScheduler,
+  isIntentEvent,
+  normalizeTitle,
+} from '../lib/explore-prefetch.js'
 import { motionOn } from '../lib/motion.js'
 
 // Explore: a topic starts from one blank field, a light setup the first time, and then one
@@ -91,6 +96,51 @@ const allGhosts = computed(() => {
 
 const gestureAnchor = computed(() => anchor.value)
 
+// Intent prefetch: hovering or keyboard-focusing a related item or ghost for 500 ms warms the
+// plan in the background, once per target. It never changes what is on screen.
+const prefetchScheduler = createPrefetchScheduler({
+  send: (target) => store.prefetch(target.payload),
+})
+
+function prefetchRelated({ item, event }) {
+  if (!isIntentEvent(event) || state.streaming || !state.session || !state.viewId) return
+  const title = String(item?.title || '').trim()
+  if (!title) return
+  prefetchScheduler.schedule({
+    key: [state.session.id, state.viewId, 'beside', normalizeTitle(title)].join('|'),
+    payload: {
+      gesture: 'beside',
+      fromViewId: state.viewId,
+      piece: { kind: 'related', ref: title, text: title },
+    },
+  })
+}
+
+function prefetchGhost({ ghost, event }) {
+  if (!isIntentEvent(event) || state.streaming || !state.session) return
+  const title = String(ghost?.title || '').trim()
+  if (!title) return
+  const fromViewId = ghost.from || state.viewId || ''
+  prefetchScheduler.schedule({
+    key: [state.session.id, fromViewId, 'ghost', normalizeTitle(title)].join('|'),
+    payload: {
+      gesture: 'ghost',
+      fromViewId,
+      ghost: {
+        title,
+        icon: ghost.icon || '',
+        region: ghost.region || '',
+        relation: ghost.relation || 'related',
+        from: ghost.from || fromViewId,
+      },
+    },
+  })
+}
+
+function cancelPrefetch() {
+  prefetchScheduler.cancel()
+}
+
 // Route: /explore starts clean, /explore/:sessionId opens a saved session from the server.
 watch(
   () => route.params.sessionId,
@@ -117,13 +167,29 @@ watch(
 
 watch(
   () => state.viewId,
-  () => clearSelection(),
+  () => {
+    clearSelection()
+    cancelPrefetch()
+  },
+)
+
+watch(
+  () => state.session?.id,
+  () => prefetchScheduler.reset(),
 )
 
 watch(
   () => state.mapOpen,
   (open) => {
+    cancelPrefetch()
     if (open) clearSelection()
+  },
+)
+
+watch(
+  () => state.streaming,
+  (streaming) => {
+    if (streaming) cancelPrefetch()
   },
 )
 
@@ -444,6 +510,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  prefetchScheduler.cancel()
   window.removeEventListener('wheel', onWheel)
   window.removeEventListener('touchstart', onTouchStart)
   window.removeEventListener('touchmove', onTouchMove)
@@ -588,6 +655,8 @@ function onGestureOpen(open) {
             @open="openFromMap"
             @open-ghost="openGhost"
             @compare="compareFromMap"
+            @prefetch-ghost="prefetchGhost"
+            @prefetch-cancel="cancelPrefetch"
           />
         </div>
 
@@ -654,6 +723,8 @@ function onGestureOpen(open) {
                     :disabled="state.streaming"
                     class="explore-related"
                     @select="selectRelated"
+                    @intent="prefetchRelated"
+                    @cancel="cancelPrefetch"
                   />
                 </aside>
               </div>
