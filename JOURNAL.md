@@ -489,3 +489,17 @@ latency ladder, the core of the demo. **Decision:** stream **per statement**. Ea
 as soon as it's complete, sanitised and checked on its own; a retry sends `reset`, which the
 frontend already handles. That's running now, together with the Monid live fixes (`image_url`;
 tool health, p50 and price shown to the agent; real outputs kept as fixtures).
+
+## 2026-12-16 10:31 UTC: final check on `explore/hardening`
+
+Walked the full flow on the final branch in the `/dev/explore` simulator: start → view (sources,
+a real image card, the ask, related items) → select Neuron → deeper → map. Nothing regressed
+from hardening.
+
+![final focus](shots/final-focus.png)
+![final map](shots/final-map.png)
+
+**State at close.** Every planned phase is built and in a PR: #29, #31–#36, and elastic-ui#5
+(0.38.0–0.38.5). The summary is draft PR #37 / [SUMMARY.md](SUMMARY.md). The one thing not done is a
+full live run with a real LLM, because there's no LLM key on this machine. The first real run is
+Jose's, with the runbook above.
