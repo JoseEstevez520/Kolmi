@@ -1,13 +1,14 @@
 <script setup>
 import { reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Button, RadioGroup, RadioGroupItem, TagsInput } from 'elastic-ui'
-import { Check, X } from '@lucide/vue'
+import { Button, TagsInput, ToggleGroup, ToggleGroupItem, Tooltip } from 'elastic-ui'
+import { Check, Lightbulb, X } from '@lucide/vue'
 import { DEFAULT_PREFS } from '../../lib/explore.js'
+import { askOptionIcon, axisIcon } from '../../lib/explore-icons.js'
 
 // The light setup: first time before a topic starts, and again from the profile button to
-// change it. Four quick choices, all saved by the screen with explore_prefs; skip leaves the
-// defaults and starts.
+// change it. Four quick icon choices, all saved by the screen with explore_prefs; skip leaves
+// the defaults and starts.
 const props = defineProps({
   open: { type: Boolean, default: false },
   prefs: { type: Object, default: () => ({}) },
@@ -24,8 +25,10 @@ const draft = reactive({
   known: [],
 })
 
+const FORMATS = ['text', 'visual']
 const DEPTHS = ['overview', 'balanced', 'deep']
 const DENSITIES = ['concise', 'balanced', 'rich']
+const PACES = ['calm', 'steady', 'fast']
 
 watch(
   () => props.open,
@@ -37,11 +40,13 @@ watch(
     const legacyDepth = { 1: 'overview', 2: 'balanced', 3: 'deep' }[Number(source.depth)]
     draft.depth = DEPTHS.includes(source.depth) ? source.depth : legacyDepth || DEFAULT_PREFS.depth
     draft.density = DENSITIES.includes(source.density) ? source.density : DEFAULT_PREFS.density
-    draft.pace = ['calm', 'steady', 'fast'].includes(source.pace) ? source.pace : DEFAULT_PREFS.pace
+    draft.pace = PACES.includes(source.pace) ? source.pace : DEFAULT_PREFS.pace
     draft.known = Array.isArray(source.known) ? [...source.known] : []
   },
   { immediate: true },
 )
+
+const optionLabel = (option) => t(`explore.setup.${option}`)
 
 function save() {
   emit('save', {
@@ -68,53 +73,105 @@ function save() {
       aria-modal="true"
       :aria-label="t('explore.setup.title')"
     >
-      <div class="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center gap-9 px-6 py-12">
+      <div class="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center gap-8 px-6 py-12">
         <h2 class="m-0 text-display text-fg">{{ t('explore.setup.title') }}</h2>
 
-        <section class="flex flex-col gap-2">
-          <span class="text-label text-fg-muted">{{ t('explore.setup.format') }}</span>
-          <RadioGroup v-model="draft.format" row :label="t('explore.setup.format')">
-            <RadioGroupItem value="text">{{ t('explore.setup.text') }}</RadioGroupItem>
-            <RadioGroupItem value="visual">{{ t('explore.setup.visual') }}</RadioGroupItem>
-          </RadioGroup>
-        </section>
+        <div class="flex items-center gap-3">
+          <span class="flex size-8 shrink-0 items-center justify-center text-fg-muted" :title="t('explore.setup.format')">
+            <component :is="axisIcon('visual')" class="size-4" :stroke-width="1.6" aria-hidden="true" />
+          </span>
+          <ToggleGroup v-model="draft.format" type="single" :aria-label="t('explore.setup.format')" class="self-start">
+            <ToggleGroupItem
+              v-for="option in FORMATS"
+              :key="option"
+              :value="option"
+              :aria-label="optionLabel(option)"
+              class="size-9 p-0"
+            >
+              <Tooltip :content="optionLabel(option)">
+                <span class="inline-flex size-full items-center justify-center" aria-hidden="true">
+                  <component :is="askOptionIcon('visual', option)" class="size-4" :stroke-width="1.6" />
+                </span>
+              </Tooltip>
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
 
-        <section class="flex flex-col gap-2">
-          <span class="text-label text-fg-muted">{{ t('explore.setup.depth') }}</span>
-          <RadioGroup v-model="draft.depth" row :label="t('explore.setup.depth')">
-            <RadioGroupItem value="overview">{{ t('explore.setup.overview') }}</RadioGroupItem>
-            <RadioGroupItem value="balanced">{{ t('explore.setup.balanced') }}</RadioGroupItem>
-            <RadioGroupItem value="deep">{{ t('explore.setup.deep') }}</RadioGroupItem>
-          </RadioGroup>
-        </section>
+        <div class="flex items-center gap-3">
+          <span class="flex size-8 shrink-0 items-center justify-center text-fg-muted" :title="t('explore.setup.depth')">
+            <component :is="axisIcon('depth')" class="size-4" :stroke-width="1.6" aria-hidden="true" />
+          </span>
+          <ToggleGroup v-model="draft.depth" type="single" :aria-label="t('explore.setup.depth')" class="self-start">
+            <ToggleGroupItem
+              v-for="option in DEPTHS"
+              :key="option"
+              :value="option"
+              :aria-label="optionLabel(option)"
+              class="size-9 p-0"
+            >
+              <Tooltip :content="optionLabel(option)">
+                <span class="inline-flex size-full items-center justify-center" aria-hidden="true">
+                  <component :is="askOptionIcon('depth', option)" class="size-4" :stroke-width="1.6" />
+                </span>
+              </Tooltip>
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
 
-        <section class="flex flex-col gap-2">
-          <span class="text-label text-fg-muted">{{ t('explore.setup.density') }}</span>
-          <RadioGroup v-model="draft.density" row :label="t('explore.setup.density')">
-            <RadioGroupItem value="concise">{{ t('explore.setup.concise') }}</RadioGroupItem>
-            <RadioGroupItem value="balanced">{{ t('explore.setup.balanced') }}</RadioGroupItem>
-            <RadioGroupItem value="rich">{{ t('explore.setup.rich') }}</RadioGroupItem>
-          </RadioGroup>
-        </section>
+        <div class="flex items-center gap-3">
+          <span class="flex size-8 shrink-0 items-center justify-center text-fg-muted" :title="t('explore.setup.density')">
+            <component :is="axisIcon('density')" class="size-4" :stroke-width="1.6" aria-hidden="true" />
+          </span>
+          <ToggleGroup v-model="draft.density" type="single" :aria-label="t('explore.setup.density')" class="self-start">
+            <ToggleGroupItem
+              v-for="option in DENSITIES"
+              :key="option"
+              :value="option"
+              :aria-label="optionLabel(option)"
+              class="size-9 p-0"
+            >
+              <Tooltip :content="optionLabel(option)">
+                <span class="inline-flex size-full items-center justify-center" aria-hidden="true">
+                  <component :is="askOptionIcon('density', option)" class="size-4" :stroke-width="1.6" />
+                </span>
+              </Tooltip>
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
 
-        <section v-if="first" class="flex flex-col gap-2">
-          <span class="text-label text-fg-muted">{{ t('explore.setup.known') }}</span>
+        <div v-if="first" class="flex items-start gap-3">
+          <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center text-fg-muted" :title="t('explore.setup.known')">
+            <Lightbulb class="size-4" :stroke-width="1.6" aria-hidden="true" />
+          </span>
           <TagsInput
             v-model="draft.known"
+            class="min-w-0 flex-1"
             :placeholder="t('explore.setup.knownPlaceholder')"
             :aria-label="t('explore.setup.known')"
             :remove-label="t('explore.setup.removeKnown')"
           />
-        </section>
+        </div>
 
-        <section class="flex flex-col gap-2">
-          <span class="text-label text-fg-muted">{{ t('explore.setup.pace') }}</span>
-          <RadioGroup v-model="draft.pace" row :label="t('explore.setup.pace')">
-            <RadioGroupItem value="calm">{{ t('explore.setup.calm') }}</RadioGroupItem>
-            <RadioGroupItem value="steady">{{ t('explore.setup.steady') }}</RadioGroupItem>
-            <RadioGroupItem value="fast">{{ t('explore.setup.fast') }}</RadioGroupItem>
-          </RadioGroup>
-        </section>
+        <div class="flex items-center gap-3">
+          <span class="flex size-8 shrink-0 items-center justify-center text-fg-muted" :title="t('explore.setup.pace')">
+            <component :is="axisIcon('pace')" class="size-4" :stroke-width="1.6" aria-hidden="true" />
+          </span>
+          <ToggleGroup v-model="draft.pace" type="single" :aria-label="t('explore.setup.pace')" class="self-start">
+            <ToggleGroupItem
+              v-for="option in PACES"
+              :key="option"
+              :value="option"
+              :aria-label="optionLabel(option)"
+              class="size-9 p-0"
+            >
+              <Tooltip :content="optionLabel(option)">
+                <span class="inline-flex size-full items-center justify-center" aria-hidden="true">
+                  <component :is="askOptionIcon('pace', option)" class="size-4" :stroke-width="1.6" />
+                </span>
+              </Tooltip>
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
 
         <div class="flex items-center gap-2 pt-2">
           <Button variant="solid" size="lg" :icon="Check" @click="save">

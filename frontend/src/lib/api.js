@@ -27,7 +27,7 @@ async function checkAccess() {
 }
 
 // `keepalive` lets a request outlive the page, for a save as the tab closes.
-export async function request(path, { method = 'GET', body, keepalive = false, renewed = false } = {}) {
+export async function request(path, { method = 'GET', body, keepalive = false, renewed = false, signal } = {}) {
   // A reload draws the shell before Supabase has refreshed a stale token: wait for it.
   if (!ready.value) await authReady
   const token = await freshToken({ force: renewed })
@@ -42,6 +42,7 @@ export async function request(path, { method = 'GET', body, keepalive = false, r
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       keepalive,
+      ...(signal ? { signal } : {}),
     })
   } catch {
     throw new ApiError(0, t('api.unreachable'))
@@ -59,7 +60,7 @@ export async function request(path, { method = 'GET', body, keepalive = false, r
 
   // A token the server no longer takes: renew the session once and ask again.
   if (response.status === 401 && token && !renewed) {
-    return request(path, { method, body, keepalive, renewed: true })
+    return request(path, { method, body, keepalive, renewed: true, signal })
   }
 
   if (!response.ok) {

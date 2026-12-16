@@ -1,6 +1,6 @@
-import { computed, reactive, watch } from 'vue'
+import { computed, effectScope, isRef, reactive, watch } from 'vue'
 import { BASE_URL, ApiError, request } from './api.js'
-import { freshToken } from './auth.js'
+import { freshToken, session as authSession } from './auth.js'
 import { t } from './i18n.js'
 
 // Explore's API, its streamed SSE path and the state of one session. The screen replaces a view
@@ -158,7 +158,7 @@ export async function streamExplore(params, onEvent, signal) {
 export const liveTransport = {
   profile: () => request('/explore_profile'),
   sessions: () => request('/explore_sessions'),
-  session: (id) => request(`/explore_session?session_id=${encodeURIComponent(id)}`),
+  session: (id, signal) => request(`/explore_session?session_id=${encodeURIComponent(id)}`, { signal }),
   start: (params, onEvent, signal) => streamExplore({ ...params, gesture: 'start' }, onEvent, signal),
   step: (params, onEvent, signal) => streamExplore(params, onEvent, signal),
   known: ({ view_id, known }) => request('/explore_known', { method: 'POST', body: { view_id, known } }),
@@ -220,6 +220,18 @@ export function createExploreStore(transport = liveTransport, options = {}) {
   const dismissedAsks = new Set()
   let shownSince = Date.now()
   let skippedByBack = 0
+  const userSource = options.userId
+  const readUserId = () => {
+    let id
+    if (typeof userSource === 'function') id = userSource()
+    else if (isRef(userSource)) id = userSource.value
+    else if (userSource !== undefined) id = userSource
+    else id = authSession.value?.user?.id ?? null
+    return id == null || id === '' ? null : String(id)
+  }
+  let activeUserId = readUserId()
+  const cacheKey = (id) => `${activeUserId ?? ''}:${String(id)}`
+  let accountSeq = 0
 
   const currentView = computed(() => {
     const id = state.slow && state.slowViewId ? state.slowViewId : state.viewId
@@ -285,6 +297,16 @@ export function createExploreStore(transport = liveTransport, options = {}) {
 
   let errorTimer = null
   let slowTimer = null
+  let streamSeq = 0
+  let activeRun = null
+  let loadSeq = 0
+  let loadController = null
+
+  function cancelLoad() {
+    loadController?.abort?.()
+    loadController = null
+    loadSeq += 1
+  }
 
   function clearSlowTimer() {
     clearTimeout(slowTimer)
@@ -317,6 +339,8 @@ export function createExploreStore(transport = liveTransport, options = {}) {
 
   function reset() {
     abort()
+    activeRun = null
+    cancelLoad()
     clearError()
     state.session = null
     state.viewId = null
@@ -335,6 +359,33 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     shownSince = Date.now()
     skippedByBack = 0
   }
+
+  // A different person (or nobody) owns nothing of the previous one: no prefs, no cached
+  // sessions, no list and no stream left running.
+  function resetAccount() {
+    accountSeq += 1
+    reset()
+    state.prefs = {}
+    state.hasPrefs = false
+    state.profileLoaded = false
+    state.sessions = []
+    state.sessionsLoaded = false
+    sessionCache.clear()
+  }
+
+  // Detached so a store shared across the app keeps following auth after the component that
+  // first asked for it unmounts.
+  effectScope(true).run(() => {
+    watch(
+      readUserId,
+      (next) => {
+        if (next === activeUserId) return
+        activeUserId = next
+        resetAccount()
+      },
+      { flush: 'sync' },
+    )
+  })
 
   watch(
     () => state.viewId,
@@ -387,6 +438,9 @@ export function createExploreStore(transport = liveTransport, options = {}) {
         ]),
       ),
     }
+    const runToken = ++streamSeq
+    activeRun = runToken
+    let runSessionId = before.session?.id ?? null
     const controller = new AbortController()
     state._controller = controller
     state.streaming = true
@@ -464,10 +518,11 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     }
 
     const onEvent = (type, data) => {
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted || activeRun !== runToken) return
       if (type === 'session') {
         const session = data.session
         if (!session) return
+        runSessionId = session.id ?? runSessionId
         const same = Boolean(state.session && String(state.session.id) === String(session.id))
         const incomingTrail = Array.isArray(session.trail) ? [...session.trail] : []
         if (!same) {
@@ -544,6 +599,10 @@ export function createExploreStore(transport = liveTransport, options = {}) {
         if (!live.sources.some((one) => one.url === source.url && one.title === source.title)) {
           live.sources.push(source)
         }
+        return
+      }
+      if (type === 'reset') {
+        live.source = ''
         return
       }
       if (type === 'token') {
@@ -627,6 +686,11 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     } catch (e) {
       if (!controller.signal.aborted) failure = e?.message || t('explore.error')
     }
+    // A session load or reset since this run began owns the state now: its late finish must not
+    // restore an old snapshot or clear a newer stream's flags.
+    const stillActive = () =>
+      activeRun === runToken && String(state.session?.id ?? '') === String(runSessionId ?? '')
+    if (!stillActive()) return
     clearSlow()
 
     if (controller.signal.aborted) {
@@ -643,10 +707,12 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       return
     }
 
-    if (!finished && !failure) failure = t('explore.dropped')
-    if (failure) {
+    // Once `done` arrived the view is saved: a later transport error (the visual pass) is
+    // non-fatal and must not roll back to the pre-stream snapshot.
+    const fatalFailure = finished ? '' : failure || t('explore.dropped')
+    if (fatalFailure) {
       restoreBefore()
-      setError(failure)
+      setError(fatalFailure)
     }
     for (const view of Object.values(state.views)) {
       if (view._streaming) view._streaming = false
@@ -657,7 +723,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     state._controller = null
     state.slow = false
     state.slowViewId = null
-    if (!failure && state.session?.id) rememberCurrentSession()
+    if (!fatalFailure && state.session?.id) rememberCurrentSession()
   }
 
   function rememberCurrentSession() {
@@ -666,16 +732,18 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     for (const [id, view] of Object.entries(state.views)) {
       if (view && !view._streaming) views[id] = clone(view)
     }
-    sessionCache.set(String(state.session.id), clone({ session: state.session, views }))
+    sessionCache.set(cacheKey(state.session.id), clone({ session: state.session, views }))
   }
 
   async function loadProfile({ force = false } = {}) {
     if (state.profileLoaded && !force) {
       return { prefs: state.prefs, has_prefs: state.hasPrefs }
     }
+    const seq = accountSeq
     try {
       if (typeof transport.profile === 'function') {
         const answer = await transport.profile()
+        if (seq !== accountSeq) return { prefs: state.prefs, has_prefs: state.hasPrefs }
         if (answer) {
           state.prefs = { ...(answer.prefs || {}) }
           state.hasPrefs = Boolean(answer.has_prefs)
@@ -684,7 +752,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     } catch {
       // Defaults still let the screen start if the profile read fails.
     } finally {
-      state.profileLoaded = true
+      if (seq === accountSeq) state.profileLoaded = true
     }
     return { prefs: state.prefs, has_prefs: state.hasPrefs }
   }
@@ -716,7 +784,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     const singleReplace =
       params?.piece?.kind === 'block' &&
       Boolean(params?.piece?.ref) &&
-      (params.gesture === 'what_if' || params.gesture === 'rewrite')
+      (params.gesture === 'what_if' || params.gesture === 'rewrite' || params.gesture === 'asked')
     await runStream('step', body, { singleReplace })
   }
 
@@ -802,8 +870,10 @@ export function createExploreStore(transport = liveTransport, options = {}) {
   async function toggleKnown() {
     const view = currentView.value
     if (!view || state.streaming) return
+    const seq = accountSeq
     try {
       const answer = await transport.known({ view_id: view.id, known: !view.known })
+      if (seq !== accountSeq) return
       const updated = answer?.view
       if (updated?.id) {
         state.views[updated.id] = {
@@ -816,18 +886,21 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       }
       rememberCurrentSession()
     } catch (e) {
-      setError(e?.message || t('explore.error'))
+      if (seq === accountSeq) setError(e?.message || t('explore.error'))
     }
   }
 
   async function updatePrefs(patch) {
     const partial = { ...(patch || {}) }
+    const seq = accountSeq
     state.hasPrefs = true
     try {
       const answer = await transport.prefs(partial)
+      if (seq !== accountSeq) return state.prefs
       if (answer?.prefs && typeof answer.prefs === 'object') state.prefs = { ...answer.prefs }
       else state.prefs = { ...(state.prefs || {}), ...partial }
     } catch (e) {
+      if (seq !== accountSeq) return state.prefs
       state.prefs = { ...(state.prefs || {}), ...partial }
       setError(e?.message || t('explore.error'))
       throw e
@@ -843,6 +916,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     const value = option?.value
     if (!Array.isArray(ask.options) || !ask.options.some((item) => item.value === value)) return
     const previous = view.ask
+    const seq = accountSeq
     state.views[view.id] = { ...state.views[view.id], ask: { ...ask, answered: true } }
     await step({
       gesture: 'rewrite',
@@ -850,6 +924,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       piece: { kind: 'block', ref: ask.piece, text: ask.prompt },
       answer: { value },
     })
+    if (seq !== accountSeq) return
     if (!state.error) {
       state.prefs = { ...(state.prefs || {}), [ask.axis]: value }
       state.hasPrefs = true
@@ -890,31 +965,40 @@ export function createExploreStore(transport = liveTransport, options = {}) {
   }
 
   async function loadSession(id) {
-    abort()
     reset()
     if (!id) return
-    const key = String(id)
+    const key = cacheKey(id)
     const cached = sessionCache.get(key)
     if (cached) {
       applyLoadedSession(clone(cached))
       return
     }
+    const token = ++loadSeq
+    const controller = new AbortController()
+    loadController = controller
     state.loading = true
     try {
-      const answer = await transport.session(id)
+      const answer = await transport.session(id, controller.signal)
+      if (token !== loadSeq) return
       const loaded = normalizeSessionAnswer(answer)
       sessionCache.set(key, clone(loaded))
       applyLoadedSession(loaded)
     } catch (e) {
+      if (token !== loadSeq) return
       setError(e?.message || t('explore.error'))
     } finally {
-      state.loading = false
+      if (token === loadSeq) {
+        loadController = null
+        state.loading = false
+      }
     }
   }
 
   async function loadSessions() {
+    const seq = accountSeq
     try {
       const list = await transport.sessions()
+      if (seq !== accountSeq) return state.sessions
       const next = Array.isArray(list) ? list : []
       state.sessions = next.slice().sort((a, b) => String(b?.created_at || '').localeCompare(String(a?.created_at || '')))
       state.sessionsLoaded = true
@@ -929,11 +1013,13 @@ export function createExploreStore(transport = liveTransport, options = {}) {
   }
 
   async function deleteSession(id) {
+    const seq = accountSeq
     const answer = await transport.remove(id)
-    const key = String(id)
+    if (seq !== accountSeq) return answer
+    const key = cacheKey(id)
     sessionCache.delete(key)
-    state.sessions = state.sessions.filter((session) => String(session.id) !== key)
-    if (state.session && String(state.session.id) === key) reset()
+    state.sessions = state.sessions.filter((session) => String(session.id) !== String(id))
+    if (state.session && String(state.session.id) === String(id)) reset()
     return answer
   }
 

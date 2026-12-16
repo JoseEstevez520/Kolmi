@@ -25,6 +25,10 @@ from . import agent
 log = logging.getLogger(__name__)
 
 PREFETCH_TTL = 120.0
+VIEW_COUNTS_TTL = 600.0
+MAX_CACHE_ENTRIES = 256
+MAX_VIEW_COUNTS = 256
+PREFETCH_WAIT_TIMEOUT = 10.0
 MAX_IN_FLIGHT_PER_SESSION = 2
 MAX_PER_VIEW = 6
 PREFETCH_GESTURES = frozenset({"deeper", "beside", "ghost"})
@@ -48,7 +52,7 @@ class _Entry:
 
 _lock = threading.RLock()
 _cache: dict[CacheKey, _Entry] = {}
-_view_counts: dict[tuple[str, str], int] = {}
+_view_counts: dict[tuple[str, str], tuple[float, int]] = {}
 
 
 def clear() -> None:
@@ -56,6 +60,17 @@ def clear() -> None:
     with _lock:
         _cache.clear()
         _view_counts.clear()
+
+
+def purge_session(session_id: str) -> None:
+    """Drop a deleted session's cached prefetches and per-view counters."""
+    with _lock:
+        for key, entry in list(_cache.items()):
+            if entry.session_id == session_id:
+                _cache.pop(key, None)
+        for key in list(_view_counts):
+            if key[0] == session_id:
+                _view_counts.pop(key, None)
 
 
 def _normalize_title(title: Any) -> str:
@@ -93,6 +108,31 @@ def _purge_locked(now: float) -> None:
     ]
     for key in expired:
         _cache.pop(key, None)
+    view_ttl = min(VIEW_COUNTS_TTL, PREFETCH_TTL)
+    stale = [
+        key
+        for key, (saved_at, _count) in _view_counts.items()
+        if now - saved_at >= view_ttl
+    ]
+    for key in stale:
+        _view_counts.pop(key, None)
+
+
+def _evict_oldest_cache_locked(*, limit: int | None = None) -> None:
+    limit = MAX_CACHE_ENTRIES if limit is None else limit
+    while len(_cache) > max(0, limit):
+        oldest = min(
+            _cache.items(),
+            key=lambda item: (not item[1].done.is_set(), item[1].created_at),
+        )[0]
+        _cache.pop(oldest, None)
+
+
+def _evict_oldest_view_counts_locked(*, limit: int | None = None) -> None:
+    limit = MAX_VIEW_COUNTS if limit is None else limit
+    while len(_view_counts) > max(0, limit):
+        oldest = min(_view_counts.items(), key=lambda item: item[1][0])[0]
+        _view_counts.pop(oldest, None)
 
 
 def _in_flight_locked(session_id: str) -> int:
@@ -171,7 +211,8 @@ def start(run: Any, *, key: CacheKey | None = None) -> dict[str, Any]:
                 key_text(key),
             )
             return {"ok": False, "key": key_text(key)}
-        count = _view_counts.get((session_id, from_view), 0)
+        count_key = (session_id, from_view)
+        _saved_at, count = _view_counts.get(count_key, (now, 0))
         if count >= MAX_PER_VIEW:
             log.info(
                 "explore prefetch session_id=%s result=refused reason=view_limit key=%s",
@@ -181,7 +222,9 @@ def start(run: Any, *, key: CacheKey | None = None) -> dict[str, Any]:
             return {"ok": False, "key": key_text(key)}
         entry = _Entry(key=key, session_id=session_id, view_id=from_view)
         _cache[key] = entry
-        _view_counts[(session_id, from_view)] = count + 1
+        _view_counts[count_key] = (now, count + 1)
+        _evict_oldest_cache_locked()
+        _evict_oldest_view_counts_locked()
 
     log.info(
         "explore prefetch session_id=%s result=started gesture=%s key=%s",
@@ -219,8 +262,14 @@ def take(run: Any) -> tuple[agent.Plan, list[dict[str, Any]]] | None:
         log.info("explore prefetch session_id=%s result=miss key=%s", session_id, key_text(key))
         return None
 
-    # An in-flight prefetch is joined rather than starting a second orchestrator call.
-    entry.done.wait()
+    # An in-flight prefetch is joined briefly; a slow one falls back to a normal orchestrator run.
+    if not entry.done.wait(PREFETCH_WAIT_TIMEOUT):
+        log.info(
+            "explore prefetch session_id=%s result=miss reason=timeout key=%s",
+            session_id,
+            key_text(key),
+        )
+        return None
     now = time.monotonic()
     with _lock:
         _purge_locked(now)

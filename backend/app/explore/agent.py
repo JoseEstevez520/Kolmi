@@ -21,6 +21,7 @@ from ..class_settings import FALLBACK_LANGUAGE, language_name
 from ..config import get_settings
 from . import ml, monid
 from .monid import MonidError
+from .sanitize import is_http_url, sanitize_markdown, strip_html
 from .store import ExploreStore, merge_prefs
 
 log = logging.getLogger(__name__)
@@ -210,6 +211,7 @@ TOOL_RESULT_CHARS = 7000
 MONID_MAX_CALLS = 3
 MONID_CALL_TIMEOUT = 12.0
 FIND_TOOLS_TTL = 600.0
+MAX_FIND_CACHE_ENTRIES = 128
 _find_cache: dict[str, tuple[float, str]] = {}
 _find_cache_lock = threading.Lock()
 
@@ -217,6 +219,20 @@ _find_cache_lock = threading.Lock()
 def clear_find_cache() -> None:
     with _find_cache_lock:
         _find_cache.clear()
+
+
+def _purge_find_cache_locked(now: float, *, reserve: int = 0) -> None:
+    expired = [
+        key
+        for key, (saved_at, _reply) in _find_cache.items()
+        if now - saved_at >= FIND_TOOLS_TTL
+    ]
+    for key in expired:
+        _find_cache.pop(key, None)
+    limit = max(0, MAX_FIND_CACHE_ENTRIES - reserve)
+    while len(_find_cache) > limit:
+        oldest = min(_find_cache.items(), key=lambda item: item[1][0])[0]
+        _find_cache.pop(oldest, None)
 
 
 def _find_cache_get(key: str) -> str | None:
@@ -233,12 +249,77 @@ def _find_cache_get(key: str) -> str | None:
 
 
 def _find_cache_put(key: str, reply: str) -> None:
+    now = time.monotonic()
     with _find_cache_lock:
-        _find_cache[key] = (time.monotonic(), reply)
+        _purge_find_cache_locked(now, reserve=1)
+        _find_cache[key] = (now, reply)
+
+
+_COMPACT_MARKER = "…"
+
+
+def _clone_json(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _clone_json(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_clone_json(item) for item in value]
+    return value
+
+
+def _longest_string(value: Any) -> tuple[int, tuple[Any, ...] | None]:
+    best_len = 0
+    best_path: tuple[Any, ...] | None = None
+
+    def walk(node: Any, path: tuple[Any, ...]) -> None:
+        nonlocal best_len, best_path
+        if isinstance(node, str):
+            if len(node) > best_len:
+                best_len, best_path = len(node), path
+        elif isinstance(node, dict):
+            for key, item in node.items():
+                walk(item, path + (key,))
+        elif isinstance(node, list):
+            for index, item in enumerate(node):
+                walk(item, path + (index,))
+
+    walk(value, ())
+    return best_len, best_path
+
+
+def _get_path(value: Any, path: tuple[Any, ...]) -> Any:
+    node = value
+    for part in path:
+        node = node[part]
+    return node
+
+
+def _set_path(value: Any, path: tuple[Any, ...], replacement: Any) -> Any:
+    if not path:
+        return replacement
+    node = value
+    for part in path[:-1]:
+        node = node[part]
+    node[path[-1]] = replacement
+    return value
 
 
 def _compact(value: Any, limit: int = TOOL_RESULT_CHARS) -> str:
     text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    if len(text) <= limit:
+        return text
+    trimmed = _clone_json(value)
+    for _ in range(256):
+        text = json.dumps(trimmed, ensure_ascii=False, separators=(",", ":"))
+        excess = len(text) - limit
+        if excess <= 0:
+            return text
+        longest, path = _longest_string(trimmed)
+        if path is None or longest <= len(_COMPACT_MARKER):
+            break
+        current = _get_path(trimmed, path)
+        keep = max(0, len(current) - excess - len(_COMPACT_MARKER))
+        trimmed = _set_path(trimmed, path, current[:keep] + _COMPACT_MARKER)
+    text = json.dumps(trimmed, ensure_ascii=False, separators=(",", ":"))
     if len(text) <= limit:
         return text
     return text[:limit] + f"\n[Cut: {len(text) - limit} more characters. Continue with what you have.]"
@@ -252,8 +333,8 @@ FIND_TOOLS_TOOL = {
         "name": "find_tools",
         "description": (
             "Search Monid for external tools by meaning: papers, web search, news, images, data, "
-            "video, and more. Returns ranked endpoint cards with provider, endpoint, description "
-            "and price. Call this first to see what exists for the topic."
+            "video, and more. Returns ranked endpoint cards with provider, endpoint, description, "
+            "price and metrics (status, runTimeMs.p50). Call this first to see what exists for the topic."
         ),
         "parameters": {
             "type": "object",
@@ -299,7 +380,8 @@ RUN_TOOL_TOOL = {
         "name": "run_tool",
         "description": (
             "Run one Monid endpoint with an input that matches its schema from tool_input. "
-            "Returns the output and cost. Keep runs small and only call tools that help this view."
+            "Returns the output and cost. Keep runs small and only call tools that help this view. "
+            "If the schema has its own timeout parameter, set it to 10 seconds or less."
         ),
         "parameters": {
             "type": "object",
@@ -323,22 +405,53 @@ RUN_TOOL_TOOL = {
 MONID_TOOLS = [FIND_TOOLS_TOOL, TOOL_INPUT_TOOL, RUN_TOOL_TOOL]
 
 
-_URL_KEYS = ("url", "link", "href", "webUrl", "sourceUrl", "source_url")
+_URL_KEYS = ("url", "link", "source_page_url", "id", "href", "webUrl", "sourceUrl", "source_url")
 _TITLE_KEYS = ("title", "name", "headline", "label")
 _IMAGE_KEYS = (
     "image",
-    "imageUrl",
     "image_url",
+    "imageUrl",
     "thumbnail",
-    "thumbnailUrl",
     "thumbnail_url",
+    "thumbnailUrl",
     "og:image",
+    "og_image",
     "ogImage",
     "images",
     "photos",
+    "src",
 )
-_SNIPPET_KEYS = ("snippet", "description", "summary", "excerpt", "content", "text")
+_SNIPPET_KEYS = (
+    "snippet",
+    "text",
+    "summary",
+    "publication_info",
+    "description",
+    "excerpt",
+    "content",
+)
 _SNIPPET_LIMIT = 200
+
+
+def _norm_key(key: Any) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(key).lower())
+
+
+_IMAGE_KEY_NORMS = frozenset(_norm_key(entry) for entry in _IMAGE_KEYS)
+
+
+def _normalized_item(item: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, value in item.items():
+        out.setdefault(_norm_key(key), value)
+    return out
+
+
+def _is_image_key(key: Any) -> bool:
+    raw = str(key).strip().lower()
+    if re.match(r"^(?:images?|photos?|thumbnails?)\[\d+\]$", raw):
+        return True
+    return _norm_key(key) in _IMAGE_KEY_NORMS
 
 
 def source_key(source: dict[str, Any]) -> str:
@@ -370,36 +483,49 @@ def _source_kind(item: dict[str, Any], provider: str, endpoint: str) -> str:
 
 
 def _url_of(item: dict[str, Any]) -> str:
+    normalized = _normalized_item(item)
     for key in _URL_KEYS:
-        value = item.get(key)
-        if isinstance(value, str) and value.strip().startswith(("http://", "https://")):
+        value = normalized.get(_norm_key(key))
+        if isinstance(value, str) and is_http_url(value):
             return value.strip()
     return ""
+
+
+def _title_of(item: dict[str, Any]) -> str:
+    normalized = _normalized_item(item)
+    for key in _TITLE_KEYS:
+        candidate = normalized.get(_norm_key(key))
+        if isinstance(candidate, str) and candidate.strip():
+            return candidate.strip()
+    return ""
+
+
+def _is_https(value: str) -> bool:
+    return value.strip().lower().startswith("https://")
 
 
 def _https_url(value: Any) -> str:
     """A direct https image URL from a string or a small object with url/src/href."""
     if isinstance(value, dict):
-        for key in ("url", "src", "href", "imageUrl", "contentUrl"):
-            if isinstance(value.get(key), str):
-                candidate = value[key].strip()
-                if candidate.startswith("https://"):
-                    return candidate
+        normalized = _normalized_item(value)
+        for key in ("url", "src", "href", "imageUrl", "contentUrl", "image"):
+            candidate = normalized.get(_norm_key(key))
+            if isinstance(candidate, str) and _is_https(candidate):
+                return candidate.strip()
         return ""
     if isinstance(value, str):
         candidate = value.strip()
-        if candidate.startswith("https://"):
+        if _is_https(candidate):
             return candidate
     return ""
 
 
 def _image_of(item: dict[str, Any], *, url: str = "", kind: str = "") -> str:
     """The item's direct https image URL, if it has one (or is itself an image)."""
-    for key in _IMAGE_KEYS:
-        if key not in item:
+    for key, value in item.items():
+        if not _is_image_key(key):
             continue
-        value = item.get(key)
-        if key in ("images", "photos") and isinstance(value, list):
+        if isinstance(value, list):
             for entry in value:
                 found = _https_url(entry)
                 if found:
@@ -408,17 +534,18 @@ def _image_of(item: dict[str, Any], *, url: str = "", kind: str = "") -> str:
             found = _https_url(value)
             if found:
                 return found
-    if kind == "image" and url.startswith("https://"):
+    if kind == "image" and url.strip().lower().startswith("https://"):
         return url
     return ""
 
 
 def _snippet_of(item: dict[str, Any]) -> str:
     """A short plain-text snippet, at most 200 characters."""
+    normalized = _normalized_item(item)
     for key in _SNIPPET_KEYS:
-        value = item.get(key)
+        value = normalized.get(_norm_key(key))
         if isinstance(value, str) and value.strip():
-            text = " ".join(value.split())
+            text = " ".join(strip_html(value).split())
             return text[:_SNIPPET_LIMIT]
     return ""
 
@@ -445,7 +572,7 @@ def _source_dict(
     snippet: str = "",
 ) -> dict[str, Any]:
     source: dict[str, Any] = {
-        "title": title,
+        "title": strip_html(title).strip(),
         "url": url,
         "kind": kind,
         "via": via,
@@ -454,7 +581,7 @@ def _source_dict(
     if image:
         source["image"] = image
     if snippet:
-        source["snippet"] = snippet[:_SNIPPET_LIMIT]
+        source["snippet"] = strip_html(snippet).strip()[:_SNIPPET_LIMIT]
     return source
 
 
@@ -481,12 +608,7 @@ def _sources_from_output(
             seen_objects.add(ident)
             url = _url_of(value)
             if url:
-                title = ""
-                for key in _TITLE_KEYS:
-                    candidate = value.get(key)
-                    if isinstance(candidate, str) and candidate.strip():
-                        title = candidate.strip()
-                        break
+                title = _title_of(value)
                 if url not in seen_urls:
                     seen_urls.add(url)
                     endpoint_path = endpoint.strip("/")
@@ -560,6 +682,11 @@ def _monid_status(
     return f"Using {name} · Monid"
 
 
+def _clamp_endpoint_timeout(raw: dict[str, Any]) -> dict[str, Any]:
+    """Keep an endpoint's own timeout parameter at 10 seconds or less."""
+    return monid.clamp_endpoint_timeout(raw)
+
+
 class MonidTools:
     """The function-tool runner for one Explore step, with the session budget checked here."""
 
@@ -568,23 +695,30 @@ class MonidTools:
         client: monid.MonidClient,
         *,
         max_cost: float,
-        budget_left: float,
+        budget_left: float | None = None,
+        budget: float | None = None,
         store: ExploreStore,
         session_id: str,
         statuses: list[str],
         events: queue.Queue | None = None,
         call_timeout: float | None = None,
         max_calls: int | None = None,
+        cancel: threading.Event | None = None,
     ) -> None:
         self.client = client
-        self.max_cost = max_cost
-        self.budget_left = max(0.0, float(budget_left))
+        self.max_cost = float(max_cost)
+        # The budget is read fresh on every run and reserved atomically; `budget_left` is only
+        # accepted for older direct callers and is not used as a snapshot.
+        self.session_budget = float(
+            budget if budget is not None else get_settings().explore_session_budget
+        )
         self.store = store
         self.session_id = session_id
         self.statuses = statuses
         self.events = events
         self.call_timeout = MONID_CALL_TIMEOUT if call_timeout is None else call_timeout
         self.max_calls = MONID_MAX_CALLS if max_calls is None else max_calls
+        self.cancel = cancel or threading.Event()
         self.calls_made = 0
         self.budget_logged = False
         self.cards: dict[tuple[str, str], dict[str, Any]] = {}
@@ -630,7 +764,8 @@ class MonidTools:
         if worker.is_alive():
             raise MonidError(
                 "The tool call took too long, so Explore stopped waiting. "
-                "Continue with what you have."
+                "Continue with what you have.",
+                timed_out=True,
             )
         if "error" in result:
             raise result["error"]
@@ -647,10 +782,48 @@ class MonidTools:
                 self.session_id,
             )
 
+    def _cancelled(self) -> bool:
+        return self.cancel.is_set()
+
+    def _current_cost(self) -> float | None:
+        try:
+            session = self.store.get_session(self.session_id)
+        except Exception as exc:
+            log.warning("couldn't read Explore session cost: %s", exc)
+            return None
+        if session is None:
+            return None
+        return float(session.get("cost_usd") or 0)
+
+    def _settle(self, reserved: float, actual: float | None, *, keep_reserved: bool = False) -> float | None:
+        """Reconcile the amount reserved before a run with what Monid reported."""
+        if actual is None:
+            if keep_reserved:
+                total = self._current_cost()
+                if total is not None and self.session_budget - total <= 1e-9:
+                    self._log_budget()
+                return total
+            actual = 0.0
+        delta = round(float(actual) - float(reserved), 6)
+        total: float | None = None
+        if abs(delta) >= 1e-9:
+            try:
+                total = self.store.adjust_cost(self.session_id, delta)
+            except Exception as exc:  # budget accounting must not break the stream
+                log.warning("couldn't adjust Explore tool cost: %s", exc)
+                total = self._current_cost()
+        else:
+            total = self._current_cost()
+        if total is not None and self.session_budget - total <= 1e-9:
+            self._log_budget()
+        return total
+
     def __call__(self, name: str, args: dict[str, Any]) -> str:
         args = args if isinstance(args, dict) else {}
         if name not in {"find_tools", "tool_input", "run_tool"}:
             return "There is no such tool. The tools you have are find_tools, tool_input and run_tool."
+        if self._cancelled():
+            return "This step was cancelled. Continue with what you have."
         self.calls_made += 1
         if self.calls_made > self.max_calls:
             return (
@@ -658,7 +831,11 @@ class MonidTools:
                 "Continue with what you have."
             )
         self._status(name, args)
-        if self.budget_left <= 0:
+        spent = self._current_cost()
+        if spent is None:
+            return "The Monid budget could not be checked, so Explore skipped the tool call. Continue with what you have."
+        remaining = round(self.session_budget - spent, 6)
+        if remaining <= 0:
             self._log_budget()
             return "The Monid budget for this session is used up. Continue with what you have."
         try:
@@ -681,6 +858,8 @@ class MonidTools:
                     except (ValueError, TypeError):
                         pass
                     return cached
+                if self._cancelled():
+                    return "This step was cancelled. Continue with what you have."
                 limit = args.get("limit", 5)
                 try:
                     limit = int(limit)
@@ -697,10 +876,23 @@ class MonidTools:
                         for key in (
                             "provider", "providerName", "endpoint", "displayName",
                             "displayDescription", "description", "price", "tags",
-                            "categories", "score", "metrics",
+                            "categories", "score",
                         )
                         if item.get(key) is not None
                     }
+                    metrics = item.get("metrics")
+                    if isinstance(metrics, dict):
+                        compact_metrics: dict[str, Any] = {}
+                        if metrics.get("status") is not None:
+                            compact_metrics["status"] = metrics["status"]
+                        run_time = metrics.get("runTimeMs")
+                        if isinstance(run_time, dict):
+                            if run_time.get("p50") is not None:
+                                compact_metrics["runTimeMs"] = {"p50": run_time["p50"]}
+                        elif run_time is not None:
+                            compact_metrics["runTimeMs"] = run_time
+                        if compact_metrics:
+                            card["metrics"] = compact_metrics
                     cards.append(card)
                     self._remember_card(
                         str(item.get("provider") or provider),
@@ -715,6 +907,8 @@ class MonidTools:
                 endpoint = str(args.get("endpoint") or "").strip()
                 if not provider or not endpoint:
                     return "tool_input needs provider and endpoint from find_tools."
+                if self._cancelled():
+                    return "This step was cancelled. Continue with what you have."
                 inspected = self._with_timeout(self.client.inspect, provider, endpoint)
                 if isinstance(inspected, dict):
                     self._remember_card(provider, endpoint, inspected)
@@ -723,27 +917,48 @@ class MonidTools:
             endpoint = str(args.get("endpoint") or "").strip()
             if not provider or not endpoint:
                 return "run_tool needs provider and endpoint from find_tools."
-            result = self._with_timeout(
-                self.client.run,
-                provider,
-                endpoint,
-                args.get("input") if isinstance(args.get("input"), dict) else {},
-                max_cost=self.max_cost,
-            )
+            amount = round(min(self.max_cost, remaining), 6)
+            if amount <= 0:
+                self._log_budget()
+                return "The Monid budget for this session is used up. Continue with what you have."
+            try:
+                reserved = self.store.reserve_cost(self.session_id, amount, self.session_budget)
+            except Exception as exc:
+                log.warning("couldn't reserve Explore tool cost: %s", exc)
+                return (
+                    "The Monid budget could not be reserved, so Explore skipped the tool call. "
+                    "Continue with what you have."
+                )
+            if not reserved:
+                self._log_budget()
+                return "The Monid budget for this session is used up. Continue with what you have."
+            if self._cancelled():
+                self._settle(amount, 0.0)
+                return "This step was cancelled. Continue with what you have."
+            endpoint_input = args.get("input") if isinstance(args.get("input"), dict) else {}
+            endpoint_input = _clamp_endpoint_timeout(endpoint_input)
+            try:
+                result = self._with_timeout(
+                    self.client.run,
+                    provider,
+                    endpoint,
+                    endpoint_input,
+                    max_cost=amount,
+                )
+            except MonidError as exc:
+                self._settle(amount, exc.cost, keep_reserved=exc.timed_out)
+                return str(exc)
+            except Exception:
+                self._settle(amount, 0.0)
+                raise
+            cost = float(result.get("cost") or 0.0)
+            session_total = self._settle(amount, cost)
             for source in _sources_from_output(
                 result.get("output"), provider=provider, endpoint=endpoint
             ):
                 self._emit({"type": "source", "source": source})
-            cost = float(result.get("cost") or 0.0)
-            session_total = float((self.store.get_session(self.session_id) or {}).get("cost_usd") or 0)
-            if cost > 0:
-                self.budget_left = round(max(0.0, self.budget_left - cost), 6)
-                try:
-                    session_total = self.store.add_cost(self.session_id, cost)
-                except Exception as exc:  # budget accounting must not break the stream
-                    log.warning("couldn't record Explore tool cost: %s", exc)
-                if self.budget_left <= 0:
-                    self._log_budget()
+            if session_total is None:
+                session_total = self._current_cost() or 0.0
             log.info(
                 "explore monid run session_id=%s provider=%s endpoint=%s run_id=%s "
                 "cost_usd=%.6f session_cost_usd=%.6f",
@@ -763,7 +978,7 @@ class MonidTools:
                     "runId": result.get("runId"),
                 }
             )
-            if self.budget_left <= 0:
+            if self.session_budget - float(session_total) <= 1e-9:
                 reply += "\nThe session's Monid budget is used up. Continue with what you have."
             return reply
         except MonidError as exc:
@@ -779,6 +994,7 @@ def make_monid_tools(
     statuses: list[str],
     *,
     events: queue.Queue | None = None,
+    cancel: threading.Event | None = None,
 ) -> MonidTools | None:
     settings = get_settings()
     client = monid.get_monid()
@@ -797,11 +1013,12 @@ def make_monid_tools(
     return MonidTools(
         client,
         max_cost=float(settings.explore_max_cost_per_run),
-        budget_left=budget - spent,
+        budget=budget,
         store=store,
         session_id=session["id"],
         statuses=statuses,
         events=events,
+        cancel=cancel,
     )
 
 
@@ -819,7 +1036,13 @@ news, images, data, video) when it makes this view better. Always consider fetch
 image or one real number/dataset through Monid when it makes the view better, especially when \
 the person's preferences are visual-first. Decide freely which tool fits; call find_tools to \
 discover endpoints and tool_input to learn an endpoint's input schema before run_tool. Keep \
-tool calls few and purposeful: at most one image or dataset fetch beyond a search.
+tool calls few and purposeful: at most one image or dataset fetch beyond a search. find_tools cards \
+show each endpoint's price and metrics (status and runTimeMs.p50): prefer healthy/stable, fast and \
+cheap endpoints, small result counts and fast modes (for example exa /search with type: "lite" and \
+numResults <= 5, or parallel /image-search with mode: "fast"). Good defaults to try first when \
+they fit (hints, not rules): exa /search for recent web, parallel /image-search for images, \
+litescrape /google/scholar for papers, and litescrape /wikipedia/article for grounding. When an \
+endpoint's input schema has its own timeout parameter, pass 10 seconds or less.
 
 Cite real sources only: each source is {title, url, kind, via, provider, image?, snippet?}, \
 with kind one of paper, web, news, image, data, video, via like \
@@ -1349,9 +1572,9 @@ def _as_dicts(value: Any) -> list[dict[str, Any]]:
 def _normalize_sources(raw: Any) -> list[dict[str, Any]]:
     out = []
     for item in _as_dicts(raw):
-        title = str(item.get("title") or "").strip()
+        title = strip_html(str(item.get("title") or "").strip())
         url = str(item.get("url") or "").strip()
-        if not title and not url:
+        if not is_http_url(url):
             continue
         kind = str(item.get("kind") or "web").strip().lower()
         if kind not in SOURCE_KINDS:
@@ -1362,7 +1585,7 @@ def _normalize_sources(raw: Any) -> list[dict[str, Any]]:
             image = url
         snippet = ""
         if isinstance(item.get("snippet"), str):
-            snippet = " ".join(item["snippet"].split())[:_SNIPPET_LIMIT]
+            snippet = " ".join(strip_html(item["snippet"]).split())[:_SNIPPET_LIMIT]
         out.append(
             _source_dict(
                 title=title or url,
@@ -1407,11 +1630,11 @@ def _normalize_ghosts(raw: Any, *, default_region: str, from_view: str) -> list[
             relation = "related"
         out.append(
             {
-                "title": title,
+                "title": strip_html(title),
                 "icon": str(item.get("icon") or "lightbulb").strip() or "lightbulb",
                 "region": str(item.get("region") or default_region).strip() or default_region,
                 "relation": relation,
-                "from": str(item.get("from") or item.get("from_view") or from_view or "").strip(),
+                "from": from_view,
             }
         )
     return out
@@ -1490,6 +1713,7 @@ class Run:
     monid: MonidTools | None
     statuses: list[str] = field(default_factory=list)
     events: queue.Queue | None = None
+    cancel: threading.Event = field(default_factory=threading.Event)
     view_id: str = field(default_factory=lambda: str(uuid4()))
     plan: Plan | None = None
     target: "Target | None" = None
@@ -1589,6 +1813,7 @@ def prepare_start(
     session = store.create_session(topic=topic, prefs=merged)
     statuses: list[str] = []
     events: queue.Queue = queue.Queue()
+    cancel = threading.Event()
     return Run(
         ctx=ctx,
         store=store,
@@ -1603,9 +1828,10 @@ def prepare_start(
         topic=topic,
         prefs=merged,
         language=_language(ctx.client),
-        monid=make_monid_tools(store, session, statuses, events=events),
+        monid=make_monid_tools(store, session, statuses, events=events, cancel=cancel),
         statuses=statuses,
         events=events,
+        cancel=cancel,
     )
 
 
@@ -1721,8 +1947,16 @@ def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
         compare_view = store.get_view(str(compare_with))
         if compare_view is None:
             raise HTTPException(404, "There is no such view to compare with")
+        if compare_view.get("session_id") != session["id"]:
+            raise HTTPException(404, "There is no such view to compare with")
     piece = _piece_dict(getattr(params, "piece", None))
     ghost = _ghost_dict(getattr(params, "ghost", None))
+    if ghost is not None and ghost.get("from"):
+        source_view = store.get_view(str(ghost["from"]))
+        if source_view is None or source_view.get("session_id") != session["id"]:
+            ghost["from"] = ""
+        else:
+            ghost["from"] = str(source_view["id"])
     text = str(getattr(params, "text", None) or "")
     answer = getattr(params, "answer", None)
     if answer is not None:
@@ -1741,6 +1975,7 @@ def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
             raise HTTPException(422, "The selected piece is not in the current view")
     statuses: list[str] = []
     events: queue.Queue = queue.Queue()
+    cancel = threading.Event()
     prefs = dict(session.get("prefs") or {})
     return Run(
         ctx=ctx,
@@ -1756,9 +1991,10 @@ def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
         topic=str(session.get("topic") or ""),
         prefs=prefs,
         language=_language(ctx.client),
-        monid=make_monid_tools(store, session, statuses, events=events),
+        monid=make_monid_tools(store, session, statuses, events=events, cancel=cancel),
         statuses=statuses,
         events=events,
+        cancel=cancel,
     )
 
 
@@ -1797,7 +2033,8 @@ def run_plan(run: Run) -> Plan:
 
 
 def _anchor_ghosts(ghosts: list[dict[str, Any]], view_id: str) -> list[dict[str, Any]]:
-    return [{**ghost, "from": ghost.get("from") or view_id} for ghost in ghosts]
+    """Store every ghost under the view that carries it; never trust a supplied `from`."""
+    return [{**ghost, "from": view_id} for ghost in ghosts]
 
 
 def _provisional_title(
@@ -2168,17 +2405,31 @@ def _image_props(name: str) -> list[int]:
 
 
 _MD_IMAGE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+# Props whose strings are identifiers, code or URLs rather than rendered Markdown.
+_NON_MARKDOWN_PROPS = {
+    "image",
+    "href",
+    "code",
+    "before",
+    "after",
+    "svg",
+    "piece",
+    "file",
+    "language",
+    "highlight",
+}
 
 
 def _sanitize_markdown_images(text: str, allowed: set[str], state: dict[str, bool]) -> str:
-    def replace(match: re.Match[str]) -> str:
-        url = match.group(2).strip()
-        if url in allowed:
-            return match.group(0)
+    cleaned = sanitize_markdown(text, allowed_images=allowed)
+    if cleaned != text:
         state["changed"] = True
-        return match.group(1) or ""
+    return cleaned
 
-    return _MD_IMAGE.sub(replace, text)
+
+def _prop_names(component: str) -> list[str]:
+    schema = openui._spec().get("schema", {}).get("$defs", {}).get(component, {})
+    return list(schema.get("properties", {}).keys())
 
 
 def _filter_image_arg(value: Any, allowed: set[str], table: dict[str, Any], state: dict[str, bool]) -> Any:
@@ -2207,42 +2458,85 @@ def _filter_image_arg(value: Any, allowed: set[str], table: dict[str, Any], stat
     return value
 
 
-def _sanitize_value_images(value: Any, allowed: set[str], table: dict[str, Any], state: dict[str, bool]) -> None:
+def _filter_href_arg(value: Any, table: dict[str, Any], state: dict[str, bool]) -> Any:
+    if isinstance(value, openui.Ref):
+        target = table.get(value.name)
+        if isinstance(target, str):
+            if is_http_url(target):
+                return value
+            state["changed"] = True
+            return None
+        return value
+    if value is None:
+        return None
+    if isinstance(value, str) and is_http_url(value):
+        return value
+    state["changed"] = True
+    return None
+
+
+def _sanitize_value(
+    value: Any,
+    allowed: set[str],
+    table: dict[str, Any],
+    state: dict[str, bool],
+    *,
+    markdown: bool = True,
+) -> None:
     if isinstance(value, openui.Node):
         image_indexes = set(_image_props(value.name))
+        props = _prop_names(value.name)
         for index, arg in enumerate(value.args):
+            prop = props[index] if index < len(props) else ""
             if index in image_indexes:
                 value.args[index] = _filter_image_arg(arg, allowed, table, state)
+            elif value.name == "Card" and prop == "href":
+                value.args[index] = _filter_href_arg(arg, table, state)
             elif isinstance(arg, str):
-                value.args[index] = _sanitize_markdown_images(arg, allowed, state)
+                if markdown and prop not in _NON_MARKDOWN_PROPS:
+                    value.args[index] = _sanitize_markdown_images(arg, allowed, state)
             else:
-                _sanitize_value_images(arg, allowed, table, state)
+                _sanitize_value(
+                    arg,
+                    allowed,
+                    table,
+                    state,
+                    markdown=markdown and prop not in _NON_MARKDOWN_PROPS,
+                )
     elif isinstance(value, list):
         for index, item in enumerate(value):
             if isinstance(item, str):
-                value[index] = _sanitize_markdown_images(item, allowed, state)
+                if markdown:
+                    value[index] = _sanitize_markdown_images(item, allowed, state)
             else:
-                _sanitize_value_images(item, allowed, table, state)
+                _sanitize_value(item, allowed, table, state, markdown=markdown)
     elif isinstance(value, dict):
         for key, item in value.items():
             if isinstance(item, str):
-                value[key] = _sanitize_markdown_images(item, allowed, state)
+                if markdown:
+                    value[key] = _sanitize_markdown_images(item, allowed, state)
             else:
-                _sanitize_value_images(item, allowed, table, state)
+                _sanitize_value(item, allowed, table, state, markdown=markdown)
 
 
-def _sanitize_statement_images(expr: Any, allowed: set[str], table: dict[str, Any], state: dict[str, bool]) -> Any:
+def _sanitize_statement_images(
+    expr: Any,
+    allowed: set[str],
+    table: dict[str, Any],
+    state: dict[str, bool],
+    *,
+    markdown: bool = True,
+) -> Any:
     if isinstance(expr, openui.Node):
-        _sanitize_value_images(expr, allowed, table, state)
+        _sanitize_value(expr, allowed, table, state, markdown=markdown)
         return expr
     if isinstance(expr, str):
-        cleaned = _sanitize_markdown_images(expr, allowed, state)
-        return cleaned
+        return _sanitize_markdown_images(expr, allowed, state) if markdown else expr
     if isinstance(expr, list):
-        _sanitize_value_images(expr, allowed, table, state)
+        _sanitize_value(expr, allowed, table, state, markdown=markdown)
         return expr
     if isinstance(expr, dict):
-        _sanitize_value_images(expr, allowed, table, state)
+        _sanitize_value(expr, allowed, table, state, markdown=markdown)
         return expr
     return expr
 
@@ -2320,13 +2614,13 @@ def _clean_source(source: str, sources: list[dict[str, Any]] | None) -> str:
         and str(source_item.get("image") or "").strip().startswith("https://")
     }
     table: dict[str, Any] = {root_name: root_expr, **kept}
-    image_state = {"changed": False}
-    root_expr = _sanitize_statement_images(root_expr, allowed, table, image_state)
+    sanitize_state = {"changed": False}
+    root_expr = _sanitize_statement_images(root_expr, allowed, table, sanitize_state)
     for name in order:
-        kept[name] = _sanitize_statement_images(kept[name], allowed, table, image_state)
-    if image_state["changed"]:
+        kept[name] = _sanitize_statement_images(kept[name], allowed, table, sanitize_state)
+    if sanitize_state["changed"]:
         modified = True
-        log.warning("removed an image URL from the Explore view that was not in sources")
+        log.warning("sanitized HTML, links or images in the Explore view")
 
     if not modified:
         return source
@@ -2511,16 +2805,130 @@ def write_full_source(llm: LLM, run: Run, plan: Plan, *, add_to_current: bool = 
         raise ValueError("the model wrote a view that breaks the catalogue")
 
 
+def _source_chunks(source: str) -> list[str]:
+    lines = source.splitlines(keepends=True)
+    return lines or [source]
+
+
+# Yielded by the streaming agents to ask the SSE layer for a `{"type": "reset"}` event before a
+# retry's statements arrive; never part of a model's source.
+STREAM_RESET = "\x00explore-reset\x00"
+
+
+def _allowed_images(sources: list[dict[str, Any]] | None) -> set[str]:
+    return {
+        str(source_item.get("image") or "").strip()
+        for source_item in (sources or [])
+        if isinstance(source_item, dict)
+        and str(source_item.get("image") or "").strip().startswith("https://")
+    }
+
+
+def _parse_statement_span(span_text: str, expected: str) -> tuple[bool, Any]:
+    try:
+        parsed = openui.statements(span_text)
+    except Exception:
+        return False, None
+    if len(parsed) != 1 or parsed[0][0] != expected:
+        return False, None
+    return True, parsed[0][1]
+
+
+def _statement_passes(name: str, expr: Any) -> bool:
+    """Whether one statement's component and arguments fit the catalogue on their own."""
+    known = openui.component_names()
+    if not _expr_components_ok(expr, known):
+        return False
+    if name == "root" and not (
+        isinstance(expr, openui.Node) and expr.name == openui.ROOT
+    ):
+        return False
+    if not isinstance(expr, openui.Node):
+        return True
+    refs: set[str] = set()
+    _collect_refs(expr, refs)
+    # References may be defined later (the root line can arrive first or last): check the
+    # component and its arguments now, and let the final full check settle the references.
+    table = {ref: openui.Ref(ref) for ref in refs}
+    try:
+        checker = openui._Checker(table, {})
+        checker.node(expr, 1)
+    except Exception:
+        return False
+    return not checker.found
+
+
+def _stream_statement_line(
+    name: str,
+    expr: Any,
+    table: dict[str, Any],
+    allowed: set[str],
+) -> tuple[str | None, Any]:
+    """Sanitize and check one statement; returns its canonical line when it passes."""
+    clean_table = dict(table)
+    clean_table[name] = expr
+    state = {"changed": False}
+    try:
+        sanitized = _sanitize_statement_images(expr, allowed, clean_table, state)
+    except Exception:
+        return None, expr
+    table[name] = sanitized
+    if not _statement_passes(name, sanitized):
+        return None, sanitized
+    return openui.dump([(name, sanitized)]), sanitized
+
+
+def _statement_complete(
+    text: str,
+    spans: list[tuple[str, int, int]],
+    index: int,
+    *,
+    final: bool,
+) -> bool:
+    if final:
+        return True
+    if index < len(spans) - 1:
+        return True
+    end = spans[index][2]
+    after = text[end:]
+    return "\n" in after or bool(after.strip())
+
+
 def stream_full_source(
     llm: LLM, run: Run, plan: Plan, *, add_to_current: bool = False
 ) -> Iterator[str]:
     base_user = _view_user(run, plan, add_to_current=add_to_current)
     user = base_user
     system = view_system(llm)
+    allowed = _allowed_images(plan.sources)
     for attempt in range(2):
         raw = ""
-        pending: list[str] = []
-        confirmed = False
+        processed = 0
+        expr_table: dict[str, Any] = {}
+        emitted: list[str] = []
+
+        def emit_ready(*, final: bool) -> Iterator[str]:
+            nonlocal processed
+            text = openui.strip_fence(raw)
+            spans = _statement_spans(text)
+            while processed < len(spans):
+                index = processed
+                if not _statement_complete(text, spans, index, final=final):
+                    break
+                processed += 1
+                name, start, end = spans[index]
+                ok, expr = _parse_statement_span(text[start:end], name)
+                if not ok:
+                    continue
+                line, _sanitized = _stream_statement_line(name, expr, expr_table, allowed)
+                if line is None:
+                    continue
+                after = text[end:]
+                suffix = "\n" if (index < len(spans) - 1 or "\n" in after) else ""
+                chunk = line + suffix
+                emitted.append(chunk)
+                yield chunk
+
         for event in llm.stream_with_tools(system, user, [], _no_tools):
             if event.get("type") != "token":
                 continue
@@ -2528,28 +2936,16 @@ def stream_full_source(
             if not text:
                 continue
             raw += text
-            if confirmed:
-                yield text
-            else:
-                pending.append(text)
-                if _root_partial_ok(raw):
-                    confirmed = True
-                    for piece in pending:
-                        yield piece
-                    pending.clear()
-        if not confirmed:
-            if _root_partial_ok(raw):
-                for piece in pending:
-                    yield piece
-                pending.clear()
-                confirmed = True
-            else:
-                problems = ["the view root is missing, unparseable or not Page([...])."]
-                if attempt == 0:
-                    log.warning("explore view root was broken while streaming; retrying once")
-                    user = _retry_user(base_user, raw, problems, whole_view=True)
-                    continue
-                raise ValueError("the model wrote a broken view root")
+            yield from emit_ready(final=False)
+        yield from emit_ready(final=True)
+        if not _root_partial_ok(raw):
+            problems = ["the view root is missing, unparseable or not Page([...])."]
+            if attempt == 0:
+                log.warning("explore view root was broken while streaming; retrying once")
+                yield STREAM_RESET
+                user = _retry_user(base_user, raw, problems, whole_view=True)
+                continue
+            raise ValueError("the model wrote a broken view root")
         try:
             source = finalize_source(raw, plan.sources)
         except RootBrokenError as exc:
@@ -2558,9 +2954,16 @@ def stream_full_source(
         else:
             source, problems = _strict_repair(source)
             if not problems and source is not None:
+                streamed = "".join(emitted)
+                if streamed != source and streamed.rstrip("\n") != source:
+                    yield STREAM_RESET
+                    for chunk in _source_chunks(source):
+                        if chunk:
+                            yield chunk
                 return source
         if attempt == 0:
             log.warning("explore view did not hold up the catalogue check; retrying once: %s", problems)
+            yield STREAM_RESET
             user = _retry_user(base_user, raw, problems, whole_view=True)
             continue
         log.warning("explore view still breaks the catalogue after retry: %s", problems)
@@ -2689,23 +3092,58 @@ def stream_statement(
     user = base_user
     system = statement_system(llm)
     for attempt in range(2):
-        chunks: list[str] = []
+        raw = ""
+        processed = 0
+        emitted: str | None = None
+
+        def emit_ready(*, final: bool) -> Iterator[str]:
+            nonlocal processed, emitted
+            text = openui.strip_fence(raw)
+            spans = _statement_spans(text)
+            while processed < len(spans):
+                index = processed
+                if not _statement_complete(text, spans, index, final=final):
+                    break
+                processed += 1
+                name, start, end = spans[index]
+                updated, _problems = _statement_update(source, ref, text[start:end], sources)
+                if updated is None:
+                    continue
+                statement = statement_text(updated, ref)
+                if not statement or emitted == statement:
+                    continue
+                if emitted is not None:
+                    yield STREAM_RESET
+                emitted = statement
+                yield statement
+
         for event in llm.stream_with_tools(system, user, [], _no_tools):
-            if event.get("type") == "token":
-                text = event.get("text") or ""
-                if text:
-                    chunks.append(text)
-        raw = "".join(chunks)
+            if event.get("type") != "token":
+                continue
+            text = event.get("text") or ""
+            if not text:
+                continue
+            raw += text
+            yield from emit_ready(final=False)
+        yield from emit_ready(final=True)
         updated, problems = _statement_update(source, ref, raw, sources)
         if updated is not None:
-            for chunk in chunks:
-                yield chunk
+            statement = statement_text(updated, ref)
+            if statement and emitted is None:
+                yield statement
+            elif statement and emitted != statement:
+                if emitted is not None:
+                    yield STREAM_RESET
+                yield statement
             return updated
         if attempt == 0:
             log.warning("Explore statement for %r had problems; retrying once: %s", ref, problems)
+            yield STREAM_RESET
             user = _retry_user(base_user, raw, problems, whole_view=False)
             continue
         log.warning("keeping the existing Explore statement: %s", "; ".join(problems))
+        if emitted is not None and emitted != statement_text(source, ref):
+            yield STREAM_RESET
         return source
 
 
@@ -2742,7 +3180,15 @@ def start(
     ctx: Any, store: ExploreStore, *, topic: str, prefs: dict[str, Any] | None = None
 ) -> Result:
     run = prepare_start(ctx, store, topic=topic, prefs=prefs)
-    return _execute_once(ctx, store, run)
+    try:
+        return _execute_once(ctx, store, run)
+    except BaseException:
+        try:
+            if not store.views_for(run.session["id"]):
+                store.delete_session(run.session["id"])
+        except Exception as exc:
+            log.warning("couldn't clean up a failed Explore start: %s", exc)
+        raise
 
 
 def step(ctx: Any, store: ExploreStore, params: Any) -> Result:

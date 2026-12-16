@@ -65,6 +65,9 @@ class Settings(BaseSettings):
     # writer falls back to the project's current web model, then llm_model.
     explore_model: str = ""
     explore_web_model: str = ""
+    # Whether Explore's models reason before they answer (DeepSeek's `thinking`). Off: someone is
+    # watching the view appear, and reasoning first held the first piece back 10-25 s.
+    explore_thinking: bool = False
     # Monid: the REST API that discovers and runs external tools. Empty key turns the tools off.
     monid_api_key: str = ""
     monid_base_url: str = "https://api.monid.ai"

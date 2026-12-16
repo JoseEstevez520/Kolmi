@@ -4,6 +4,7 @@ import { createFixtureTransport, FIXTURE_VIEWS } from '../src/lib/explore-fixtur
 import {
   allowedImageUrl,
   allowedSourceImages,
+  safeLinkUrl,
   sourceProvider,
   sourceViaLabel,
 } from '../src/lib/explore-sources.js'
@@ -45,4 +46,15 @@ test('the dev fixture includes Contract v3 sources, a Card image and Monid statu
   )
   assert.ok(statuses.some((text) => text === 'Searching recent papers · Monid'))
   assert.ok(statuses.some((text) => text === 'Fetching an image · Monid'))
+})
+
+test('only explicit http(s) URLs are kept as Explore link targets', () => {
+  assert.equal(safeLinkUrl('https://example.com/paper'), 'https://example.com/paper')
+  assert.equal(safeLinkUrl('http://example.com/paper'), 'http://example.com/paper')
+  assert.equal(safeLinkUrl(' https://example.com/a '), 'https://example.com/a')
+  assert.equal(safeLinkUrl('javascript:alert(1)'), null)
+  assert.equal(safeLinkUrl('data:text/html,<script>alert(1)</script>'), null)
+  assert.equal(safeLinkUrl('/node/12'), null)
+  assert.equal(safeLinkUrl('not a url'), null)
+  assert.equal(safeLinkUrl(''), null)
 })

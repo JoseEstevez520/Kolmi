@@ -502,3 +502,155 @@ test('after 10 seconds without a token the last good view stays visible with the
   assert.equal(store.state.views.slow, undefined)
   assert.deepEqual(store.state.session.trail, ['good'])
 })
+
+test('a transport error after done keeps the saved view', async () => {
+  const baseSession = {
+    id: 'sess-1',
+    topic: 'neuroscience',
+    regions: [],
+    prefs: {},
+    trail: ['good'],
+    created_at: '2026-12-16T10:00:00Z',
+  }
+  const goodView = {
+    id: 'good',
+    session_id: 'sess-1',
+    parent_id: null,
+    edge: 'start',
+    title: 'Saved view',
+    icon: 'brain',
+    region: 'cells',
+    summary: 'Saved.',
+    source: 'root = Page([t])\nt = Text("Saved.")',
+    sources: [],
+    related: [],
+    ghosts: [],
+    known: false,
+    position: null,
+  }
+  const transport = {
+    async profile() {
+      return { prefs: {}, has_prefs: true }
+    },
+    async sessions() {
+      return []
+    },
+    async start(params, onEvent) {
+      onEvent('session', { type: 'session', session: baseSession })
+      onEvent('plan', {
+        type: 'plan',
+        view: { id: 'good', title: 'Saved view', icon: 'brain', region: 'cells', parent_id: null, edge: 'start', provisional: false },
+      })
+      onEvent('token', { type: 'token', text: goodView.source })
+      onEvent('done', { type: 'done', view: goodView })
+      throw new Error('connection dropped during the visual pass')
+    },
+    async step() {},
+    async prefs(prefs) {
+      return { prefs }
+    },
+    async known({ view_id, known }) {
+      return { view: { id: view_id, known } }
+    },
+    async remove() {
+      return { ok: true }
+    },
+  }
+  const store = createExploreStore(transport, { slowMs: 0, errorMs: 0 })
+  await store.startTopic('neuroscience')
+
+  assert.equal(store.state.streaming, false)
+  assert.equal(store.state.error, '')
+  assert.equal(store.state.session.id, 'sess-1')
+  assert.equal(store.state.viewId, 'good')
+  assert.equal(store.state.views.good.title, 'Saved view')
+  assert.equal(store.currentSource, goodView.source)
+  assert.deepEqual(store.state.session.trail, ['good'])
+  assert.equal(store.state.views.good._streaming, false)
+})
+
+test('a reset event clears the live source and keeps the header and skeleton', async () => {
+  const baseSession = {
+    id: 'sess-1',
+    topic: 'Neuroscience',
+    regions: [],
+    prefs: {},
+    trail: ['v1'],
+    created_at: '2026-12-16T10:00:00Z',
+  }
+  const v1 = {
+    id: 'v1',
+    session_id: 'sess-1',
+    parent_id: null,
+    edge: 'start',
+    title: 'Start',
+    icon: 'brain',
+    region: 'cells',
+    summary: '',
+    source: 'root = Page([lead])\nlead = Text("Start.")',
+    sources: [],
+    related: [],
+    ghosts: [],
+    known: false,
+    position: null,
+  }
+  const v2 = {
+    ...v1,
+    id: 'v2',
+    parent_id: 'v1',
+    edge: 'deeper',
+    title: 'Deeper',
+    source: 'root = Page([lead])\nlead = Text("Fresh.")',
+  }
+  let afterReset = null
+  let store
+  const transport = {
+    async profile() {
+      return { prefs: {}, has_prefs: true }
+    },
+    async sessions() {
+      return []
+    },
+    async session() {
+      return { session: baseSession, views: [v1] }
+    },
+    async step(params, onEvent) {
+      onEvent('plan', {
+        type: 'plan',
+        view: { id: 'v2', title: 'Deeper', icon: '', region: '', parent_id: 'v1', edge: 'deeper', provisional: true },
+      })
+      onEvent('token', { type: 'token', text: 'root = Page([lead])\nlead = Text("Hal' })
+      onEvent('reset', { type: 'reset' })
+      afterReset = {
+        source: store.currentSource,
+        viewId: store.state.viewId,
+        title: store.state.views.v2?.title,
+        streaming: store.state.streaming,
+      }
+      onEvent('token', { type: 'token', text: v2.source })
+      onEvent('meta', { type: 'meta', related: [], ghosts: [], summary: '' })
+      onEvent('done', { type: 'done', view: v2 })
+    },
+    async prefs(prefs) {
+      return { prefs }
+    },
+    async known({ view_id, known }) {
+      return { view: { id: view_id, known } }
+    },
+    async remove() {
+      return { ok: true }
+    },
+  }
+  store = createExploreStore(transport, { slowMs: 0, errorMs: 0 })
+  await store.loadSession('sess-1')
+  await store.step({ gesture: 'deeper' })
+
+  assert.deepEqual(afterReset, {
+    source: '',
+    viewId: 'v2',
+    title: 'Deeper',
+    streaming: true,
+  })
+  assert.equal(store.currentSource, v2.source)
+  assert.equal(store.state.views.v2._streaming, false)
+})

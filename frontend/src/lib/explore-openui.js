@@ -1,7 +1,7 @@
 import { h, inject } from 'vue'
 import { Prose } from 'elastic-ui'
 import { buildLibrary, ROOT } from './openui/catalog.js'
-import { renderers } from './openui/library.js'
+import { createRenderers } from './openui/library.js'
 
 // Explore's view is an OpenUI Page drawn with the same catalogue as a page of notes, with one
 // difference: every top-level block is wrapped so the screen can treat it as a selectable piece.
@@ -45,7 +45,8 @@ const Page = {
   },
 }
 
-export const exploreLibrary = buildLibrary({ ...renderers, Page })
+// Untrusted model-written text: raw HTML in its Markdown shows as text, never as elements.
+export const exploreLibrary = buildLibrary({ ...createRenderers({ html: false }), Page })
 
 let loading = null
 export function loadExploreRenderer() {

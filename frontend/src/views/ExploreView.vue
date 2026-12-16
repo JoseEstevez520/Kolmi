@@ -60,7 +60,14 @@ const gestureOpen = ref(false)
 const anchor = shallowRef(null)
 const scroller = ref(null)
 
-const showStart = computed(() => !state.loading && !state.streaming && !state.session)
+// A failed or cancelled start can leave a saved session with no views: that is the start
+// screen, not an empty session waiting on a skeleton.
+const showStart = computed(
+  () =>
+    !state.loading &&
+    !state.streaming &&
+    (!state.session || Object.keys(state.views).length === 0),
+)
 const view = computed(() => store.currentView)
 const source = computed(() => store.currentSource)
 const showSkeleton = computed(() => state.streaming && !source.value && !state.error)

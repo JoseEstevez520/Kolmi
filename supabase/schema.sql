@@ -294,7 +294,8 @@ create index if not exists course_runs_route_id_idx on course_runs (route_id) wh
 
 -- Explore mode: private wanderings, one generated OpenUI view at a time. Also in
 -- migrations/20261216120000_explore.sql. Embeddings are added by
--- migrations/20261216130000_explore_embeddings.sql.
+-- migrations/20261216130000_explore_embeddings.sql and the atomic budget functions by
+-- migrations/20261216140000_explore_budget.sql.
 create extension if not exists vector with schema extensions;
 
 create table if not exists explore_sessions (
@@ -346,6 +347,67 @@ create table if not exists explore_prefs (
 create index if not exists explore_sessions_user_id_idx on explore_sessions (user_id, created_at desc);
 create index if not exists explore_views_session_id_idx on explore_views (session_id, created_at);
 create index if not exists explore_views_parent_id_idx on explore_views (parent_id) where parent_id is not null;
+
+-- Explore's atomic Monid budget: reserve a run's maximum cost before it starts, then adjust to
+-- the reported cost (also in migrations/20261216140000_explore_budget.sql). Concurrent runs
+-- cannot take the session past its budget.
+create or replace function explore_reserve_cost(
+  p_session uuid,
+  p_user uuid,
+  p_amount numeric,
+  p_budget numeric
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  reserved boolean := false;
+begin
+  if p_amount is null or p_amount < 0 then
+    return false;
+  end if;
+  update explore_sessions
+     set cost_usd = round(cost_usd + p_amount, 6),
+         updated_at = now()
+   where id = p_session
+     and user_id = p_user
+     and cost_usd + p_amount <= p_budget;
+  if found then
+    reserved := true;
+  end if;
+  return reserved;
+end;
+$$;
+
+create or replace function explore_adjust_cost(
+  p_session uuid,
+  p_user uuid,
+  p_delta numeric
+)
+returns numeric
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  total numeric;
+begin
+  update explore_sessions
+     set cost_usd = greatest(0, round(cost_usd + coalesce(p_delta, 0), 6)),
+         updated_at = now()
+   where id = p_session
+     and user_id = p_user
+   returning cost_usd into total;
+  return total;
+end;
+$$;
+
+revoke all on function explore_reserve_cost(uuid, uuid, numeric, numeric)
+  from public, anon, authenticated;
+revoke all on function explore_adjust_cost(uuid, uuid, numeric)
+  from public, anon, authenticated;
 
 -- One question asked and its answer, so the daily cap can be counted; a student's own history
 -- too, though nothing reads it back yet.

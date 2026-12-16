@@ -432,6 +432,7 @@ def test_provisional_title_for_a_related_item_uses_its_title(monkeypatch):
 def test_monid_call_cap_timeout_and_find_tools_cache(monkeypatch):
     client = _Client()
     store = agent.ExploreStore(client, "u1")
+    session_id = store.create_session(topic="neuroscience")["id"]
 
     class CountingClient:
         def __init__(self) -> None:
@@ -450,7 +451,7 @@ def test_monid_call_cap_timeout_and_find_tools_cache(monkeypatch):
         max_cost=0.05,
         budget_left=1.0,
         store=store,
-        session_id="s",
+        session_id=session_id,
         statuses=[],
     )
     first = tools("find_tools", {"query": "recent papers on synapses"})
@@ -476,7 +477,7 @@ def test_monid_call_cap_timeout_and_find_tools_cache(monkeypatch):
         max_cost=0.05,
         budget_left=1.0,
         store=store,
-        session_id="s",
+        session_id=session_id,
         statuses=[],
         call_timeout=0.05,
     )
@@ -774,11 +775,14 @@ def test_replace_one_statement_streams_only_the_statement(monkeypatch):
     )
     types = [event["type"] for event in events]
     assert "session" not in types
-    assert types == ["plan", "plan", "token", "token", "meta", "done"]
+    assert types == ["plan", "plan", "token", "meta", "done"]
     assert events[0]["view"]["provisional"] is True
     assert events[1]["view"]["provisional"] is False
     assert events[-1]["view"]["id"] == first_id
     assert events[-1]["view"]["source"].endswith('s = Text("New idea.")')
+    token = next(event for event in events if event["type"] == "token")
+    assert token["text"] == 's = Text("New idea.")'
+
 
 
 # -- user isolation, prefs, known, delete ------------------------------------------------------
@@ -861,7 +865,7 @@ def test_stream_errors_are_short_and_do_not_leak(monkeypatch):
     assert events[-1]["type"] == "error"
     assert "ParseError" not in events[-1]["message"]
     assert client.rows("explore_views") == []
-    assert client.rows("explore_sessions")[0]["trail"] == []
+    assert client.rows("explore_sessions") == []
 
 
 def test_monid_errors_become_short_tool_results(monkeypatch):
@@ -873,12 +877,14 @@ def test_monid_errors_become_short_tool_results(monkeypatch):
         return httpx.Response(404, json={"code": 404, "message": "no", "errorCode": "NOT_FOUND"})
 
     api = MonidClient("k", "https://api.monid.ai", transport=httpx.MockTransport(handler))
+    store = agent.ExploreStore(client, "u1")
+    session_id = store.create_session(topic="neuroscience")["id"]
     tools = agent.MonidTools(
         api,
         max_cost=0.05,
         budget_left=1.0,
-        store=agent.ExploreStore(client, "u1"),
-        session_id="missing",
+        store=store,
+        session_id=session_id,
         statuses=[],
     )
     reply = tools("run_tool", {"provider": "p", "endpoint": "/e", "input": {}})
@@ -1060,12 +1066,13 @@ def test_human_monid_statuses_use_display_names_and_image_label():
             }
 
     statuses: list[str] = []
+    session_id = store.create_session(topic="neuroscience")["id"]
     tools = agent.MonidTools(
         ImageClient(),
         max_cost=0.05,
         budget_left=1.0,
         store=store,
-        session_id="missing",
+        session_id=session_id,
         statuses=statuses,
     )
     tools("find_tools", {"query": "synapse images"})
@@ -1529,7 +1536,7 @@ def test_answer_streams_and_returns_the_answered_ask(monkeypatch):
             )
         )
     )
-    assert [event["type"] for event in events] == ["plan", "plan", "token", "token", "meta", "done"]
+    assert [event["type"] for event in events] == ["plan", "plan", "token", "meta", "done"]
     meta = next(event for event in events if event["type"] == "meta")
     done = events[-1]["view"]
     assert meta["ask"]["answered"] is True
@@ -1565,3 +1572,27 @@ def test_implicit_signals_and_dwell_reach_the_orchestrator(monkeypatch):
     assert '"known": 1' in user
     assert '"skipped_by_back": 1' in user
     assert '"avg_dwell_ms": 12000' in user
+
+
+def test_explore_models_do_not_reason_first_by_default(monkeypatch):
+    # Reasoning first held a view's first piece back 10-25 s; Explore streams to someone watching.
+    from app.agents import client as llm_client
+    from app.config import get_settings
+
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("LLM_BASE_URL", "https://api.deepseek.com")
+    get_settings.cache_clear()
+    llm_client.get_explore_llm.cache_clear()
+    llm_client.get_explore_web_llm.cache_clear()
+    try:
+        for llm in (llm_client.get_explore_llm(), llm_client.get_explore_web_llm()):
+            assert llm._no_thinking == {"thinking": {"type": "disabled"}}
+        monkeypatch.setenv("EXPLORE_THINKING", "true")
+        get_settings.cache_clear()
+        llm_client.get_explore_web_llm.cache_clear()
+        assert llm_client.get_explore_web_llm()._no_thinking is None
+    finally:
+        monkeypatch.undo()  # restore the environment before the caches are rebuilt from it
+        get_settings.cache_clear()
+        llm_client.get_explore_llm.cache_clear()
+        llm_client.get_explore_web_llm.cache_clear()

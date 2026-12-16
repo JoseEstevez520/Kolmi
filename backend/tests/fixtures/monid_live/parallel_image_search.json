@@ -1,0 +1,81 @@
+{
+  "runId": "01M9Z4421TTPXWG8FPJZKACR0G",
+  "status": "COMPLETED",
+  "output": {
+    "search_id": "search_80cfdc631c084bf0d04b7811c7eb5109",
+    "results": [
+      {
+        "title": "James Webb Telescope’s Incredibly Deep View of the Universe",
+        "image_url": "https://kottke.org/plus/misc/images/james-webb-deep-field-0123.jpg",
+        "source_page_url": "https://kottke.org/23/02/james-webb-telescopes-incredibly-deep-view-of-the-universe",
+        "width": 1400,
+        "height": 944
+      },
+      {
+        "title": "Hubble Ultra Deep Field by James Webb Space Telescope (NASA)",
+        "image_url": "https://www.meisterdrucke.uk/kunstwerke/1000px/James_Webb_Space_Telescope_(NASA)_-_Hubble_Ultra_Deep_Field_-_(MeisterDrucke-1478723).jpg",
+        "source_page_url": "https://www.meisterdrucke.uk/fine-art-prints/James-Webb-Space-Telescope-(NASA)/1478723/",
+        "width": 1000,
+        "height": 1000
+      },
+      {
+        "title": "Webb's First Deep Field (NIRCam Image) - NASA Science",
+        "image_url": "https://assets.science.nasa.gov/dynamicimage/assets/science/missions/webb/science/2022/07/STScI-01G8H1K2BCNATEZSKVRN9Z69SR.png?w=1003&h=1024&fit=clip",
+        "source_page_url": "https://science.nasa.gov/asset/webb/webbs-first-deep-field-nircam-image"
+      },
+      {
+        "title": "Webb's First Deep Field (MIRI and NIRCam Side-by-Side Compass Image) - NASA Science",
+        "image_url": "https://assets.science.nasa.gov/content/dam/science/missions/webb/science/2022/07/STScI-01G8H26P0AG3PYZ17DKKSRZSV1.png/jcr:content/renditions/cq5dam.web.1280.1280.png",
+        "source_page_url": "https://science.nasa.gov/asset/webb/webbs-first-deep-field-miri-and-nircam-side-by-side-compass-image"
+      },
+      {
+        "title": "Webb's First Deep Field (NIRCam Image) - NASA Science",
+        "image_url": "https://assets.science.nasa.gov/dynamicimage/assets/science/missions/webb/science/2022/07/STScI-01G8H26P0AG3PYZ17DKKSRZSV1.png?w=2048&h=1842&fit=crop&crop=faces%2Cfocalpoint",
+        "source_page_url": "https://science.nasa.gov/asset/webb/webbs-first-deep-field-nircam-image/",
+        "width": 2048,
+        "height": 1842
+      },
+      {
+        "title": "Le télescope James-Webb a débusqué une surprenante galaxie 350 millions ...",
+        "image_url": "https://cdn.futura-sciences.com/cdn-cgi/image/width=1024,quality=50,format=auto/sources/images/Webb_1st_Deep_Field.jpg",
+        "source_page_url": "https://www.futura-sciences.com/sciences/actualites/astronomie-telescope-james-webb-debusque-surprenante-galaxie-350-millions-annees-seulement-apres-big-bang-100363/",
+        "width": 1024,
+        "height": 474
+      },
+      {
+        "title": "Webb's First Deep Field Unveiled (NIRCam Image) - NASA Science",
+        "image_url": "https://assets.science.nasa.gov/dynamicimage/assets/science/missions/webb/science/2022/07/STScI-01G8H15R2PGEXQD7TYYBFJ3FT4.png?w=1003&h=1024&fit=clip",
+        "source_page_url": "https://science.nasa.gov/asset/webb/webbs-first-deep-field-unveiled-nircam-image"
+      },
+      {
+        "title": "Webb's First Deep Field (NIRCam Image) - NASA Science",
+        "image_url": "https://assets.science.nasa.gov/dynamicimage/assets/science/missions/webb/science/2022/07/STScI-01G7NH26MEXD859Z07ZSV9VN2W.png?w=2000&h=1450&fit=crop&crop=faces%2Cfocalpoint",
+        "source_page_url": "https://science.nasa.gov/asset/webb/webbs-first-deep-field-nircam-image/",
+        "width": 2000,
+        "height": 1450
+      },
+      {
+        "title": "What is James Webb Space Telescope and why are the new images so ...",
+        "image_url": "https://static.independent.co.uk/2022/07/12/03/WEbb%20Deep%20Field.jpeg?quality=75&width=982&height=726&auto=webp",
+        "source_page_url": "https://www.independent.co.uk/space/james-webb-space-telescope-images-stars-galaxy-nasa-b2120853.html",
+        "width": 982,
+        "height": 726
+      },
+      {
+        "title": "Webb’s First Deep Field (MIRI and NIRCam Images Side by Side) - NASA Science",
+        "image_url": "https://assets.science.nasa.gov/content/dam/science/missions/webb/science/2022/07/STScI-01G8H1W84BMJA3CPD6C5ZW6WSE.png/jcr:content/renditions/cq5dam.web.1280.1280.png",
+        "source_page_url": "https://science.nasa.gov/asset/webb/webbs-first-deep-field-miri-and-nircam-images-side-by-side"
+      }
+    ],
+    "usage": [
+      {
+        "name": "sku_search",
+        "count": 1
+      }
+    ]
+  },
+  "cost": 0.001,
+  "httpStatus": 200,
+  "provider": "parallel",
+  "endpoint": "/image-search"
+}

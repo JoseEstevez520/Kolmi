@@ -125,3 +125,80 @@ test('a meta event attaches an ask to the live view', async () => {
   assert.deepEqual(seen, ask)
   assert.deepEqual(store.currentAsk, ask)
 })
+
+test('an asked block merges its streamed statement into the current source', async () => {
+  const session = {
+    id: 'sess-1',
+    topic: 'Neuroscience',
+    regions: [],
+    prefs: {},
+    trail: ['v1'],
+    created_at: '2026-12-16T10:00:00Z',
+  }
+  const baseSource = 'root = Page([lead, tail])\nlead = Text("Old.")\ntail = Text("Keep.")'
+  const nextSource = 'root = Page([lead, tail])\nlead = Text("New.")\ntail = Text("Keep.")'
+  const view = {
+    id: 'v1',
+    session_id: 'sess-1',
+    parent_id: null,
+    edge: 'start',
+    title: 'View',
+    icon: 'brain',
+    region: 'cells',
+    summary: '',
+    source: baseSource,
+    sources: [],
+    related: [],
+    ghosts: [],
+    known: false,
+    position: null,
+  }
+  let release
+  const gate = new Promise((resolve) => (release = resolve))
+  let seen = ''
+  let store
+  const transport = {
+    async profile() {
+      return { prefs: {}, has_prefs: true }
+    },
+    async sessions() {
+      return []
+    },
+    async session() {
+      return { session, views: [view] }
+    },
+    async step(params, onEvent) {
+      onEvent('plan', {
+        type: 'plan',
+        view: { id: 'v1', title: 'View', icon: 'brain', region: 'cells', parent_id: null, edge: 'start', provisional: false },
+      })
+      onEvent('token', { type: 'token', text: 'lead = Text("New.")' })
+      seen = store.currentSource
+      await gate
+      onEvent('meta', { type: 'meta', related: [], ghosts: [], summary: '' })
+      onEvent('done', { type: 'done', view: { ...view, source: nextSource } })
+    },
+    async prefs(prefs) {
+      return { prefs }
+    },
+    async known({ view_id, known }) {
+      return { view: { id: view_id, known } }
+    },
+    async remove() {
+      return { ok: true }
+    },
+  }
+  store = createExploreStore(transport, { slowMs: 0, errorMs: 0 })
+  await store.loadSession('sess-1')
+
+  const pending = store.step({
+    gesture: 'asked',
+    text: 'make it new',
+    piece: { kind: 'block', ref: 'lead', text: 'Old.' },
+  })
+  assert.equal(seen, nextSource)
+  release()
+  await pending
+  assert.equal(store.currentSource, nextSource)
+  assert.equal(store.state.views.v1._streaming, false)
+})
