@@ -163,6 +163,20 @@ MONID_TOOLS = [FIND_TOOLS_TOOL, TOOL_INPUT_TOOL, RUN_TOOL_TOOL]
 
 _URL_KEYS = ("url", "link", "href", "webUrl", "sourceUrl", "source_url")
 _TITLE_KEYS = ("title", "name", "headline", "label")
+_IMAGE_KEYS = (
+    "image",
+    "imageUrl",
+    "image_url",
+    "thumbnail",
+    "thumbnailUrl",
+    "thumbnail_url",
+    "og:image",
+    "ogImage",
+    "images",
+    "photos",
+)
+_SNIPPET_KEYS = ("snippet", "description", "summary", "excerpt", "content", "text")
+_SNIPPET_LIMIT = 200
 
 
 def source_key(source: dict[str, Any]) -> str:
@@ -201,6 +215,87 @@ def _url_of(item: dict[str, Any]) -> str:
     return ""
 
 
+def _https_url(value: Any) -> str:
+    """A direct https image URL from a string or a small object with url/src/href."""
+    if isinstance(value, dict):
+        for key in ("url", "src", "href", "imageUrl", "contentUrl"):
+            if isinstance(value.get(key), str):
+                candidate = value[key].strip()
+                if candidate.startswith("https://"):
+                    return candidate
+        return ""
+    if isinstance(value, str):
+        candidate = value.strip()
+        if candidate.startswith("https://"):
+            return candidate
+    return ""
+
+
+def _image_of(item: dict[str, Any], *, url: str = "", kind: str = "") -> str:
+    """The item's direct https image URL, if it has one (or is itself an image)."""
+    for key in _IMAGE_KEYS:
+        if key not in item:
+            continue
+        value = item.get(key)
+        if key in ("images", "photos") and isinstance(value, list):
+            for entry in value:
+                found = _https_url(entry)
+                if found:
+                    return found
+        else:
+            found = _https_url(value)
+            if found:
+                return found
+    if kind == "image" and url.startswith("https://"):
+        return url
+    return ""
+
+
+def _snippet_of(item: dict[str, Any]) -> str:
+    """A short plain-text snippet, at most 200 characters."""
+    for key in _SNIPPET_KEYS:
+        value = item.get(key)
+        if isinstance(value, str) and value.strip():
+            text = " ".join(value.split())
+            return text[:_SNIPPET_LIMIT]
+    return ""
+
+
+def _provider_from(item: dict[str, Any]) -> str:
+    provider = str(item.get("provider") or "").strip()
+    if provider:
+        return provider
+    via = str(item.get("via") or "").strip()
+    parts = via.split("/")
+    if len(parts) >= 3 and parts[0] == "monid":
+        return parts[1].strip()
+    return ""
+
+
+def _source_dict(
+    *,
+    title: str,
+    url: str,
+    kind: str,
+    via: str,
+    provider: str,
+    image: str = "",
+    snippet: str = "",
+) -> dict[str, Any]:
+    source: dict[str, Any] = {
+        "title": title,
+        "url": url,
+        "kind": kind,
+        "via": via,
+        "provider": provider,
+    }
+    if image:
+        source["image"] = image
+    if snippet:
+        source["snippet"] = snippet[:_SNIPPET_LIMIT]
+    return source
+
+
 def _sources_from_output(
     output: Any, *, provider: str, endpoint: str, limit: int = 8
 ) -> list[dict[str, Any]]:
@@ -234,13 +329,17 @@ def _sources_from_output(
                     seen_urls.add(url)
                     endpoint_path = endpoint.strip("/")
                     via = f"monid/{provider}/{endpoint_path}" if provider and endpoint_path else ""
+                    kind = _source_kind(value, provider, endpoint)
                     found.append(
-                        {
-                            "title": title or url,
-                            "url": url,
-                            "kind": _source_kind(value, provider, endpoint),
-                            "via": via,
-                        }
+                        _source_dict(
+                            title=title or url,
+                            url=url,
+                            kind=kind,
+                            via=via,
+                            provider=provider.strip(),
+                            image=_image_of(value, url=url, kind=kind),
+                            snippet=_snippet_of(value),
+                        )
                     )
             for child in value.values():
                 walk(child)
@@ -252,20 +351,51 @@ def _sources_from_output(
     return found
 
 
-def _monid_status(name: str, args: dict[str, Any]) -> str:
-    """A short, human line for the stream while a Monid tool runs."""
+def _endpoint_key(provider: str, endpoint: str) -> tuple[str, str]:
+    return (
+        str(provider or "").strip().lower(),
+        str(endpoint or "").strip().lstrip("/").lower(),
+    )
+
+
+_IMAGE_HINTS = ("image", "photo", "picture", "thumbnail", "unsplash", "pexels", "pixabay")
+
+
+def _is_image_tool(provider: str, endpoint: str, card: dict[str, Any] | None) -> bool:
+    card = card or {}
+    text = " ".join(
+        [
+            provider,
+            endpoint,
+            str(card.get("displayName") or ""),
+            str(card.get("displayDescription") or ""),
+            str(card.get("description") or ""),
+            " ".join(str(tag) for tag in (card.get("tags") or []) if isinstance(tag, str)),
+            " ".join(str(cat) for cat in (card.get("categories") or []) if isinstance(cat, str)),
+        ]
+    ).lower()
+    return any(hint in text for hint in _IMAGE_HINTS)
+
+
+def _monid_status(
+    name: str, args: dict[str, Any], card: dict[str, Any] | None = None
+) -> str:
+    """A short, human line for the stream while a Monid tool runs (no endpoint paths)."""
     if name == "find_tools":
         query = str(args.get("query") or "").strip()
-        return f"Searching {query}" if query else "Searching for tools"
+        return f"Searching {query} · Monid" if query else "Searching for tools · Monid"
+    provider = str(args.get("provider") or "").strip()
+    endpoint = str(args.get("endpoint") or "").strip()
+    display = str((card or {}).get("displayName") or "").strip()
     if name == "tool_input":
-        provider = str(args.get("provider") or "").strip()
-        endpoint = str(args.get("endpoint") or "").strip()
-        return f"Checking {provider} {endpoint}".strip() or "Checking a tool"
+        label = display or provider
+        return f"Checking {label} · Monid" if label else "Checking a tool · Monid"
     if name == "run_tool":
-        provider = str(args.get("provider") or "").strip()
-        endpoint = str(args.get("endpoint") or "").strip()
-        return f"Running {provider} {endpoint}".strip() or "Running a tool"
-    return f"Using {name}"
+        if _is_image_tool(provider, endpoint, card):
+            return "Fetching an image · Monid"
+        label = display or provider
+        return f"Reading {label} · Monid" if label else "Reading a tool · Monid"
+    return f"Using {name} · Monid"
 
 
 class MonidTools:
@@ -295,13 +425,28 @@ class MonidTools:
         self.max_calls = MONID_MAX_CALLS if max_calls is None else max_calls
         self.calls_made = 0
         self.budget_logged = False
+        self.cards: dict[tuple[str, str], dict[str, Any]] = {}
 
     def _emit(self, event: dict[str, Any]) -> None:
         if self.events is not None:
             self.events.put(event)
 
+    def _card(self, provider: str, endpoint: str) -> dict[str, Any] | None:
+        return self.cards.get(_endpoint_key(provider, endpoint))
+
+    def _remember_card(self, provider: str, endpoint: str, card: dict[str, Any]) -> None:
+        if not provider or not endpoint:
+            return
+        key = _endpoint_key(provider, endpoint)
+        existing = self.cards.get(key) or {}
+        merged = {**existing, **{k: v for k, v in card.items() if v is not None}}
+        self.cards[key] = merged
+
     def _status(self, name: str, args: dict[str, Any]) -> None:
-        text = _monid_status(name, args)
+        provider = str(args.get("provider") or "").strip()
+        endpoint = str(args.get("endpoint") or "").strip()
+        card = self._card(provider, endpoint) if name in ("tool_input", "run_tool") else None
+        text = _monid_status(name, args, card)
         self.statuses.append(text)
         self._emit({"type": "status", "text": text})
 
@@ -362,6 +507,17 @@ class MonidTools:
                 cache_key = " ".join(query.lower().split())
                 cached = _find_cache_get(cache_key)
                 if cached is not None:
+                    try:
+                        saved = json.loads(cached)
+                        for item in saved.get("items") or []:
+                            if isinstance(item, dict):
+                                self._remember_card(
+                                    str(item.get("provider") or ""),
+                                    str(item.get("endpoint") or ""),
+                                    item,
+                                )
+                    except (ValueError, TypeError):
+                        pass
                     return cached
                 limit = args.get("limit", 5)
                 try:
@@ -374,16 +530,20 @@ class MonidTools:
                 for item in items if isinstance(items, list) else []:
                     if not isinstance(item, dict):
                         continue
-                    cards.append(
-                        {
-                            key: item[key]
-                            for key in (
-                                "provider", "providerName", "endpoint", "displayName",
-                                "displayDescription", "description", "price", "tags",
-                                "categories", "score", "metrics",
-                            )
-                            if item.get(key) is not None
-                        }
+                    card = {
+                        key: item[key]
+                        for key in (
+                            "provider", "providerName", "endpoint", "displayName",
+                            "displayDescription", "description", "price", "tags",
+                            "categories", "score", "metrics",
+                        )
+                        if item.get(key) is not None
+                    }
+                    cards.append(card)
+                    self._remember_card(
+                        str(item.get("provider") or provider),
+                        str(item.get("endpoint") or ""),
+                        card,
                     )
                 reply = _compact({"items": cards, "total": body.get("total", len(cards))})
                 _find_cache_put(cache_key, reply)
@@ -393,7 +553,10 @@ class MonidTools:
                 endpoint = str(args.get("endpoint") or "").strip()
                 if not provider or not endpoint:
                     return "tool_input needs provider and endpoint from find_tools."
-                return _compact(self._with_timeout(self.client.inspect, provider, endpoint))
+                inspected = self._with_timeout(self.client.inspect, provider, endpoint)
+                if isinstance(inspected, dict):
+                    self._remember_card(provider, endpoint, inspected)
+                return _compact(inspected)
             provider = str(args.get("provider") or "").strip()
             endpoint = str(args.get("endpoint") or "").strip()
             if not provider or not endpoint:
@@ -410,14 +573,25 @@ class MonidTools:
             ):
                 self._emit({"type": "source", "source": source})
             cost = float(result.get("cost") or 0.0)
+            session_total = float((self.store.get_session(self.session_id) or {}).get("cost_usd") or 0)
             if cost > 0:
                 self.budget_left = round(max(0.0, self.budget_left - cost), 6)
                 try:
-                    self.store.add_cost(self.session_id, cost)
+                    session_total = self.store.add_cost(self.session_id, cost)
                 except Exception as exc:  # budget accounting must not break the stream
                     log.warning("couldn't record Explore tool cost: %s", exc)
                 if self.budget_left <= 0:
                     self._log_budget()
+            log.info(
+                "explore monid run session_id=%s provider=%s endpoint=%s run_id=%s "
+                "cost_usd=%.6f session_cost_usd=%.6f",
+                self.session_id,
+                provider,
+                endpoint,
+                result.get("runId") or "",
+                cost,
+                session_total,
+            )
             reply = _compact(
                 {
                     "status": result.get("status"),
@@ -479,13 +653,19 @@ clicking pieces in the view or typing a request; every step is a fresh generated
 You get the session topic and regions, the person's preferences, the trail of views visited, the \
 view in focus, the gesture, the selected piece, the person's text, and any compare or ghost \
 context. You may call Monid tools to pull real external material (recent papers, web pages, \
-news, images, data, video) when it makes this view better. Decide freely which tool fits; call \
-find_tools to discover endpoints and tool_input to learn an endpoint's input schema before \
-run_tool. Keep tool calls few and purposeful.
+news, images, data, video) when it makes this view better. Always consider fetching one real \
+image or one real number/dataset through Monid when it makes the view better, especially when \
+the person's preferences are visual-first. Decide freely which tool fits; call find_tools to \
+discover endpoints and tool_input to learn an endpoint's input schema before run_tool. Keep \
+tool calls few and purposeful: at most one image or dataset fetch beyond a search.
 
-Cite real sources only: each source is {title, url, kind, via}, with kind one of paper, web, \
-news, image, data, video and via like "monid/<provider>/<endpoint>". Never invent a URL, a \
-number or a fact. If no source was found, return an empty sources list.
+Cite real sources only: each source is {title, url, kind, via, provider, image?, snippet?}, \
+with kind one of paper, web, news, image, data, video, via like \
+"monid/<provider>/<endpoint>", provider the Monid provider slug (for example "exa"), snippet \
+at most 200 characters, and image a direct https image URL only when the item is an image or \
+has one. When a fetched item has an image URL, include it in the source's "image" field so the \
+UI can place it. Never invent a URL, a number or a fact. If no source was found, return an \
+empty sources list.
 
 Answer only with a JSON object in this shape:
 {
@@ -494,7 +674,7 @@ Answer only with a JSON object in this shape:
   "region": "id of one of the session's regions",
   "summary": "one sentence saying what this view shows",
   "brief": "rich, concrete plan for the UI agent: what to show, which facts/values to include, what structure or visual to lead with, what to emphasize",
-  "sources": [{"title": "...", "url": "https://...", "kind": "paper", "via": "monid/provider/endpoint"}],
+  "sources": [{"title": "...", "url": "https://...", "kind": "paper", "via": "monid/provider/endpoint", "provider": "provider", "image": "https://...", "snippet": "..."}],
   "related": [{"title": "...", "icon": "...", "relation": "part_of|leads_to|causes|example_of|contrasts|precedes|used_in|related"}],
   "ghosts": [{"title": "...", "icon": "...", "region": "...", "relation": "related", "from": "view id"}],
   "regions": [{"id": "short-id", "title": "Region", "icon": "..."}]
@@ -543,6 +723,10 @@ text; overview means fewer blocks, deep means more substance; skip or go quickly
 they already know.
 - Cite sources where a fact comes from by naming the source or linking its URL in Text or a \
 caption. Never invent URLs, numbers or facts not in the brief or sources.
+- If a source has an image URL, you may show it once: place it as \
+`Card(title, text?, href?, image?)` with `image` set to that source's image URL (the \
+catalogue's image prop), or in the hero when the hero component supports an image. Use only \
+image URLs listed under sources; never invent or guess an image URL.
 - Use the catalogue's icon and colour names, one colour per concept across the view.
 
 Catalog reference follows. Follow its syntax and signatures, and answer with OpenUI Lang only: \
@@ -627,10 +811,20 @@ def _orchestrator_user(run: "Run", *, tools_enabled: bool) -> str:
             "first view."
         )
     if tools_enabled and run.monid is not None:
+        visual_first = bool((run.prefs or {}).get("visual"))
+        media_hint = (
+            " The person prefers visual-first views, so always consider fetching one real image "
+            "or one real number/dataset that makes the view better."
+            if visual_first
+            else " Consider fetching one real image or one real number/dataset when it makes "
+            "the view better."
+        )
         parts.append(
             "Monid tools are available: find_tools, tool_input and run_tool. Each run is capped "
             f"at ${run.monid.max_cost:.2f}. Use them only when real external material makes this "
-            "view better, then include its real sources."
+            "view better, then include its real sources with provider, image and snippet when "
+            "present."
+            + media_hint
         )
     else:
         parts.append(
@@ -650,7 +844,10 @@ def _sources_text(sources: list[dict[str, Any]]) -> str:
     lines = ["Sources (real; cite a source by name or URL where its facts appear):"]
     for source in sources:
         via = f" (via {source['via']})" if source.get("via") else ""
-        lines.append(f"- [{source.get('kind', 'web')}] {source.get('title')} — {source.get('url')}{via}")
+        snippet = f" — {source['snippet']}" if source.get("snippet") else ""
+        lines.append(f"- [{source.get('kind', 'web')}] {source.get('title')} — {source.get('url')}{via}{snippet}")
+        if source.get("image"):
+            lines.append(f"  image: {source['image']}")
     return "\n".join(lines)
 
 
@@ -732,6 +929,18 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
         )
     else:
         parts.append("\nInstruction: Write a new Explore view for this step.")
+    if any(source.get("image") for source in plan.sources):
+        parts.append(
+            "\nImage placement: a fetched image is listed above with its URL. Put it in the "
+            "view once as Card(title, text?, href?, image?) with image set to that source's "
+            "image URL, or in the hero when the catalogue's hero component supports an image. "
+            "Use only image URLs listed in sources; never add any other image URL."
+        )
+    else:
+        parts.append(
+            "\nImage placement: use only image URLs listed in sources; never add any other "
+            "image URL."
+        )
     parts.append("Answer with OpenUI Lang only, starting with root = Page([...]).")
     return "\n".join(parts)
 
@@ -865,13 +1074,23 @@ def _normalize_sources(raw: Any) -> list[dict[str, Any]]:
         kind = str(item.get("kind") or "web").strip().lower()
         if kind not in SOURCE_KINDS:
             kind = "web"
+        via = str(item.get("via") or "").strip()
+        image = _https_url(item.get("image"))
+        if not image and kind == "image" and url.startswith("https://"):
+            image = url
+        snippet = ""
+        if isinstance(item.get("snippet"), str):
+            snippet = " ".join(item["snippet"].split())[:_SNIPPET_LIMIT]
         out.append(
-            {
-                "title": title or url,
-                "url": url,
-                "kind": kind,
-                "via": str(item.get("via") or "").strip(),
-            }
+            _source_dict(
+                title=title or url,
+                url=url,
+                kind=kind,
+                via=via,
+                provider=_provider_from(item),
+                image=image,
+                snippet=snippet,
+            )
         )
     return out
 
@@ -1507,30 +1726,282 @@ def draw_view_visuals(run: Run, view: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def finalize_source(raw: str) -> str:
+class RootBrokenError(ValueError):
+    """The generated view's root itself is missing, unparseable or not Page([...])."""
+
+
+def _expr_components_ok(value: Any, known: frozenset[str]) -> bool:
+    if isinstance(value, openui.Node):
+        if value.name not in known:
+            return False
+        return all(_expr_components_ok(arg, known) for arg in value.args)
+    if isinstance(value, list):
+        return all(_expr_components_ok(item, known) for item in value)
+    if isinstance(value, dict):
+        return all(_expr_components_ok(item, known) for item in value.values())
+    return True
+
+
+def _collect_refs(value: Any, out: set[str]) -> None:
+    if isinstance(value, openui.Ref):
+        out.add(value.name)
+    elif isinstance(value, openui.Node):
+        for arg in value.args:
+            _collect_refs(arg, out)
+    elif isinstance(value, list):
+        for item in value:
+            _collect_refs(item, out)
+    elif isinstance(value, dict):
+        for item in value.values():
+            _collect_refs(item, out)
+
+
+def _image_props(name: str) -> list[int]:
+    spec = openui._spec()
+    schema = spec.get("schema", {}).get("$defs", {}).get(name, {})
+    props = list(schema.get("properties", {}).keys())
+    hints = ("image", "img", "photo", "thumbnail", "cover", "poster", "src")
+    return [index for index, prop in enumerate(props) if any(hint in prop.lower() for hint in hints)]
+
+
+_MD_IMAGE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+
+
+def _sanitize_markdown_images(text: str, allowed: set[str], state: dict[str, bool]) -> str:
+    def replace(match: re.Match[str]) -> str:
+        url = match.group(2).strip()
+        if url in allowed:
+            return match.group(0)
+        state["changed"] = True
+        return match.group(1) or ""
+
+    return _MD_IMAGE.sub(replace, text)
+
+
+def _filter_image_arg(value: Any, allowed: set[str], table: dict[str, Any], state: dict[str, bool]) -> Any:
+    if isinstance(value, openui.Ref):
+        target = table.get(value.name)
+        if isinstance(target, str):
+            if target.strip() in allowed:
+                return value
+            state["changed"] = True
+            return None
+        return value
+    if isinstance(value, str):
+        if value.strip() in allowed:
+            return value
+        state["changed"] = True
+        return None
+    if isinstance(value, list):
+        kept = [
+            item
+            for item in value
+            if isinstance(item, str) and item.strip() in allowed
+        ]
+        if len(kept) != len(value):
+            state["changed"] = True
+        return kept or None
+    return value
+
+
+def _sanitize_value_images(value: Any, allowed: set[str], table: dict[str, Any], state: dict[str, bool]) -> None:
+    if isinstance(value, openui.Node):
+        image_indexes = set(_image_props(value.name))
+        for index, arg in enumerate(value.args):
+            if index in image_indexes:
+                value.args[index] = _filter_image_arg(arg, allowed, table, state)
+            elif isinstance(arg, str):
+                value.args[index] = _sanitize_markdown_images(arg, allowed, state)
+            else:
+                _sanitize_value_images(arg, allowed, table, state)
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            if isinstance(item, str):
+                value[index] = _sanitize_markdown_images(item, allowed, state)
+            else:
+                _sanitize_value_images(item, allowed, table, state)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if isinstance(item, str):
+                value[key] = _sanitize_markdown_images(item, allowed, state)
+            else:
+                _sanitize_value_images(item, allowed, table, state)
+
+
+def _sanitize_statement_images(expr: Any, allowed: set[str], table: dict[str, Any], state: dict[str, bool]) -> Any:
+    if isinstance(expr, openui.Node):
+        _sanitize_value_images(expr, allowed, table, state)
+        return expr
+    if isinstance(expr, str):
+        cleaned = _sanitize_markdown_images(expr, allowed, state)
+        return cleaned
+    if isinstance(expr, list):
+        _sanitize_value_images(expr, allowed, table, state)
+        return expr
+    if isinstance(expr, dict):
+        _sanitize_value_images(expr, allowed, table, state)
+        return expr
+    return expr
+
+
+def _clean_source(source: str, sources: list[dict[str, Any]] | None) -> str:
+    statements, parse_failed = openui.recover_statements(source)
+    if not statements:
+        raise RootBrokenError("the model wrote an empty view")
+    modified = parse_failed
+    root_index = next((i for i, item in enumerate(statements) if item[0] == "root"), 0)
+    root_name, root_expr, _, _ = statements[root_index]
+    if not isinstance(root_expr, openui.Node) or root_expr.name != openui.ROOT:
+        raise RootBrokenError("the root is not a Page")
+    blocks = root_expr.args[0] if root_expr.args else None
+    if not isinstance(blocks, list):
+        raise RootBrokenError("the root Page has no blocks list")
+
+    known = openui.component_names()
+    kept: dict[str, Any] = {}
+    order: list[str] = []
+    for index, (name, expr, _, _) in enumerate(statements):
+        if index == root_index:
+            continue
+        if not _expr_components_ok(expr, known):
+            modified = True
+            log.warning("dropping Explore statement %r: component outside the catalogue", name)
+            if name in kept:
+                kept.pop(name, None)
+                order = [item for item in order if item != name]
+            continue
+        if name not in kept:
+            order.append(name)
+        kept[name] = expr
+
+    changed = True
+    while changed:
+        changed = False
+        for name in list(order):
+            if name not in kept:
+                continue
+            refs: set[str] = set()
+            _collect_refs(kept[name], refs)
+            missing = [ref for ref in refs if ref not in kept and ref != "root"]
+            if missing:
+                modified = True
+                changed = True
+                kept.pop(name, None)
+                order = [item for item in order if item != name]
+                log.warning("dropping Explore statement %r: unknown reference %s", name, sorted(missing))
+
+    new_blocks: list[Any] = []
+    for block in blocks:
+        valid = False
+        if isinstance(block, openui.Ref):
+            valid = block.name in kept
+        elif isinstance(block, openui.Node):
+            refs: set[str] = set()
+            _collect_refs(block, refs)
+            valid = block.name in known and _expr_components_ok(block, known) and all(
+                ref in kept or ref == "root" for ref in refs
+            )
+        if valid:
+            new_blocks.append(block)
+        else:
+            modified = True
+            log.warning("dropping an invalid block from the Explore view root")
+    root_expr.args[0] = new_blocks
+    if not new_blocks:
+        raise RootBrokenError("the view has no valid blocks")
+
+    allowed = {
+        str(source_item.get("image") or "").strip()
+        for source_item in (sources or [])
+        if isinstance(source_item, dict)
+        and str(source_item.get("image") or "").strip().startswith("https://")
+    }
+    table: dict[str, Any] = {root_name: root_expr, **kept}
+    image_state = {"changed": False}
+    root_expr = _sanitize_statement_images(root_expr, allowed, table, image_state)
+    for name in order:
+        kept[name] = _sanitize_statement_images(kept[name], allowed, table, image_state)
+    if image_state["changed"]:
+        modified = True
+        log.warning("removed an image URL from the Explore view that was not in sources")
+
+    if not modified:
+        return source
+    rebuilt = [(root_name, root_expr)] + [(name, kept[name]) for name in order]
+    return openui.dump(rebuilt)
+
+
+def finalize_source(raw: str, sources: list[dict[str, Any]] | None = None) -> str:
     source = openui.strip_fence(raw or "").strip()
     if not source:
-        raise ValueError("the model wrote an empty view")
-    root = openui.parse(source)
-    unknown = openui.unknown_components(root)
-    if unknown:
-        log.warning("explore view uses components outside the catalogue: %s", sorted(unknown))
-    return source
+        raise RootBrokenError("the model wrote an empty view")
+    return _clean_source(source, sources)
+
+
+def _root_partial_ok(raw: str) -> bool:
+    try:
+        statements, _ = openui.recover_statements(raw)
+    except Exception:
+        return False
+    for name, expr, _, _ in statements:
+        if name == "root":
+            if not isinstance(expr, openui.Node) or expr.name != openui.ROOT:
+                return False
+            blocks = expr.args[0] if expr.args else None
+            return isinstance(blocks, list)
+    return False
 
 
 def write_full_source(llm: LLM, run: Run, plan: Plan, *, add_to_current: bool = False) -> str:
-    return finalize_source(llm.complete_text(view_system(llm), _view_user(run, plan, add_to_current=add_to_current)))
+    user = _view_user(run, plan, add_to_current=add_to_current)
+    system = view_system(llm)
+    for attempt in range(2):
+        raw = llm.complete_text(system, user)
+        try:
+            return finalize_source(raw, plan.sources)
+        except RootBrokenError:
+            if attempt == 0:
+                log.warning("explore view root was broken; retrying once")
+                continue
+            raise ValueError("the model wrote a broken view root")
 
 
 def stream_full_source(
     llm: LLM, run: Run, plan: Plan, *, add_to_current: bool = False
 ) -> Iterator[str]:
     user = _view_user(run, plan, add_to_current=add_to_current)
-    for event in llm.stream_with_tools(view_system(llm), user, [], _no_tools):
-        if event.get("type") == "token":
+    system = view_system(llm)
+    for attempt in range(2):
+        raw = ""
+        pending: list[str] = []
+        confirmed = False
+        for event in llm.stream_with_tools(system, user, [], _no_tools):
+            if event.get("type") != "token":
+                continue
             text = event.get("text") or ""
-            if text:
+            if not text:
+                continue
+            raw += text
+            if confirmed:
                 yield text
+            else:
+                pending.append(text)
+                if _root_partial_ok(raw):
+                    confirmed = True
+                    for piece in pending:
+                        yield piece
+                    pending.clear()
+        if not confirmed:
+            if _root_partial_ok(raw):
+                for piece in pending:
+                    yield piece
+                pending.clear()
+            else:
+                if attempt == 0:
+                    log.warning("explore view root was broken while streaming; retrying once")
+                    continue
+                raise ValueError("the model wrote a broken view root")
+        return
 
 
 def _statement_spans(source: str) -> list[tuple[str, int, int]]:
@@ -1566,25 +2037,35 @@ def statement_text(source: str, name: str) -> str:
     return ""
 
 
-def apply_statement(source: str, name: str, new_statement: str) -> str:
+def apply_statement(
+    source: str,
+    name: str,
+    new_statement: str,
+    sources: list[dict[str, Any]] | None = None,
+) -> str:
     text = openui.strip_fence(source or "")
-    parsed = openui.statements(openui.strip_fence(new_statement or ""))
+    try:
+        parsed = openui.statements(openui.strip_fence(new_statement or ""))
+    except openui.ParseError:
+        parsed = []
     if not parsed:
-        raise ValueError("the model wrote no statement to replace it with")
+        log.warning("keeping the existing Explore statement: the replacement did not parse")
+        return text
     matching = next((expr for found, expr in parsed if found == name), None)
     if matching is None:
         matching = parsed[0][1]
+    if not _expr_components_ok(matching, openui.component_names()):
+        log.warning("keeping the existing Explore statement: replacement uses a component outside the catalogue")
+        return text
     replacement = openui.dump([(name, matching)])
     for found, start, end in _statement_spans(text):
         if found == name:
             updated = text[:start] + replacement + text[end:]
-            root = openui.parse(updated)
-            unknown = openui.unknown_components(root)
-            if unknown:
-                log.warning(
-                    "explore view uses components outside the catalogue: %s", sorted(unknown)
-                )
-            return updated
+            try:
+                return _clean_source(updated, sources)
+            except RootBrokenError:
+                log.warning("keeping the existing Explore statement: the updated view root was broken")
+                return text
     raise ValueError(f"statement {name!r} is not in the view")
 
 
@@ -1614,7 +2095,13 @@ def _execute_once(ctx: Any, store: ExploreStore, run: Run) -> Result:
     if target.one_statement:
         assert target.existing_view is not None
         raw = write_statement(ui, run, plan, target.one_statement)
-        source = apply_statement(target.existing_view.get("source") or "", target.one_statement, raw)
+        statement_sources = list(target.existing_view.get("sources") or target.sources or [])
+        source = apply_statement(
+            target.existing_view.get("source") or "",
+            target.one_statement,
+            raw,
+            statement_sources,
+        )
         view = save_statement_view(run, target, source)
         drawn = draw_view_visuals(run, view)
         if drawn is not None:

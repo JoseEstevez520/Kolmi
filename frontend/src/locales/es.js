@@ -276,6 +276,10 @@ export default {
     trail: 'Recorrido',
     error: 'Algo ha fallado.',
     dropped: 'La conexión se cerró antes de que llegara la vista. Inténtalo otra vez.',
+    sessions: {
+      delete: 'Borrar {topic}',
+      confirmDelete: 'Borrar',
+    },
     composer: {
       ask: 'Pregunta o guía…',
       change: 'Cambia esto…',

@@ -119,8 +119,14 @@ def events(run) -> Iterator[str]:
                 raw += token
                 yield line({"type": "token", "text": token})
             assert target.existing_view is not None
+            statement_sources = list(
+                target.existing_view.get("sources") or target.sources or []
+            )
             source = apply_statement(
-                target.existing_view.get("source") or "", target.one_statement, raw
+                target.existing_view.get("source") or "",
+                target.one_statement,
+                raw,
+                statement_sources,
             )
             view = save_statement_view(run, target, source)
         else:
@@ -128,7 +134,7 @@ def events(run) -> Iterator[str]:
             for token in stream_full_source(ui, run, plan, add_to_current=target.in_place):
                 raw += token
                 yield line({"type": "token", "text": token})
-            source = finalize_source(raw)
+            source = finalize_source(raw, target.sources)
             view, _ = save_full_view(run, target, source)
         appended = False
         yield line({"type": "meta", **target.meta()})

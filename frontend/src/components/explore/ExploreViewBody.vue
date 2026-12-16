@@ -2,6 +2,8 @@
 import { computed, provide, ref, shallowRef, watch } from 'vue'
 import { Markdown, SelectionMenu } from 'elastic-ui'
 import { EXPLORE_SELECTION, loadExploreRenderer } from '../../lib/explore-openui.js'
+import { allowedSourceImages } from '../../lib/explore-sources.js'
+import { ALLOWED_IMAGES } from '../../lib/openui/context.js'
 import { useI18n } from 'vue-i18n'
 
 // One view's OpenUI body. The renderer is loaded on demand, as on a page, and each top-level
@@ -14,6 +16,7 @@ const props = defineProps({
   selectedRef: { type: String, default: null },
   known: { type: Boolean, default: false },
   viewId: { type: [String, Number], default: null },
+  sources: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['select-block', 'select-span'])
 const { t } = useI18n()
@@ -25,6 +28,10 @@ const menu = ref(null)
 
 const selected = computed(() => props.selectedRef)
 provide(EXPLORE_SELECTION, selected)
+provide(
+  ALLOWED_IMAGES,
+  computed(() => allowedSourceImages(props.sources)),
+)
 
 loadExploreRenderer()
   .then((loaded) => (openui.value = loaded))

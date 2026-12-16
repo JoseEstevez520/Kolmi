@@ -640,6 +640,7 @@ function onGestureOpen(open) {
                     :selected-ref="selectedBlockRef"
                     :known="Boolean(view.known)"
                     :view-id="view.id"
+                    :sources="store.currentSources"
                     @select-block="selectBlock"
                     @select-span="selectSpan"
                   />

@@ -2,13 +2,13 @@ data: {"type": "session", "session": {"id": "22222222-2222-2222-2222-22222222222
 
 data: {"type": "plan", "view": {"id": "11111111-1111-1111-1111-111111111111", "title": "neuroscience", "icon": "", "region": "", "parent_id": null, "edge": "start", "provisional": true}}
 
-data: {"type": "status", "text": "Searching recent papers on synapses"}
+data: {"type": "status", "text": "Searching recent papers on synapses · Monid"}
 
-data: {"type": "status", "text": "Checking exa /search"}
+data: {"type": "status", "text": "Checking Web search · Monid"}
 
-data: {"type": "status", "text": "Running exa /search"}
+data: {"type": "status", "text": "Reading Web search · Monid"}
 
-data: {"type": "source", "source": {"title": "A real paper", "url": "https://example.com/paper", "kind": "paper", "via": "monid/exa/search"}}
+data: {"type": "source", "source": {"title": "A real paper", "url": "https://example.com/paper", "kind": "paper", "via": "monid/exa/search", "provider": "exa", "image": "https://cdn.example.com/synapse.jpg", "snippet": "A study of synapses."}}
 
 data: {"type": "plan", "view": {"id": "11111111-1111-1111-1111-111111111111", "title": "How neurons talk", "icon": "brain", "region": "cells", "parent_id": null, "edge": "start", "provisional": false}}
 
@@ -22,7 +22,7 @@ data: {"type": "token", "text": "d = Diagram(\"Synapse\", \"Draw a synapse.\", \
 
 data: {"type": "meta", "related": [{"title": "Glia", "icon": "brain", "relation": "part_of"}], "ghosts": [{"title": "Dopamine", "icon": "flask", "region": "cells", "relation": "related", "from": "11111111-1111-1111-1111-111111111111"}], "summary": "Signals cross the synapse."}
 
-data: {"type": "done", "view": {"id": "11111111-1111-1111-1111-111111111111", "session_id": "22222222-2222-2222-2222-222222222222", "parent_id": null, "edge": "start", "title": "How neurons talk", "icon": "brain", "region": "cells", "summary": "Signals cross the synapse.", "source": "root = Page([t, d])\nt = Text(\"**Fast.** Neurons signal fast.\")\nd = Diagram(\"Synapse\", \"Draw a synapse.\", \"caption\")", "sources": [{"title": "A real paper", "url": "https://example.com/paper", "kind": "paper", "via": "monid/exa/search"}], "related": [{"title": "Glia", "icon": "brain", "relation": "part_of"}], "ghosts": [{"title": "Dopamine", "icon": "flask", "region": "cells", "relation": "related", "from": "11111111-1111-1111-1111-111111111111"}], "known": false, "position": null}}
+data: {"type": "done", "view": {"id": "11111111-1111-1111-1111-111111111111", "session_id": "22222222-2222-2222-2222-222222222222", "parent_id": null, "edge": "start", "title": "How neurons talk", "icon": "brain", "region": "cells", "summary": "Signals cross the synapse.", "source": "root = Page([t, d])\nt = Text(\"**Fast.** Neurons signal fast.\")\nd = Diagram(\"Synapse\", \"Draw a synapse.\", \"caption\")", "sources": [{"title": "A real paper", "url": "https://example.com/paper", "kind": "paper", "via": "monid/exa/search", "provider": "exa", "image": "https://cdn.example.com/synapse.jpg", "snippet": "A study of synapses."}], "related": [{"title": "Glia", "icon": "brain", "relation": "part_of"}], "ghosts": [{"title": "Dopamine", "icon": "flask", "region": "cells", "relation": "related", "from": "11111111-1111-1111-1111-111111111111"}], "known": false, "position": null}}
 
-data: {"type": "visual", "view": {"id": "11111111-1111-1111-1111-111111111111", "session_id": "22222222-2222-2222-2222-222222222222", "parent_id": null, "edge": "start", "title": "How neurons talk", "icon": "brain", "region": "cells", "summary": "Signals cross the synapse.", "source": "root = Page([t, d])\nt = Text(\"**Fast.** Neurons signal fast.\")\nd = Diagram(\"Synapse\", \"Draw a synapse.\", \"caption\", \"<svg viewBox=\\\"0 0 640 200\\\"><rect class=\\\"diagram-part\\\" x=\\\"10\\\" y=\\\"10\\\" width=\\\"120\\\" height=\\\"40\\\"/><text class=\\\"diagram-label\\\" x=\\\"20\\\" y=\\\"35\\\">Synapse</text></svg>\")", "sources": [{"title": "A real paper", "url": "https://example.com/paper", "kind": "paper", "via": "monid/exa/search"}], "related": [{"title": "Glia", "icon": "brain", "relation": "part_of"}], "ghosts": [{"title": "Dopamine", "icon": "flask", "region": "cells", "relation": "related", "from": "11111111-1111-1111-1111-111111111111"}], "known": false, "position": null}}
+data: {"type": "visual", "view": {"id": "11111111-1111-1111-1111-111111111111", "session_id": "22222222-2222-2222-2222-222222222222", "parent_id": null, "edge": "start", "title": "How neurons talk", "icon": "brain", "region": "cells", "summary": "Signals cross the synapse.", "source": "root = Page([t, d])\nt = Text(\"**Fast.** Neurons signal fast.\")\nd = Diagram(\"Synapse\", \"Draw a synapse.\", \"caption\", \"<svg viewBox=\\\"0 0 640 200\\\"><rect class=\\\"diagram-part\\\" x=\\\"10\\\" y=\\\"10\\\" width=\\\"120\\\" height=\\\"40\\\"/><text class=\\\"diagram-label\\\" x=\\\"20\\\" y=\\\"35\\\">Synapse</text></svg>\")", "sources": [{"title": "A real paper", "url": "https://example.com/paper", "kind": "paper", "via": "monid/exa/search", "provider": "exa", "image": "https://cdn.example.com/synapse.jpg", "snippet": "A study of synapses."}], "related": [{"title": "Glia", "icon": "brain", "relation": "part_of"}], "ghosts": [{"title": "Dopamine", "icon": "flask", "region": "cells", "relation": "related", "from": "11111111-1111-1111-1111-111111111111"}], "known": false, "position": null}}
 

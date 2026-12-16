@@ -18,9 +18,12 @@ const DIAGRAM_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 22
 
 const DIAGRAM_BRIEF = "Draw an axon terminal on the left, an arrow labelled releases, neurotransmitter dots in the cleft and a postsynaptic membrane on the right."
 
-const sourceNeuroscience = `root = Page([lead, sketch, fig, scale, areas, closing])
+const sourceNeuroscience = `root = Page([lead, cards, sketch, fig, scale, areas, closing])
 
 lead = Text("The nervous system is a network of cells that carries signals through the body. It runs from single molecules and ion channels up to circuits, behaviour and disease.")
+
+cards = Cards([neuronCard])
+neuronCard = Card("How a neuron works", "Dendrites receive signals, the cell body sums them and the axon carries the impulse on.", "https://commons.wikimedia.org/wiki/File:Blausen_0657_MultipolarNeuron.png", "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Blausen_0657_MultipolarNeuron.png/960px-Blausen_0657_MultipolarNeuron.png")
 
 sketch = Diagram("How a signal crosses a synapse", ${json(DIAGRAM_BRIEF)})
 
@@ -218,36 +221,158 @@ note = Callout("warning", "Most cases are late-onset and involve age plus many g
 
 const SOURCES = {
   neuro: [
-    { title: 'Neuroscience — Nature Reviews', url: 'https://www.nature.com/subjects/neuroscience', kind: 'web', via: 'monid/web/search' },
-    { title: 'From molecules to mind', url: 'https://www.nature.com/articles/nrn.2017.7', kind: 'paper', via: 'monid/web/search' },
+    {
+      title: 'Neuroscience — Nature Reviews',
+      url: 'https://www.nature.com/subjects/neuroscience',
+      kind: 'web',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'Reviews and research highlights across molecular, cellular and cognitive neuroscience.',
+    },
+    {
+      title: 'From molecules to mind',
+      url: 'https://www.nature.com/articles/nrn.2017.7',
+      kind: 'paper',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'How molecules, cells and circuits give rise to behaviour and disease.',
+    },
+    {
+      title: 'Multipolar neuron — Wikimedia Commons',
+      url: 'https://commons.wikimedia.org/wiki/File:Blausen_0657_MultipolarNeuron.png',
+      kind: 'image',
+      via: 'monid/wikimedia/search',
+      provider: 'wikimedia',
+      image:
+        'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Blausen_0657_MultipolarNeuron.png/960px-Blausen_0657_MultipolarNeuron.png',
+      snippet: 'Diagram of a multipolar neuron showing its dendrites, cell body and axon.',
+    },
   ],
   neuron: [
-    { title: 'The Neuron — Purves, Neuroscience', url: 'https://www.ncbi.nlm.nih.gov/books/NBK11005/', kind: 'paper', via: 'monid/web/search' },
-    { title: 'Action potentials and myelination', url: 'https://www.nature.com/articles/nrn.2017.13', kind: 'paper', via: 'monid/web/search' },
+    {
+      title: 'The Neuron — Purves, Neuroscience',
+      url: 'https://www.ncbi.nlm.nih.gov/books/NBK11005/',
+      kind: 'paper',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'The structure and signalling of neurons, from dendrites to axon terminals.',
+    },
+    {
+      title: 'Action potentials and myelination',
+      url: 'https://www.nature.com/articles/nrn.2017.13',
+      kind: 'paper',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'How ion channels and myelin sheaths shape the action potential.',
+    },
   ],
   synapse: [
-    { title: 'The Synapse — Molecular Biology of the Cell', url: 'https://www.ncbi.nlm.nih.gov/books/NBK10709/', kind: 'paper', via: 'monid/web/search' },
-    { title: 'Synaptic transmission — Khan Academy', url: 'https://www.khanacademy.org/science/biology/human-biology/neuron-nervous-system/v/the-synapse', kind: 'web', via: 'monid/web/search' },
+    {
+      title: 'The Synapse — Molecular Biology of the Cell',
+      url: 'https://www.ncbi.nlm.nih.gov/books/NBK10709/',
+      kind: 'paper',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'The cell biology of neurotransmitter release and reception at the synapse.',
+    },
+    {
+      title: 'Synaptic transmission — Khan Academy',
+      url: 'https://www.khanacademy.org/science/biology/human-biology/neuron-nervous-system/v/the-synapse',
+      kind: 'web',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'A short walkthrough of chemical and electrical signalling across a synapse.',
+    },
   ],
   dopamine: [
-    { title: 'Dopamine modulates reward-prediction errors', url: 'https://www.nature.com/articles/nrn.2016.60', kind: 'paper', via: 'monid/web/search' },
-    { title: 'Dopamine pathways — Nature Reviews', url: 'https://www.nature.com/subjects/dopamine', kind: 'web', via: 'monid/web/search' },
+    {
+      title: 'Dopamine modulates reward-prediction errors',
+      url: 'https://www.nature.com/articles/nrn.2016.60',
+      kind: 'paper',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'Dopamine signals whether an outcome was better or worse than expected.',
+    },
+    {
+      title: 'Dopamine pathways — Nature Reviews',
+      url: 'https://www.nature.com/subjects/dopamine',
+      kind: 'web',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'An overview of the main dopamine pathways and their roles in the brain.',
+    },
   ],
   memory: [
-    { title: 'Memory consolidation — Nature Reviews', url: 'https://www.nature.com/subjects/memory', kind: 'web', via: 'monid/web/search' },
-    { title: 'The hippocampus and memory', url: 'https://www.nature.com/articles/nrn.2019.3', kind: 'paper', via: 'monid/web/search' },
+    {
+      title: 'Memory consolidation — Nature Reviews',
+      url: 'https://www.nature.com/subjects/memory',
+      kind: 'web',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'How newly learned information becomes stable in the brain.',
+    },
+    {
+      title: 'The hippocampus and memory',
+      url: 'https://www.nature.com/articles/nrn.2019.3',
+      kind: 'paper',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'The hippocampus binds experiences into lasting memories.',
+    },
   ],
   plasticity: [
-    { title: 'Synaptic plasticity — Cold Spring Harbor', url: 'https://www.ncbi.nlm.nih.gov/books/NBK11157/', kind: 'paper', via: 'monid/web/search' },
-    { title: 'Experience-dependent plasticity', url: 'https://www.nature.com/subjects/neuroplasticity', kind: 'web', via: 'monid/web/search' },
+    {
+      title: 'Synaptic plasticity — Cold Spring Harbor',
+      url: 'https://www.ncbi.nlm.nih.gov/books/NBK11157/',
+      kind: 'paper',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'Long-term potentiation and depression as cellular models of learning.',
+    },
+    {
+      title: 'Experience-dependent plasticity',
+      url: 'https://www.nature.com/subjects/neuroplasticity',
+      kind: 'web',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'How experience changes the strength and structure of neural circuits.',
+    },
   ],
   hippocampus: [
-    { title: 'The Hippocampus — Purves, Neuroscience', url: 'https://www.ncbi.nlm.nih.gov/books/NBK11011/', kind: 'paper', via: 'monid/web/search' },
-    { title: 'Memory and the hippocampus — Nature Reviews', url: 'https://www.nature.com/subjects/hippocampus', kind: 'web', via: 'monid/web/search' },
+    {
+      title: 'The Hippocampus — Purves, Neuroscience',
+      url: 'https://www.ncbi.nlm.nih.gov/books/NBK11011/',
+      kind: 'paper',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'Anatomy and function of the hippocampus and entorhinal cortex.',
+    },
+    {
+      title: 'Memory and the hippocampus — Nature Reviews',
+      url: 'https://www.nature.com/subjects/hippocampus',
+      kind: 'web',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'Research highlights on memory formation and retrieval in the hippocampus.',
+    },
   ],
   alzheimer: [
-    { title: 'Alzheimer’s disease — Nature Reviews', url: 'https://www.nature.com/subjects/alzheimers-disease', kind: 'web', via: 'monid/web/search' },
-    { title: 'Amyloid, tau and neurodegeneration', url: 'https://www.nature.com/articles/nrn.2018.1', kind: 'paper', via: 'monid/web/search' },
+    {
+      title: 'Alzheimer’s disease — Nature Reviews',
+      url: 'https://www.nature.com/subjects/alzheimers-disease',
+      kind: 'web',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'Research on amyloid, tau and the circuits lost in Alzheimer’s disease.',
+    },
+    {
+      title: 'Amyloid, tau and neurodegeneration',
+      url: 'https://www.nature.com/articles/nrn.2018.1',
+      kind: 'paper',
+      via: 'monid/exa/search',
+      provider: 'exa',
+      snippet: 'How plaques and tangles damage synapses and memory circuits.',
+    },
   ],
 }
 
@@ -496,7 +621,16 @@ function generatedView(title, { region = 'related', icon = 'lightbulb', parent_i
     region,
     summary: description || `${title}, a nearby part of the map.`,
     source,
-    sources: [{ title: `${title} — overview`, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(title).replace(/\s+/g, '_'))}`, kind: 'web', via: 'monid/web/search' }],
+    sources: [
+      {
+        title: `${title} — overview`,
+        url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(title).replace(/\s+/g, '_'))}`,
+        kind: 'web',
+        via: 'monid/exa/search',
+        provider: 'exa',
+        snippet: `A quick overview of ${title} from Wikipedia.`,
+      },
+    ],
     related: [],
     ghosts: [],
     known: false,
@@ -541,6 +675,11 @@ export function createFixtureTransport({ tick = 16, statusTick = 220, visualTick
   let session = clone(FIXTURE_SESSION)
   session.trail = []
   const views = new Map(BASE_VIEWS.map((view) => [view.id, clone(view)]))
+  let sessions = [
+    { id: session.id, topic: session.topic, created_at: session.created_at, views: BASE_VIEWS.length },
+    { id: 'fixture-plasticity', topic: 'Plasticity and memory', created_at: '2026-12-15T18:20:00Z', views: 4 },
+    { id: 'fixture-dopamine', topic: 'Dopamine and reward', created_at: '2026-12-14T11:05:00Z', views: 5 },
+  ]
   let counter = 0
 
   const delayTicks = async (signal) => {
@@ -607,9 +746,12 @@ export function createFixtureTransport({ tick = 16, statusTick = 220, visualTick
       onEvent('done', { type: 'done', view })
       return
     }
-    onEvent('status', { type: 'status', text: 'Searching recent papers' })
+    onEvent('status', { type: 'status', text: 'Searching recent papers · Monid' })
     await waitStatus(signal)
     for (const source of view.sources ?? []) {
+      if (source.kind === 'image' || source.image) {
+        onEvent('status', { type: 'status', text: 'Fetching an image · Monid' })
+      }
       onEvent('source', { type: 'source', source })
       await sleep(Math.max(20, tick))
     }
@@ -710,11 +852,23 @@ export function createFixtureTransport({ tick = 16, statusTick = 220, visualTick
       return { prefs: clone(session.prefs), has_prefs: hasPrefs }
     },
     async sessions() {
-      return [{ id: session.id, topic: session.topic, created_at: session.created_at, views: views.size }]
+      return clone(
+        sessions
+          .map((entry) => ({
+            ...entry,
+            views: String(entry.id) === String(session.id) ? views.size : entry.views,
+          }))
+          .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))),
+      )
     },
     async session(id) {
       const base = clone(FIXTURE_SESSION)
       if (id && id !== base.id) base.id = id
+      const meta = sessions.find((entry) => String(entry.id) === String(base.id))
+      if (meta) {
+        base.topic = meta.topic
+        base.created_at = meta.created_at
+      }
       return {
         session: base,
         views: [...views.values()].map((view) => clone(visualFor(view) ?? view)),
@@ -730,16 +884,25 @@ export function createFixtureTransport({ tick = 16, statusTick = 220, visualTick
       view.known = Boolean(known)
       return { view: clone(view) }
     },
-    async remove() {
+    async remove(id) {
+      sessions = sessions.filter((entry) => String(entry.id) !== String(id))
       return { ok: true }
     },
     async start(params, onEvent, signal) {
       const topic = String(params.topic || 'neuroscience').trim()
       session = clone(FIXTURE_SESSION)
       session.topic = topic.charAt(0).toUpperCase() + topic.slice(1)
+      session.created_at = new Date().toISOString()
       session.regions = []
       session.trail = []
       session.prefs = { ...(session.prefs || {}), ...(params.prefs || {}) }
+      sessions = sessions.filter((entry) => String(entry.id) !== String(session.id))
+      sessions.unshift({
+        id: session.id,
+        topic: session.topic,
+        created_at: session.created_at,
+        views: 1,
+      })
       // start with a fresh copy of the first view, still without its drawing
       views.set('v-neuro', { ...clone(BASE_VIEWS[0]), source: sourceNeuroscience })
       onEvent('session', { type: 'session', session: clone(session) })

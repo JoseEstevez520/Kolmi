@@ -23,6 +23,9 @@ REQUEST_TIMEOUT = 12.0
 POLL_INTERVAL = 0.75
 POLL_TIMEOUT = 12.0
 
+# Ask Monid to trim large tool outputs before they reach us; _compact is the second guard.
+OUTPUT_PARAMS = {"output": "slice", "outputMaxBytes": 24000}
+
 
 class MonidError(Exception):
     """A tool call failed in a way the model should hear about as a short sentence."""
@@ -149,10 +152,11 @@ class MonidClient:
         path: str,
         *,
         json: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
         max_cost: float | None = None,
     ) -> tuple[int, Any]:
         try:
-            response = self._client.request(method, path, json=json)
+            response = self._client.request(method, path, json=json, params=params)
         except httpx.TimeoutException as exc:
             raise MonidError("The tool service timed out. Continue with what you have.") from exc
         except httpx.HTTPError as exc:
@@ -202,7 +206,13 @@ class MonidClient:
         }
         if max_cost is not None:
             payload["maxCost"] = max_cost
-        http_status, body = self._request("POST", "/v1/run", json=payload, max_cost=max_cost)
+        http_status, body = self._request(
+            "POST",
+            "/v1/run",
+            json=payload,
+            params=OUTPUT_PARAMS,
+            max_cost=max_cost,
+        )
         run = body if isinstance(body, dict) else {}
         if http_status == 202 or run.get("status") in IN_PROGRESS:
             run_id = str(run.get("runId") or run.get("id") or "")
@@ -217,7 +227,9 @@ class MonidClient:
                     )
                 if self.poll_interval:
                     time.sleep(self.poll_interval)
-                _, polled = self._request("GET", f"/v1/runs/{run_id}")
+                _, polled = self._request(
+                    "GET", f"/v1/runs/{run_id}", params=OUTPUT_PARAMS
+                )
                 if isinstance(polled, dict):
                     run = polled
         status = str(run.get("status") or "").upper()

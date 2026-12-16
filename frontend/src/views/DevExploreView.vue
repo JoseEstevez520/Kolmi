@@ -1,14 +1,17 @@
 <script setup>
 import { onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { SidebarLayout } from 'elastic-ui'
+import AppSidebar from '../components/AppSidebar.vue'
 import ExploreView from './ExploreView.vue'
 import { createExploreStore } from '../lib/explore.js'
 import { createFixtureTransport } from '../lib/explore-fixtures.js'
 
 // Development only (/dev/explore): the real Explore screen against a fixture session, with the
-// stream simulated and no backend. With no query it starts on the blank start field; `?screen=focus`
-// preloads the neuroscience fixture with its trail and opens a view, `?screen=gesture` does the
-// same, and `?screen=map` opens the map over the full trail.
+// stream simulated and no backend, inside the app's sidebar (with its past sessions). With no
+// query it starts on the blank start field; `?screen=focus` preloads the neuroscience fixture
+// with its trail and opens a view, `?screen=gesture` does the same, and `?screen=map` opens the
+// map over the full trail.
 const route = useRoute()
 const store = createExploreStore(createFixtureTransport())
 
@@ -24,5 +27,10 @@ onMounted(async () => {
 </script>
 
 <template>
-  <ExploreView :store="store" />
+  <SidebarLayout>
+    <AppSidebar :store="store" />
+    <main class="min-w-0 flex-1">
+      <ExploreView :store="store" />
+    </main>
+  </SidebarLayout>
 </template>

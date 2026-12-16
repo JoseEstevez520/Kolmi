@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createExploreStore } from '../src/lib/explore.js'
+
+const SESSION_A = {
+  id: 'sess-a',
+  topic: 'Neuroscience',
+  regions: [],
+  prefs: {},
+  trail: ['view-1'],
+  created_at: '2026-12-16T09:00:00Z',
+}
+const SESSION_B = {
+  id: 'sess-b',
+  topic: 'Memory',
+  regions: [],
+  prefs: {},
+  trail: ['view-2'],
+  created_at: '2026-12-15T09:00:00Z',
+}
+const VIEW_1 = {
+  id: 'view-1',
+  session_id: 'sess-a',
+  title: 'Neuroscience',
+  icon: 'brain',
+  region: 'brain',
+  summary: '',
+  source: 'root = Page([t])\nt = Text("One.")',
+  sources: [],
+  related: [],
+  ghosts: [],
+  known: false,
+  position: null,
+}
+const VIEW_2 = {
+  ...VIEW_1,
+  id: 'view-2',
+  session_id: 'sess-b',
+  title: 'Memory',
+  source: 'root = Page([t])\nt = Text("Two.")',
+}
+
+function makeTransport() {
+  const calls = { sessions: 0, session: [], remove: [] }
+  let list = [
+    { id: SESSION_B.id, topic: SESSION_B.topic, created_at: SESSION_B.created_at, views: 1 },
+    { id: SESSION_A.id, topic: SESSION_A.topic, created_at: SESSION_A.created_at, views: 1 },
+  ]
+  return {
+    calls,
+    async profile() {
+      return { prefs: {}, has_prefs: true }
+    },
+    async sessions() {
+      calls.sessions += 1
+      return list.map((one) => ({ ...one }))
+    },
+    async session(id) {
+      calls.session.push(id)
+      if (String(id) === SESSION_B.id) return { session: SESSION_B, views: [VIEW_2] }
+      return { session: SESSION_A, views: [VIEW_1] }
+    },
+    async start(params, onEvent) {
+      onEvent('session', {
+        type: 'session',
+        session: { ...SESSION_A, id: 'sess-new', topic: params.topic },
+      })
+      onEvent('plan', {
+        type: 'plan',
+        view: { id: 'view-new', title: params.topic, icon: 'brain', region: 'brain', parent_id: null, edge: 'start', provisional: false },
+      })
+      onEvent('token', { type: 'token', text: VIEW_1.source })
+      onEvent('done', { type: 'done', view: { ...VIEW_1, id: 'view-new', session_id: 'sess-new' } })
+      list = [
+        { id: 'sess-new', topic: params.topic, created_at: '2026-12-16T12:00:00Z', views: 1 },
+        ...list,
+      ]
+    },
+    async step() {},
+    async prefs(prefs) {
+      return { prefs }
+    },
+    async known({ view_id, known }) {
+      return { view: { id: view_id, known } }
+    },
+    async remove(id) {
+      calls.remove.push(id)
+      list = list.filter((one) => String(one.id) !== String(id))
+      return { ok: true }
+    },
+  }
+}
+
+test('past sessions load newest first and refresh when a topic starts', async () => {
+  const transport = makeTransport()
+  const store = createExploreStore(transport, { slowMs: 0, errorMs: 0 })
+  await store.loadSessions()
+  assert.deepEqual(
+    store.state.sessions.map((one) => one.id),
+    [SESSION_A.id, SESSION_B.id],
+  )
+
+  const before = transport.calls.sessions
+  await store.startTopic('Synapses')
+  assert.equal(store.state.session.id, 'sess-new')
+  assert.equal(transport.calls.sessions, before + 1)
+  assert.equal(store.state.sessions[0].id, 'sess-new')
+  assert.equal(store.state.sessions[0].topic, 'Synapses')
+})
+
+test('deleting the open session resets Explore and drops it from the list', async () => {
+  const transport = makeTransport()
+  const store = createExploreStore(transport, { slowMs: 0, errorMs: 0 })
+  await store.loadSessions()
+  await store.loadSession(SESSION_A.id)
+  assert.equal(store.state.session.id, SESSION_A.id)
+  assert.equal(store.state.viewId, VIEW_1.id)
+
+  await store.deleteSession(SESSION_A.id)
+  assert.deepEqual(transport.calls.remove, [SESSION_A.id])
+  assert.equal(store.state.session, null)
+  assert.equal(store.state.viewId, null)
+  assert.deepEqual(
+    store.state.sessions.map((one) => one.id),
+    [SESSION_B.id],
+  )
+})
+
+test('opening a session loads the last trail view and is instant from cache afterwards', async () => {
+  const transport = makeTransport()
+  const store = createExploreStore(transport, { slowMs: 0, errorMs: 0 })
+
+  await store.loadSession(SESSION_A.id)
+  assert.deepEqual(transport.calls.session, [SESSION_A.id])
+  assert.equal(store.state.viewId, VIEW_1.id)
+  assert.equal(store.state.session.topic, 'Neuroscience')
+
+  await store.loadSession(SESSION_B.id)
+  assert.deepEqual(transport.calls.session, [SESSION_A.id, SESSION_B.id])
+  assert.equal(store.state.viewId, VIEW_2.id)
+
+  await store.loadSession(SESSION_A.id)
+  assert.deepEqual(transport.calls.session, [SESSION_A.id, SESSION_B.id])
+  assert.equal(store.state.session.id, SESSION_A.id)
+  assert.equal(store.state.viewId, VIEW_1.id)
+})
