@@ -21,6 +21,7 @@ VIEW_FIELDS = (
     "ghosts",
     "known",
     "position",
+    "embedding",
 )
 
 

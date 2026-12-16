@@ -19,7 +19,7 @@ from ..agents import openui
 from ..agents.client import LLM, get_explore_llm, get_explore_web_llm
 from ..class_settings import FALLBACK_LANGUAGE, language_name
 from ..config import get_settings
-from . import monid
+from . import ml, monid
 from .monid import MonidError
 from .store import ExploreStore, merge_prefs
 
@@ -1408,6 +1408,7 @@ def run_plan(run: Run) -> Plan:
         topic=run.topic,
         text=run.text,
     )
+    plan = ml.rank_plan(run, plan)
     if run.gesture == "start":
         updated = run.store.update_session(run.session["id"], {"regions": plan.regions})
         run.session = updated or {**run.session, "regions": plan.regions}
@@ -1633,7 +1634,7 @@ def save_full_view(run: Run, target: Target, source: str) -> tuple[dict[str, Any
         row = run.store.update_view(target.view_id, fields)
         if row is None:
             raise ValueError("the view to replace disappeared")
-        return row, True
+        return ml.enrich_view(run.store, row), True
     row = run.store.create_view(
         run.session["id"],
         view_id=target.view_id,
@@ -1651,7 +1652,7 @@ def save_full_view(run: Run, target: Target, source: str) -> tuple[dict[str, Any
     updated = run.store.append_trail(run.session["id"], row["id"])
     if updated:
         run.session = updated
-    return row, False
+    return ml.enrich_view(run.store, row), False
 
 
 def save_statement_view(run: Run, target: Target, source: str) -> dict[str, Any]:
@@ -2089,6 +2090,11 @@ def stream_statement(llm: LLM, run: Run, plan: Plan, ref: str) -> Iterator[str]:
 
 
 def _execute_once(ctx: Any, store: ExploreStore, run: Run) -> Result:
+    preview = provisional_target(run)
+    revisit = ml.find_revisit(run, preview)
+    if revisit is not None:
+        view = ml.record_revisit(run, revisit)
+        return Result(session=run.session, view=view, replaced=False)
     plan = run_plan(run)
     target = build_target(run, plan)
     ui = get_explore_web_llm()

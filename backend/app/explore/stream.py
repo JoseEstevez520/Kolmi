@@ -9,6 +9,7 @@ import threading
 from typing import Any, Iterator
 
 from . import agent as explore_agent
+from . import ml
 from .agent import (
     apply_statement,
     build_target,
@@ -47,6 +48,12 @@ def events(run) -> Iterator[str]:
     seen_sources: set[str] = set()
     try:
         preview = provisional_target(run)
+        revisit = ml.find_revisit(run, preview)
+        if revisit is not None:
+            existing = ml.record_revisit(run, revisit)
+            yield line({"type": "plan", "view": ml.revisit_plan_view(existing)})
+            yield line({"type": "done", "view": view_to_web(existing)})
+            return
         # Record the new view in the trail before the first event, so the session event for a
         # start already carries its trail; it is reverted below if the view cannot be built.
         if not preview.in_place and preview.view_id not in old_trail:
