@@ -28,7 +28,18 @@ OUTPUT_PARAMS = {"output": "slice", "outputMaxBytes": 24000}
 
 
 class MonidError(Exception):
-    """A tool call failed in a way the model should hear about as a short sentence."""
+    """A tool call failed in a way the model should hear about as a short sentence.
+
+    `cost` is the billing Monid reported on a failure status, when present; `timed_out` marks a
+    wait that ended before we knew the final cost, so the caller keeps its reservation.
+    """
+
+    def __init__(
+        self, message: str, *, cost: float | None = None, timed_out: bool = False
+    ) -> None:
+        super().__init__(message)
+        self.cost = cost
+        self.timed_out = timed_out
 
 
 def enabled() -> bool:
@@ -56,8 +67,8 @@ def _money(value: Any) -> float | None:
     return float(amount) / factor
 
 
-def run_cost(run: dict[str, Any]) -> float:
-    """What a finished run cost in USD, from whichever field Monid filled in."""
+def reported_cost(run: dict[str, Any]) -> float | None:
+    """What Monid reported a run cost in USD, or None when no billing field was filled in."""
     for key in ("cost",):
         found = _money(run.get(key))
         if found is not None:
@@ -67,7 +78,12 @@ def run_cost(run: dict[str, Any]) -> float:
         found = _money(billing.get("reportedCost"))
         if found is not None:
             return found
-    found = _money(run.get("vendorReportedCost"))
+    return _money(run.get("vendorReportedCost"))
+
+
+def run_cost(run: dict[str, Any]) -> float:
+    """What a finished run cost in USD, from whichever field Monid filled in."""
+    found = reported_cost(run)
     return found if found is not None else 0.0
 
 
@@ -138,7 +154,7 @@ class MonidClient:
                 "Pick a cheaper tool or continue with what you have."
             )
         if status == 408:
-            return MonidError("The tool run timed out. Continue with what you have.")
+            return MonidError("The tool run timed out. Continue with what you have.", timed_out=True)
         if status == 401:
             return MonidError("The Monid key is not valid. Continue with what you have.")
         if status == 404:
@@ -158,7 +174,9 @@ class MonidClient:
         try:
             response = self._client.request(method, path, json=json, params=params)
         except httpx.TimeoutException as exc:
-            raise MonidError("The tool service timed out. Continue with what you have.") from exc
+            raise MonidError(
+                "The tool service timed out. Continue with what you have.", timed_out=True
+            ) from exc
         except httpx.HTTPError as exc:
             raise MonidError("Could not reach the tool service. Continue with what you have.") from exc
         if response.status_code >= 400:
@@ -223,7 +241,9 @@ class MonidClient:
                 if time.monotonic() >= deadline:
                     raise MonidError(
                         "The tool is still running after a while, so Explore stopped waiting. "
-                        "Continue with what you have."
+                        "Continue with what you have.",
+                        cost=reported_cost(run),
+                        timed_out=True,
                     )
                 if self.poll_interval:
                     time.sleep(self.poll_interval)
@@ -244,17 +264,25 @@ class MonidClient:
                 "provider": run.get("provider") or provider,
                 "endpoint": run.get("endpoint") or endpoint,
             }
+        billing = reported_cost(run)
         if status == "BLOCKED":
             reason = str(run.get("reason") or "").strip()
             detail = f": {reason[:160]}" if reason else ""
-            raise MonidError(f"Monid blocked this run{detail}. Continue with what you have.")
+            raise MonidError(
+                f"Monid blocked this run{detail}. Continue with what you have.", cost=billing
+            )
         if status == "TIMED_OUT":
-            raise MonidError("The tool run timed out. Continue with what you have.")
+            raise MonidError(
+                "The tool run timed out. Continue with what you have.",
+                cost=billing,
+                timed_out=True,
+            )
         if status == "STOPPED":
-            raise MonidError("The tool run was stopped. Continue with what you have.")
+            raise MonidError("The tool run was stopped. Continue with what you have.", cost=billing)
         if status == "FAILED":
-            raise MonidError("The tool run failed. Continue with what you have.")
+            raise MonidError("The tool run failed. Continue with what you have.", cost=billing)
         raise MonidError(
             f"The tool run ended in an unexpected state ({status or 'unknown'}). "
-            "Continue with what you have."
+            "Continue with what you have.",
+            cost=billing,
         )

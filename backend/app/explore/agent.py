@@ -21,6 +21,7 @@ from ..class_settings import FALLBACK_LANGUAGE, language_name
 from ..config import get_settings
 from . import ml, monid
 from .monid import MonidError
+from .sanitize import is_http_url, sanitize_markdown, strip_html
 from .store import ExploreStore, merge_prefs
 
 log = logging.getLogger(__name__)
@@ -210,6 +211,7 @@ TOOL_RESULT_CHARS = 7000
 MONID_MAX_CALLS = 3
 MONID_CALL_TIMEOUT = 12.0
 FIND_TOOLS_TTL = 600.0
+MAX_FIND_CACHE_ENTRIES = 128
 _find_cache: dict[str, tuple[float, str]] = {}
 _find_cache_lock = threading.Lock()
 
@@ -217,6 +219,20 @@ _find_cache_lock = threading.Lock()
 def clear_find_cache() -> None:
     with _find_cache_lock:
         _find_cache.clear()
+
+
+def _purge_find_cache_locked(now: float, *, reserve: int = 0) -> None:
+    expired = [
+        key
+        for key, (saved_at, _reply) in _find_cache.items()
+        if now - saved_at >= FIND_TOOLS_TTL
+    ]
+    for key in expired:
+        _find_cache.pop(key, None)
+    limit = max(0, MAX_FIND_CACHE_ENTRIES - reserve)
+    while len(_find_cache) > limit:
+        oldest = min(_find_cache.items(), key=lambda item: item[1][0])[0]
+        _find_cache.pop(oldest, None)
 
 
 def _find_cache_get(key: str) -> str | None:
@@ -233,8 +249,10 @@ def _find_cache_get(key: str) -> str | None:
 
 
 def _find_cache_put(key: str, reply: str) -> None:
+    now = time.monotonic()
     with _find_cache_lock:
-        _find_cache[key] = (time.monotonic(), reply)
+        _purge_find_cache_locked(now, reserve=1)
+        _find_cache[key] = (now, reply)
 
 
 def _compact(value: Any, limit: int = TOOL_RESULT_CHARS) -> str:
@@ -372,7 +390,7 @@ def _source_kind(item: dict[str, Any], provider: str, endpoint: str) -> str:
 def _url_of(item: dict[str, Any]) -> str:
     for key in _URL_KEYS:
         value = item.get(key)
-        if isinstance(value, str) and value.strip().startswith(("http://", "https://")):
+        if isinstance(value, str) and is_http_url(value):
             return value.strip()
     return ""
 
@@ -418,7 +436,7 @@ def _snippet_of(item: dict[str, Any]) -> str:
     for key in _SNIPPET_KEYS:
         value = item.get(key)
         if isinstance(value, str) and value.strip():
-            text = " ".join(value.split())
+            text = " ".join(strip_html(value).split())
             return text[:_SNIPPET_LIMIT]
     return ""
 
@@ -445,7 +463,7 @@ def _source_dict(
     snippet: str = "",
 ) -> dict[str, Any]:
     source: dict[str, Any] = {
-        "title": title,
+        "title": strip_html(title).strip(),
         "url": url,
         "kind": kind,
         "via": via,
@@ -454,7 +472,7 @@ def _source_dict(
     if image:
         source["image"] = image
     if snippet:
-        source["snippet"] = snippet[:_SNIPPET_LIMIT]
+        source["snippet"] = strip_html(snippet).strip()[:_SNIPPET_LIMIT]
     return source
 
 
@@ -568,23 +586,30 @@ class MonidTools:
         client: monid.MonidClient,
         *,
         max_cost: float,
-        budget_left: float,
+        budget_left: float | None = None,
+        budget: float | None = None,
         store: ExploreStore,
         session_id: str,
         statuses: list[str],
         events: queue.Queue | None = None,
         call_timeout: float | None = None,
         max_calls: int | None = None,
+        cancel: threading.Event | None = None,
     ) -> None:
         self.client = client
-        self.max_cost = max_cost
-        self.budget_left = max(0.0, float(budget_left))
+        self.max_cost = float(max_cost)
+        # The budget is read fresh on every run and reserved atomically; `budget_left` is only
+        # accepted for older direct callers and is not used as a snapshot.
+        self.session_budget = float(
+            budget if budget is not None else get_settings().explore_session_budget
+        )
         self.store = store
         self.session_id = session_id
         self.statuses = statuses
         self.events = events
         self.call_timeout = MONID_CALL_TIMEOUT if call_timeout is None else call_timeout
         self.max_calls = MONID_MAX_CALLS if max_calls is None else max_calls
+        self.cancel = cancel or threading.Event()
         self.calls_made = 0
         self.budget_logged = False
         self.cards: dict[tuple[str, str], dict[str, Any]] = {}
@@ -630,7 +655,8 @@ class MonidTools:
         if worker.is_alive():
             raise MonidError(
                 "The tool call took too long, so Explore stopped waiting. "
-                "Continue with what you have."
+                "Continue with what you have.",
+                timed_out=True,
             )
         if "error" in result:
             raise result["error"]
@@ -647,10 +673,48 @@ class MonidTools:
                 self.session_id,
             )
 
+    def _cancelled(self) -> bool:
+        return self.cancel.is_set()
+
+    def _current_cost(self) -> float | None:
+        try:
+            session = self.store.get_session(self.session_id)
+        except Exception as exc:
+            log.warning("couldn't read Explore session cost: %s", exc)
+            return None
+        if session is None:
+            return None
+        return float(session.get("cost_usd") or 0)
+
+    def _settle(self, reserved: float, actual: float | None, *, keep_reserved: bool = False) -> float | None:
+        """Reconcile the amount reserved before a run with what Monid reported."""
+        if actual is None:
+            if keep_reserved:
+                total = self._current_cost()
+                if total is not None and self.session_budget - total <= 1e-9:
+                    self._log_budget()
+                return total
+            actual = 0.0
+        delta = round(float(actual) - float(reserved), 6)
+        total: float | None = None
+        if abs(delta) >= 1e-9:
+            try:
+                total = self.store.adjust_cost(self.session_id, delta)
+            except Exception as exc:  # budget accounting must not break the stream
+                log.warning("couldn't adjust Explore tool cost: %s", exc)
+                total = self._current_cost()
+        else:
+            total = self._current_cost()
+        if total is not None and self.session_budget - total <= 1e-9:
+            self._log_budget()
+        return total
+
     def __call__(self, name: str, args: dict[str, Any]) -> str:
         args = args if isinstance(args, dict) else {}
         if name not in {"find_tools", "tool_input", "run_tool"}:
             return "There is no such tool. The tools you have are find_tools, tool_input and run_tool."
+        if self._cancelled():
+            return "This step was cancelled. Continue with what you have."
         self.calls_made += 1
         if self.calls_made > self.max_calls:
             return (
@@ -658,7 +722,11 @@ class MonidTools:
                 "Continue with what you have."
             )
         self._status(name, args)
-        if self.budget_left <= 0:
+        spent = self._current_cost()
+        if spent is None:
+            return "The Monid budget could not be checked, so Explore skipped the tool call. Continue with what you have."
+        remaining = round(self.session_budget - spent, 6)
+        if remaining <= 0:
             self._log_budget()
             return "The Monid budget for this session is used up. Continue with what you have."
         try:
@@ -681,6 +749,8 @@ class MonidTools:
                     except (ValueError, TypeError):
                         pass
                     return cached
+                if self._cancelled():
+                    return "This step was cancelled. Continue with what you have."
                 limit = args.get("limit", 5)
                 try:
                     limit = int(limit)
@@ -715,6 +785,8 @@ class MonidTools:
                 endpoint = str(args.get("endpoint") or "").strip()
                 if not provider or not endpoint:
                     return "tool_input needs provider and endpoint from find_tools."
+                if self._cancelled():
+                    return "This step was cancelled. Continue with what you have."
                 inspected = self._with_timeout(self.client.inspect, provider, endpoint)
                 if isinstance(inspected, dict):
                     self._remember_card(provider, endpoint, inspected)
@@ -723,27 +795,46 @@ class MonidTools:
             endpoint = str(args.get("endpoint") or "").strip()
             if not provider or not endpoint:
                 return "run_tool needs provider and endpoint from find_tools."
-            result = self._with_timeout(
-                self.client.run,
-                provider,
-                endpoint,
-                args.get("input") if isinstance(args.get("input"), dict) else {},
-                max_cost=self.max_cost,
-            )
+            amount = round(min(self.max_cost, remaining), 6)
+            if amount <= 0:
+                self._log_budget()
+                return "The Monid budget for this session is used up. Continue with what you have."
+            try:
+                reserved = self.store.reserve_cost(self.session_id, amount, self.session_budget)
+            except Exception as exc:
+                log.warning("couldn't reserve Explore tool cost: %s", exc)
+                return (
+                    "The Monid budget could not be reserved, so Explore skipped the tool call. "
+                    "Continue with what you have."
+                )
+            if not reserved:
+                self._log_budget()
+                return "The Monid budget for this session is used up. Continue with what you have."
+            if self._cancelled():
+                self._settle(amount, 0.0)
+                return "This step was cancelled. Continue with what you have."
+            try:
+                result = self._with_timeout(
+                    self.client.run,
+                    provider,
+                    endpoint,
+                    args.get("input") if isinstance(args.get("input"), dict) else {},
+                    max_cost=amount,
+                )
+            except MonidError as exc:
+                self._settle(amount, exc.cost, keep_reserved=exc.timed_out)
+                return str(exc)
+            except Exception:
+                self._settle(amount, 0.0)
+                raise
+            cost = float(result.get("cost") or 0.0)
+            session_total = self._settle(amount, cost)
             for source in _sources_from_output(
                 result.get("output"), provider=provider, endpoint=endpoint
             ):
                 self._emit({"type": "source", "source": source})
-            cost = float(result.get("cost") or 0.0)
-            session_total = float((self.store.get_session(self.session_id) or {}).get("cost_usd") or 0)
-            if cost > 0:
-                self.budget_left = round(max(0.0, self.budget_left - cost), 6)
-                try:
-                    session_total = self.store.add_cost(self.session_id, cost)
-                except Exception as exc:  # budget accounting must not break the stream
-                    log.warning("couldn't record Explore tool cost: %s", exc)
-                if self.budget_left <= 0:
-                    self._log_budget()
+            if session_total is None:
+                session_total = self._current_cost() or 0.0
             log.info(
                 "explore monid run session_id=%s provider=%s endpoint=%s run_id=%s "
                 "cost_usd=%.6f session_cost_usd=%.6f",
@@ -763,7 +854,7 @@ class MonidTools:
                     "runId": result.get("runId"),
                 }
             )
-            if self.budget_left <= 0:
+            if self.session_budget - float(session_total) <= 1e-9:
                 reply += "\nThe session's Monid budget is used up. Continue with what you have."
             return reply
         except MonidError as exc:
@@ -779,6 +870,7 @@ def make_monid_tools(
     statuses: list[str],
     *,
     events: queue.Queue | None = None,
+    cancel: threading.Event | None = None,
 ) -> MonidTools | None:
     settings = get_settings()
     client = monid.get_monid()
@@ -797,11 +889,12 @@ def make_monid_tools(
     return MonidTools(
         client,
         max_cost=float(settings.explore_max_cost_per_run),
-        budget_left=budget - spent,
+        budget=budget,
         store=store,
         session_id=session["id"],
         statuses=statuses,
         events=events,
+        cancel=cancel,
     )
 
 
@@ -1349,9 +1442,9 @@ def _as_dicts(value: Any) -> list[dict[str, Any]]:
 def _normalize_sources(raw: Any) -> list[dict[str, Any]]:
     out = []
     for item in _as_dicts(raw):
-        title = str(item.get("title") or "").strip()
+        title = strip_html(str(item.get("title") or "").strip())
         url = str(item.get("url") or "").strip()
-        if not title and not url:
+        if not is_http_url(url):
             continue
         kind = str(item.get("kind") or "web").strip().lower()
         if kind not in SOURCE_KINDS:
@@ -1362,7 +1455,7 @@ def _normalize_sources(raw: Any) -> list[dict[str, Any]]:
             image = url
         snippet = ""
         if isinstance(item.get("snippet"), str):
-            snippet = " ".join(item["snippet"].split())[:_SNIPPET_LIMIT]
+            snippet = " ".join(strip_html(item["snippet"]).split())[:_SNIPPET_LIMIT]
         out.append(
             _source_dict(
                 title=title or url,
@@ -1407,11 +1500,11 @@ def _normalize_ghosts(raw: Any, *, default_region: str, from_view: str) -> list[
             relation = "related"
         out.append(
             {
-                "title": title,
+                "title": strip_html(title),
                 "icon": str(item.get("icon") or "lightbulb").strip() or "lightbulb",
                 "region": str(item.get("region") or default_region).strip() or default_region,
                 "relation": relation,
-                "from": str(item.get("from") or item.get("from_view") or from_view or "").strip(),
+                "from": from_view,
             }
         )
     return out
@@ -1490,6 +1583,7 @@ class Run:
     monid: MonidTools | None
     statuses: list[str] = field(default_factory=list)
     events: queue.Queue | None = None
+    cancel: threading.Event = field(default_factory=threading.Event)
     view_id: str = field(default_factory=lambda: str(uuid4()))
     plan: Plan | None = None
     target: "Target | None" = None
@@ -1589,6 +1683,7 @@ def prepare_start(
     session = store.create_session(topic=topic, prefs=merged)
     statuses: list[str] = []
     events: queue.Queue = queue.Queue()
+    cancel = threading.Event()
     return Run(
         ctx=ctx,
         store=store,
@@ -1603,9 +1698,10 @@ def prepare_start(
         topic=topic,
         prefs=merged,
         language=_language(ctx.client),
-        monid=make_monid_tools(store, session, statuses, events=events),
+        monid=make_monid_tools(store, session, statuses, events=events, cancel=cancel),
         statuses=statuses,
         events=events,
+        cancel=cancel,
     )
 
 
@@ -1721,8 +1817,16 @@ def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
         compare_view = store.get_view(str(compare_with))
         if compare_view is None:
             raise HTTPException(404, "There is no such view to compare with")
+        if compare_view.get("session_id") != session["id"]:
+            raise HTTPException(404, "There is no such view to compare with")
     piece = _piece_dict(getattr(params, "piece", None))
     ghost = _ghost_dict(getattr(params, "ghost", None))
+    if ghost is not None and ghost.get("from"):
+        source_view = store.get_view(str(ghost["from"]))
+        if source_view is None or source_view.get("session_id") != session["id"]:
+            ghost["from"] = ""
+        else:
+            ghost["from"] = str(source_view["id"])
     text = str(getattr(params, "text", None) or "")
     answer = getattr(params, "answer", None)
     if answer is not None:
@@ -1741,6 +1845,7 @@ def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
             raise HTTPException(422, "The selected piece is not in the current view")
     statuses: list[str] = []
     events: queue.Queue = queue.Queue()
+    cancel = threading.Event()
     prefs = dict(session.get("prefs") or {})
     return Run(
         ctx=ctx,
@@ -1756,9 +1861,10 @@ def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
         topic=str(session.get("topic") or ""),
         prefs=prefs,
         language=_language(ctx.client),
-        monid=make_monid_tools(store, session, statuses, events=events),
+        monid=make_monid_tools(store, session, statuses, events=events, cancel=cancel),
         statuses=statuses,
         events=events,
+        cancel=cancel,
     )
 
 
@@ -1797,7 +1903,8 @@ def run_plan(run: Run) -> Plan:
 
 
 def _anchor_ghosts(ghosts: list[dict[str, Any]], view_id: str) -> list[dict[str, Any]]:
-    return [{**ghost, "from": ghost.get("from") or view_id} for ghost in ghosts]
+    """Store every ghost under the view that carries it; never trust a supplied `from`."""
+    return [{**ghost, "from": view_id} for ghost in ghosts]
 
 
 def _provisional_title(
@@ -2168,17 +2275,31 @@ def _image_props(name: str) -> list[int]:
 
 
 _MD_IMAGE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+# Props whose strings are identifiers, code or URLs rather than rendered Markdown.
+_NON_MARKDOWN_PROPS = {
+    "image",
+    "href",
+    "code",
+    "before",
+    "after",
+    "svg",
+    "piece",
+    "file",
+    "language",
+    "highlight",
+}
 
 
 def _sanitize_markdown_images(text: str, allowed: set[str], state: dict[str, bool]) -> str:
-    def replace(match: re.Match[str]) -> str:
-        url = match.group(2).strip()
-        if url in allowed:
-            return match.group(0)
+    cleaned = sanitize_markdown(text, allowed_images=allowed)
+    if cleaned != text:
         state["changed"] = True
-        return match.group(1) or ""
+    return cleaned
 
-    return _MD_IMAGE.sub(replace, text)
+
+def _prop_names(component: str) -> list[str]:
+    schema = openui._spec().get("schema", {}).get("$defs", {}).get(component, {})
+    return list(schema.get("properties", {}).keys())
 
 
 def _filter_image_arg(value: Any, allowed: set[str], table: dict[str, Any], state: dict[str, bool]) -> Any:
@@ -2207,42 +2328,85 @@ def _filter_image_arg(value: Any, allowed: set[str], table: dict[str, Any], stat
     return value
 
 
-def _sanitize_value_images(value: Any, allowed: set[str], table: dict[str, Any], state: dict[str, bool]) -> None:
+def _filter_href_arg(value: Any, table: dict[str, Any], state: dict[str, bool]) -> Any:
+    if isinstance(value, openui.Ref):
+        target = table.get(value.name)
+        if isinstance(target, str):
+            if is_http_url(target):
+                return value
+            state["changed"] = True
+            return None
+        return value
+    if value is None:
+        return None
+    if isinstance(value, str) and is_http_url(value):
+        return value
+    state["changed"] = True
+    return None
+
+
+def _sanitize_value(
+    value: Any,
+    allowed: set[str],
+    table: dict[str, Any],
+    state: dict[str, bool],
+    *,
+    markdown: bool = True,
+) -> None:
     if isinstance(value, openui.Node):
         image_indexes = set(_image_props(value.name))
+        props = _prop_names(value.name)
         for index, arg in enumerate(value.args):
+            prop = props[index] if index < len(props) else ""
             if index in image_indexes:
                 value.args[index] = _filter_image_arg(arg, allowed, table, state)
+            elif value.name == "Card" and prop == "href":
+                value.args[index] = _filter_href_arg(arg, table, state)
             elif isinstance(arg, str):
-                value.args[index] = _sanitize_markdown_images(arg, allowed, state)
+                if markdown and prop not in _NON_MARKDOWN_PROPS:
+                    value.args[index] = _sanitize_markdown_images(arg, allowed, state)
             else:
-                _sanitize_value_images(arg, allowed, table, state)
+                _sanitize_value(
+                    arg,
+                    allowed,
+                    table,
+                    state,
+                    markdown=markdown and prop not in _NON_MARKDOWN_PROPS,
+                )
     elif isinstance(value, list):
         for index, item in enumerate(value):
             if isinstance(item, str):
-                value[index] = _sanitize_markdown_images(item, allowed, state)
+                if markdown:
+                    value[index] = _sanitize_markdown_images(item, allowed, state)
             else:
-                _sanitize_value_images(item, allowed, table, state)
+                _sanitize_value(item, allowed, table, state, markdown=markdown)
     elif isinstance(value, dict):
         for key, item in value.items():
             if isinstance(item, str):
-                value[key] = _sanitize_markdown_images(item, allowed, state)
+                if markdown:
+                    value[key] = _sanitize_markdown_images(item, allowed, state)
             else:
-                _sanitize_value_images(item, allowed, table, state)
+                _sanitize_value(item, allowed, table, state, markdown=markdown)
 
 
-def _sanitize_statement_images(expr: Any, allowed: set[str], table: dict[str, Any], state: dict[str, bool]) -> Any:
+def _sanitize_statement_images(
+    expr: Any,
+    allowed: set[str],
+    table: dict[str, Any],
+    state: dict[str, bool],
+    *,
+    markdown: bool = True,
+) -> Any:
     if isinstance(expr, openui.Node):
-        _sanitize_value_images(expr, allowed, table, state)
+        _sanitize_value(expr, allowed, table, state, markdown=markdown)
         return expr
     if isinstance(expr, str):
-        cleaned = _sanitize_markdown_images(expr, allowed, state)
-        return cleaned
+        return _sanitize_markdown_images(expr, allowed, state) if markdown else expr
     if isinstance(expr, list):
-        _sanitize_value_images(expr, allowed, table, state)
+        _sanitize_value(expr, allowed, table, state, markdown=markdown)
         return expr
     if isinstance(expr, dict):
-        _sanitize_value_images(expr, allowed, table, state)
+        _sanitize_value(expr, allowed, table, state, markdown=markdown)
         return expr
     return expr
 
@@ -2320,13 +2484,13 @@ def _clean_source(source: str, sources: list[dict[str, Any]] | None) -> str:
         and str(source_item.get("image") or "").strip().startswith("https://")
     }
     table: dict[str, Any] = {root_name: root_expr, **kept}
-    image_state = {"changed": False}
-    root_expr = _sanitize_statement_images(root_expr, allowed, table, image_state)
+    sanitize_state = {"changed": False}
+    root_expr = _sanitize_statement_images(root_expr, allowed, table, sanitize_state)
     for name in order:
-        kept[name] = _sanitize_statement_images(kept[name], allowed, table, image_state)
-    if image_state["changed"]:
+        kept[name] = _sanitize_statement_images(kept[name], allowed, table, sanitize_state)
+    if sanitize_state["changed"]:
         modified = True
-        log.warning("removed an image URL from the Explore view that was not in sources")
+        log.warning("sanitized HTML, links or images in the Explore view")
 
     if not modified:
         return source
@@ -2511,6 +2675,23 @@ def write_full_source(llm: LLM, run: Run, plan: Plan, *, add_to_current: bool = 
         raise ValueError("the model wrote a view that breaks the catalogue")
 
 
+def _source_chunks(source: str) -> list[str]:
+    lines = source.splitlines(keepends=True)
+    return lines or [source]
+
+
+def _emit_sanitized_source(source: str, raw_chunks: list[str]) -> Iterator[str]:
+    joined = "".join(raw_chunks)
+    if joined == source:
+        for chunk in raw_chunks:
+            if chunk:
+                yield chunk
+        return
+    for chunk in _source_chunks(source):
+        if chunk:
+            yield chunk
+
+
 def stream_full_source(
     llm: LLM, run: Run, plan: Plan, *, add_to_current: bool = False
 ) -> Iterator[str]:
@@ -2519,8 +2700,7 @@ def stream_full_source(
     system = view_system(llm)
     for attempt in range(2):
         raw = ""
-        pending: list[str] = []
-        confirmed = False
+        raw_chunks: list[str] = []
         for event in llm.stream_with_tools(system, user, [], _no_tools):
             if event.get("type") != "token":
                 continue
@@ -2528,28 +2708,14 @@ def stream_full_source(
             if not text:
                 continue
             raw += text
-            if confirmed:
-                yield text
-            else:
-                pending.append(text)
-                if _root_partial_ok(raw):
-                    confirmed = True
-                    for piece in pending:
-                        yield piece
-                    pending.clear()
-        if not confirmed:
-            if _root_partial_ok(raw):
-                for piece in pending:
-                    yield piece
-                pending.clear()
-                confirmed = True
-            else:
-                problems = ["the view root is missing, unparseable or not Page([...])."]
-                if attempt == 0:
-                    log.warning("explore view root was broken while streaming; retrying once")
-                    user = _retry_user(base_user, raw, problems, whole_view=True)
-                    continue
-                raise ValueError("the model wrote a broken view root")
+            raw_chunks.append(text)
+        if not _root_partial_ok(raw):
+            problems = ["the view root is missing, unparseable or not Page([...])."]
+            if attempt == 0:
+                log.warning("explore view root was broken while streaming; retrying once")
+                user = _retry_user(base_user, raw, problems, whole_view=True)
+                continue
+            raise ValueError("the model wrote a broken view root")
         try:
             source = finalize_source(raw, plan.sources)
         except RootBrokenError as exc:
@@ -2558,6 +2724,8 @@ def stream_full_source(
         else:
             source, problems = _strict_repair(source)
             if not problems and source is not None:
+                for chunk in _emit_sanitized_source(source, raw_chunks):
+                    yield chunk
                 return source
         if attempt == 0:
             log.warning("explore view did not hold up the catalogue check; retrying once: %s", problems)
@@ -2698,8 +2866,14 @@ def stream_statement(
         raw = "".join(chunks)
         updated, problems = _statement_update(source, ref, raw, sources)
         if updated is not None:
-            for chunk in chunks:
-                yield chunk
+            statement = statement_text(updated, ref)
+            if "".join(chunks) == statement:
+                out_chunks = chunks
+            else:
+                out_chunks = _source_chunks(statement)
+            for chunk in out_chunks:
+                if chunk:
+                    yield chunk
             return updated
         if attempt == 0:
             log.warning("Explore statement for %r had problems; retrying once: %s", ref, problems)
@@ -2742,7 +2916,15 @@ def start(
     ctx: Any, store: ExploreStore, *, topic: str, prefs: dict[str, Any] | None = None
 ) -> Result:
     run = prepare_start(ctx, store, topic=topic, prefs=prefs)
-    return _execute_once(ctx, store, run)
+    try:
+        return _execute_once(ctx, store, run)
+    except BaseException:
+        try:
+            if not store.views_for(run.session["id"]):
+                store.delete_session(run.session["id"])
+        except Exception as exc:
+            log.warning("couldn't clean up a failed Explore start: %s", exc)
+        raise
 
 
 def step(ctx: Any, store: ExploreStore, params: Any) -> Result:

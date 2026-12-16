@@ -43,6 +43,7 @@ def _revert_trail(store: ExploreStore, session_id: str, trail: list[str]) -> Non
 def events(run) -> Iterator[str]:
     target = None
     appended = False
+    saved = False
     old_trail = list(run.session.get("trail") or [])
     seen_sources: set[str] = set()
     try:
@@ -50,6 +51,7 @@ def events(run) -> Iterator[str]:
         revisit = ml.find_revisit(run, preview)
         if revisit is not None:
             existing = ml.record_revisit(run, revisit)
+            saved = True
             yield line({"type": "session", "session": session_to_web(run.session)})
             yield line({"type": "plan", "view": ml.revisit_plan_view(existing)})
             yield line({"type": "done", "view": view_to_web(existing)})
@@ -158,6 +160,7 @@ def events(run) -> Iterator[str]:
                     break
                 yield line({"type": "token", "text": token})
             view, _ = save_full_view(run, target, source)
+        saved = True
         appended = False
         yield line({"type": "meta", **target.meta()})
         yield line({"type": "done", "view": view_to_web(view)})
@@ -170,9 +173,18 @@ def events(run) -> Iterator[str]:
             yield line({"type": "visual", "view": view_to_web(drawn)})
     except Exception as exc:
         log.warning("explore stream failed: %s", exc)
-        if appended:
-            _revert_trail(run.store, run.session["id"], old_trail)
         yield line({"type": "error", "message": "Explore couldn't build this view. Try again."})
+    finally:
+        run.cancel.set()
+        if appended and not saved:
+            _revert_trail(run.store, run.session["id"], old_trail)
+            run.session = {**run.session, "trail": old_trail}
+        if run.gesture == "start" and not saved:
+            try:
+                if not run.store.views_for(run.session["id"]):
+                    run.store.delete_session(run.session["id"])
+            except Exception as exc:  # best effort cleanup
+                log.warning("couldn't remove an empty Explore session: %s", exc)
 
 
 def _prepare(ctx: Any, params: Any):

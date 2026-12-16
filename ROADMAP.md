@@ -103,10 +103,11 @@ A space to wander through any topic: one generated OpenUI view at a time, gestur
 pieces, a semantic map with ghosts and a trail, real material from Monid tools, saved privately
 for each person and never written into notes or pages. Concept and backend contract:
 [docs/explore.md](docs/explore.md). Apply
-`supabase/migrations/20261216120000_explore.sql` and
+`supabase/migrations/20261216120000_explore.sql`,
 `supabase/migrations/20261216130000_explore_embeddings.sql` (view embeddings, elicitive asks,
-session revisit links, ask counters and behaviour signals) in the Supabase SQL editor before
-deploying.
+session revisit links, ask counters and behaviour signals) and
+`supabase/migrations/20261216140000_explore_budget.sql` (atomic per-session Monid budget
+reservation) in the Supabase SQL editor before deploying.
 
 ## Next: actions as tools, users and the MCP
 

@@ -242,6 +242,7 @@ def explore_profile(ctx: Context, params: None):
 def explore_delete(ctx: Context, params: ExploreDeleteParams):
     store, _session = _owned_session(ctx, params.session_id)
     store.delete_session(params.session_id)
+    prefetch.purge_session(params.session_id)
     return {"ok": True}
 
 

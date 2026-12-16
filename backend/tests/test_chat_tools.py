@@ -4,6 +4,7 @@ proposal the person confirms (or cancels) in a new request, run then through `in
 from __future__ import annotations
 
 import dataclasses
+import threading
 from datetime import datetime, timezone
 from typing import Any
 
@@ -142,6 +143,16 @@ class _Table:
         return _Query(self, "delete")
 
 
+class _Rpc:
+    def __init__(self, client: "_Client", name: str, params: dict[str, Any]) -> None:
+        self.client = client
+        self.name = name
+        self.params = params
+
+    def execute(self) -> _Response:
+        return _Response(self.client._run_rpc(self.name, self.params))
+
+
 class _Client:
     """Every table the chat and its tools touch, in memory; the class has the chat on."""
 
@@ -150,12 +161,44 @@ class _Client:
             "settings": _Table("settings", [{"id": 1, "class_language": "en", "chat_enabled": True, "chat_daily_limit": 100}]),
             "nodes": _Table("nodes", NODES),
         }
+        self._lock = threading.RLock()
 
     def table(self, name: str) -> _Table:
         return self.tables.setdefault(name, _Table(name))
 
     def rows(self, name: str) -> list[dict[str, Any]]:
         return self.table(name).rows
+
+    def rpc(self, name: str, params: dict[str, Any]) -> _Rpc:
+        return _Rpc(self, name, params)
+
+    def _run_rpc(self, name: str, params: dict[str, Any]) -> Any:
+        with self._lock:
+            sessions = self.table("explore_sessions").rows
+            row = next(
+                (
+                    item
+                    for item in sessions
+                    if item.get("id") == params.get("p_session")
+                    and item.get("user_id") == params.get("p_user")
+                ),
+                None,
+            )
+            if row is None:
+                return False if name == "explore_reserve_cost" else None
+            current = float(row.get("cost_usd") or 0)
+            if name == "explore_reserve_cost":
+                amount = float(params.get("p_amount") or 0)
+                budget = float(params.get("p_budget") or 0)
+                if amount < 0 or current + amount > budget + 1e-9:
+                    return False
+                row["cost_usd"] = round(current + amount, 6)
+                return True
+            if name == "explore_adjust_cost":
+                delta = float(params.get("p_delta") or 0)
+                row["cost_usd"] = round(max(0.0, current + delta), 6)
+                return row["cost_usd"]
+            return None
 
 
 def _ctx(client: _Client, role: str = "student", user_id: str = "u1") -> Context:

@@ -151,9 +151,10 @@ class ExploreStore:
                 "id": row["id"],
                 "topic": row.get("topic") or "",
                 "created_at": row.get("created_at"),
-                "views": counts.get(row["id"], 0),
+                "views": counts[row["id"]],
             }
             for row in rows
+            if counts.get(row["id"], 0) > 0
         ]
 
     def get_session(self, session_id: str) -> dict[str, Any] | None:
@@ -203,13 +204,41 @@ class ExploreStore:
         )
         return rows[0] if rows else None
 
-    def add_cost(self, session_id: str, amount: float) -> float:
-        session = self.get_session(session_id)
-        if session is None or not amount:
-            return float((session or {}).get("cost_usd") or 0)
-        total = round(float(session.get("cost_usd") or 0) + float(amount), 6)
-        self.update_session(session_id, {"cost_usd": total})
-        return total
+    def _rpc_value(self, name: str, params: dict[str, Any]) -> Any:
+        data = self.client.rpc(name, params).execute().data
+        if isinstance(data, list):
+            return data[0] if data else None
+        return data
+
+    def reserve_cost(self, session_id: str, amount: float, budget: float) -> bool:
+        """Atomically reserve `amount` of the session budget; false when it no longer fits."""
+        value = self._rpc_value(
+            "explore_reserve_cost",
+            {
+                "p_session": session_id,
+                "p_user": self.user_id,
+                "p_amount": float(amount),
+                "p_budget": float(budget),
+            },
+        )
+        return bool(value)
+
+    def adjust_cost(self, session_id: str, delta: float) -> float | None:
+        """Reconcile a reservation with the amount Monid actually billed."""
+        value = self._rpc_value(
+            "explore_adjust_cost",
+            {
+                "p_session": session_id,
+                "p_user": self.user_id,
+                "p_delta": float(delta),
+            },
+        )
+        if value is None:
+            return None
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
 
     def append_trail(self, session_id: str, view_id: str) -> dict[str, Any] | None:
         session = self.get_session(session_id)

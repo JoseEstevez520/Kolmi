@@ -138,6 +138,12 @@ Two tables, private to the person who made them:
 
 A small `explore_prefs` table keeps each person's default preferences for new sessions. Every
 read and write filters by the caller's `user_id`; sessions are never written into notes or pages.
+Every view id an incoming request names (`from_view_id`, `compare_with`, `ghost.from`) must belong
+to the caller's session: `from_view_id` and `compare_with` answer 404 when they don't, and an
+outside `ghost.from` is ignored (the parent falls back to the current view). Ghosts stored on a
+view always point at the view that carries them; a model- or client-supplied `from` is never
+kept as given. A failed or cancelled `start` deletes its session when no view was saved, and
+`explore_sessions` omits any remaining session with zero views as a second guard.
 
 ### Agents
 
@@ -164,7 +170,14 @@ read and write filters by the caller's `user_id`; sessions are never written int
   to the brief. A single replacement statement with problems is retried once with them and
   otherwise keeps the old statement. `Diagram`/`Artifact` briefs without a drawing are valid
   here because the visual pass draws them later. Any image URL in the source that is not one of
-  `sources[].image` is removed (the statement stays, the image argument is dropped).
+  `sources[].image` is removed (the statement stays, the image argument is dropped). Raw HTML
+  in string arguments that render as Markdown (`Text`, `Callout`, captions, card text, table
+  cells…) is stripped (tags and comments go, the text stays), Markdown links/images keep only
+  `http(s)://` targets, `Card`'s `href` is kept only when it is `http(s)://`, and every
+  `sources[].url` must be `http(s)://` or the source is dropped. The same sanitizing runs on
+  streamed tokens before they are sent, and tokens are only emitted once an attempt passes both
+  the parse/recovery pass and the strict catalogue check; an attempt that triggers a retry never
+  leaks its partial tokens, so live source never mixes two attempts.
 - **Visual pass**: after the view is saved, `Diagram`/`Artifact` statements that still have a
   brief and no drawing are drawn with the page visual pass (`draw_visuals` in
   `app/agents/web.py`). The updated source is saved and sent as a `visual` event; a drawing that
@@ -235,7 +248,17 @@ and `Fetching an image · Monid` for image tools.
 
 Plan speed is bounded in the orchestrator: at most 3 tool calls per view (discovery counts),
 each call timed out after about 12 s, and `find_tools` results are cached per process for 10
-minutes keyed by the query, so repeated discovery is free.
+minutes keyed by the query, so repeated discovery is free. The `find_tools` cache is also capped
+in size (oldest entries evicted first).
+
+Monid spend is reserved atomically in Postgres before each run: `explore_reserve_cost` increments
+`cost_usd` only when `cost_usd + amount <= explore_session_budget`, and
+`explore_adjust_cost` reconciles the reservation with the reported cost afterwards (delta
+`actual - reserved`). The amount reserved and passed as `maxCost` is
+`min(explore_max_cost_per_run, remaining budget)`, so two concurrent runs cannot push a session
+past its budget. A failure without billing adjusts back to zero; a client-side or poll timeout
+keeps the reservation (Monid may have billed it), and failure statuses carry any reported billing
+so the reservation is reconciled to it when present.
 
 ### Prefetch and its cost checkpoint
 
@@ -254,8 +277,11 @@ is saved. Hits and misses are logged per session as structured `explore prefetch
 
 This is the cost checkpoint for prefetch: at most 2 prefetches in flight per session and at most
 6 per view; a prefetch's Monid spend is charged to the session's `cost_usd` budget whether or
-not the target is clicked. `explore_prefetch` (env `EXPLORE_PREFETCH`, default true) turns the
-whole path off without changing the normal Explore flow.
+not the target is clicked. The prefetch cache and per-view counters are bounded by size and TTL
+(oldest evicted), and deleting a session purges its cached entries and counters. A stream waits
+at most about 10 seconds for an in-flight prefetch and then falls back to a normal orchestrator
+run. `explore_prefetch` (env `EXPLORE_PREFETCH`, default true) turns the whole path off without
+changing the normal Explore flow.
 
 ### Streaming and cost control
 
@@ -273,16 +299,20 @@ through the same checks and emits one JSON object per `data:` line, in this orde
    orchestrator runs in a worker thread and the generator drains its queue while it works.
 3. The final `plan` once the orchestrator answers, with the real title/icon/region
    (`provisional: false`), and for start a second `session` with the real regions.
-4. `token` per streamed OpenUI Lang chunk, `meta`, `done` with the saved view, and after `done`
-   a `visual` with the whole updated view when a drawing was added, or a short `error`.
+4. `token` per streamed OpenUI Lang chunk (sanitized, and emitted only after an attempt passes
+   the parse/recovery and strict catalogue checks), `meta`, `done` with the saved view, and after
+   `done` a `visual` with the whole updated view when a drawing was added, or a short `error`.
 
 The header therefore arrives in well under 2 s, while statuses and sources arrive during the
-slower planning work.
+slower planning work. If the client closes the stream mid-flight, the generator's `finally`
+restores the provisional trail entry (unless the view was saved), signals the planner thread to
+stop before any further Monid tool call, and removes a `start` session that never saved a view.
 
 Cost control is at the tool boundary: each Monid run is capped by `explore_max_cost_per_run`
-(default 0.05 USD) and the session's accumulated spend in `explore_sessions.cost_usd` is compared
-with `explore_session_budget` (default 1.00 USD). Once a session reaches the budget, Monid tools
-are dropped for that session and a warning is logged; Explore keeps working without them.
+(default 0.05 USD) and the session's remaining budget in `explore_session_budget` (default 1.00
+USD) is reserved atomically in `explore_sessions.cost_usd` before the run (see Monid above). Once
+a session reaches the budget, Monid runs are refused and tools are dropped for subsequent steps,
+with a warning logged; Explore keeps working without them.
 
 Cost is never shown to the student. Every Monid run writes a structured log line
 (`explore monid run session_id=... provider=... endpoint=... run_id=... cost_usd=...

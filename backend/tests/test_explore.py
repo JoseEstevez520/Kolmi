@@ -432,6 +432,7 @@ def test_provisional_title_for_a_related_item_uses_its_title(monkeypatch):
 def test_monid_call_cap_timeout_and_find_tools_cache(monkeypatch):
     client = _Client()
     store = agent.ExploreStore(client, "u1")
+    session_id = store.create_session(topic="neuroscience")["id"]
 
     class CountingClient:
         def __init__(self) -> None:
@@ -450,7 +451,7 @@ def test_monid_call_cap_timeout_and_find_tools_cache(monkeypatch):
         max_cost=0.05,
         budget_left=1.0,
         store=store,
-        session_id="s",
+        session_id=session_id,
         statuses=[],
     )
     first = tools("find_tools", {"query": "recent papers on synapses"})
@@ -476,7 +477,7 @@ def test_monid_call_cap_timeout_and_find_tools_cache(monkeypatch):
         max_cost=0.05,
         budget_left=1.0,
         store=store,
-        session_id="s",
+        session_id=session_id,
         statuses=[],
         call_timeout=0.05,
     )
@@ -861,7 +862,7 @@ def test_stream_errors_are_short_and_do_not_leak(monkeypatch):
     assert events[-1]["type"] == "error"
     assert "ParseError" not in events[-1]["message"]
     assert client.rows("explore_views") == []
-    assert client.rows("explore_sessions")[0]["trail"] == []
+    assert client.rows("explore_sessions") == []
 
 
 def test_monid_errors_become_short_tool_results(monkeypatch):
@@ -873,12 +874,14 @@ def test_monid_errors_become_short_tool_results(monkeypatch):
         return httpx.Response(404, json={"code": 404, "message": "no", "errorCode": "NOT_FOUND"})
 
     api = MonidClient("k", "https://api.monid.ai", transport=httpx.MockTransport(handler))
+    store = agent.ExploreStore(client, "u1")
+    session_id = store.create_session(topic="neuroscience")["id"]
     tools = agent.MonidTools(
         api,
         max_cost=0.05,
         budget_left=1.0,
-        store=agent.ExploreStore(client, "u1"),
-        session_id="missing",
+        store=store,
+        session_id=session_id,
         statuses=[],
     )
     reply = tools("run_tool", {"provider": "p", "endpoint": "/e", "input": {}})
@@ -1060,12 +1063,13 @@ def test_human_monid_statuses_use_display_names_and_image_label():
             }
 
     statuses: list[str] = []
+    session_id = store.create_session(topic="neuroscience")["id"]
     tools = agent.MonidTools(
         ImageClient(),
         max_cost=0.05,
         budget_left=1.0,
         store=store,
-        session_id="missing",
+        session_id=session_id,
         statuses=statuses,
     )
     tools("find_tools", {"query": "synapse images"})
