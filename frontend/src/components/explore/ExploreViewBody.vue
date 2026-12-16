@@ -104,7 +104,7 @@ function onClick(event) {
     @click="onClick"
   >
     <SelectionMenu ref="menu" native :label="t('explore.gestures.label')" @select="onSpan">
-      <Markdown v-if="asMarkdown" :source="source" />
+      <Markdown v-if="asMarkdown" :source="source" :html="false" />
       <component
         :is="openui.Renderer"
         v-else-if="openui && source"
