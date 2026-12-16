@@ -8,12 +8,15 @@ import { renderers } from './openui/library.js'
 // The wrapper carries the OpenUI statement name (`data-explore-piece`), and the selected one is
 // marked through a provided ref; the renderer never knows more than that.
 export const EXPLORE_SELECTION = Symbol('explore-selection')
+export const EXPLORE_ASK = Symbol('explore-ask')
 
 const declared = ['props', 'renderNode']
 
-function blockWrapper(node, index, renderNode, selected) {
+function blockWrapper(node, index, renderNode, selected, ask) {
   const ref = node?.statementId || String(index)
   const isSelected = selected?.value === ref
+  const attached = ask?.ask && !ask.ask.answered && ask.ask.piece === ref ? ask.render(ref) : null
+  const content = renderNode(node)
   return h(
     'div',
     {
@@ -22,7 +25,7 @@ function blockWrapper(node, index, renderNode, selected) {
       'data-selected': isSelected ? 'true' : undefined,
       class: ['explore-block', isSelected && 'explore-block-selected'],
     },
-    renderNode(node),
+    attached ? [content, attached] : content,
   )
 }
 
@@ -31,10 +34,13 @@ const Page = {
   props: declared,
   setup(props) {
     const selected = inject(EXPLORE_SELECTION, null)
+    const ask = inject(EXPLORE_ASK, null)
     return () =>
       h(Prose, null, () => {
         const blocks = Array.isArray(props.props?.blocks) ? props.props.blocks : []
-        return blocks.map((node, index) => blockWrapper(node, index, props.renderNode, selected))
+        return blocks.map((node, index) =>
+          blockWrapper(node, index, props.renderNode, selected, ask?.value || null),
+        )
       })
   },
 }

@@ -463,6 +463,16 @@ const BASE_VIEWS = [
     ghosts: GHOSTS['v-neuro'],
     known: false,
     position: null,
+    ask: {
+      piece: 'lead',
+      axis: 'density',
+      prompt: 'Less text here?',
+      options: [
+        { label: 'Less', value: 'concise' },
+        { label: 'More', value: 'rich' },
+      ],
+      answered: false,
+    },
   },
   {
     id: 'v-neuron',
@@ -941,6 +951,26 @@ export function createFixtureTransport({ tick = 16, statusTick = 220, visualTick
       }
       const single = piece?.kind === 'block' && (gesture === 'what_if' || gesture === 'rewrite')
       if (single) {
+        const answer = params.answer
+        if (answer && from?.ask && !from.ask.answered) {
+          const option = (from.ask.options || []).find((item) => item.value === answer.value)
+          if (option) {
+            session.prefs = { ...(session.prefs || {}), [from.ask.axis]: option.value }
+            const replacement = replacementFor(from, piece, gesture, '')
+            const updated = {
+              ...clone(from),
+              source: replacement?.source ?? from.source,
+              ask: { ...from.ask, answered: true },
+            }
+            await streamView(updated, onEvent, signal, {
+              single: true,
+              sourceText: replacement?.statement ?? '',
+              provisionalTitle: from.title,
+            })
+            views.set(updated.id, clone(updated))
+            return
+          }
+        }
         const replacement = replacementFor(from, piece, gesture, params.text)
         if (replacement) {
           const updated = { ...clone(from), source: replacement.source }

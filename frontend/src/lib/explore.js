@@ -1,4 +1,4 @@
-import { computed, reactive } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import { BASE_URL, ApiError, request } from './api.js'
 import { freshToken } from './auth.js'
 import { t } from './i18n.js'
@@ -8,7 +8,7 @@ import { t } from './i18n.js'
 // is instant. `createExploreStore` takes a transport so the dev gallery can run the same screen
 // against a fixture, with the stream simulated and no backend.
 
-export const DEFAULT_PREFS = { visual: true, depth: 'balanced', pace: 'steady', known: [] }
+export const DEFAULT_PREFS = { visual: true, depth: 'balanced', density: 'balanced', pace: 'steady', known: [] }
 
 export const RELATION_LABEL = {
   part_of: 'part of',
@@ -55,6 +55,7 @@ const emptyView = (id, extra = {}) => ({
   ghosts: [],
   known: false,
   position: null,
+  ask: null,
   _streaming: true,
   ...extra,
 })
@@ -215,6 +216,9 @@ export function createExploreStore(transport = liveTransport, options = {}) {
   })
   const sessionCache = new Map()
   const clone = (value) => JSON.parse(JSON.stringify(value))
+  const dismissedAsks = new Set()
+  let shownSince = Date.now()
+  let skippedByBack = 0
 
   const currentView = computed(() => {
     const id = state.slow && state.slowViewId ? state.slowViewId : state.viewId
@@ -257,6 +261,18 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     const live = state.live
     if (live && live.viewId === view.id && live.ghosts != null) return live.ghosts
     return view.ghosts ?? []
+  })
+  // The current view's unanswered ask, if any. A view's ask disappears once answered or once
+  // the view is left; it is never shown on another view.
+  const currentAsk = computed(() => {
+    const view = currentView.value
+    if (!view) return null
+    const ask = view.ask
+    if (!ask || ask.answered) return null
+    if (dismissedAsks.has(String(view.id))) return null
+    const live = state.live
+    if (live && live.viewId === view.id && live.ask != null) return live.ask.answered ? null : live.ask
+    return ask
   })
   const canBack = computed(() => state.index > 0)
   const canForward = computed(() => state.index >= 0 && state.index < state.history.length - 1)
@@ -314,7 +330,23 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     state.mapOpen = false
     state.slow = false
     state.slowViewId = null
+    dismissedAsks.clear()
+    shownSince = Date.now()
+    skippedByBack = 0
   }
+
+  watch(
+    () => state.viewId,
+    (now, before) => {
+      if (now === before) return
+      if (before) {
+        const old = state.views[before]
+        if (old?.ask && !old.ask.answered) dismissedAsks.add(String(before))
+      }
+      if (now) shownSince = Date.now()
+    },
+    { flush: 'sync' },
+  )
 
   function enterView(id) {
     if (!id || state.viewId === id) return
@@ -370,6 +402,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       related: null,
       ghosts: null,
       summary: '',
+      ask: null,
       plan: null,
     })
     state.live = live
@@ -525,11 +558,13 @@ export function createExploreStore(transport = liveTransport, options = {}) {
         if (Array.isArray(data.related)) live.related = data.related
         if (Array.isArray(data.ghosts)) live.ghosts = data.ghosts
         if (typeof data.summary === 'string') live.summary = data.summary
+        if (data.ask !== undefined) live.ask = data.ask
         if (live.viewId && state.views[live.viewId]) {
           const view = state.views[live.viewId]
           if (live.related != null) view.related = live.related
           if (live.ghosts != null) view.ghosts = live.ghosts
           if (live.summary) view.summary = live.summary
+          if (data.ask !== undefined) view.ask = data.ask
         }
         return
       }
@@ -666,11 +701,14 @@ export function createExploreStore(transport = liveTransport, options = {}) {
 
   async function step(params) {
     if (state.streaming || !state.session) return
+    const dwell = Math.max(0, Date.now() - shownSince)
     const body = {
       session_id: state.session.id,
       from_view_id: state.viewId,
       ...params,
     }
+    if (body.dwell_ms == null && state.viewId) body.dwell_ms = dwell
+    if (body.skipped_by_back == null && skippedByBack > 0) body.skipped_by_back = skippedByBack
     for (const key of Object.keys(body)) {
       if (body[key] === undefined || body[key] === null) delete body[key]
     }
@@ -692,6 +730,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     if (!canBack.value) return
     state.mapOpen = false
     clearError()
+    skippedByBack += 1
     state.index -= 1
     state.viewId = state.history[state.index] ?? null
   }
@@ -771,6 +810,29 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       throw e
     }
     return state.prefs
+  }
+
+  async function answerAsk(option) {
+    if (state.streaming || !state.session) return
+    const ask = currentAsk.value
+    const view = currentView.value
+    if (!ask || !view) return
+    const value = option?.value
+    if (!Array.isArray(ask.options) || !ask.options.some((item) => item.value === value)) return
+    const previous = view.ask
+    state.views[view.id] = { ...state.views[view.id], ask: { ...ask, answered: true } }
+    await step({
+      gesture: 'rewrite',
+      from_view_id: view.id,
+      piece: { kind: 'block', ref: ask.piece, text: ask.prompt },
+      answer: { value },
+    })
+    if (!state.error) {
+      state.prefs = { ...(state.prefs || {}), [ask.axis]: value }
+      state.hasPrefs = true
+    } else if (state.views[view.id]) {
+      state.views[view.id] = { ...state.views[view.id], ask: previous }
+    }
   }
 
   function normalizeSessionAnswer(answer) {
@@ -860,6 +922,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     currentSources,
     currentRelated,
     currentGhosts,
+    currentAsk,
     canBack,
     canForward,
     trailViews,
@@ -877,6 +940,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     hideMap,
     toggleKnown,
     updatePrefs,
+    answerAsk,
     loadSession,
     loadSessions,
     listSessions,

@@ -306,6 +306,9 @@ create table if not exists explore_sessions (
   trail jsonb not null default '[]'::jsonb,
   -- Revisit links {from, to, kind}, so reusing a view adds an edge without rewriting it.
   links jsonb not null default '[]'::jsonb,
+  -- Elicitive UI counters and implicit behaviour signals (also in the embeddings migration).
+  asks jsonb not null default '{"asks_shown": 0, "asks_answered": 0}'::jsonb,
+  signals jsonb not null default '{}'::jsonb,
   cost_usd numeric not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -328,6 +331,8 @@ create table if not exists explore_views (
   position jsonb,
   -- Title + summary embedding (nullable; also in migrations/20261216130000_explore_embeddings.sql).
   embedding extensions.vector(1536),
+  -- Optional elicitive ask {piece, axis, prompt, options, answered} attached to one piece.
+  ask jsonb,
   created_at timestamptz not null default now()
 );
 

@@ -40,6 +40,168 @@ RELATIONS = {
 SOURCE_KINDS = {"paper", "web", "news", "image", "data", "video"}
 GESTURES = ("start", "deeper", "beside", "compare", "what_if", "rewrite", "asked", "ghost")
 
+# Elicitive UI asks: one optional quiet question per view, attached to a top-level piece.
+ASK_AXES = ("visual", "depth", "density", "pace")
+ASK_VALUES = {
+    "visual": (True, False),
+    "depth": ("overview", "balanced", "deep"),
+    "density": ("concise", "balanced", "rich"),
+    "pace": ("calm", "steady", "fast"),
+}
+ASK_PROMPT_WORDS = 6
+ASK_LABEL_WORDS = 2
+_ASK_VALUE_SYNONYMS = {
+    "depth": {"overview": "overview", "balanced": "balanced", "deep": "deep"},
+    "density": {
+        "concise": "concise", "less": "concise", "short": "concise", "light": "concise",
+        "balanced": "balanced", "rich": "rich", "more": "rich", "dense": "rich",
+        "detailed": "rich", "full": "rich",
+    },
+    "pace": {
+        "calm": "calm", "slow": "calm", "steady": "steady", "normal": "steady",
+        "fast": "fast", "quick": "fast",
+    },
+}
+_ASK_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _ask_counts(session: dict[str, Any] | None) -> tuple[int, int]:
+    asks = (session or {}).get("asks") or {}
+    if not isinstance(asks, dict):
+        return 0, 0
+    try:
+        shown = max(0, int(asks.get("asks_shown") or 0))
+        answered = max(0, int(asks.get("asks_answered") or 0))
+    except (TypeError, ValueError):
+        return 0, 0
+    return shown, answered
+
+
+def ask_allowed(session: dict[str, Any] | None) -> bool:
+    """Stop asking once two asks have been ignored (shown but never answered)."""
+    shown, answered = _ask_counts(session)
+    return max(0, shown - answered) < 2
+
+
+def _ask_value(axis: str, raw: Any) -> Any:
+    if axis == "visual":
+        if isinstance(raw, bool):
+            return raw
+        text = str(raw or "").strip().lower()
+        if text in ("true", "visual", "visual-first", "yes", "image", "figure", "diagram"):
+            return True
+        if text in ("false", "text", "text-first", "no", "words", "prose"):
+            return False
+        return None
+    text = str(raw or "").strip().lower()
+    return _ASK_VALUE_SYNONYMS.get(axis, {}).get(text)
+
+
+def normalize_ask(raw: Any, *, session: dict[str, Any] | None, gesture: str) -> dict[str, Any] | None:
+    """A valid ask from a plan, or None when it breaks the shape or the guard says no."""
+    if not isinstance(raw, dict):
+        return None
+    if gesture in ("what_if", "rewrite"):
+        return None
+    if not ask_allowed(session):
+        return None
+    piece = str(raw.get("piece") or "").strip().lstrip("$")
+    if not piece or piece == "root" or not _ASK_NAME.match(piece):
+        return None
+    axis = str(raw.get("axis") or "").strip().lower()
+    if axis not in ASK_AXES:
+        return None
+    prompt = " ".join(str(raw.get("prompt") or "").split())
+    if not prompt or len(prompt.split()) > ASK_PROMPT_WORDS:
+        return None
+    options = raw.get("options")
+    if not isinstance(options, list) or len(options) != 2:
+        return None
+    clean: list[dict[str, Any]] = []
+    for option in options:
+        if not isinstance(option, dict):
+            return None
+        label = " ".join(str(option.get("label") or "").split())
+        if not label or len(label.split()) > ASK_LABEL_WORDS:
+            return None
+        value = _ask_value(axis, option.get("value"))
+        if value is None:
+            return None
+        clean.append({"label": label, "value": value})
+    if clean[0]["label"].casefold() == clean[1]["label"].casefold():
+        return None
+    if clean[0]["value"] == clean[1]["value"]:
+        return None
+    return {"piece": piece, "axis": axis, "prompt": prompt, "options": clean, "answered": False}
+
+
+def _same_ask_value(left: Any, right: Any) -> bool:
+    if isinstance(left, bool) or isinstance(right, bool):
+        return bool(left) == bool(right) and isinstance(left, bool) and isinstance(right, bool)
+    return str(left) == str(right)
+
+
+def _top_level_pieces(source: str) -> set[str]:
+    """Statement names used as top-level blocks of the view's root Page."""
+    statements, _ = openui.recover_statements(source)
+    root = next((expr for name, expr, *_ in statements if name == "root"), None)
+    if not isinstance(root, openui.Node) or root.name != openui.ROOT:
+        return set()
+    blocks = root.args[0] if root.args else None
+    if not isinstance(blocks, list):
+        return set()
+    return {
+        block.name
+        for block in blocks
+        if isinstance(block, openui.Ref) and block.name != "root"
+    }
+
+
+def _session_signals(session: dict[str, Any], views: list[dict[str, Any]]) -> dict[str, Any]:
+    """A compact behaviour summary for the orchestrator: what the person did in this session."""
+    counts = {"deeper": 0, "beside": 0, "compare": 0}
+    known = 0
+    for view in views:
+        edge = str(view.get("edge") or "")
+        if edge in counts:
+            counts[edge] += 1
+        if view.get("known"):
+            known += 1
+    for link in session.get("links") or []:
+        if not isinstance(link, dict):
+            continue
+        kind = str(link.get("kind") or "")
+        if kind in counts:
+            counts[kind] += 1
+    stored = session.get("signals") or {}
+    if not isinstance(stored, dict):
+        stored = {}
+    dwell_total = 0
+    dwell_count = 0
+    try:
+        dwell_total = max(0, int(stored.get("dwell_ms") or 0))
+        dwell_count = max(0, int(stored.get("dwell_count") or 0))
+    except (TypeError, ValueError):
+        pass
+    try:
+        skipped = max(0, int(stored.get("skipped_by_back") or 0))
+    except (TypeError, ValueError):
+        skipped = 0
+    return {
+        **counts,
+        "known": known,
+        "skipped_by_back": skipped,
+        "avg_dwell_ms": round(dwell_total / dwell_count) if dwell_count else None,
+    }
+
+
+def _record_ask_shown(run: "Run") -> None:
+    asks = dict(run.session.get("asks") or {}) if isinstance(run.session.get("asks"), dict) else {}
+    asks["asks_shown"] = int(asks.get("asks_shown") or 0) + 1
+    asks.setdefault("asks_answered", 0)
+    updated = run.store.update_session(run.session["id"], {"asks": asks})
+    run.session = updated or {**run.session, "asks": asks}
+
 # Context caps for prompts: a view source is OpenUI Lang, usually well under these.
 SOURCE_CONTEXT = 9000
 TOOL_RESULT_CHARS = 7000
@@ -687,6 +849,10 @@ Answer only with a JSON object in this shape:
 }
 Omit "from" on ghosts: the server anchors each ghost to the new view.
 
+You may include one optional "ask" on a view: a quiet, low-assertiveness question attached to one top-level piece, only when the trail or the person's behaviour suggests a preference is unclear (for example they skipped text-heavy views, compared a lot, or their preferences are unset on that axis). Never include an ask when two or more asks were already ignored in this session (shown minus answered is 2 or more), and never on a single-statement replacement (what_if, rewrite, or asked on a piece). Omit "ask" when not asking. Its shape is:
+"ask": {"piece": "statement name of a top-level block in this view", "axis": "visual|depth|density|pace", "prompt": "short proposition, at most 6 words, like Less text here?", "options": [{"label": "Less", "value": "concise"}, {"label": "More", "value": "rich"}]}
+Exactly two options, each label at most 2 words. Allowed option values per axis: visual true or false; depth overview, balanced or deep; density concise, balanced or rich; pace calm, steady or fast. The ask never blocks the piece and disappears when the view is left.
+
 On gesture "start", also return "regions": 4 to 7 broad regions that map the topic's territory \
 (for example Molecules, Cells, Circuits, Brain, Behaviour, Disease for neuroscience). Each \
 region has a short id, a title and an icon. Make the first view a breadth overview of the whole \
@@ -828,11 +994,19 @@ def _icon_list() -> str:
 def _orchestrator_user(run: "Run", *, tools_enabled: bool) -> str:
     session = run.session
     regions = session.get("regions") or []
+    shown, answered = _ask_counts(session)
+    ignored = max(0, shown - answered)
+    signals = _session_signals(session, run.views)
+    ask_line = f"Asks in this session: shown {shown}, answered {answered}, ignored {ignored}."
+    if not ask_allowed(session):
+        ask_line += " Two asks were already ignored: do not include an ask."
     parts: list[str] = [
         f"Class language: {language_name(run.language)}",
         f"Session topic: {session.get('topic') or run.topic}",
         f"Session regions: {json.dumps(regions, ensure_ascii=False)}",
         f"Person's preferences: {json.dumps(run.prefs or {}, ensure_ascii=False)}",
+        "Behaviour in this session: " + json.dumps(signals, ensure_ascii=False),
+        ask_line,
     ]
     by_id = {view.get("id"): view for view in run.views}
     trail_lines = []
@@ -884,8 +1058,8 @@ def _orchestrator_user(run: "Run", *, tools_enabled: bool) -> str:
     ):
         parts.append(
             "This replaces one statement only: keep the current view's title, icon and region, "
-            "leave related and ghosts empty, and write the brief for the new content of the "
-            "statement named by the selected piece's ref."
+            "leave related and ghosts empty, omit any ask, and write the brief for the new "
+            "content of the statement named by the selected piece's ref."
         )
     elif run.gesture == "asked" and run.piece and run.piece.get("kind") in ("block", "span"):
         parts.append(
@@ -1099,6 +1273,7 @@ class Plan:
     ghosts: list[dict[str, Any]] = field(default_factory=list)
     regions: list[dict[str, Any]] = field(default_factory=list)
     in_place: bool = False
+    ask: dict[str, Any] | None = None
 
 
 def _slug(text: str) -> str:
@@ -1290,6 +1465,7 @@ def normalize_plan(
         ),
         regions=regions if gesture == "start" else [],
         in_place=bool(raw.get("in_place")) if isinstance(raw.get("in_place"), bool) else False,
+        ask=normalize_ask(raw.get("ask"), session=session, gesture=gesture),
     )
 
 
@@ -1335,6 +1511,7 @@ class Target:
     in_place: bool = False
     one_statement: str | None = None
     existing_view: dict[str, Any] | None = None
+    ask: dict[str, Any] | None = None
 
     def plan_view(self, *, provisional: bool = False) -> dict[str, Any]:
         return {
@@ -1348,7 +1525,12 @@ class Target:
         }
 
     def meta(self) -> dict[str, Any]:
-        return {"related": self.related, "ghosts": self.ghosts, "summary": self.summary}
+        return {
+            "related": self.related,
+            "ghosts": self.ghosts,
+            "summary": self.summary,
+            "ask": self.ask,
+        }
 
 
 @dataclass
@@ -1427,6 +1609,89 @@ def prepare_start(
     )
 
 
+def _record_step_signals(
+    store: ExploreStore, session: dict[str, Any], params: Any
+) -> dict[str, Any]:
+    """Accumulate implicit behaviour sent with a step (dwell of the view left, back skips)."""
+    stored = session.get("signals") or {}
+    signals = dict(stored) if isinstance(stored, dict) else {}
+    original = dict(signals)
+    dwell = getattr(params, "dwell_ms", None)
+    if dwell is not None:
+        try:
+            dwell_ms = max(0, int(dwell))
+        except (TypeError, ValueError):
+            dwell_ms = 0
+        if dwell_ms:
+            signals["dwell_ms"] = int(signals.get("dwell_ms") or 0) + dwell_ms
+            signals["dwell_count"] = int(signals.get("dwell_count") or 0) + 1
+    skipped = getattr(params, "skipped_by_back", None)
+    if skipped is not None:
+        try:
+            skipped_count = max(0, int(skipped))
+        except (TypeError, ValueError):
+            skipped_count = 0
+        if skipped_count:
+            signals["skipped_by_back"] = max(int(signals.get("skipped_by_back") or 0), skipped_count)
+    if signals == original:
+        return session
+    updated = store.update_session(session["id"], {"signals": signals})
+    return updated or {**session, "signals": signals}
+
+
+def _apply_answer(
+    store: ExploreStore,
+    session: dict[str, Any],
+    current: dict[str, Any] | None,
+    answer: Any,
+) -> tuple[dict[str, Any], dict[str, Any], str, dict[str, Any], str]:
+    """Apply an answer to a view's ask: prefs, session counters and the view's ask flag.
+
+    Returns `(session, current_view, gesture, piece, text)` to continue as a rewrite of that piece.
+    """
+    raw_value = answer.get("value") if isinstance(answer, dict) else getattr(answer, "value", None)
+    if current is None:
+        raise HTTPException(422, "There is no open question on this view")
+    raw_ask = current.get("ask")
+    if not isinstance(raw_ask, dict) or raw_ask.get("answered"):
+        raise HTTPException(422, "There is no open question on this view")
+    options = [item for item in (raw_ask.get("options") or []) if isinstance(item, dict)]
+    chosen = next(
+        (item for item in options if _same_ask_value(item.get("value"), raw_value)),
+        None,
+    )
+    if chosen is None:
+        raise HTTPException(422, "That is not one of the options for this question")
+    axis = str(raw_ask.get("axis") or "")
+    if axis not in ASK_AXES:
+        raise HTTPException(422, "The question cannot be answered")
+    value = _ask_value(axis, chosen.get("value"))
+    if value is None:
+        raise HTTPException(422, "The question cannot be answered")
+    patch = {axis: value}
+    store.save_prefs(merge_prefs(store.get_prefs(), patch))
+    session_prefs = merge_prefs(session.get("prefs"), patch)
+    asks = dict(session.get("asks") or {}) if isinstance(session.get("asks"), dict) else {}
+    asks["asks_shown"] = int(asks.get("asks_shown") or 0)
+    asks["asks_answered"] = int(asks.get("asks_answered") or 0) + 1
+    updated_session = store.update_session(
+        session["id"], {"prefs": session_prefs, "asks": asks}
+    )
+    session = updated_session or {**session, "prefs": session_prefs, "asks": asks}
+    answered_ask = {**raw_ask, "answered": True}
+    updated_view = store.update_view(str(current["id"]), {"ask": answered_ask})
+    current = updated_view or {**current, "ask": answered_ask}
+    gesture = "rewrite"
+    piece = {
+        "kind": "block",
+        "ref": str(raw_ask.get("piece") or ""),
+        "text": str(raw_ask.get("prompt") or ""),
+    }
+    label = str(chosen.get("label") or chosen.get("value"))
+    text = f"New preference from the ask: {axis} = {label} ({value}). Rewrite this piece to match it."
+    return session, current, gesture, piece, text
+
+
 def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
     gesture = str(params.gesture)
     session = store.get_session(str(params.session_id))
@@ -1449,6 +1714,7 @@ def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
                 break
         if current is None and views:
             current = views[-1]
+    session = _record_step_signals(store, session, params)
     compare_view = None
     compare_with = getattr(params, "compare_with", None)
     if compare_with:
@@ -1458,6 +1724,13 @@ def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
     piece = _piece_dict(getattr(params, "piece", None))
     ghost = _ghost_dict(getattr(params, "ghost", None))
     text = str(getattr(params, "text", None) or "")
+    answer = getattr(params, "answer", None)
+    if answer is not None:
+        session, current, gesture, piece, text = _apply_answer(store, session, current, answer)
+        views = [
+            current if view.get("id") == current.get("id") else view
+            for view in views
+        ]
     if gesture in ("what_if", "rewrite") and piece and piece.get("kind") == "block":
         ref = piece.get("ref") or ""
         if not current or not ref or not has_statement(current.get("source") or "", ref):
@@ -1642,6 +1915,7 @@ def build_target(run: Run, plan: Plan) -> Target:
             in_place=True,
             one_statement=ref,
             existing_view=current,
+            ask=current.get("ask") if isinstance(current.get("ask"), dict) else None,
         )
         run.target = target
         return target
@@ -1662,6 +1936,7 @@ def build_target(run: Run, plan: Plan) -> Target:
             in_place=True,
             one_statement=None,
             existing_view=current,
+            ask=plan.ask,
         )
         run.target = target
         return target
@@ -1721,12 +1996,26 @@ def build_target(run: Run, plan: Plan) -> Target:
         in_place=False,
         one_statement=None,
         existing_view=None,
+        ask=plan.ask,
     )
     run.target = target
     return target
 
 
 def save_full_view(run: Run, target: Target, source: str) -> tuple[dict[str, Any], bool]:
+    ask = target.ask
+    if ask is not None:
+        if not ask_allowed(run.session):
+            ask = None
+        elif str(ask.get("piece") or "") not in _top_level_pieces(source):
+            log.warning(
+                "dropping the Explore ask: piece %r is not a top-level block of the view",
+                ask.get("piece"),
+            )
+            ask = None
+        else:
+            ask = {**ask, "answered": False}
+    target.ask = ask
     fields = {
         "title": target.title,
         "icon": target.icon,
@@ -1736,36 +2025,42 @@ def save_full_view(run: Run, target: Target, source: str) -> tuple[dict[str, Any
         "sources": target.sources,
         "related": target.related,
         "ghosts": target.ghosts,
+        "ask": ask,
     }
     if target.in_place and target.existing_view is not None:
         row = run.store.update_view(target.view_id, fields)
         if row is None:
             raise ValueError("the view to replace disappeared")
-        return ml.enrich_view(run.store, row), True
-    row = run.store.create_view(
-        run.session["id"],
-        view_id=target.view_id,
-        parent_id=target.parent_id,
-        edge=target.edge,
-        title=target.title,
-        icon=target.icon,
-        region=target.region,
-        summary=target.summary,
-        source=source,
-        sources=target.sources,
-        related=target.related,
-        ghosts=target.ghosts,
-    )
-    updated = run.store.append_trail(run.session["id"], row["id"])
-    if updated:
-        run.session = updated
-    return ml.enrich_view(run.store, row), False
+    else:
+        row = run.store.create_view(
+            run.session["id"],
+            view_id=target.view_id,
+            parent_id=target.parent_id,
+            edge=target.edge,
+            title=target.title,
+            icon=target.icon,
+            region=target.region,
+            summary=target.summary,
+            source=source,
+            sources=target.sources,
+            related=target.related,
+            ghosts=target.ghosts,
+            ask=ask,
+        )
+        updated = run.store.append_trail(run.session["id"], row["id"])
+        if updated:
+            run.session = updated
+    if ask is not None:
+        _record_ask_shown(run)
+    return ml.enrich_view(run.store, row), target.in_place and target.existing_view is not None
 
 
 def save_statement_view(run: Run, target: Target, source: str) -> dict[str, Any]:
     row = run.store.update_view(target.view_id, {"source": source})
     if row is None:
         raise ValueError("the view to replace disappeared")
+    if isinstance(row.get("ask"), dict):
+        target.ask = row.get("ask")
     return row
 
 

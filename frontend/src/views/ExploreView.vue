@@ -285,6 +285,12 @@ async function onComposerSend(text) {
   })
 }
 
+async function onAskAnswer(option) {
+  if (state.streaming) return
+  clearSelection()
+  await store.answerAsk(option)
+}
+
 function stopStream() {
   store.abort()
 }
@@ -642,8 +648,11 @@ function onGestureOpen(open) {
                     :known="Boolean(view.known)"
                     :view-id="view.id"
                     :sources="store.currentSources"
+                    :ask="store.currentAsk"
+                    :disabled="state.streaming"
                     @select-block="selectBlock"
                     @select-span="selectSpan"
+                    @answer="onAskAnswer"
                   />
                 </article>
 

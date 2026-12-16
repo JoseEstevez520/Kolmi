@@ -38,6 +38,10 @@ class GhostInput(BaseModel):
     from_view: str | None = Field(default=None, alias="from")
 
 
+class AskAnswer(BaseModel):
+    value: str | bool = Field(..., description="The value of the chosen ask option.")
+
+
 class ExploreSessionParams(BaseModel):
     session_id: str = Field(..., description="An Explore session id.")
 
@@ -59,6 +63,15 @@ class ExploreStepParams(BaseModel):
     text: str | None = Field(default=None, max_length=4000, description="What the person typed.")
     compare_with: str | None = Field(default=None, description="The other view id to compare with.")
     ghost: GhostInput | None = Field(default=None, description="The ghost topic being opened.")
+    answer: AskAnswer | None = Field(
+        default=None, description="Answer to the current view's ask, one of its option values."
+    )
+    dwell_ms: int | None = Field(
+        default=None, ge=0, description="Time spent on the view being left, in milliseconds."
+    )
+    skipped_by_back: int | None = Field(
+        default=None, ge=0, description="Views left with Back so far in this session."
+    )
 
 
 class ExploreKnownParams(BaseModel):
@@ -82,6 +95,15 @@ class ExploreStreamParams(BaseModel):
     text: str | None = Field(default=None, max_length=4000, description="What the person typed.")
     compare_with: str | None = Field(default=None, description="The other view id to compare with.")
     ghost: GhostInput | None = Field(default=None, description="The ghost topic being opened.")
+    answer: AskAnswer | None = Field(
+        default=None, description="Answer to the current view's ask, one of its option values."
+    )
+    dwell_ms: int | None = Field(
+        default=None, ge=0, description="Time spent on the view being left, in milliseconds."
+    )
+    skipped_by_back: int | None = Field(
+        default=None, ge=0, description="Views left with Back so far in this session."
+    )
     topic: str | None = Field(default=None, max_length=500, description="Required when gesture is start.")
     prefs: dict[str, Any] | None = Field(default=None, description="Preferences sent with a start.")
 

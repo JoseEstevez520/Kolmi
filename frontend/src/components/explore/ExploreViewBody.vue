@@ -1,7 +1,8 @@
 <script setup>
-import { computed, provide, ref, shallowRef, watch } from 'vue'
+import { computed, h, provide, ref, shallowRef, watch } from 'vue'
 import { Markdown, SelectionMenu } from 'elastic-ui'
-import { EXPLORE_SELECTION, loadExploreRenderer } from '../../lib/explore-openui.js'
+import { EXPLORE_ASK, EXPLORE_SELECTION, loadExploreRenderer } from '../../lib/explore-openui.js'
+import ExploreAsk from './ExploreAsk.vue'
 import { allowedSourceImages } from '../../lib/explore-sources.js'
 import { ALLOWED_IMAGES } from '../../lib/openui/context.js'
 import { useI18n } from 'vue-i18n'
@@ -17,8 +18,10 @@ const props = defineProps({
   known: { type: Boolean, default: false },
   viewId: { type: [String, Number], default: null },
   sources: { type: Array, default: () => [] },
+  ask: { type: Object, default: null },
+  disabled: { type: Boolean, default: false },
 })
-const emit = defineEmits(['select-block', 'select-span'])
+const emit = defineEmits(['select-block', 'select-span', 'answer'])
 const { t } = useI18n()
 
 const openui = shallowRef(null)
@@ -28,6 +31,22 @@ const menu = ref(null)
 
 const selected = computed(() => props.selectedRef)
 provide(EXPLORE_SELECTION, selected)
+provide(
+  EXPLORE_ASK,
+  computed(() => {
+    const ask = props.ask
+    if (!ask || ask.answered) return null
+    return {
+      ask,
+      render: () =>
+        h(ExploreAsk, {
+          ask,
+          disabled: props.disabled,
+          onAnswer: (option) => emit('answer', option),
+        }),
+    }
+  }),
+)
 provide(
   ALLOWED_IMAGES,
   computed(() => allowedSourceImages(props.sources)),
