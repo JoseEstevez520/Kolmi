@@ -130,3 +130,26 @@ a Lucide component, per the library's icon rule, so Kolmi maps its icon names to
 **Next.** An agent vendors 0.38.0 into `explore/core-ui`, wires the map (open, ghost and compare →
 steps; restored viewport; the jump list stays as the narrow-screen path), and fixes the bottom
 overlap. The backend agent is still running.
+
+## 2026-12-16 05:40 UTC: the map is in the screen; first look against J
+
+`explore/core-ui` at `a04a6a5`. elastic-ui 0.38.0 is vendored in `frontend/` and `landing/`. The
+map is wired: open a view, open a ghost, compare, the viewport restored between openings,
+`TrailScrubber` above the input, ghosts capped at 4, the bottom overlap fixed. Builds and the 75
+tests pass.
+
+![far](shots/map-far-0380.png)
+![mid](shots/map-mid-0380.png)
+![near](shots/map-near-0380.png)
+
+**Reflection.** It works, but next to J it reads as a tangle:
+- each trail step is drawn twice (its edge and the trail), and the two curve apart;
+- edges are as dark as the trail, so nothing leads the eye;
+- a black focus ring shows round the whole map after a click;
+- ghosts at near zoom are empty dashed boxes, so they look broken instead of half-made.
+
+**Decision.** Fix it in the library (0.38.1, running now), not by overriding styles in Kolmi: draw
+one trail per step and keep other edges quiet; show the focus ring only on keyboard focus; give
+ghost cards a faint title; bend long edges less. In Kolmi, the trail takes J's warm honey through
+the `--spatial-map-trail` token. J is Jose's pick, and the trail is the one thing on the map that
+means "where you've been", which fits the rule that colour only carries meaning.
