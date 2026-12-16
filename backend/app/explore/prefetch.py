@@ -28,6 +28,7 @@ PREFETCH_TTL = 120.0
 MAX_IN_FLIGHT_PER_SESSION = 2
 MAX_PER_VIEW = 6
 PREFETCH_GESTURES = frozenset({"deeper", "beside", "ghost"})
+RELATED_GESTURES = frozenset({"deeper", "beside"})
 
 CacheKey = tuple[str, str, str, str, str]
 
@@ -61,6 +62,11 @@ def _normalize_title(title: Any) -> str:
     return " ".join(str(title or "").split()).casefold()
 
 
+def _key_gesture(gesture: str) -> str:
+    """A related title plans the same whether it is hovered as beside or clicked deeper."""
+    return "related" if gesture in RELATED_GESTURES else gesture
+
+
 def cache_key(run: Any) -> CacheKey:
     """The key shared by a prefetch and the matching stream, from the prepared run."""
     preview = agent.provisional_target(run)
@@ -68,7 +74,7 @@ def cache_key(run: Any) -> CacheKey:
     session = str(run.session.get("id") or "")
     current = run.current_view or {}
     from_view = str(current.get("id") or getattr(run, "from_view_id", "") or "")
-    return (user, session, from_view, str(run.gesture), _normalize_title(preview.title))
+    return (user, session, from_view, _key_gesture(str(run.gesture)), _normalize_title(preview.title))
 
 
 def key_text(key: CacheKey) -> str:

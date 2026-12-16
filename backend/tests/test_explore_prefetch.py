@@ -16,7 +16,7 @@ from app.explore import agent, monid, prefetch
 from app.explore.store import ExploreStore
 from tests.fakes import FakeLLM
 from tests.test_chat_tools import _Client, _ctx
-from tests.test_explore import DEEPER_PLAN, SOURCE, START_PLAN, _orch, _parse, _start, _ui
+from tests.test_explore import ASK, DEEPER_PLAN, SOURCE, START_PLAN, _orch, _parse, _start, _ui
 
 PREFETCH_PLAN = {
     **DEEPER_PLAN,
@@ -437,3 +437,97 @@ def test_prefetch_ghost_matches_the_ghost_stream(monkeypatch):
     assert unused_orch.calls == []
     assert [event["type"] for event in events][-1] == "done"
     assert events[-1]["view"]["title"] == "Dopamine"
+
+
+def test_prefetch_on_hover_beside_serves_deeper_click_with_its_edge(monkeypatch, caplog):
+    client, session_id, view_id = _started(monkeypatch)
+    prefetch_orch = _orch(PREFETCH_PLAN)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: prefetch_orch)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: _ui(SOURCE))
+    answer = invoke(
+        get_action("explore_prefetch"),
+        _ctx(client),
+        _prefetch_params(session_id, view_id, "Glia", gesture="beside"),
+    )
+    assert answer["ok"] is True
+    assert prefetch.wait_idle(2.0)
+    assert len(prefetch_orch.calls) == 1
+
+    unused_orch = FakeLLM(json_response={**DEEPER_PLAN, "title": "should not run"})
+    ui = _ui(tokens=['root = Page([t])\n', 't = Text("A stronger view of the synapse.")'])
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: unused_orch)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    with caplog.at_level("INFO", logger="app.explore.prefetch"):
+        events = _parse(
+            list(
+                stream_explore(
+                    _ctx(client),
+                    ExploreStreamParams(
+                        session_id=session_id,
+                        from_view_id=view_id,
+                        gesture="deeper",
+                        piece={"kind": "related", "ref": "Glia", "text": "Glia"},
+                    ),
+                )
+            )
+        )
+    assert unused_orch.calls == []
+    assert "result=hit" in caplog.text
+    assert [event["type"] for event in events][-1] == "done"
+    saved = events[-1]["view"]
+    assert saved["title"] == "Inside the synapse"
+    assert saved["edge"] == "deeper"
+    assert saved["parent_id"] == view_id
+    row = next(row for row in client.rows("explore_views") if row["id"] == saved["id"])
+    assert row["edge"] == "deeper"
+    assert row["parent_id"] == view_id
+
+def test_prefetched_plan_still_passes_the_ask_guard_before_saving(monkeypatch):
+    client, session_id, view_id = _started(monkeypatch)
+    plan = {**PREFETCH_PLAN, "ask": ASK}
+    prefetch_orch = _orch(plan)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: prefetch_orch)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: _ui(SOURCE))
+    answer = invoke(
+        get_action("explore_prefetch"),
+        _ctx(client),
+        _prefetch_params(session_id, view_id, "Glia", gesture="beside"),
+    )
+    assert answer["ok"] is True
+    assert prefetch.wait_idle(2.0)
+    ExploreStore(client, "u1").update_session(
+        session_id, {"asks": {"asks_shown": 2, "asks_answered": 0}}
+    )
+
+    unused_orch = FakeLLM(json_response=plan)
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: unused_orch)
+    monkeypatch.setattr(
+        agent,
+        "get_explore_web_llm",
+        lambda: _ui(
+            tokens=[
+                'root = Page([t, s])\n',
+                't = Text("**Fast.** Neurons signal fast.")\n',
+                's = Text("Old idea.")',
+            ]
+        ),
+    )
+    events = _parse(
+        list(
+            stream_explore(
+                _ctx(client),
+                ExploreStreamParams(
+                    session_id=session_id,
+                    from_view_id=view_id,
+                    gesture="deeper",
+                    piece={"kind": "related", "ref": "Glia", "text": "Glia"},
+                ),
+            )
+        )
+    )
+    assert unused_orch.calls == []
+    assert events[-1]["type"] == "done"
+    assert events[-1]["view"]["ask"] is None
+    assert client.rows("explore_sessions")[0]["asks"] == {"asks_shown": 2, "asks_answered": 0}
