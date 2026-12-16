@@ -1,0 +1,105 @@
+{
+  "title": "How neurons make a mind",
+  "icon": "brain",
+  "region": "brain",
+  "summary": "Neurons pass electrical and chemical signals that turn into perception, action and memory.",
+  "brief": "Open with a Figure showing a neuron's dendrites, axon and synapse. Put one bold line with a striking scale, then one short Text block on how signals travel, and two Cards for cells and behaviour. Cite the two sources in the text or a card.",
+  "sources": [
+    {
+      "title": "Synaptic transmission",
+      "url": "https://www.nature.com/subjects/synaptic-transmission",
+      "kind": "paper",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "Research and reviews on how neurons communicate across synapses."
+    },
+    {
+      "title": "Brain Basics: Know Your Brain",
+      "url": "https://www.ninds.nih.gov/health-information/public-education/brain-basics/brain-basics-know-your-brain",
+      "kind": "web",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "An introduction to neurons, glia and how the nervous system is organised."
+    }
+  ],
+  "related": [
+    {
+      "title": "Glia",
+      "icon": "layers",
+      "relation": "part_of"
+    },
+    {
+      "title": "Action potentials",
+      "icon": "zap",
+      "relation": "leads_to"
+    },
+    {
+      "title": "Synaptic plasticity",
+      "icon": "repeat",
+      "relation": "causes"
+    },
+    {
+      "title": "Dopamine",
+      "icon": "flask",
+      "relation": "related"
+    }
+  ],
+  "ghosts": [
+    {
+      "title": "Microglia",
+      "icon": "shield",
+      "region": "cells",
+      "relation": "related"
+    },
+    {
+      "title": "Myelin",
+      "icon": "layers",
+      "region": "cells",
+      "relation": "part_of"
+    },
+    {
+      "title": "Addiction",
+      "icon": "repeat",
+      "region": "behaviour",
+      "relation": "related"
+    },
+    {
+      "title": "Alzheimer's disease",
+      "icon": "bug",
+      "region": "disease",
+      "relation": "related"
+    }
+  ],
+  "regions": [
+    {
+      "id": "molecules",
+      "title": "Molecules",
+      "icon": "flask"
+    },
+    {
+      "id": "cells",
+      "title": "Cells",
+      "icon": "layers"
+    },
+    {
+      "id": "circuits",
+      "title": "Circuits",
+      "icon": "network"
+    },
+    {
+      "id": "brain",
+      "title": "Brain",
+      "icon": "brain"
+    },
+    {
+      "id": "behaviour",
+      "title": "Behaviour",
+      "icon": "users"
+    },
+    {
+      "id": "disease",
+      "title": "Disease",
+      "icon": "bug"
+    }
+  ]
+}

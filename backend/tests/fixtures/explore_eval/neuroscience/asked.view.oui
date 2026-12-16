@@ -1,0 +1,4 @@
+root = Page([t, cmp, end])
+t = Text("**A synapse delivers a chemical message in milliseconds to one neighbour; a hormone signal travels through blood for seconds to minutes to reach many cells.**")
+cmp = Table(["Feature", "Synapse", "Hormone signal"], [["Route", "Across a ~20 nm gap", "Through the bloodstream"], ["Speed", "Milliseconds", "Seconds to minutes"], ["Target", "One postsynaptic cell", "Widespread cells with receptors"], ["Example", "Glutamate at a neuron", "Insulin from the pancreas"]], "Chemical signalling compared — see [Hormones and chemical signalling](https://www.ncbi.nlm.nih.gov/books/NBK26876/)")
+end = Callout("note", "Both use molecules that bind receptors; only the distance and speed differ.")

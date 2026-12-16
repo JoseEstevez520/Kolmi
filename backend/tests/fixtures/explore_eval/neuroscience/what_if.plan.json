@@ -1,0 +1,10 @@
+{
+  "title": "Glia: the brain's support cells",
+  "icon": "layers",
+  "region": "cells",
+  "summary": "Astrocytes, oligodendrocytes and microglia keep neurons fed, insulated and pruned.",
+  "brief": "Replace statement t only: explain that without astrocyte uptake glutamate would linger in the synapse and overexcite neurons, a pathway linked to excitotoxicity. Keep one concise Text block and mention the existing glial sources.",
+  "sources": [],
+  "related": [],
+  "ghosts": []
+}

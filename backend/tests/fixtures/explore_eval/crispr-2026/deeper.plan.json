@@ -1,0 +1,56 @@
+{
+  "title": "Base editing",
+  "icon": "pencil",
+  "region": "editing",
+  "summary": "Base editors chemically convert one DNA letter without cutting both strands.",
+  "brief": "Go deeper on Base editing, text-first: one bold line on avoiding double-strand breaks, two short Text blocks explaining the Cas9 nickase and deaminase mechanism and why it is safer, then Steps for the edit. Cite two sources.",
+  "sources": [
+    {
+      "title": "Base editing",
+      "url": "https://www.nature.com/subjects/base-editing",
+      "kind": "paper",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "Research on base editors that install point mutations without double-strand breaks."
+    },
+    {
+      "title": "Genome editing",
+      "url": "https://www.nih.gov/research-training/genome-editing",
+      "kind": "web",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "NIH overview of genome-editing tools including base and prime editing."
+    }
+  ],
+  "related": [
+    {
+      "title": "Adenine base editors",
+      "icon": "pencil",
+      "relation": "part_of"
+    },
+    {
+      "title": "Off-target edits",
+      "icon": "bug",
+      "relation": "causes"
+    },
+    {
+      "title": "Prime editing",
+      "icon": "pencil",
+      "relation": "related"
+    }
+  ],
+  "ghosts": [
+    {
+      "title": "Cytosine base editors",
+      "icon": "pencil",
+      "region": "editing",
+      "relation": "part_of"
+    },
+    {
+      "title": "Bystander edits",
+      "icon": "bug",
+      "region": "editing",
+      "relation": "related"
+    }
+  ]
+}
