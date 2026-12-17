@@ -272,7 +272,8 @@ ADMIN_ALSO = {"write_page", "write_page_web", "rebuild_page", "list_versions", "
               "list_notes", "view_ai_log", "list_passes", "run_pass",
               "create_node", "update_node", "move_node", "delete_node",
               "create_schedule_event", "update_schedule_event", "delete_schedule_event",
-              "plan_educational_video", "render_educational_video", "get_video_job"}
+              "plan_educational_video", "render_educational_video", "get_video_job",
+              "publish_educational_video"}
 
 
 def test_a_student_sees_the_student_tools(http, client):
@@ -288,6 +289,8 @@ def test_the_hints_follow_the_actions(http, client):
 
     assert found["view_node"]["annotations"]["readOnlyHint"] is True
     assert found["delete_note"]["annotations"]["destructiveHint"] is True
+    admin_found = _tools(http, _token(client, "a1"))
+    assert admin_found["publish_educational_video"]["annotations"]["destructiveHint"] is True
     assert found["create_note"]["annotations"]["destructiveHint"] is False
     assert found["create_note"]["inputSchema"]["properties"]["source_url"]
 
