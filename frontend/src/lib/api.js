@@ -335,6 +335,21 @@ export const api = {
         ...(durationSeconds != null ? { duration_seconds: durationSeconds } : {}),
       },
     }),
+  // Lesson videos made from a course node: plan, queue the render, follow it, and place a
+  // finished one on the node. Nothing but publish places it.
+  planEducationalVideo: ({ nodeId, instruction = '', subject = 'general' }) =>
+    request('/plan_educational_video', {
+      method: 'POST',
+      body: { node_id: nodeId, ...(instruction ? { instruction } : {}), subject },
+    }),
+  renderEducationalVideo: (jobId) =>
+    request('/render_educational_video', { method: 'POST', body: { job_id: jobId } }),
+  getVideoJob: (jobId) => request(`/video/job?job_id=${encodeURIComponent(jobId)}`),
+  publishEducationalVideo: ({ jobId, nodeId }) =>
+    request('/publish_educational_video', {
+      method: 'POST',
+      body: { job_id: jobId, node_id: nodeId },
+    }),
   getRouteLeaderboard: (routeId) => request(`/route/leaderboard?route_id=${encodeURIComponent(routeId)}`),
   // The course generator: start one and follow it.
   createCourse: ({ request: text, settings }) => request('/course/create', { method: 'POST', body: { request: text, settings } }),

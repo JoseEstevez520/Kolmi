@@ -28,7 +28,7 @@ course page ──► plan_educational_video ──► video_jobs (planned) ─�
 | Voice | `backend/app/video/voice.py` and providers | One interface, chosen by `video_voice_provider`: `piper` (local), `google`, `monid`, `fake`. See [video-voice.md](video-voice.md) |
 | Draw | `video/` (Vue + elastic-ui + the OpenUI renderer) | The page HyperFrames captures; theme tokens in `video/src/theme.css` |
 | Render | `backend/app/video/render.py`, `worker.py` | Layout check, HyperFrames (pinned 0.10.46), audio mastering and gate, upload |
-| Kolmi | `backend/app/actions/video.py`, `video_jobs` | Three actions, the job table, the private bucket |
+| Kolmi | `backend/app/actions/video.py`, `video_jobs`, `video/material.py` | Four actions, the job table, the private bucket |
 
 Subjects add parts without touching the core (`programming`: Array, Transform; `maths`:
 Equation, Plot). Nothing in the video is required: a scene may be a single heading.
@@ -37,11 +37,13 @@ Equation, Plot). Nothing in the video is required: a scene may be a single headi
 
 All admin only, all offered to the chat and the MCP. None publishes.
 
-- `plan_educational_video` — reads a page, one to three model calls, saves a `planned` job.
+- `plan_educational_video` — reads a page, or the pages under a course, a group or a topic, and saves a `planned` job.
 - `render_educational_video` — queues it (needs confirmation in the chat; at most 3 jobs wait, else 409).
 - `get_video_job` — status, stage, what each stage measured, the error, and a link once done.
+- `publish_educational_video` — the one explicit step that places a done job's MP4 on a course, a group or a topic (needs confirmation in the chat; copies it into the `files` bucket like an uploaded course video).
 
-Placing the MP4 on a course is the existing, separate flow for study videos (Admin → Content).
+Planning, rendering and following never publish a video. Uploading a course video by hand is the
+existing `add_route_video` flow (Admin → Content).
 
 ## Running the worker
 

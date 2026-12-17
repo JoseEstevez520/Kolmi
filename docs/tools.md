@@ -30,7 +30,7 @@ accident:
 `tools.offered(ctx, surface)` gives the actions a caller has on a surface (`chat` or `mcp`):
 those with `tool` (and `mcp`, for the MCP) whose `min_role` the caller has.
 
-Never tools: signing up (`register_profile`), a file's signed link (`download_file`, `watch_file`), placing a course video (`add_route_video`), the chat
+Never tools: signing up (`register_profile`), a file's signed link (`download_file`, `watch_file`), placing an uploaded course video (`add_route_video`), the chat
 itself (`ask_chat`, which spends the class's model), the settings form (`update_settings`) and
 the caller's own profile (`get_profile`). The live notes' writes (`start_live_note`, `save_live_note`,
 `end_live_note`, `delete_live_note`) are not tools either: the web saves a note every second or
@@ -268,8 +268,13 @@ A chat question opened from a selection can carry `source_context` (at most 6000
 separate from its visible question. It is source material, never system instructions. No
 request is made just by opening the chat draft.
 
-`plan_educational_video` (admin) reads one page's Markdown and asks the configured model for
-narration and OpenUI visual scenes. It validates the small experimental Title, Code and Array
-catalogue and returns a draft; it does not render, store or publish a video. Model calls incur
-provider costs. The separate local render experiment and its limitations are described in
-[experiments/video/README.md](../experiments/video/README.md).
+`plan_educational_video` (admin, chat and MCP tools) reads a page's Markdown, or the text of
+the pages under a course, a group or a topic, and asks the configured model for narration and
+OpenUI visual beats. It validates the plan against the video catalogue and returns a draft
+(`video_jobs`, status `planned`); it does not render, store or publish a video. Model calls
+incur provider costs. `render_educational_video` (admin, confirmed in the chat, tool and MCP)
+queues the job for the video worker; `get_video_job` (admin, read only, tool and MCP) follows
+it and links the MP4 once done; `publish_educational_video` (admin, confirmed, tool and MCP)
+copies a done job's MP4 from the `videos` bucket into the `files` bucket and places it on a
+course, a group or a topic. Planning, rendering and following never publish. The render
+experiment and its limitations are described in [video.md](video.md).
