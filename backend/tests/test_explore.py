@@ -464,6 +464,7 @@ def test_monid_call_cap_timeout_and_find_tools_cache(monkeypatch):
         store=store,
         session_id=session_id,
         statuses=[],
+        max_lookups=3,
     )
     first = tools("find_tools", {"query": "recent papers on synapses"})
     second = tools("find_tools", {"query": "recent papers on synapses"})
@@ -472,8 +473,10 @@ def test_monid_call_cap_timeout_and_find_tools_cache(monkeypatch):
     assert tools("find_tools", {"query": "a third query"}).startswith("{")
     # The fourth call is refused before touching Monid.
     refused = tools("find_tools", {"query": "a fourth query"})
-    assert "already used its 3 tool calls" in refused
+    assert "looked for tools enough" in refused
     assert len(counting.discoveries) == 2
+    # Looking never uses up the runs: one still goes through to the client's side.
+    assert "tool runs" not in tools("run_tool", {})
 
     class SlowClient:
         def discover(self, query: str, limit: int = 5) -> dict[str, Any]:

@@ -38,7 +38,7 @@ log = logging.getLogger(__name__)
 
 # After the saved view is done, wait at most this long for the tool-backed research pass so its
 # sources and related topics can land as an `update`; the view itself is already usable.
-RESEARCH_AFTER_DONE_TIMEOUT = 20.0
+RESEARCH_AFTER_DONE_TIMEOUT = 60.0
 # How long the connection stays open for a commissioned piece after the view is saved.
 PIECE_AFTER_DONE_TIMEOUT = 120.0
 

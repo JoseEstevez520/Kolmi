@@ -209,8 +209,10 @@ def _record_ask_shown(run: "Run") -> None:
 SOURCE_CONTEXT = 9000
 TOOL_RESULT_CHARS = 7000
 
-# Plan speed: at most three Monid calls per view, each bounded, and discovery cached per process.
-MONID_MAX_CALLS = 3
+# Plan speed: per view, a few runs that fetch something and a few lookups to choose them, each
+# bounded, and discovery cached per process. Counted apart, so looking never uses up the runs.
+MONID_MAX_LOOKUPS = 5
+MONID_MAX_RUNS = 2
 MONID_CALL_TIMEOUT = 12.0
 FIND_TOOLS_TTL = 600.0
 MAX_FIND_CACHE_ENTRIES = 128
@@ -721,7 +723,8 @@ class MonidTools:
         statuses: list[str],
         events: queue.Queue | None = None,
         call_timeout: float | None = None,
-        max_calls: int | None = None,
+        max_lookups: int | None = None,
+        max_runs: int | None = None,
         cancel: threading.Event | None = None,
     ) -> None:
         self.client = client
@@ -736,9 +739,11 @@ class MonidTools:
         self.statuses = statuses
         self.events = events
         self.call_timeout = MONID_CALL_TIMEOUT if call_timeout is None else call_timeout
-        self.max_calls = MONID_MAX_CALLS if max_calls is None else max_calls
+        self.max_lookups = MONID_MAX_LOOKUPS if max_lookups is None else max_lookups
+        self.max_runs = MONID_MAX_RUNS if max_runs is None else max_runs
         self.cancel = cancel or threading.Event()
-        self.calls_made = 0
+        self.lookups_made = 0
+        self.runs_made = 0
         self.budget_logged = False
         self.cards: dict[tuple[str, str], dict[str, Any]] = {}
 
@@ -843,12 +848,20 @@ class MonidTools:
             return "There is no such tool. The tools you have are find_tools, tool_input and run_tool."
         if self._cancelled():
             return "This step was cancelled. Continue with what you have."
-        self.calls_made += 1
-        if self.calls_made > self.max_calls:
-            return (
-                f"This view has already used its {self.max_calls} tool calls. "
-                "Continue with what you have."
-            )
+        if name == "run_tool":
+            self.runs_made += 1
+            if self.runs_made > self.max_runs:
+                return (
+                    f"This view has already used its {self.max_runs} tool runs. "
+                    "Continue with what you have."
+                )
+        else:
+            self.lookups_made += 1
+            if self.lookups_made > self.max_lookups:
+                return (
+                    "This view has looked for tools enough. Run one of those you found, or "
+                    "continue with what you have."
+                )
         self._status(name, args)
         spent = self._current_cost()
         if spent is None:
