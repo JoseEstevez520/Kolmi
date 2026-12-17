@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   Badge,
+  Breadcrumbs,
   Button,
   Input,
   Menu,
@@ -64,7 +65,7 @@ import {
   normalizeTitle,
 } from '../lib/explore-prefetch.js'
 import { useIdleChrome } from '../lib/idleChrome.js'
-import { motionOn } from '../lib/motion.js'
+import { zoom } from '../lib/explore-zoom.js'
 import { streamReader } from '../lib/reader.js'
 import { exitZen, toggleZen, zen } from '../lib/zen.js'
 
@@ -101,6 +102,13 @@ const setupSaving = ref(false)
 const setupError = ref('')
 const curio = ref(null)
 const scroller = ref(null)
+// A door just opened: until its view arrives, the screen already shows it, named after what was
+// clicked.
+const arriving = ref(null)
+const page = ref(null)
+// The latest action: an earlier one can finish late, while the server still searches for its
+// images, and must not clear what this one shows.
+let actionRun = 0
 async function exploreReader(selection, context, options = {}) {
   if (!props.readerStream && !options.detail) {
     const warmed = await store.card({ concept: selection, context })
@@ -178,6 +186,60 @@ const allGhosts = computed(() => {
 const compareChoices = computed(() =>
   knownViews.value.filter((view) => view.id !== state.viewId && !String(view.id).startsWith('cmp:')),
 )
+
+// The way down to the view in focus: each view under the one it was opened from.
+const lineage = computed(() => {
+  const chain = []
+  const seen = new Set()
+  let id = arriving.value ? arriving.value.from : state.viewId
+  while (id && state.views[id] && !seen.has(id)) {
+    seen.add(id)
+    chain.unshift(state.views[id])
+    id = state.views[id].parent_id
+  }
+  return chain
+})
+const crumbs = computed(() => {
+  const items = lineage.value.map((one) => ({ label: one.title, href: `#view:${one.id}` }))
+  if (arriving.value) items.push({ label: arriving.value.title })
+  else if (items.length) delete items.at(-1).href
+  return items.length > 1 ? items : []
+})
+
+function openDoor({ element, title, icon }) {
+  const from = state.viewId
+  if (!from || !title) return
+  return zoom(
+    () => {
+      arriving.value = { from, title, icon }
+      window.scrollTo(0, 0)
+    },
+    { from: element, to: () => page.value },
+  )
+}
+
+function doorOf(title) {
+  const value = String(title).replace(/["\\]/g, '\\$&')
+  return page.value?.querySelector(
+    `[data-explore-related="${value}"], [data-explore-part="card"][data-explore-label="${value}"]`,
+  )
+}
+
+// Going back up, the page shrinks into the card it came out of.
+function travel(move) {
+  if (state.streaming) return
+  const leaving = view.value?.title
+  if (state.mapOpen) return move()
+  zoom(move, { from: page.value, to: () => leaving && doorOf(leaving) })
+}
+
+function onCrumb(event) {
+  const link = event.target instanceof Element ? event.target.closest('a[href^="#view:"]') : null
+  if (!link) return
+  event.preventDefault()
+  const id = link.getAttribute('href').slice('#view:'.length)
+  travel(() => store.openView(id))
+}
 
 const BUSY_KEYS = {
   deeper: 'deeper',
@@ -296,6 +358,7 @@ watch(
 watch(
   () => state.viewId,
   () => {
+    arriving.value = null
     scrollToTop()
     clearSelection()
     cancelPrefetch()
@@ -424,6 +487,12 @@ function selectPiece(payload) {
     return
   }
   const piece = makePiece(payload)
+  // A card is a way in: one click opens it. The other gestures stay on right-click.
+  if (payload.grain === 'card' && payload.kind !== 'related' && !/^https?:/.test(payload.href || '')) {
+    clearSelection()
+    runAction({ kind: 'gesture', gesture: 'deeper', piece, anchor: payload.anchor || payload.element })
+    return
+  }
   selectedPiece.value = piece
   selectedAnchor.value = payload.anchor || payload.element
   contextOpen.value = false
@@ -541,7 +610,13 @@ async function runAction(action) {
   lastFailedAction.value = null
   const piece = action.piece || null
   const anchor = action.anchor || null
-  if (piece) {
+  const door =
+    action.gesture === 'deeper' || action.gesture === 'beside'
+      ? { element: anchor instanceof Element ? anchor : null, title: piece?.label, icon: piece?.icon }
+      : null
+  // A door's progress shows on the page it opens, so nothing is marked as busy.
+  const run = ++actionRun
+  if (piece && !door) {
     busyPiece.value = piece
     busyAction.value = action.gesture || action.kind
     if (action.expose !== false && piece.kind !== 'related' && anchor instanceof Element) {
@@ -555,6 +630,7 @@ async function runAction(action) {
   contextPiece.value = null
   contextAnchor.value = null
   cancelPrefetch()
+  if (door) await openDoor(door)
   try {
     if (action.kind === 'gesture' || action.kind === 'known') {
       if (action.gesture === 'known') {
@@ -578,15 +654,7 @@ async function runAction(action) {
       const title = String(item.title || '').trim()
       if (!title) return
       store.click({ key: `related:${title.toLowerCase()}`, kind: 'related', label: title })
-      busyPiece.value = makePiece({
-        kind: 'related',
-        grain: 'card',
-        ref: title,
-        label: title,
-        text: title,
-        element: anchor,
-      })
-      busyAction.value = relatedGesture(item)
+      await openDoor({ element: anchor, title, icon: item.icon })
       await store.step({
         gesture: relatedGesture(item),
         piece: { kind: 'related', ref: title, text: title },
@@ -594,6 +662,7 @@ async function runAction(action) {
     } else if (action.kind === 'concept-more') {
       curio.value?.close()
       store.click({ key: `concept:${String(action.concept || '').toLowerCase()}`, kind: 'concept', label: action.concept })
+      await openDoor({ title: action.concept, icon: 'lightbulb' })
       await store.step({
         gesture: 'deeper',
         piece: { kind: 'span', ref: action.concept, text: action.paragraph },
@@ -611,6 +680,7 @@ async function runAction(action) {
         compare_with: action.otherId,
       })
     }
+    if (run !== actionRun) return
     if (state.error) {
       actionError.value = state.error
       lastFailedAction.value = action
@@ -620,11 +690,15 @@ async function runAction(action) {
       clearSelection()
     }
   } catch (error) {
+    if (run !== actionRun) return
     actionError.value = error?.message || t('explore.error')
     lastFailedAction.value = action
   } finally {
-    busyPiece.value = null
-    busyAction.value = ''
+    if (run === actionRun) {
+      busyPiece.value = null
+      busyAction.value = ''
+      arriving.value = null
+    }
   }
 }
 
@@ -740,12 +814,10 @@ function toggleMap() {
   else openMap()
 }
 function goBack() {
-  if (state.streaming) return
-  store.back()
+  travel(() => store.back())
 }
 function goForward() {
-  if (state.streaming) return
-  store.forward()
+  travel(() => store.forward())
 }
 
 function openFromMap(id) {
@@ -1026,8 +1098,10 @@ onBeforeUnmount(() => {
 
         <!-- Focus: one generated view at a time, replaced in place. -->
         <div v-show="!state.mapOpen" class="pb-56">
-          <Transition name="explore-swap" mode="out-in" :css="motionOn">
-          <div :key="view?.id || 'pending'" class="article pt-5">
+          <div ref="page" :key="view?.id || 'pending'" class="explore-page article pt-5">
+            <div v-if="crumbs.length" class="mb-4 min-w-0" @click.capture="onCrumb">
+              <Breadcrumbs :items="crumbs" />
+            </div>
             <div v-if="actionError" class="mb-4 flex items-center gap-2">
               <StatusText :text="actionError" error class="min-w-0 flex-1 text-label" />
               <Tooltip :content="t('explore.retry')">
@@ -1050,7 +1124,19 @@ onBeforeUnmount(() => {
               class="mb-4 text-label"
             />
 
-            <div v-if="!view" class="flex flex-col gap-5" aria-busy="true">
+            <div v-if="arriving" aria-busy="true">
+              <header class="flex items-center gap-3">
+                <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-bg-muted text-fg">
+                  <component :is="exploreIcon(arriving.icon)" class="size-6" :stroke-width="1.6" aria-hidden="true" />
+                </span>
+                <h1 class="m-0 min-w-0 flex-1 text-[1.75rem] leading-tight font-semibold tracking-tight text-fg sm:text-[2rem]">
+                  {{ arriving.title }}
+                </h1>
+              </header>
+              <StatusText :text="t('explore.gestures.working')" working class="mt-6 text-label" />
+            </div>
+
+            <div v-else-if="!view" class="flex flex-col gap-5" aria-busy="true">
               <div class="flex items-center gap-3">
                 <Skeleton class="size-12 rounded-2xl" />
                 <Skeleton class="h-9 w-64" />
@@ -1078,17 +1164,8 @@ onBeforeUnmount(() => {
                       @contextmenu.capture="onContextMenu"
                       @keydown.capture="onContextKeydown"
                     >
-                      <StatusText
-                        v-if="showStatus"
-                        :text="state.status"
-                        working
-                        class="mb-4 text-label"
-                      />
-
-                      <div v-if="showSkeleton" class="flex flex-col gap-4" aria-busy="true">
-                        <Skeleton class="h-56 w-full rounded-[var(--radius-xl)]" />
-                        <SkeletonText :lines="3" />
-                        <Skeleton class="h-20 w-full rounded-[var(--radius-xl)]" />
+                      <div v-if="showSkeleton" aria-busy="true">
+                        <StatusText :text="t('explore.gestures.working')" working class="text-label" />
                       </div>
 
                       <ReaderSelection
@@ -1130,10 +1207,19 @@ onBeforeUnmount(() => {
                         </template>
                       </ReaderSelection>
 
-                      <!-- Below the text: an image that arrives late must not push what is being read. -->
-                      <ExploreImages :sources="store.currentSources" :source="source" />
+                      <StatusText
+                        v-if="showStatus && !showSkeleton"
+                        :text="state.status"
+                        working
+                        class="mt-4 text-label"
+                      />
+
+                      <!-- Images and related cards go below the text, once it is written: nothing on screen moves
+                           while it arrives. -->
+                      <ExploreImages v-if="!view._streaming" :sources="store.currentSources" :source="source" />
 
                       <ExploreRelated
+                        v-if="!view._streaming"
                         :related="store.currentRelated"
                         :disabled="state.streaming || Boolean(busyPiece)"
                         :busy-title="busyRelated"
@@ -1238,7 +1324,6 @@ onBeforeUnmount(() => {
               </Popover>
             </template>
           </div>
-        </Transition>
         </div>
       </template>
 
@@ -1288,24 +1373,25 @@ onBeforeUnmount(() => {
 .explore {
   --spatial-map-trail: #efa220;
 }
-.explore-swap-enter-active,
-.explore-swap-leave-active {
-  transition:
-    opacity 170ms var(--ease-soft, ease-out),
-    transform 170ms var(--ease-soft, ease-out);
+.explore-page {
+  min-height: 60dvh;
 }
-.explore-swap-enter-from {
-  opacity: 0;
-  transform: translateY(6px);
+</style>
+
+<style>
+/* The door morphing into its page (see lib/explore-zoom.js). Both snapshots keep their own size,
+   anchored at the top left, so nothing is stretched while the box grows. */
+::view-transition-group(explore-door) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  z-index: 1;
 }
-.explore-swap-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .explore-swap-enter-active,
-  .explore-swap-leave-active {
-    transition: none;
-  }
+::view-transition-old(explore-door),
+::view-transition-new(explore-door) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+  overflow: clip;
 }
 </style>

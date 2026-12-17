@@ -276,6 +276,19 @@ function onKeydown(event) {
   cursor: pointer;
   transition: outline-color 160ms var(--ease-soft, ease-out);
 }
+/* Blocks settle in as they arrive. */
+.explore-body :deep(.explore-block) {
+  animation: explore-in 240ms var(--ease-soft, ease-out);
+}
+@keyframes explore-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+.explore-body :deep([data-explore-part="card"]) {
+  cursor: pointer;
+}
 .explore-body :deep(.explore-block:hover) {
   outline-color: var(--color-border-strong);
 }
