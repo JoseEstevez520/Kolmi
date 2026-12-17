@@ -1,0 +1,30 @@
+root = Video("Completar el cuadrado", [s1, s2, s3])
+
+s1 = Screen("La idea", [b1, b2, b3])
+s2 = Screen("Los pasos", [b4, b5, b6, b7, b8])
+s3 = Screen("Por qué funciona", [b9, b10, b11, b12])
+
+b1 = Beat("Mira esta parábola: ¿dónde está su punto más bajo? Con esta expresión no se ve a simple vista.", [eq1, plot1], [], {"eq1.0": "solid", "eq1.1": "hide"})
+b2 = Beat("Completar el cuadrado la reescribe como x más tres, al cuadrado, menos cuatro.", [eq1, plot1], [], {"eq1.1": "solid"})
+b3 = Beat("Ahora el mínimo se lee directamente: menos cuatro, cuando x vale menos tres.", [plot2, vertice], [], {"vertice.x": "solid", "vertice.y": "solid"})
+
+b4 = Beat("Vamos paso a paso. Tomamos el coeficiente de x, el seis, y lo dividimos entre dos: tres.", [eq2, v], [], {"eq2.0": "solid", "eq2.1": "hide", "eq2.2": "hide", "eq2.3": "hide", "v.mitad": "solid", "v.cuadrado": "off", "v.resto": "off"})
+b5 = Beat("Ese tres lo elevamos al cuadrado y nos da nueve.", [eq2, v], [], {"v.mitad": "ok", "v.cuadrado": "solid", "v.resto": "off"})
+b6 = Beat("Sumamos y restamos nueve a la expresión, así no cambia nada.", [eq2, v], [], {"eq2.1": "solid", "eq2.2": "hide", "eq2.3": "hide", "v.cuadrado": "ok"})
+b7 = Beat("Los tres primeros términos forman un cuadrado perfecto: x más tres, al cuadrado.", [eq2, v], [], {"eq2.2": "solid", "eq2.3": "hide"})
+b8 = Beat("Y el resto, menos nueve más cinco, es menos cuatro. Ya tenemos la forma nueva.", [eq2, v], [], {"eq2.3": "solid", "v.resto": "solid"})
+
+b9 = Beat("El vértice de la parábola está en el punto menos tres, menos cuatro.", [plot2, vertice], [], {"vertice.x": "solid", "vertice.y": "solid"})
+b10 = Beat("La parte x más tres, al cuadrado, nunca es negativa, así que el valor más pequeño llega cuando vale cero.", [plot2, nota1], [], {"nota1": "solid"})
+b11 = Beat("Para recordar: lo que se suma y se resta es siempre la mitad del coeficiente de x, elevada al cuadrado.", [nota2], [], {"nota2": "solid"})
+b12 = Beat("Y la forma x más h, al cuadrado, más k, da el vértice menos h, k de un vistazo.", [nota2, nota3], [], {"nota2": "ok", "nota3": "solid"})
+
+eq1 = Equation(["x² + 6x + 5", "(x + 3)² − 4"])
+eq2 = Equation(["x² + 6x + 5", "x² + 6x + 9 − 9 + 5", "(x + 3)² − 9 + 5", "(x + 3)² − 4"])
+v = Vars([["mitad", "6 ÷ 2 = 3"], ["cuadrado", "3² = 9"], ["resto", "−9 + 5 = −4"]])
+vertice = Table("Vértice", [["x", "−3"], ["y", "−4"]])
+nota1 = Note("(x + 3)² ≥ 0")
+nota2 = Note("(coef. de x ÷ 2)²")
+nota3 = Note("(x + h)² + k → (−h, k)")
+plot1 = Plot("x^2+6*x+5", -8, 2, "y = x² + 6x + 5")
+plot2 = Plot("(x+3)^2-4", -8, 2, "y = (x + 3)² − 4")

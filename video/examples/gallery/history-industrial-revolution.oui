@@ -1,0 +1,33 @@
+root = Video("La Revolución Industrial", [s1, s2, s3, s4])
+
+s1 = Screen("La Revolución Industrial", [b1, b2, b3])
+s2 = Screen("Qué cambió", [b4, b5, b6, b7, b8])
+s3 = Screen("Por qué en Gran Bretaña", [b9, b10, b11, b12])
+s4 = Screen("Consecuencias", [b13, b14, b15])
+
+b1 = Beat("Imagina un taller donde todo se hace a mano, con pocas herramientas y mucha gente trabajando.", [datos], [], {"datos.Antes": "hi"})
+b2 = Beat("Entre 1760 y 1840, Gran Bretaña pasó de esa economía agrícola a otra basada en las máquinas y las fábricas.", [datos], [], {"datos.Periodo": "hi", "datos.Lugar": "hi", "datos.Después": "hi"})
+b3 = Beat("Ese cambio tan rápido y tan profundo es lo que llamamos la Revolución Industrial.", [datos], [], {"datos.Después": "solid"})
+
+b4 = Beat("Lo primero que cambió fue la energía: la máquina de vapor, mejorada por James Watt, movía las máquinas con carbón.", [cambios], [], {"cambios.energia": "hi"})
+b5 = Beat("Ya no dependíamos de la fuerza de las personas, de los animales ni del agua de los ríos.", [cambios], [], {"cambios.energia": "solid"})
+b6 = Beat("El trabajo también cambió: los talleres artesanales dieron paso a fábricas, con muchas horas y salarios bajos.", [cambios], [], {"cambios.trabajo": "hi"})
+b7 = Beat("El ferrocarril, desde 1825, abarató y aceleró el movimiento de mercancías y de personas.", [cambios], [], {"cambios.transporte": "hi"})
+b8 = Beat("Y mucha gente dejó el campo por ciudades que crecían muy rápido, a menudo con malas condiciones de vida.", [cambios], [], {"cambios.ciudades": "hi"})
+
+b9 = Beat("¿Y por qué empezó justo en Gran Bretaña y no en otro lugar?", [motivos])
+b10 = Beat("Tenía carbón y hierro cerca, los materiales que necesitaban las máquinas y las fábricas.", [motivos], [], {"motivos.carbon": "hi"})
+b11 = Beat("Tenía capital y un comercio marítimo fuerte, es decir, dinero para invertir en máquinas.", [motivos], [], {"motivos.capital": "hi"})
+b12 = Beat("Y una agricultura más eficiente liberó mano de obra: menos gente en el campo, más en la fábrica.", [motivos], [], {"motivos.campo": "hi"})
+
+b13 = Beat("La producción creció muchísimo, pero también creció la desigualdad entre unos y otros.", [cons], [], {"cons.produccion": "hi", "cons.desigualdad": "hi"})
+b14 = Beat("Los obreros se organizaron: nacieron los sindicatos y las primeras leyes laborales.", [cons], [], {"cons.sindicatos": "hi", "cons.leyes": "hi"})
+b15 = Beat("Ese mundo de fábricas, trenes y ciudades grandes es el que todavía hoy nos rodea.", [cons], [], {"cons.produccion": "solid", "cons.desigualdad": "solid", "cons.sindicatos": "solid", "cons.leyes": "solid"})
+
+datos = Table("La Revolución Industrial", [["Periodo", "1760-1840"], ["Lugar", "Gran Bretaña"], ["Antes", "Economía agrícola"], ["Después", "Máquinas y fábricas"]])
+
+cambios = List([["energia", "La energía: la máquina de vapor"], ["trabajo", "El trabajo: de talleres a fábricas"], ["transporte", "El transporte: el ferrocarril"], ["ciudades", "Las ciudades: crecen muy rápido"]])
+
+motivos = List([["carbon", "Carbón y hierro cerca"], ["capital", "Capital y comercio marítimo"], ["campo", "Agricultura más eficiente"]])
+
+cons = List([["produccion", "La producción creció mucho"], ["desigualdad", "También creció la desigualdad"], ["sindicatos", "Nacieron los sindicatos"], ["leyes", "Y las primeras leyes laborales"]])

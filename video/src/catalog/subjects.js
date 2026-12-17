@@ -27,9 +27,9 @@ export function subjects() {
   return ['general', ...Object.values(DOMAINS).flatMap((d) => [d.name, ...Object.keys(d.sets ?? {}).map((s) => `${d.name}/${s}`)])]
 }
 
-/** The engine-level pieces a domain loads (all of them when a piece names no domains). */
+/** The engine-level pieces a domain loads: the ones its `pieces` list names (the engine alone loads none, and a subject's prompt carries only what its videos use). */
 export function enginePieces(domain) {
-  return Object.fromEntries(Object.entries(ENGINE_PIECES).filter(([, m]) => !m.domains || (domain && m.domains.includes(domain.name))))
+  return Object.fromEntries((domain?.pieces ?? []).filter((n) => ENGINE_PIECES[n]).map((n) => [n, ENGINE_PIECES[n]]))
 }
 
 /** Every part beyond the base pieces, by name: the engine-level ones and each registered set's. */

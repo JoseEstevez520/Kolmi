@@ -1,0 +1,6 @@
+root = Video("Suma de fracciones", [s])
+s = Screen("Un error típico", [b1, b2, b3])
+versus = Compare("Mal", ["1/2 + 1/3", "= 2/5", "suma los de abajo"], "Bien", ["1/2 + 1/3", "= 3/6 + 2/6", "= 5/6"], "fix")
+b1 = Beat("Muchos suman también los denominadores.", [versus])
+b2 = Beat("Así 1/2 más 1/3 daría dos quintos, que es menos que un medio.", [], 0, {"l1": "solid"})
+b3 = Beat("Lo correcto es buscar un denominador común y sumar solo arriba.", [], 0, {"r1": "solid", "r2": "solid"})

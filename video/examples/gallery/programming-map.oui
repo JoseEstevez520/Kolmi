@@ -1,0 +1,32 @@
+root = Video("Transformar un array con map", [s1, s2, s3, s4])
+
+s1 = Screen("El doble de cada número", [b1, b2, b3, b4], code1)
+s2 = Screen("Cómo funciona", [b5, b6, b7], code2)
+s3 = Screen("Cuándo usarlo", [b8, b9, b10, b11])
+s4 = Screen("Para recordar", [b12, b13, b14])
+
+code1 = Code(["const dobles = [1, 2, 3].map(x => x * 2);", "// dobles es [2, 4, 6]"])
+code2 = Code(["[1, 2, 3].map(x => x * 2)", "// entran 3 elementos", "// salen 3 elementos"])
+
+b1 = Beat("Tenemos tres números y queremos el doble de cada uno.", [t], 0, {"t.in.0": "hi", "t.in.1": "hi", "t.in.2": "hi"})
+b2 = Beat("map recorre el array y aplica la función x por dos a cada elemento.", [t], 0, {"t.in.0": "hi", "t.in.1": "hi", "t.in.2": "hi"})
+b3 = Beat("El resultado es un array nuevo: dos, cuatro y seis.", [t], 1, {"t.out.0": "solid", "t.out.1": "solid", "t.out.2": "solid"})
+b4 = Beat("El array original sigue intacto, con el uno, el dos y el tres.", [t], 1, {"t.in.0": "ok", "t.in.1": "ok", "t.in.2": "ok", "t.out.0": "solid", "t.out.1": "solid", "t.out.2": "solid"})
+
+b5 = Beat("map recorre el array y llama a la función con cada elemento.", [t2], 0, {"t2.Recorre": "hi", "t2.Aplica": "hi"})
+b6 = Beat("El array de salida tiene la misma longitud que el de entrada.", [t2], 1, {"t2.Longitud": "hi", "t2.Devuelve": "hi"})
+b7 = Beat("La función recibe el valor y, si hace falta, también el índice.", [t2], 2, {"t2.Aplica": "hi"})
+
+b8 = Beat("Usa map para transformar todos los elementos de la misma manera.", [t3], null, {"t3.map": "hi"})
+b9 = Beat("Por ejemplo, pasar nombres a mayúsculas o cambiar euros a otra moneda.", [t3], null, {"t3.map": "hi"})
+b10 = Beat("Si solo quieres conservar algunos elementos, usa filter.", [t3], null, {"t3.filter": "hi"})
+b11 = Beat("Y si quieres un único resultado, usa reduce.", [t3], null, {"t3.reduce": "hi"})
+
+b12 = Beat("map siempre devuelve un array nuevo, con un resultado por elemento.", [l], null, {"l.nuevo": "hi"})
+b13 = Beat("Y no modifica el array original.", [l], null, {"l.original": "hi"})
+b14 = Beat("Si la transformación no se aplica a todos, map no es la herramienta.", [l], null, {"l.todos": "hi"})
+
+t = Transform(["1", "2", "3"], "x => x * 2", ["2", "4", "6"])
+t2 = Table("Cómo funciona", [["Recorre", "todo el array"], ["Aplica", "la función"], ["Devuelve", "array nuevo"], ["Longitud", "la misma"]])
+t3 = Table("¿Cuál uso?", [["map", "transformar todos"], ["filter", "conservar algunos"], ["reduce", "un solo resultado"]])
+l = List([["nuevo", "Siempre devuelve un array nuevo"], ["original", "No modifica el array original"], ["todos", "Si no es para todos, map no sirve"]])

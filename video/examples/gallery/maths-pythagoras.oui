@@ -1,0 +1,31 @@
+root = Video("El teorema de Pitágoras", [s1, s2, s3, s4, s5])
+
+s1 = Screen("El triángulo rectángulo", [b1, b2, b3])
+partes = Table("Partes", [["hipotenusa", "el lado más largo"], ["catetos", "los otros dos lados"]])
+b1 = Beat("Empezamos con un triángulo que tiene un ángulo recto, de noventa grados.", [partes], [], {"partes.hipotenusa": "off", "partes.catetos": "off"})
+b2 = Beat("El lado más largo se llama hipotenusa: está enfrente del ángulo recto.", [], [], {"partes.hipotenusa": "hi"})
+b3 = Beat("Los otros dos lados, los que forman ese ángulo, son los catetos.", [], [], {"partes.catetos": "hi"})
+
+s2 = Screen("La regla", [b4, b5])
+regla = Equation(["a² + b² = c²", "c = √(a² + b²)"])
+b4 = Beat("La regla cabe en una línea: a cuadrado más b cuadrado es igual a c cuadrado.", [regla], [], {"regla.0": "solid", "regla.1": "hide"})
+b5 = Beat("Si buscas la hipotenusa, despejas: c es la raíz de a cuadrado más b cuadrado.", [], [], {"regla.1": "solid"})
+
+s3 = Screen("Un ejemplo", [b6, b7, b8, b9])
+ejemplo = Equation(["3² + 4²", "9 + 16", "25", "√25 = 5"])
+b6 = Beat("Un triángulo con catetos de tres y de cuatro.", [ejemplo], [], {"ejemplo.0": "solid", "ejemplo.1": "hide", "ejemplo.2": "hide", "ejemplo.3": "hide"})
+b7 = Beat("Elevamos al cuadrado: nueve y dieciséis.", [], [], {"ejemplo.1": "solid", "ejemplo.2": "hide", "ejemplo.3": "hide"})
+b8 = Beat("Los sumamos y nos da veinticinco.", [], [], {"ejemplo.2": "solid", "ejemplo.3": "hide"})
+b9 = Beat("La hipotenusa es la raíz de veinticinco, es decir, cinco.", [], [], {"ejemplo.3": "solid"})
+
+s4 = Screen("Para qué sirve", [b10, b11, b12])
+usos = List([["pantalla", "la diagonal de una pantalla"], ["escalera", "una escalera apoyada en una pared"]])
+b10 = Beat("Sirve para calcular una distancia que no se puede medir directamente.", [usos], [], {"pantalla": "off", "escalera": "off"})
+b11 = Beat("Por ejemplo, la diagonal de una pantalla.", [], [], {"pantalla": "hi"})
+b12 = Beat("O el largo de una escalera apoyada en una pared.", [], [], {"escalera": "hi"})
+
+s5 = Screen("Un error típico", [b13, b14, b15])
+error = Equation(["3 + 4 = 7", "3² + 4² = 25", "√25 = 5"])
+b13 = Beat("Un error típico es sumar los lados sin elevarlos al cuadrado.", [error], [], {"error.0": "bad", "error.1": "hide", "error.2": "hide"})
+b14 = Beat("Tres más cuatro da siete, y siete no es la hipotenusa de este triángulo.", [], [], {"error.0": "strike", "error.1": "hide", "error.2": "hide"})
+b15 = Beat("Hay que elevar: nueve más dieciséis son veinticinco, y su raíz es cinco.", [], [], {"error.1": "solid", "error.2": "solid"})

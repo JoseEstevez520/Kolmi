@@ -65,7 +65,9 @@ for (const [name, piece] of Object.entries(ENGINE_PIECES)) {
     assert.equal(typeof piece.layout, 'function', 'layout')
     assert.equal(typeof piece.check, 'function', 'check')
     assert.ok(typeof piece.example === 'string' && piece.example.includes(name), 'the example uses the piece')
-    const subject = piece.domains?.[0] ?? 'general'
+    const owner = Object.values(DOMAINS).find((d) => d.pieces?.includes(name))
+    assert.ok(owner, `${name} is loaded by some domain`)
+    const subject = owner.name
     const result = validatePlan(piece.example, subject)
     assert.equal(result.ok, true, JSON.stringify(result.errors))
   })

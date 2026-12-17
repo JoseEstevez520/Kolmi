@@ -1,0 +1,6 @@
+root = Video("Ventas por trimestre", [s])
+s = Screen("Ventas", [b1, b2, b3])
+bars = Chart("bars", [["T1", "120"], ["T2", "180"], ["T3", "150"], ["T4", "240"]], "Miles de euros", "k")
+b1 = Beat("Las ventas por trimestre del último año.", [bars])
+b2 = Beat("El segundo trimestre subió con fuerza.", [], 0, {"T2": "solid"})
+b3 = Beat("Y el cuarto fue el mejor del año.", [], 0, {"T4": "solid"})

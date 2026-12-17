@@ -1,0 +1,48 @@
+root = Video("La página es un árbol", [s1, s2, s3, s4, s5])
+
+s1 = Screen("La página es un árbol", [a1, a2], codeHtml)
+s2 = Screen("Seleccionar", [b1, b2, b3, b4, b5, b6], codeSel)
+s3 = Screen("Moverse por el árbol", [c1, c2, c3, c4, c5, c6], codeNav)
+s4 = Screen("Leer datos", [d1, d2, d3, d4], codeRead)
+s5 = Screen("Recorrer varios", [e1, e2, e3, e4], codeLoop)
+
+page = Browser("carta.html", [["a", "Caldo · 9"], ["b", "Pulpo · 12 | nuevo"], ["c", "Flan · 4"]])
+tree = Tree([["ul", "ul#menu"], ["a", "li.plato", "ul"], ["b", "li.plato", "ul"], ["c", "li", "ul"], ["s", "span", "b"]])
+outNull = Console(["null"])
+outFour = Console(["\"4\""])
+outFive = Console(["5"])
+outTrue = Console(["true"])
+outError = Console(["TypeError"])
+
+codeHtml = Code(["<ul id=\"menu\">", "  <li class=\"plato\">Caldo</li>", "  <li class=\"plato hoy\">Pulpo", "      <span>nuevo</span></li>", "  <li data-precio=\"4\">Flan</li>", "</ul>"])
+codeSel = Code(["document.getElementById(\"menu\")", "document.querySelector(\".plato\")", "document.querySelectorAll(\".plato\")", "document.querySelectorAll(\"#menu > li\")", "document.querySelector(\"[data-precio='4']\")", "document.querySelector(\".postre\") // null"])
+codeNav = Code(["const li = document.querySelector(\".hoy\");", "li.parentElement;          // ul", "li.previousElementSibling; // Caldo", "li.nextElementSibling;     // Flan", "li.firstElementChild;      // span", "li.closest(\"ul\");          // sube hasta ul"])
+codeRead = Code(["li.textContent;   // \"Pulpo nuevo\"", "flan.dataset.precio;    // \"4\"", "Number(flan.dataset.precio) + 1; // 5", "li.classList.contains(\"hoy\"); // true"])
+codeLoop = Code(["const ps = document.querySelectorAll(\"li\");", "ps.forEach((p) => ...);   // bien", "ps.map(...);              // error", "[...ps].map((p) => p.textContent);"])
+
+a1 = Beat("El navegador convierte el HTML en un árbol de objetos.", [page])
+a2 = Beat("La lista es el padre, y cada li es un hijo. El span cuelga de su li.", [page, tree])
+
+b1 = Beat("Para coger uno por su id, getElementById.", [page, tree], [0], {"tree.ul": "solid"})
+b2 = Beat("querySelector usa selectores de CSS y devuelve solo el primero que encaja.", [page, tree], [1], {"tree.a": "solid", "page.a": "solid"})
+b3 = Beat("querySelectorAll los devuelve todos. Aquí hay dos con la clase plato.", [page, tree], [2], {"tree.a": "solid", "tree.b": "solid", "page.a": "solid", "page.b": "solid"})
+b4 = Beat("Con el signo mayor, solo hijos directos: los tres li.", [page, tree], [3], {"tree.a": "solid", "tree.b": "solid", "tree.c": "solid", "page.a": "solid", "page.b": "solid", "page.c": "solid"})
+b5 = Beat("Entre corchetes buscas por un atributo.", [page, tree], [4], {"tree.c": "solid", "page.c": "solid"})
+b6 = Beat("Y si no hay ninguno, devuelve null. Compruébalo antes de usarlo.", [page, tree, outNull], [5])
+
+c1 = Beat("Desde un elemento puedes moverte. Partimos del pulpo.", [page, tree], [0], {"tree.b": "solid", "page.b": "solid"})
+c2 = Beat("parentElement es el padre.", [page, tree], [1], {"tree.b": "hi", "page.b": "hi", "tree.ul": "solid"})
+c3 = Beat("El hermano anterior es el caldo.", [page, tree], [2], {"tree.b": "hi", "page.b": "hi", "tree.a": "solid", "page.a": "solid"})
+c4 = Beat("Y el siguiente, el flan.", [page, tree], [3], {"tree.b": "hi", "page.b": "hi", "tree.c": "solid", "page.c": "solid"})
+c5 = Beat("Su primer hijo es el span.", [page, tree], [4], {"tree.b": "hi", "page.b": "hi", "tree.s": "solid"})
+c6 = Beat("closest sube hasta encontrar el antepasado que le pides.", [page, tree], [5], {"tree.b": "hi", "page.b": "hi", "tree.ul": "solid"})
+
+d1 = Beat("textContent da todo el texto de dentro, también el del span.", [page, tree], [0], {"tree.b": "solid", "page.b": "solid", "tree.s": "solid"})
+d2 = Beat("Los atributos data se leen con dataset. Siempre son texto.", [page, tree, outFour], [1], {"tree.c": "solid", "page.c": "solid"})
+d3 = Beat("Si vas a sumar, conviértelo con Number.", [page, tree, outFive], [2], {"tree.c": "solid", "page.c": "solid"})
+d4 = Beat("Y classList contains te dice si tiene una clase.", [page, tree, outTrue], [3], {"tree.b": "solid", "page.b": "solid"})
+
+e1 = Beat("Lo que devuelve querySelectorAll parece un array, pero no lo es.", [page, tree], [0], {"tree.a": "solid", "tree.b": "solid", "tree.c": "solid", "page.a": "solid", "page.b": "solid", "page.c": "solid"})
+e2 = Beat("Tiene forEach.", [page, tree], [1], {"tree.a": "solid", "tree.b": "solid", "tree.c": "solid", "page.a": "solid", "page.b": "solid", "page.c": "solid"})
+e3 = Beat("Pero no tiene map ni filter: eso da error.", [page, tree, outError], [2], {"tree.a": "bad", "tree.b": "bad", "tree.c": "bad", "page.a": "bad", "page.b": "bad", "page.c": "bad"})
+e4 = Beat("Ábrelo con los tres puntos dentro de corchetes, y ya es un array.", [page, tree], [3], {"tree.a": "solid", "tree.b": "solid", "tree.c": "solid", "page.a": "solid", "page.b": "solid", "page.c": "solid"})
