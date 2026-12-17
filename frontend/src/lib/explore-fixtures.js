@@ -1,5 +1,4 @@
-import { mergeStatement } from './explore.js'
-import { DEFAULT_PREFS } from './explore.js'
+import { mergeStatement, hasStatementRef, DEFAULT_PREFS } from './explore.js'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -219,6 +218,68 @@ signs = Table(["What changes", "Early sign"], [["Hippocampus and entorhinal cort
 
 note = Callout("warning", "Most cases are late-onset and involve age plus many genes; rare early-onset forms follow single mutations.")`
 
+const sourceComponents = `root = Page([heading, text, table, list, accordion, steps, cards, figure, chartBars, chartLine, code, diff, walk, callout, logos, terminal, agent, chat])
+
+heading = Heading("Every catalogue component", 2)
+text = Text("A short intro with a **bold** word and [a concept](concept:synapse).\n\n- First list item\n- Second list item\n\nClosing paragraph.")
+
+table = Table(["Name", "Kind", "Value"], [["Alpha", "bar", "3"], ["Beta", "bar", "7"], ["Gamma", "line", "5"]], "A small table")
+list = DescriptionList([d1, d2])
+d1 = DescriptionItem("Alpha", "The first thing, with a **definition**.")
+d2 = DescriptionItem("Beta", "The second thing.")
+
+accordion = Accordion([a1, a2])
+a1 = AccordionItem("First folded section", "Inside the first section.")
+a2 = AccordionItem("Second folded section", "Inside the second section.")
+
+steps = Steps([st1, st2])
+st1 = StepItem("Open the panel", "Click it once.")
+st2 = StepItem("Pick a value", "Then keep going.")
+
+cards = Cards([card1, card2])
+card1 = Card("A card with a link", "This one opens a source.", "https://example.com/one")
+card2 = Card("A plain card", "No link, just a card.")
+
+figure = Figure("A tiny figure with two nodes and an arrow.", [n1, ar, n2], "row")
+n1 = Area("Left area", [c1], "blue", "layers", "One note.")
+c1 = Chip("Chip one", "blue")
+ar = Arrow("to")
+n2 = Chip("Chip two", "teal")
+
+chartBars = Chart("Bars by category: Beta is highest.", [seriesBars], "bars", axisX, axisY, "Example bars")
+seriesBars = ChartSeries("Score", [bar1, bar2, bar3])
+bar1 = {x: "Alpha", y: 3}
+bar2 = {x: "Beta", y: 7}
+bar3 = {x: "Gamma", y: 5}
+axisX = {title: "Group"}
+axisY = {title: "Score", unit: "%"}
+
+chartLine = Chart("Line over x: it rises then dips.", [seriesLine], "line", axisLineX, axisLineY, "Example line")
+seriesLine = ChartSeries("Value", [line1, line2, line3])
+line1 = {x: 1, y: 2}
+line2 = {x: 2, y: 5}
+line3 = {x: 3, y: 4}
+axisLineX = {title: "Step"}
+axisLineY = {title: "Value"}
+
+code = CodeBlock("const answer = 42", "js", "answer.js")
+diff = CodeDiff("const a = 1", "const a = 2", "a.js")
+walk = CodeWalkthrough([w1, w2], "answer.js")
+w1 = WalkthroughStep("First step", "Start with one.", "const a = 1")
+w2 = WalkthroughStep("Second step", "Then change it.", "const a = 2")
+callout = Callout("tip", "A quiet tip for the reader.")
+logos = Logos(["Vue", "Vite"])
+terminal = TerminalReplay([te1, te2], "~/demo")
+te1 = TerminalEntry("npm test", "✔ passed", "Run the tests")
+te2 = TerminalEntry("npm run build", "built in 2s")
+agent = AgentReplay([ap, astep, aa])
+ap = AgentPrompt("What is a synapse?", "Watch one tool call.")
+astep = AgentStep("Reading the page", "Read the page", "search", "Found a paragraph", "Check the source.")
+aa = AgentAnswer("It is a gap.")
+chat = Chat([m1, m2])
+m1 = ChatMessage("user", "What is a synapse?")
+m2 = ChatMessage("assistant", "The gap where one neuron signals the next.")`
+
 const SOURCES = {
   neuro: [
     {
@@ -245,6 +306,7 @@ const SOURCES = {
       kind: 'image',
       via: 'monid/wikimedia/search',
       provider: 'wikimedia',
+      credit: 'Blausen Medical · CC BY 3.0',
       date: '2014-10-20',
       image:
         'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Blausen_0657_MultipolarNeuron.png/960px-Blausen_0657_MultipolarNeuron.png',
@@ -585,6 +647,22 @@ const BASE_VIEWS = [
     source: sourceAlzheimer,
     sources: SOURCES.alzheimer,
     related: RELATED['v-alzheimer'],
+    ghosts: [],
+    known: false,
+    position: null,
+  },
+  {
+    id: 'v-components',
+    session_id: 'fixture-neuro',
+    parent_id: 'v-neuro',
+    edge: 'beside',
+    title: 'Catalogue',
+    icon: 'layers',
+    region: 'brain',
+    summary: 'A view with every component in Explore’s catalogue, for checking selection.',
+    source: sourceComponents,
+    sources: SOURCES.neuro,
+    related: RELATED['v-neuro'],
     ghosts: [],
     known: false,
     position: null,
@@ -955,7 +1033,11 @@ export function createFixtureTransport({ tick = 16, statusTick = 220, visualTick
         await writeView(view, onEvent, signal, { fromId, gesture, provisionalTitle: ghost.title || view.title })
         return
       }
-      const single = piece?.kind === 'block' && (gesture === 'what_if' || gesture === 'rewrite')
+      const replaceable =
+        (piece?.kind === 'block' || (piece?.kind === 'span' && piece?.grain === 'text')) &&
+        Boolean(piece?.ref) &&
+        hasStatementRef(from?.source || '', piece.ref)
+      const single = replaceable && (gesture === 'what_if' || gesture === 'rewrite')
       if (single) {
         const answer = params.answer
         if (answer && from?.ask && !from.ask.answered) {
@@ -989,7 +1071,7 @@ export function createFixtureTransport({ tick = 16, statusTick = 220, visualTick
           return
         }
       }
-      if (gesture === 'asked' && piece?.kind === 'block' && !params.text?.trim()) {
+      if (gesture === 'asked' && replaceable && !params.text?.trim()) {
         // Nothing to ask; just keep the current view.
         const updated = clone(from)
         await streamView(updated, onEvent, signal, {
@@ -999,7 +1081,7 @@ export function createFixtureTransport({ tick = 16, statusTick = 220, visualTick
         })
         return
       }
-      if (gesture === 'asked' && piece?.kind === 'block') {
+      if (gesture === 'asked' && replaceable) {
         const replacement = replacementFor(from, piece, 'asked', params.text)
         if (replacement) {
           const updated = { ...clone(from), source: replacement.source }

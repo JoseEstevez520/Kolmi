@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explore options · Kolmi</title>
+<style>
+  :root { --bg:#f8f7f4; --subtle:#f3f2ee; --fg:#1d1d1b; --muted:#686d62; --border:#dedcd4; --amber:#efa220; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { width:min(1120px, calc(100% - 64px)); margin:0 auto; padding:44px 0 64px; }
+  h1 { margin:0 0 8px; font-size:30px; letter-spacing:-.03em; }
+  p { margin:0 0 28px; color:var(--muted); }
+  h2 { margin:32px 0 12px; font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+  a.card { display:flex; flex-direction:column; border:1px solid var(--border); border-radius:16px; overflow:hidden; background:var(--subtle); text-decoration:none; color:inherit; }
+  a.card:hover { border-color:var(--amber); }
+  a.card img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; border-bottom:1px solid var(--border); }
+  a.card span { padding:12px 14px 14px; font-weight:600; }
+  a.card small { display:block; color:var(--muted); font-weight:400; margin-top:2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Explore options</h1>
+  <p>Three maps and three richer views for the owner to choose from. Every HTML file opens on its own.</p>
+  <h2>Maps</h2>
+  <div class="grid">
+    <a class="card" href="map-a-constellation.html"><img src="map-a-constellation.png" alt="Map option A"><span>Constellation<small>Labelled nodes on a calm field</small></span></a>
+    <a class="card" href="map-b-atlas.html"><img src="map-b-atlas.png" alt="Map option B"><span>Regional atlas<small>Tinted lanes with named cards</small></span></a>
+    <a class="card" href="map-c-pathway.html"><img src="map-c-pathway.png" alt="Map option C"><span>Pathway<small>Left-to-right journey with trail stops</small></span></a>
+  </div>
+  <h2>Richer views</h2>
+  <div class="grid">
+    <a class="card" href="view-a-editorial.html"><img src="view-a-editorial.png" alt="View option A"><span>Editorial spread<small>Serif hero and photo pair</small></span></a>
+    <a class="card" href="view-b-plate.html"><img src="view-b-plate.png" alt="View option B"><span>Annotated plate<small>Numbered callouts on a real diagram</small></span></a>
+    <a class="card" href="view-c-fieldnotes.html"><img src="view-c-fieldnotes.png" alt="View option C"><span>Field notes<small>Quiet notebook with photo cards</small></span></a>
+  </div>
+</main>
+</body>
+</html>

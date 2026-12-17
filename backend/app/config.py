@@ -68,12 +68,26 @@ class Settings(BaseSettings):
     web_prompt: Literal["full", "gateway"] = "full"
 
     # Explore mode (app/explore). Its planner falls back to chat_model, then llm_model; its view
-    # writer falls back to the project's current web model, then llm_model.
+    # writer falls back to the project's current web model, then llm_model. The fast first pass
+    # plans the view without tools so it can start streaming at once; empty uses explore_model.
     explore_model: str = ""
+    explore_fast_model: str = ""
     explore_web_model: str = ""
+    # The quick plan and the view writer may use their own OpenAI-compatible endpoint, key, and
+    # extra request body (a JSON object, e.g. Nebius's chat_template_kwargs to turn thinking off).
+    # Without a base URL they use LLM_BASE_URL; a key is never sent to a different host.
+    explore_fast_base_url: str = ""
+    explore_fast_api_key: str = ""
+    explore_fast_extra_body: str = ""
+    explore_web_base_url: str = ""
+    explore_web_api_key: str = ""
+    explore_web_extra_body: str = ""
     # Whether Explore's models reason before they answer (DeepSeek's `thinking`). Off: someone is
     # watching the view appear, and reasoning first held the first piece back 10-25 s.
     explore_thinking: bool = False
+    # Experimental speed setting: start the view writer at once from a provisional plan while
+    # the quick/research plan keeps running, instead of waiting for the plan first.
+    explore_writer_no_wait: bool = False
     # Monid: the REST API that discovers and runs external tools. Empty key turns the tools off.
     monid_api_key: str = ""
     monid_base_url: str = "https://api.monid.ai"
@@ -82,6 +96,10 @@ class Settings(BaseSettings):
     explore_session_budget: float = 1.0
     # Whether hovering/focusing a related item or ghost warms its plan in the background.
     explore_prefetch: bool = True
+    # Openly licensed photos (Wikimedia Commons, no key) when Monid returned no image. Fetched in
+    # parallel with the view so images never hold back the first content.
+    explore_open_images: bool = True
+    explore_open_images_timeout: float = 4.0
     # Cosine similarity at or above which a new view reuses an existing one instead of generating.
     explore_dedupe_threshold: float = 0.90
 

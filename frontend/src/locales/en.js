@@ -144,6 +144,7 @@ export default {
     section: 'Download',
     working: 'Downloading',
     done: 'Downloaded',
+    retry: 'Try again',
     error: 'Could not download',
   },
 
@@ -301,6 +302,7 @@ export default {
     related: 'Related',
     trail: 'Trail',
     error: 'Something went wrong.',
+    retry: 'Try again',
     dropped: 'The connection closed before the view arrived. Try again.',
     sessions: {
       delete: 'Delete {topic}',
@@ -321,10 +323,12 @@ export default {
       whatIf: 'What if…',
       rewrite: 'Rewrite',
       known: 'I know this',
+      working: 'Working…',
     },
     concept: {
       seeMore: 'See more',
     },
+    images: { label: 'Image' },
     sources: {
       label: 'Sources ({n})',
       open: 'Open {title}',
@@ -365,6 +369,7 @@ export default {
     },
     map: {
       open: 'Map',
+      openView: 'Open view',
       other: 'Other',
       ghost: 'Not seen yet',
     },

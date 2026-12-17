@@ -53,6 +53,18 @@ const DESCRIPTIONS = {
   Card: 'One card: a title, an optional line, an optional link (the whole card opens it) and an optional image URL.',
   Cards:
     'A grid of cards for related things side by side: pages to go to, tools, or the references the page comes from (a book, a talk, a project), each a card with its link. Two columns, one on a phone.',
+  ImagePart:
+    'One clickable part of an ImageParts picture: a short title and one sentence shown when the part is selected.',
+  ImageParts:
+    'A real image with its parts listed as buttons under it (no markers are placed on the picture), one sentence open at a time, with caption and credit. Use it for the main real image when it has parts worth explaining; the image must be one of the view\'s source images.',
+  KeyFigure:
+    'One key figure: a value, its label and an optional one-line note. Use real numbers from the brief or sources only.',
+  KeyFigures:
+    'A short row of key figures (2 to 4) in flat tonal tiles: real numbers from the brief or sources with their labels.',
+  ImageCard:
+    'One real image card: image, title, optional line, credit and optional alt text. The image must be one of the view\'s source images.',
+  ImageCards:
+    'A grid of real image cards (2 or 3) for the other real images in the view, with titles, lines and credits.',
   Logos:
     'A row of technology or brand names with their logos, to name a stack without spending text (Java, Spring Boot, Vue, Docker...). Names only; the logos are looked up.',
   TerminalEntry: 'One command: what is typed, what it printed, and an optional comment saying what it is for.',
@@ -203,6 +215,44 @@ export function buildLibrary(renderers, { chat = false, course = false } = {}) {
     }),
   )
   const Cards = component('Cards', z.object({ items: z.array(Card.ref) }))
+
+  const ImagePart = component(
+    'ImagePart',
+    z.object({
+      title: z.string(),
+      text: z.string().describe('One sentence shown when the part is selected'),
+    }),
+  )
+  const ImageParts = component(
+    'ImageParts',
+    z.object({
+      image: z.string().describe('A real image URL, only one given in the sources'),
+      alt: z.string().describe('What the image shows, in words'),
+      parts: z.array(ImagePart.ref).describe('Clickable parts listed under the image; never place markers on the picture'),
+      caption: z.string().optional().describe('A short caption under the image'),
+      credit: z.string().optional().describe('Author and licence, from the source'),
+    }),
+  )
+  const KeyFigure = component(
+    'KeyFigure',
+    z.object({
+      value: z.string().describe('The figure as written, e.g. "20 nm"'),
+      label: z.string().describe('What it measures'),
+      note: z.string().optional().describe('One short line under it'),
+    }),
+  )
+  const KeyFigures = component('KeyFigures', z.object({ items: z.array(KeyFigure.ref) }))
+  const ImageCard = component(
+    'ImageCard',
+    z.object({
+      image: z.string().describe('A real image URL, only one given in the sources'),
+      title: z.string(),
+      text: z.string().optional().describe('One line under the title'),
+      credit: z.string().optional().describe('Author and licence, from the source'),
+      alt: z.string().optional().describe('What the image shows, for screen readers'),
+    }),
+  )
+  const ImageCards = component('ImageCards', z.object({ items: z.array(ImageCard.ref) }))
 
   const Logos = component(
     'Logos',
@@ -379,6 +429,9 @@ export function buildLibrary(renderers, { chat = false, course = false } = {}) {
     DescriptionList.ref,
     Accordion.ref,
     Cards.ref,
+    ImageParts.ref,
+    ImageCards.ref,
+    KeyFigures.ref,
     Logos.ref,
     TerminalReplay.ref,
     AgentReplay.ref,
@@ -462,6 +515,12 @@ export function buildLibrary(renderers, { chat = false, course = false } = {}) {
       AccordionItem,
       Cards,
       Card,
+      ImageParts,
+      ImagePart,
+      ImageCards,
+      ImageCard,
+      KeyFigures,
+      KeyFigure,
       Logos,
       TerminalReplay,
       TerminalEntry,

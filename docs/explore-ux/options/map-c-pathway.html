@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map option C · Pathway</title>
+<style>
+  :root {
+    --bg: #f8f7f4; --subtle: #f3f2ee; --muted: #efeee9; --inset: #e6e4dd;
+    --fg: #1d1d1b; --secondary: #51554c; --faint: #686d62; --border: #dedcd4;
+    --amber: #efa220; --amber-soft: #f7e8cb;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--fg); font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .shell { display: grid; grid-template-rows: 56px 1fr; height: 100vh; }
+  header { display: flex; align-items: center; gap: 14px; padding: 0 28px; border-bottom: 1px solid var(--border); }
+  .crumb { color: var(--faint); font-size: 13px; } .title { font-weight: 600; }
+  .controls { margin-left: auto; display: flex; gap: 8px; }
+  .icon { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--subtle); color: var(--secondary); }
+  .icon.active { background: var(--inset); color: var(--fg); }
+  main { padding: 30px 44px 34px; display: flex; flex-direction: column; min-height: 0; }
+  .bands { flex: 1; display: grid; grid-template-columns: 0.9fr 1.25fr 1fr 0.9fr; gap: 0; border: 1px solid var(--border); border-radius: 20px; overflow: hidden; min-height: 0; }
+  .band { position: relative; padding: 58px 18px 20px; border-right: 1px solid var(--border); display: flex; flex-direction: column; justify-content: flex-start; gap: 12px; }
+  .band:last-child { border-right: 0; }
+  .band:nth-child(1) { background: var(--subtle); }
+  .band:nth-child(2) { background: var(--bg); }
+  .band:nth-child(3) { background: var(--subtle); }
+  .band:nth-child(4) { background: var(--bg); }
+  .band h2 { position: absolute; top: 20px; left: 18px; margin: 0; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+  .stop { position: relative; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; background: var(--bg); }
+  .stop strong { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+  .stop small { display: block; color: var(--faint); margin-top: 3px; font-size: 12px; }
+  .stop .pin { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--amber); background: var(--bg); flex: none; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: var(--secondary); }
+  .stop.current { border-color: var(--amber); background: var(--amber-soft); }
+  .stop.current .pin { background: var(--amber); color: #fff; }
+  .stop.ghost { border-style: dashed; background: transparent; color: var(--faint); }
+  .arrow { align-self: center; color: var(--amber); opacity: .55; font-size: 16px; line-height: 1; }
+  .foot { display: flex; justify-content: space-between; align-items: center; padding-top: 14px; color: var(--faint); font-size: 12px; }
+  .steps { display: flex; gap: 6px; align-items: center; }
+  .steps span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--border); background: var(--bg); font-size: 11px; color: var(--secondary); }
+  .steps span.on { background: var(--amber); border-color: var(--amber); color: #fff; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <span class="crumb">Explore</span><span class="title">Neuroscience</span>
+    <div class="controls" aria-hidden="true"><span class="icon active">↝</span><span class="icon">←</span><span class="icon">→</span><span class="icon">⌕</span></div>
+  </header>
+  <main>
+    <div class="bands">
+      <section class="band">
+        <h2>Molecules</h2>
+        <div class="stop"><strong><span class="pin">M</span>Neurotransmitters</strong><small>Released into the gap.</small></div>
+        <div class="arrow" aria-hidden="true">↓</div>
+        <div class="stop"><strong><span class="pin">M</span>Dopamine</strong><small>Reward and movement.</small></div>
+      </section>
+      <section class="band">
+        <h2>Cells</h2>
+        <div class="stop current"><strong><span class="pin">1</span>Neuron</strong><small>Receives, integrates, sends.</small></div>
+        <div class="arrow" aria-hidden="true">↓</div>
+        <div class="stop"><strong><span class="pin">C</span>Synapse</strong><small>Signal crosses to the next cell.</small></div>
+        <div class="arrow" aria-hidden="true">↓</div>
+        <div class="stop ghost"><strong><span class="pin">C</span>Glia</strong><small>Support and myelination.</small></div>
+      </section>
+      <section class="band">
+        <h2>Circuits</h2>
+        <div class="stop"><strong><span class="pin">2</span>Action potential</strong><small>All-or-nothing impulse.</small></div>
+        <div class="arrow" aria-hidden="true">↓</div>
+        <div class="stop"><strong><span class="pin">N</span>Neural circuits</strong><small>Populations that compute.</small></div>
+        <div class="arrow" aria-hidden="true">↓</div>
+        <div class="stop ghost"><strong><span class="pin">N</span>Plasticity</strong><small>Change with use.</small></div>
+      </section>
+      <section class="band">
+        <h2>Behaviour</h2>
+        <div class="stop"><strong><span class="pin">3</span>Reflex arc</strong><small>Fast loop, no waiting.</small></div>
+        <div class="arrow" aria-hidden="true">↓</div>
+        <div class="stop"><strong><span class="pin">B</span>Learning</strong><small>Lasting change.</small></div>
+        <div class="arrow" aria-hidden="true">↓</div>
+        <div class="stop ghost"><strong><span class="pin">B</span>Memory</strong><small>Traces reactivated.</small></div>
+      </section>
+    </div>
+    <div class="foot">
+      <span>Neuron · Action potential · Reflex arc</span>
+      <div class="steps" aria-label="Trail"><span class="on">1</span><span>2</span><span>3</span></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

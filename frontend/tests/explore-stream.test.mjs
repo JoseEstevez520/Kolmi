@@ -654,3 +654,80 @@ test('a reset event clears the live source and keeps the header and skeleton', a
   assert.equal(store.currentSource, v2.source)
   assert.equal(store.state.views.v2._streaming, false)
 })
+
+
+test('done unlocks the view while a late update still lands on the saved view', async () => {
+  const session = {
+    id: 'sess-1',
+    topic: 'Neuroscience',
+    regions: [],
+    prefs: {},
+    trail: ['v1'],
+    created_at: '2026-12-16T10:00:00Z',
+  }
+  const view = {
+    id: 'v1',
+    session_id: 'sess-1',
+    parent_id: null,
+    edge: 'start',
+    title: 'View',
+    icon: 'brain',
+    region: 'cells',
+    summary: '',
+    source: 'root = Page([t])\nt = Text("Hi.")',
+    sources: [],
+    related: [],
+    ghosts: [],
+    known: false,
+    position: null,
+  }
+  let release
+  const gate = new Promise((resolve) => (release = resolve))
+  let store
+  const transport = {
+    async profile() {
+      return { prefs: {}, has_prefs: true }
+    },
+    async sessions() {
+      return []
+    },
+    async session() {
+      return { session, views: [view] }
+    },
+    async step(params, onEvent) {
+      onEvent('plan', {
+        type: 'plan',
+        view: { id: 'v1', title: 'View', icon: 'brain', region: 'cells', provisional: false },
+      })
+      onEvent('token', { type: 'token', text: view.source })
+      onEvent('meta', { type: 'meta', related: [], ghosts: [], summary: '' })
+      onEvent('done', { type: 'done', view })
+      await gate
+      onEvent('update', {
+        type: 'update',
+        view: { ...view, sources: [{ title: 'Late', url: 'https://example.com/late', kind: 'web' }] },
+      })
+    },
+    async prefs(prefs) {
+      return { prefs }
+    },
+    async known({ view_id, known }) {
+      return { view: { id: view_id, known } }
+    },
+    async remove() {
+      return { ok: true }
+    },
+  }
+  store = createExploreStore(transport, { slowMs: 0, errorMs: 0 })
+  await store.loadSession('sess-1')
+  const pending = store.step({ gesture: 'rewrite', piece: { kind: 'block', ref: 't', text: 'Hi.' } })
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(store.state.streaming, false)
+  assert.equal(store.state.views.v1.source, view.source)
+  release()
+  await pending
+  assert.equal(store.state.streaming, false)
+  assert.equal(store.state.views.v1.sources[0].title, 'Late')
+  assert.equal(store.currentSources[0].url, 'https://example.com/late')
+})

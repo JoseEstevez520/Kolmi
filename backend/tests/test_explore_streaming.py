@@ -96,6 +96,32 @@ def test_stream_full_source_emits_complete_statements_before_model_finishes():
     assert "".join(tokens) == source
 
 
+def test_a_fenced_answer_still_streams_statement_by_statement():
+    ui = CharByCharLLM(f"```openui\n{SOURCE}\n```")
+    run = SimpleNamespace(
+        session={"topic": "neuroscience"}, topic="neuroscience", language="en", prefs={},
+        gesture="start", piece=None, text="", ghost=None, views=[], current_view=None,
+        compare_view=None,
+    )
+    plan = agent.Plan(
+        title="How neurons talk", icon="brain", region="cells", summary="", brief="", sources=[]
+    )
+    first = next(agent.stream_full_source(ui, run, plan))
+    assert first == "root = Page([t, s])\n"
+    assert ui.chars < len(SOURCE)
+
+
+def test_blank_lines_between_statements_do_not_redraw_the_view(monkeypatch):
+    client = _Client()
+    ui = CharByCharLLM(SOURCE.replace("\n", "\n\n"))
+    _wire(monkeypatch, _orch({**START_PLAN, "sources": []}), ui)
+    events = _read_events(
+        stream_explore(_ctx(client), ExploreStreamParams(gesture="start", topic="neuroscience")),
+        ui,
+    )
+    assert "reset" not in [event["type"] for event in events]
+
+
 def test_stream_full_source_skips_unsafe_and_unknown_statements(monkeypatch):
     client = _Client()
     ui = CharByCharLLM(UNSAFE_SOURCE)

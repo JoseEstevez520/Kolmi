@@ -5,7 +5,7 @@ import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
-from typing import Any
+from typing import Any, Callable
 
 from ..class_settings import FALLBACK_LANGUAGE
 from . import openui
@@ -377,14 +377,21 @@ def _draw(
     return usable, problem
 
 def draw_visuals(
-    llm: LLM, source: str, *, language: str, notes: str = ""
+    llm: LLM | None,
+    source: str,
+    *,
+    language: str,
+    notes: str = "",
+    draw: Callable[[str, str, str], tuple[str, str] | None] | None = None,
 ) -> tuple[str, list[dict[str, Any]]]:
     """Draw the page's Diagram and Artifact briefs with `llm` and write them into the source.
 
     `notes`, the page's Markdown, goes with each brief: the data a drawing may use.
 
     A block whose drawing fails twice is taken out of the page; the report says why. A block
-    already drawn (the current page's, kept on an update) is left as it is.
+    already drawn (the current page's, kept on an update) is left as it is. `draw`, given the
+    component name, brief and label, hands over a drawing made elsewhere instead of asking `llm`;
+    None from it leaves the block as its brief, still being drawn.
     """
     report: list[dict[str, Any]] = []
     dropped: set[str] = set()
@@ -397,7 +404,13 @@ def draw_visuals(
                 brief, label = str(args[brief_at] or ""), str(args[0] or "")
                 if args[drawn_at] or brief.lstrip().startswith("<"):
                     return value
-                drawing, problem = _draw(llm, kind, brief, label, notes, language)
+                if draw is None:
+                    made = _draw(llm, kind, brief, label, notes, language)
+                else:
+                    made = draw(value.name, brief, label)
+                if made is None:
+                    return value
+                drawing, problem = made
                 report.append(
                     {"kind": value.name, "label": label, "drawn": bool(drawing), "reason": problem}
                 )

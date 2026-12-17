@@ -87,6 +87,7 @@ async function remove() {
       <Button
         variant="ghost"
         size="icon"
+        :class="zen && 'pointer-events-auto bg-bg'"
         :icon="zen ? Minimize2 : Maximize2"
         :aria-label="zen ? t('notes.write.zenExit') : t('notes.write.zen')"
         :title="zen ? t('notes.write.zenExit') : t('notes.write.zen')"

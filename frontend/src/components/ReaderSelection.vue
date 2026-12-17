@@ -26,6 +26,9 @@ const props = defineProps({
   nodeId: { type: Number, default: null },
   liveId: { type: Number, default: null },
   enabled: { type: Boolean, default: null },
+  // The glance's "Explore" button, which grows the card in place. A screen whose exploring is its
+  // own page (Explore) turns it off.
+  expandable: { type: Boolean, default: true },
   stream: { type: Function, default: streamReader },
 })
 const active = computed(() => (props.enabled === null ? Boolean(chatEnabled.value) : props.enabled))
@@ -342,11 +345,11 @@ onBeforeUnmount(stop)
         <Markdown v-else-if="!expanded && shownGlance" :source="shownGlance" class="curio-glance text-ui leading-relaxed text-fg-secondary" />
 
         <div
-          v-if="(!expanded && glanceComplete && !working && !glanceSettling) || (expanded && working && !streamingText && drawnDetail)"
+          v-if="(expandable && !expanded && glanceComplete && !working && !glanceSettling) || (expanded && working && !streamingText && drawnDetail)"
           class="mt-3 flex justify-end"
         >
           <Button
-            v-if="!expanded && glanceComplete && !working && !glanceSettling"
+            v-if="expandable && !expanded && glanceComplete && !working && !glanceSettling"
             variant="ghost"
             size="sm"
             class="text-fg-muted hover:text-fg"

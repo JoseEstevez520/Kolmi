@@ -403,7 +403,10 @@ onMounted(() => loadNodes().catch(() => {}))
           v-if="!closed && !error"
           ref="bar"
           class="flex min-w-0 items-center gap-2 transition-opacity motion-reduce:transition-none"
-          :class="barHidden ? 'opacity-0 duration-100' : 'duration-200'"
+          :class="[
+            barHidden ? 'pointer-events-none opacity-0 duration-100' : 'pointer-events-auto duration-200',
+            zen && 'bg-bg',
+          ]"
           :inert="barHidden"
         >
           <NodePicker

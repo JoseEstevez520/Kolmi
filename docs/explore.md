@@ -38,8 +38,15 @@ where you can go next.
   a few gestures: *deeper* (the view grows out of that piece), *beside* (a related topic), *compare
   with…* (another view you've seen), *what if…* (a control appears that changes one variable and
   regenerates only that piece) and *I know this* (dims that branch).
-- **Map** — zooming out shrinks the focus into its place among everything you've seen. Jump to
-  any view (cached, instant) or pick two to compare.
+- **Map** — zooming out shows the session as a mind map (elastic-ui's `MindMap`): the topic in
+  the centre, its areas on both sides joined to it by curves, and each area's views and ghosts as
+  leaves. Click an area to fold it. Relations stay hidden until you select a leaf that has them;
+  then only that leaf's relations are drawn, behind the cards so they never cross text. Open the
+  selected leaf from the bar below (or double-click it) or Shift-click two leaves to compare. It
+  opens only by an explicit action (the map button, or Escape); scrolling never opens it. The map
+  is flat and readable: no blurred regions, shadows or coloured side stripes, every node keeps its
+  name visible, long names wrap, many nodes scroll, and narrow screens become a tree where a
+  related leaf names its relation instead of drawing a line.
 - **Ghosts** — at the map's edges, faint half-made nodes for what's near but unseen. Opening one
   generates it.
 
@@ -58,8 +65,8 @@ purpose only), a table of objects to combine, and side branches (linear).
 
 Text still matters. A reserved space at the bottom centre (like Monogram's) takes anything you
 type, at any time. It isn't a chat: there are no bubbles and no history, and the answer is
-always UI. It acts on what's in focus. With a piece or a span selected, it changes only that piece. With
-nothing selected, it adds to the current view, or opens a new view (an "asked" edge on the map)
+always UI. It acts on what's in focus: while a gesture is running on a piece it changes only that
+piece, and otherwise it adds to the current view, or opens a new view (an "asked" edge on the map)
 when it's a different topic. What you type is also a signal for personalisation.
 
 ## Interactions beyond the click
@@ -83,6 +90,55 @@ others wide. So the space adapts to the person.
   quantity, frequency, assertiveness, placement) decide how much and how often to ask.
 - **What you do** — what you open, skip, mark as known or compare tells the agent how you
   explore, without asking.
+
+## Vision: faster, richer, more personal
+
+Explore is exploration rather than tutoring: no tests, scores, objectives or set path. The
+destination is a space that feels quick, looks like real material and adapts to the person
+using it. Keep what is built today apart from what is still planned.
+
+**What is built today**
+
+- One generated OpenUI view at a time, a map with regions, ghosts and a trail, real sources and
+  openly licensed images, and private saved sessions.
+- A fast first plan and a streamed writer so the view starts appearing while the research pass
+  keeps working in the background.
+- A small next-click predictor behind one interface, `predict(view, history, prefs)`. Today an
+  LLM (Explore's fast model when configured; a deterministic order otherwise) ranks the
+  concepts, related cards and ghosts a view offers. While the view streams, every offered concept
+  gets a pre-warmed Curio card, and the top one or two related/ghost branches warm a tool-free
+  plan. No Monid spend happens before a real click.
+- A prediction log (`explore_clicks`) from day one: what each view offered and what the person
+  clicked, per person, with a hit rate report. It is deleted with its session or person and the
+  app keeps working if the migration is not applied yet.
+- Explore's own endpoint/key/model/extra-body settings for the quick plan/predictor and the view
+  writer, so a fast Nebius model can write while a stronger Gemini model plans and researches.
+  A key is never sent to a different host.
+
+**What is planned or being explored**
+
+- **Richer, more visual views.** Less text-first walls, more editorial layouts, real images with
+  attribution, and clickable concepts that are recognisable without a legend. The owner is
+  choosing between the three map and three richer-view options in
+  [docs/explore-ux/options](explore-ux/options/README.md); the chosen direction becomes an
+  elastic-ui part and a catalogue piece.
+- **Speed as part of the experience.** The view header and first content should arrive as soon
+  as possible; research, cards and drawings land afterwards without moving the page. One open
+  experiment is removing the sequential quick-plan → writer wait (a single call that plans and
+  writes, or a writer that starts from a provisional plan while the planner finishes) and
+  measuring before/after with the benchmark script.
+- **Writer/predictor split.** The view writer only writes the view. A second, small fast model
+  reads the view as it streams, ranks what the person is likely to click next, and starts those
+  cards or branches. It may later decide which words are underlined, with the underlines
+  appearing just after the text.
+- **A personal model that learns from use.** The predictor interface stays the same while its
+  implementation changes from an LLM ranking to a per-person model. Data it would need: the
+  offered/clicked log (`explore_clicks`), session preferences and profile, dwell/skip/back
+  signals, and session outcomes. A first version would be a small ranking model over features
+  such as candidate kind, position, concept overlap with the topic, past clicks on the same
+  concept, time on view, depth/visual preferences and recent trail. To tell it beats the LLM,
+  compare hit rate (clicked/offered) and rank of the first click on the same held-out sessions,
+  along with latency and cost; ship it only when it wins without making Explore slower.
 
 ## What exists
 
@@ -126,7 +182,7 @@ contract are shared with the web through the action registry and one SSE route.
 
 ### Data and privacy
 
-Two tables, private to the person who made them:
+The Explore tables are private to the person who made them:
 
 - `explore_sessions` holds the topic, the topic's regions (4 to 7 on start), the person's
   preferences, the trail of visited view ids, revisit links `{from, to, kind}`, ask counters,
@@ -136,8 +192,14 @@ Two tables, private to the person who made them:
   record the gesture that first opened it; a revisit adds a session link and never rewrites
   them.
 
-A small `explore_prefs` table keeps each person's default preferences for new sessions. Every
-read and write filters by the caller's `user_id`; sessions are never written into notes or pages.
+A small `explore_prefs` table keeps each person's default preferences for new sessions. A small
+`explore_clicks` table logs the prediction offers and clicks: one row per offered key per view
+(`offered_key`, `offered_kind`, `offered_label`, `rank`, `score`, `reason`, `source`, `clicked`,
+`clicked_at`), cascading with the view, session and person; a click on an unoffered key adds its
+own row. The app treats the table as optional: recording/history catch a missing table and the
+hit-rate report returns zeros until `supabase/migrations/20261217120000_explore_clicks.sql` is
+applied. Every read and write filters by the caller's `user_id`; sessions are never written into
+notes or pages.
 Every view id an incoming request names (`from_view_id`, `compare_with`, `ghost.from`) must belong
 to the caller's session: `from_view_id` and `compare_with` answer 404 when they don't, and an
 outside `ghost.from` is ignored (the parent falls back to the current view). Ghosts stored on a
@@ -156,6 +218,11 @@ kept as given. A failed or cancelled `start` deletes its session when no view wa
   preferences are visual-first), and asks it to keep each source's `provider`, `image` (direct
   https URL) and `snippet` (at most 200 characters). Related blurbs are stripped of HTML,
   collapsed to one line, trimmed and capped at 90 characters, and related items are capped at 4.
+  In the streamed path its work is split in two concurrent passes: a fast tool-free plan
+  (`explore_fast_model`, `explore_model` or the fallback above, with sources always emptied so a
+  tool-free answer never invents URLs) gives the view its header and brief immediately, and the
+  tool-backed research pass runs in parallel, adding Monid statuses, real sources, related
+  topics and ghosts as they arrive. Without Monid the single pass is already tool-free.
 - **UI agent** (`explore_web_model`, falling back to `web_model`, then `llm_model`): turns the
   brief and sources into OpenUI Lang over the existing page catalogue, streamed. On `what_if`,
   `rewrite` or a selected piece it writes only the replacement statement. Its prompt prefers
@@ -163,9 +230,14 @@ kept as given. A failed or cancelled `start` deletes its session when no view wa
   real picture such as a molecule, an anatomy or a mechanism. It marks 3 to 6 key concepts in
   the view's Text/Markdown as `[word](concept:slug)` (lowercase letters, digits and hyphens),
   one link per concept, never in headings or Card titles. When a source carries an image URL
-  it is told to place it once as `Card(title, text?, href?, image?)` with `image` set to that
-  source's image URL (the catalogue's only image prop today; there is no hero image component),
-  or in the hero when the catalogue supports an image there. After the UI agent writes, the
+  it is told to use it as the main image in `ImageParts(image, alt, parts, caption?, credit?)`
+  with `ImagePart(title, text)` parts, which the UI lists as buttons under the picture (markers
+  are never placed on an image because positions are not known for an arbitrary picture), for
+  other real images in `ImageCards([ImageCard(image, title, text?, credit?)])`, or as a single
+  `Card(title, text?, href?, image?)`. Its reading column leads with the image, then 2 to 4
+  `KeyFigures([KeyFigure(value, label, note?)])` with real numbers from the brief or sources,
+  then short text and image cards. The pieces are elastic-ui's `ImageParts`, `ImageCards` and
+  `KeyFigures`; images load lazily over a tray so they never delay the first content. After the UI agent writes, the
   source goes through the OpenUI parser: statements that fail to parse or use components outside
   the catalogue are dropped while the rest and a valid root stay, and a broken root gets one
   retry of the whole view. Then the strict catalogue check (`openui.problems`) runs: a full view
@@ -198,6 +270,70 @@ Both prompts treat Explore as exploration, not tutoring: no quizzes, objectives 
 They ask for a visual-first view when the plan or preferences call for one, a short text view
 otherwise, one striking bold line for a key fact, cited sources and no invented URLs.
 
+### Model configuration and speed
+
+Each Explore client can have its own OpenAI-compatible endpoint, key, model and extra request
+body: the quick plan/predictor (`EXPLORE_FAST_BASE_URL`, `EXPLORE_FAST_API_KEY`,
+`EXPLORE_FAST_MODEL`, `EXPLORE_FAST_EXTRA_BODY`) and the view writer
+(`EXPLORE_WEB_BASE_URL`, `EXPLORE_WEB_API_KEY`, `EXPLORE_WEB_MODEL`,
+`EXPLORE_WEB_EXTRA_BODY`). `*_EXTRA_BODY` is a JSON object merged into every request (for
+example Nebius's `{"chat_template_kwargs":{"enable_thinking":false}}`). Without these, the
+planner/writer fall back to the existing `LLM_*` and `WEB_*` settings, so Gemini/DeepSeek stay
+the default. Keys are resolved per host: a fallback key is used only when its configured base
+URL shares the target's host, and an endpoint with no matching key falls back to the planner
+instead of sending a key to another host or passing an empty key to the SDK.
+
+Real benchmark on the owner's PC with the captured quick-plan and view requests (Nebius Token
+Factory, `https://api.tokenfactory.nebius.com/v1`):
+
+- `Qwen/Qwen3.8-27B` with `extra_body={"chat_template_kwargs":{"enable_thinking":false}}` is the
+  best pair: quick plan 1.9–2.2 s, view 1.5–1.9 s (first token 0.8 s), valid OpenUI root and
+  good Spanish. Without that flag it thinks first and takes 4–7 s.
+- Also valid but slower: `nvidia/Nemotron-3_5-Lightning` (no think; the plan is thin),
+  `openai/gpt-oss-120b` (`reasoning_effort: "low"`), and
+  `deepseek-ai/DeepSeek-V4.1-Flash-1017-fast` (no think; uneven, 5–11 s).
+- In the app with Qwen for the quick plan and writer (planner and research tool loop still
+  Gemini): first content 4.3–5.6 s (was 6.0–6.8 s) and view done 7.6–11.3 s.
+- Remaining cost per call: about 1.1 s before anything (session in the database), then quick plan
+  about 2 s and only then the writer (about 1 s to first token). The experiment for that is
+  `EXPLORE_WRITER_NO_WAIT=true` (off by default): the writer starts at once from a provisional
+  plan (the topic and the preferences, told to plan and write in one go) while the quick plan keeps
+  running, and the plan's header, related topics and ghosts are merged in when it arrives. The
+  trade-off is a view written without the plan's brief and without its sources, so the first view
+  can be less on target and has no source image at first. Not measured
+  here: compare both with `bench_explore.py --pipeline both` and keep the setting only if first
+  content improves without a visible quality loss.
+
+`backend/scripts/bench_explore.py` replays the quick-plan and view requests against one or more
+provider/model pairs and reports quick-plan time, first-token time, total time and whether the
+finished source parses to an OpenUI `Page` root. `--pipeline sequential|no-wait|both` runs the
+current path, the writer that does not wait for the plan, or both side by side (default
+`both`), and `--dry-run` prints the targets without calling any model:
+
+```bash
+cd backend
+NEBIUS_API_KEY=... .venv/bin/python scripts/bench_explore.py --provider nebius
+NEBIUS_API_KEY=... .venv/bin/python scripts/bench_explore.py --provider nebius \
+  --model Qwen/Qwen3.8-27B \
+  --extra-body '{"chat_template_kwargs":{"enable_thinking":false}}'
+.venv/bin/python scripts/bench_explore.py --config targets.json --topic neuroscience
+```
+
+The benchmark needs real keys and therefore runs on the owner's machine; tests and this repo
+contain no secrets.
+
+### Open images
+
+When the plan has no image source, the stream starts a parallel Wikimedia Commons lookup after
+the target is built; with Monid research running it waits for the research and is skipped when Monid
+brought a picture (search returns a direct `https` photo, its Commons page URL and the
+artist/licence as `credit`). It runs beside the view writer and research pass, is bounded by
+`EXPLORE_OPEN_IMAGES_TIMEOUT` (default 4 s) and never blocks the first content: a late result
+arrives as a `source`/`update` on the saved view. `EXPLORE_OPEN_IMAGES=false` turns it off (tests
+turn it off by default). The UI shows these and Monid image sources in an image gallery under
+the view header, with the credit and a link to the source page; the sources popover also shows
+`credit`. Sources normalize `credit` from Monid fields and keep it in the prompt.
+
 ### Branches and concepts
 
 Each view carries 2 to 4 related items as its branches (the next doors under the generated
@@ -212,6 +348,56 @@ links and validates the slug against `^[a-z0-9-]{1,60}$`; an invalid slug unwrap
 Raw HTML stays stripped, images stay `https`, and `Card` href and sources stay `http(s)` only.
 Opening a concept's own page sends a `deeper` step with a `span` piece (`ref` is the concept,
 `text` the paragraph); the provisional plan is titled after the concept.
+
+### Selection, fine pieces and feedback
+
+Every meaningful part of a generated view is selectable at its own grain, not only the whole
+top-level block. A piece carries `{kind, ref, text, grain, locator, label}`: `ref` is still the
+statement name (or related title / concept), `grain` says what was clicked (`block`, `cell`,
+`head`, `row`, `item`, `step`, `entry`, `node`, `arrow`, `card`, `logo`, `message`, `event`,
+`bar`, `point`, `position`, `diagram`, `paragraph`, `list-item`, `text` or `concept`) and
+`locator` is stable within the statement (`r0:c1`, `item:Synapse`, `bar:0:2`, `agent:step:1`).
+Both prompts receive the fields, and a single-statement rewrite is told to keep the statement's
+component and change only the selected grain. In the UI a left click is Curio and a right-click
+is everything else. A left click on any word opens a Curio card about that word, anchored to it;
+on a part with no word under the pointer (a chart bar or point, a diagram node, a table cell's
+padding) the card is about the part's label, read in its block. A selected phrase opens Curio the
+same way. The card is titled with the words the person clicked, never a concept link's slug, and
+has no Explore button: exploring is another page, which the card's `+` opens as a *deeper* view
+(and a related card or a view's own card opens its page with one click). A right-click (or the
+keyboard context-menu key / Shift+F10) opens the gesture menu at the pointer on the finest grain
+under it, or on the selected text as a `span` piece that can rewrite its containing statement.
+Gestures that make no sense are hidden: related cards offer only deeper/beside, concepts offer
+deeper/beside/compare, and compare is hidden while there is no other seen view. Buttons and
+outside links keep their own job.
+
+What each catalogue component exposes:
+- `Text`: paragraphs, Markdown list items, concepts, text selections.
+- `Table`: header cells, body cells and rows.
+- `DescriptionList`: each item (term + definition).
+- `Steps`: each step item.
+- `Accordion`: each folded item (the trigger still opens it).
+- `Cards` / `Card`: each card (a plain click opens it as a new view, or follows its outside link
+  in a new tab).
+- `ImageParts`, `ImageCards` and `KeyFigures`: the block as a whole (their parts are buttons and
+  tiles of their own, not separately selectable).
+- `Logos`: each logo item.
+- `Figure`: each area, chip, label and arrow node; the figure background is the block.
+- `Chart`: each bar, point and line-chart x position (left click and keyboard Enter pick the
+  nearest mark and ask Curio about it; right-click hits the exact bar or point).
+- `TerminalReplay`: each command/output entry.
+- `AgentReplay`: each prompt, step and answer event.
+- `Chat`: each message.
+- `CodeWalkthrough`: each step; `CodeBlock`, `CodeDiff`, `Callout`, `Heading`, `Diagram` and
+  `Artifact` are whole blocks (an Artifact's interior stays interactive; Tab + Enter selects the
+  block). Any other click falls back to the top-level block.
+
+Actions give immediate feedback where they were made: the selected piece shows a busy outline
+and its bar shows `StatusText working` with a stop control while running; a new view reserves its
+place with the header and skeleton and fills in as statements stream; related cards show their
+own working line; preferences show the button loading. Failures keep a visible alert with a
+Try again action that reruns the last request; a second click while busy is ignored, and done
+unlocks the screen before any late research update or drawing arrives.
 
 ### Elicitive preferences and signals
 
@@ -276,19 +462,42 @@ the tool layer, never endpoint paths: `Searching <query> · Monid`,
 `Checking <displayName> · Monid`, `Reading <displayName> · Monid` and
 `Fetching an image · Monid` for image tools.
 
-Plan speed is bounded in the orchestrator: at most 3 tool calls per view (discovery counts),
-each call timed out after about 12 s, and `find_tools` results are cached per process for 10
-minutes keyed by the query, so repeated discovery is free. The `find_tools` cache is also capped
-in size (oldest entries evicted first). Each card shown to the model includes its `price` and
-`metrics` (`status` and `runTimeMs.p50` when present); the orchestrator prompt prefers
-healthy/stable, fast and cheap endpoints, small result counts and fast modes (such as exa
-`type: "lite"` with `numResults <= 5`, or parallel `mode: "fast"`), and lists as non-binding
-hints the default toolkit exa `/search` for recent web, parallel `/image-search` for images,
-litescrape `/google/scholar` for papers and litescrape `/wikipedia/article` for grounding. When
-an endpoint's input schema has its own `timeout` parameter, it is passed at 10 seconds or less
-(also clamped in code). `_compact` trims long text fields by keeping their head as valid JSON
-instead of cutting the JSON blindly, so a 20 KB Wikipedia `text` keeps its beginning while the
-rest of the result stays readable.
+Plan speed is bounded in the orchestrator: at most 5 lookups (`find_tools`, `tool_input`) and 3
+runs per view, counted apart so looking never uses up the runs, each call timed out after about 12
+s. `find_tools` results and `tool_input` schemas are cached per process (10 minutes, capped in
+size, oldest evicted first). Each card shown to the model includes its `price` and `metrics`
+(`status` and `runTimeMs.p50` when present). When an endpoint's input schema has its own `timeout`
+parameter, it is passed at 10 seconds or less (also clamped in code). `_compact` trims long text
+fields by keeping their head as valid JSON instead of cutting the JSON blindly, so a 20 KB
+Wikipedia `text` keeps its beginning while the rest of the result stays readable.
+
+**Known endpoints** (`backend/app/explore/playbook.py`). Monid's own `discover` ranks by meaning
+over thousands of endpoints and is often wrong for a general topic (a backlink checker for "wikipedia
+summary"), and each lookup costs 1 to 8 seconds of the model's turn. The orchestrator prompt now
+lists the endpoints that were run live with the exact input shown (exa `/search`, parallel
+`/image-search`, litescrape Wikipedia / Scholar / YouTube / Google Images / Yahoo Finance history,
+crawl4ai arXiv) with their measured time and price, and tells the model to run them without
+discovery and to use `find_tools` only for what the list does not cover. It is a starting point,
+not a gate: any endpoint still works. Measured on four topics against the previous prompt: first
+run at 3.3 s instead of 10.6 s, no lookups instead of 3, two runs instead of one, first real source
+at 6 s instead of 14 s, whole research pass 23 s instead of 31 s. `backend/scripts/bench_monid.py`
+repeats the measurement with the real Monid and model; `litescrape /google/news` is left out of
+the list because it takes more than 12 s. A turn's tool calls run at once when the model asks for
+several (`parallel_safe` on the runner), so two slow searches cost the longer one.
+
+**What Monid brings is reused.** A new view is written from the sources already saved on the view
+in focus (and on a ghost's parent): `inherited_sources` hands them, with their snippets, to the quick
+plan, the research, the writer and the pieces, so the view starts from real material with no wait
+and the research does not fetch it again. Their pictures are not offered to the new view, and the
+writer is told the view in focus is context, not a template. For that to hold when the person opens
+the next view before the research ends, every source that arrives after a view is saved is stored on
+it at once (with an `update` event), instead of only when the research finishes. The numbers a run
+returns (a price series, a table, anything with no pages to cite) are kept rounded, with unix times
+written as dates, and announced on the step's event queue; once the view is saved the writer may add
+one Chart, Table or KeyFigures drawn from them (`write_with_data`), and the result is discarded if it
+would change or lose a statement the view already had or if a piece was drawn in the meantime. The
+Wikimedia Commons image is now the fallback: it waits for the research and is skipped when Monid
+brought a picture. The sources popover ends each line with `via Monid · <provider>`.
 
 Monid spend is reserved atomically in Postgres before each run: `explore_reserve_cost` increments
 `cost_usd` only when `cost_usd + amount <= explore_session_budget`, and
@@ -299,34 +508,50 @@ past its budget. A failure without billing adjusts back to zero; a client-side o
 keeps the reservation (Monid may have billed it), and failure statuses carry any reported billing
 so the reservation is reconciled to it when present.
 
-### Prefetch and its cost checkpoint
+### Prediction, prefetch and its cost checkpoint
 
-Hovering or keyboard-focusing a related item or a ghost for 500 ms calls `explore_prefetch`
-with the session, view, gesture, piece or ghost. The web debounces it, cancels it when the pointer
-leaves first and never fires it on touch; on the map, ghost hover comes from `SpatialMap`'s
-`hover` event. The action returns `{ok, key}` quickly and runs the orchestrator (plan plus Monid
-tools) in a background thread. The resulting plan, statuses and sources are kept in a process
-cache keyed by `(user, session, from view, gesture, normalized title)` for 2 minutes. `deeper`
-and `beside` on the same target title share one key, so hovering a related item warms the plan
-for a `deeper` click too while the saved view keeps the edge of the actual click. A matching
-stream still checks revisit dedupe first, then reuses the cached plan (waiting for an in-flight
-one instead of starting another), replays its statuses and sources, and goes straight to the UI
-agent with no second orchestrator call; the prefetched plan still passes the ask guard before it
-is saved. Hits and misses are logged per session as structured `explore prefetch` lines.
+Explore predicts the next click in the background without ever blocking the view writer.
 
-This is the cost checkpoint for prefetch: at most 2 prefetches in flight per session and at most
-6 per view; a prefetch's Monid spend is charged to the session's `cost_usd` budget whether or
-not the target is clicked. The prefetch cache and per-view counters are bounded by size and TTL
-(oldest evicted), and deleting a session purges its cached entries and counters. A stream waits
-at most about 10 seconds for an in-flight prefetch and then falls back to a normal orchestrator
-run. `explore_prefetch` (env `EXPLORE_PREFETCH`, default true) turns the whole path off without
-changing the normal Explore flow.
+- **Predictor interface** (`backend/app/explore/predict.py`): `predict(view, history, prefs)`
+  returns ranked candidates drawn only from what the view actually offers: concept links in its
+  OpenUI source, related cards and ghosts. `LLMPredictor` asks Explore's fast model (when
+  `EXPLORE_FAST_MODEL` is set) to rank them using the person's recent offered/clicked history and
+  preferences; without a fast model, or on any model error, a deterministic fallback orders them
+  and never invents a key. A per-person model can replace it without touching the stream,
+  prefetch cache or logging.
+- **While the view streams**: as soon as the first concept link appears, `start_predictions`
+  starts a background pass (never on the stream's critical path). Every offered concept gets a
+  short pre-warmed Curio card (`start_card` / `take_card`, bounded cache and limits), so clicking
+  a concept can show its card at once via `explore_card`; a miss returns null quickly and the
+  normal Curio stream answers. When the view is saved, any concepts/pieces that arrived later
+  are carded too, all offered keys are logged, and the top one or two related/ghost candidates
+  warm a tool-free plan.
+- **Hover/focus prefetch**: hovering or keyboard-focusing a related item or ghost for 500 ms
+  calls `explore_prefetch`, which runs the orchestrator plan in a background thread. Prefetch is
+  now tool-free: `run.monid` is cleared for the prefetch plan, so there is **no Monid spend
+  before a real click**, even when Monid is configured. The cached plan, statuses and sources
+  are keyed by `(user, session, from view, gesture, normalized title)` for 2 minutes; `deeper`
+  and `beside` on the same title share a key. A matching stream still checks revisit dedupe
+  first, then reuses the cached plan (waiting for an in-flight one instead of starting another)
+  and goes straight to the UI agent with no second orchestrator call; the prefetched plan still
+  passes the ask guard before it is saved.
+- **Limits and cancellation**: at most 2 plan prefetches in flight per session and 6 per view,
+  at most 4 concept cards in flight and 8 per view, bounded caches with TTL (oldest evicted),
+  and deleting a session purges its plan cache, cards, counters and prediction log. All
+  background work is a small daemon task with a cache key, not an agent loop. `EXPLORE_PREFETCH`
+  (default true) turns the whole path off without changing the normal Explore flow.
+- **Logging and hit rate**: `explore_clicks` records what was offered and what was clicked per
+  person; `explore_click` marks a click (or adds an unoffered click) and returns the hit rate,
+  `explore_predict_stats` reports `{offered, clicked, hit_rate}`, and structured
+  `explore predict session_id=... offered=... clicked=... hit_rate=...` lines are logged. If the
+  migration is not applied, these calls degrade to zero/empty and Explore still works.
 
 ### Streaming and cost control
 
 Actions are registered in `backend/app/actions/explore.py` (`min_role="student"`, not chat or MCP
 tools): `explore_sessions`, `explore_session`, `explore_start`, `explore_step`, `explore_prefetch`,
-`explore_known`, `explore_prefs`, `explore_profile` and `explore_delete`. `explore_profile` returns
+`explore_card`, `explore_click`, `explore_predict_stats`, `explore_known`, `explore_prefs`,
+`explore_profile` and `explore_delete`. `explore_profile` returns
 `{prefs, has_prefs}` so the first-time setup follows the person. `POST /explore/stream` runs
 through the same checks and emits one JSON object per `data:` line, in this order:
 
@@ -334,14 +559,23 @@ through the same checks and emits one JSON object per `data:` line, in this orde
    the final view id and a title taken from what is already known (`provisional: true`) before
    any model call. A revisit emits the updated `session` (with its new link), `plan` and `done`
    and nothing else.
-2. Live `status` per Monid tool call as it starts and `source` per real item as it returns: the
-   orchestrator runs in a worker thread and the generator drains its queue while it works.
-3. The final `plan` once the orchestrator answers, with the real title/icon/region
-   (`provisional: false`), and for start a second `session` with the real regions.
-4. `token` per completed, sanitized and individually checked statement (the root included,
+2. With Monid available, the fast tool-free plan and the tool-backed research pass start at once.
+   The fast final `plan` arrives first (`provisional: false`), with the real title/icon/region,
+   and for start a second `session` with the real regions; live `status` per Monid tool call and
+   `source` per real item are yielded while the UI stream runs. A prefetched plan still replays
+   its transcript and skips the orchestrator, and a tool-free/over-budget step runs its one plan
+   in a worker thread. Deterministic fake timing (1.2 s tool loop, 0.15 s quick plan, 0.15 s to
+   first statement) gives final plan 1.20 s → 0.15 s and first content 1.36 s → 0.31 s; real
+   model and Monid timings depend on the configured services.
+3. `token` per completed, sanitized and individually checked statement (the root included,
    wherever it appears) as soon as it is ready; a `reset` before a retry's statements clears the
-   live source; then `meta`, `done` with the final fully checked saved view, and after `done` a
-   `visual` with the whole updated view when a drawing was added, or a short `error`.
+   live source. Statuses and sources arriving during the stream are emitted between tokens.
+4. `meta`, then `done` with the final fully checked saved view (the view is saved and usable
+   here, and the client unlocks immediately). If the research pass is still running, the stream
+   waits up to about 20 s for it and emits an `update` with the whole view carrying its real
+   sources/related/ghosts; after `done` a `visual` carries the whole updated view when a drawing
+   was added, or a short `error` is emitted on failure. A late `update` or `visual` patches the
+   saved view in the client cache without disturbing a newer stream.
 
 The header therefore arrives in well under 2 s, while statuses and sources arrive during the
 slower planning work. If the client closes the stream mid-flight, the generator's `finally`

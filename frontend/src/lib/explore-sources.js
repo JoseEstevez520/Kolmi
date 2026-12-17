@@ -15,7 +15,7 @@ export function sourceViaLabel(source) {
 
 export function sourceTooltip(source) {
   if (!source) return ''
-  return [source.title, source.snippet, sourceViaLabel(source)].filter(Boolean).join(' · ')
+  return [source.title, source.snippet, source.credit, sourceViaLabel(source)].filter(Boolean).join(' · ')
 }
 
 // A link target that comes from a source or a model: only explicit http(s), never a script or

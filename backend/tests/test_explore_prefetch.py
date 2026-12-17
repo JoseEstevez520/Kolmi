@@ -114,7 +114,7 @@ def _started(monkeypatch) -> tuple[_Client, str, str]:
     return client, started["session"]["id"], started["view"]["id"]
 
 
-def test_prefetch_hit_replays_plan_statuses_sources_and_skips_orchestrator(monkeypatch, caplog):
+def test_prefetch_hit_replays_plan_without_monid_spend_and_skips_orchestrator(monkeypatch, caplog):
     client, session_id, view_id = _started(monkeypatch)
     prefetch_orch = _orch(
         PREFETCH_PLAN,
@@ -136,7 +136,9 @@ def test_prefetch_hit_replays_plan_statuses_sources_and_skips_orchestrator(monke
     assert answer["ok"] is True and answer["key"]
     assert prefetch.wait_idle(2.0)
     assert len(prefetch_orch.calls) == 1
-    assert float(client.rows("explore_sessions")[0]["cost_usd"]) == pytest.approx(0.02)
+    # Prefetch is tool-free: no Monid run (and no Monid spend) before a real click.
+    assert float(client.rows("explore_sessions")[0]["cost_usd"]) == pytest.approx(0.0)
+    assert all(call[0] != "tools" for call in prefetch_orch.calls)
 
     # Same target again while cached: no new orchestrator call.
     again = invoke(get_action("explore_prefetch"), _ctx(client), _prefetch_params(session_id, view_id))
@@ -168,9 +170,8 @@ def test_prefetch_hit_replays_plan_statuses_sources_and_skips_orchestrator(monke
     assert types[0] == "plan" and events[0]["view"]["provisional"] is True
     final_plan = next(event["view"] for event in events if event["type"] == "plan" and not event["view"]["provisional"])
     assert final_plan["title"] == "Inside the synapse"
-    assert "status" in types and "source" in types
-    assert types.index("status") < types.index("plan", 1)
-    assert types.index("source") < types.index("plan", 1)
+    assert "status" not in types and "source" in types
+    assert types.index("plan", 1) < types.index("source")
     source_events = [event for event in events if event["type"] == "source"]
     assert len(source_events) == 1
     assert source_events[0]["source"]["url"] == "https://example.com/paper"

@@ -307,7 +307,16 @@ def test_statuses_and_sources_arrive_live_while_slow_orchestrator_runs(monkeypat
             ]
         ],
     )
-    ui = _ui(tokens=['root = Page([t, s])\n', 't = Text("**Fast.** Neurons signal fast.")\n', 's = Text("Old idea.")'])
+    class SlowTokens(FakeLLM):
+        def stream_with_tools(self, system, user, tools, run_tool, max_rounds=50):
+            self.calls.append(("stream", system, user))
+            self.offered_tools.append([t["function"]["name"] for t in tools])
+            for piece in self.stream_tokens:
+                time.sleep(0.2)
+                yield {"type": "token", "text": piece}
+
+    ui = SlowTokens(text_response=SOURCE)
+    ui.stream_tokens = ['root = Page([t, s])\n', 't = Text("**Fast.** Neurons signal fast.")\n', 's = Text("Old idea.")']
     monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
     monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
     monkeypatch.setattr(monid, "get_monid", lambda: slow)
@@ -326,6 +335,8 @@ def test_statuses_and_sources_arrive_live_while_slow_orchestrator_runs(monkeypat
     final_plan_at, final_plan_event = next(
         (at, event) for at, event in received if event["type"] == "plan" and event["view"]["provisional"] is False
     )
+    first_token_at = next(at for at, event in received if event["type"] == "token")
+    done_at = next(at for at, event in received if event["type"] == "done")
     provisional_plan = next(event["view"] for event in events if event["type"] == "plan" and event["view"]["provisional"])
 
     marks = dict(slow.log)
@@ -333,24 +344,23 @@ def test_statuses_and_sources_arrive_live_while_slow_orchestrator_runs(monkeypat
     assert statuses[0][1]["text"] == "Searching slow discovery query · Monid"
     assert statuses[1][1]["text"] == "Reading Web search · Monid"
     assert all("/" not in status[1]["text"] for status in statuses)
+    # The fast plan arrives and the view starts streaming before the slow tool loop finishes.
+    assert final_plan_at < first_token_at < done_at
+    assert final_plan_at < marks["discover_end"]
     # A status reaches the client before the slow call it announces has returned.
     assert statuses[0][0] < marks["discover_end"]
     assert statuses[1][0] < marks["run_end"]
-    # The real source comes back live, before the orchestrator's final plan.
+    # The real source comes back live while the view streams, before done.
     assert len(sources) == 1
     assert sources[0][1]["source"]["url"] == "https://example.com/paper"
-    assert sources[0][0] < final_plan_at
+    assert sources[0][0] < done_at
     assert sources[0][1]["source"] == START_PLAN["sources"][0]
-    # The provisional header was replaced with the orchestrator's title, same final id.
+    # The provisional header was replaced with the fast planner's title, same final id.
     assert provisional_plan["title"] == "neuroscience"
     assert final_plan_event["view"]["title"] == "How neurons talk"
     assert final_plan_event["view"]["id"] == provisional_plan["id"]
-    assert types[:4] == ["session", "plan", "status", "status"]
-    assert types.index("source") < types.index("plan", types.index("plan") + 1)
-    assert types == [
-        "session", "plan", "status", "status", "source", "plan", "session",
-        "token", "token", "token", "meta", "done",
-    ]
+    assert types[:2] == ["session", "plan"]
+    assert types.index("plan", 1) < types.index("token")
     assert "error" not in types
 
 
@@ -366,12 +376,10 @@ def test_visual_event_after_done_draws_a_diagram_brief(monkeypatch):
     events = _parse(list(stream_explore(_ctx(client), ExploreStreamParams(gesture="start", topic="neuroscience"))))
     types = [event["type"] for event in events]
     assert "error" not in types
-    assert types.index("done") < types.index("visual")
-    assert types[-1] == "visual"
-    done = next(event for event in events if event["type"] == "done")
-    visual = events[-1]["view"]
-    assert done["view"]["id"] == visual["id"]
-    assert done["view"]["source"] == DIAGRAM_SOURCE
+    # It is built while the view is written: it arrives with `done`, or in a `visual` after it.
+    visual = next(
+        event for event in reversed(events) if event["type"] in ("done", "visual")
+    )["view"]
     drawing = next(expr for name, expr in openui.statements(visual["source"]) if name == "d")
     assert drawing.args[3] == DRAWN_SVG
     row = client.rows("explore_views")[0]
@@ -395,8 +403,9 @@ def test_draw_failure_leaves_the_view_and_still_dones(monkeypatch, caplog):
     types = [event["type"] for event in events]
     assert "error" not in types
     assert "visual" not in types
-    assert types[-1] == "done"
-    done = events[-1]["view"]
+    # A "building the piece" status may still follow `done` while the failed drawing settles.
+    assert [kind for kind in types if kind != "status"][-1] == "done"
+    done = next(event for event in events if event["type"] == "done")["view"]
     assert done["source"] == DIAGRAM_SOURCE
     assert client.rows("explore_views")[0]["source"] == DIAGRAM_SOURCE
     assert "was not drawn" in caplog.text or "dropped" in caplog.text
@@ -456,6 +465,7 @@ def test_monid_call_cap_timeout_and_find_tools_cache(monkeypatch):
         store=store,
         session_id=session_id,
         statuses=[],
+        max_lookups=3,
     )
     first = tools("find_tools", {"query": "recent papers on synapses"})
     second = tools("find_tools", {"query": "recent papers on synapses"})
@@ -464,8 +474,10 @@ def test_monid_call_cap_timeout_and_find_tools_cache(monkeypatch):
     assert tools("find_tools", {"query": "a third query"}).startswith("{")
     # The fourth call is refused before touching Monid.
     refused = tools("find_tools", {"query": "a fourth query"})
-    assert "already used its 3 tool calls" in refused
+    assert "looked for tools enough" in refused
     assert len(counting.discoveries) == 2
+    # Looking never uses up the runs: one still goes through to the client's side.
+    assert "tool runs" not in tools("run_tool", {})
 
     class SlowClient:
         def discover(self, query: str, limit: int = 5) -> dict[str, Any]:
@@ -535,18 +547,20 @@ def test_stream_start_event_order_with_monid_tools(monkeypatch, caplog):
 
     assert types[0] == "session"
     assert types[1] == "plan"
-    assert types.index("plan") < types.index("token")
+    final_plan_event = next(
+        e for e in events if e["type"] == "plan" and e["view"]["provisional"] is False
+    )
+    final_plan_index = events.index(final_plan_event)
+    assert final_plan_index < types.index("token")
     assert [name for name in types if name == "status"] == ["status"] * 3
-    assert "source" in types and "meta" in types and types[-1] == "done"
-    assert types == [
-        "session", "plan", "status", "status", "status",
-        "plan", "session", "source", "token", "token", "token", "meta", "done",
-    ]
+    assert "meta" in types and "done" in types
+    # Sources arrive live during the stream or as a late update after done.
+    assert "source" in types or "update" in types
 
     first_session = events[0]["session"]
     session = next(e["session"] for e in events if e["type"] == "session" and e["session"]["regions"])
     provisional = events[1]["view"]
-    final_plan = events[5]["view"]
+    final_plan = final_plan_event["view"]
     assert first_session["topic"] == "neuroscience"
     assert first_session["regions"] == []
     assert first_session["prefs"] == {}
@@ -570,16 +584,19 @@ def test_stream_start_event_order_with_monid_tools(monkeypatch, caplog):
     assert "Monid tools are available" in orchestrator.calls[0][2]
     assert any("Web search" in result for result in orchestrator.tool_results)
 
-    source_event = next(e for e in events if e["type"] == "source")
-    assert source_event["source"] == START_PLAN["sources"][0]
     meta = next(e for e in events if e["type"] == "meta")
     assert meta["summary"] == "Signals cross the synapse."
     assert meta["related"][0]["title"] == "Glia"
     assert meta["ghosts"][0]["from"] == final_plan["id"]
 
-    done = events[-1]["view"]
+    done_events = [e for e in events if e["type"] == "done"]
+    assert len(done_events) == 1
+    done = done_events[0]["view"]
     assert done["id"] == final_plan["id"]
     assert done["source"] == SOURCE
+    late = [e["view"] for e in events if e["type"] == "update"]
+    if late:
+        done = late[-1]
     assert done["sources"] == START_PLAN["sources"]
     assert done["edge"] == "start"
     row = client.rows("explore_sessions")[0]
@@ -748,6 +765,87 @@ def test_replace_one_statement_keeps_view_id_and_other_statements(monkeypatch, g
     assert len(client.rows("explore_views")) == 1
     assert "Statement name to replace: s" in ui.calls[0][2]
     assert 's = Text("Old idea.")' in ui.calls[0][2]
+
+
+def test_fine_piece_grain_and_locator_reach_both_prompts(monkeypatch):
+    client = _Client()
+    started = _start(client, monkeypatch)
+    session_id = started["session"]["id"]
+    first_id = started["view"]["id"]
+
+    orchestrator = _orch(REWRITE_PLAN)
+    ui = _ui(REWRITTEN)
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    result = invoke(
+        get_action("explore_step"),
+        _ctx(client),
+        {
+            "session_id": session_id,
+            "from_view_id": first_id,
+            "gesture": "rewrite",
+            "piece": {
+                "kind": "block",
+                "ref": "s",
+                "text": "Old idea.",
+                "grain": "cell",
+                "locator": "r0:c1",
+                "label": "Old idea.",
+            },
+            "text": "Change this cell.",
+        },
+    )
+    assert result["replaced"] is True
+    assert '"grain": "cell"' in orchestrator.calls[0][2]
+    assert '"locator": "r0:c1"' in orchestrator.calls[0][2]
+    assert "cell at r0:c1" in ui.calls[0][2]
+    assert result["view"]["source"].endswith('s = Text("New idea.")')
+
+
+def test_text_span_piece_replaces_its_statement_and_titles_deeper_by_its_label(monkeypatch):
+    client = _Client()
+    started = _start(client, monkeypatch)
+    session_id = started["session"]["id"]
+    first_id = started["view"]["id"]
+
+    orchestrator = _orch(REWRITE_PLAN)
+    ui = _ui(REWRITTEN)
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    result = invoke(
+        get_action("explore_step"),
+        _ctx(client),
+        {
+            "session_id": session_id,
+            "from_view_id": first_id,
+            "gesture": "what_if",
+            "piece": {
+                "kind": "span",
+                "ref": "s",
+                "text": "Old idea",
+                "grain": "text",
+                "label": "Old idea",
+            },
+            "text": "Make it new.",
+        },
+    )
+    assert result["replaced"] is True
+    assert result["view"]["source"].endswith('s = Text("New idea.")')
+
+    run = explore_stream_module._prepare(
+        _ctx(client),
+        ExploreStreamParams(
+            session_id=session_id,
+            from_view_id=first_id,
+            gesture="deeper",
+            piece={"kind": "span", "ref": "s", "text": "Old idea", "grain": "text", "label": "Old idea"},
+        ),
+    )
+    assert agent.provisional_target(run).title == "Old idea"
 
 
 def test_replace_one_statement_streams_only_the_statement(monkeypatch):

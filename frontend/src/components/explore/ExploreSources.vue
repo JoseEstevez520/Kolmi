@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { Button, Popover, PopoverContent, PopoverTrigger } from 'elastic-ui'
 import { ArrowUpRight, BookOpen } from '@lucide/vue'
 import { sourceIcon } from '../../lib/explore-icons.js'
-import { safeHttpsUrl, sourceDate, sourceDomain } from '../../lib/explore-sources.js'
+import { safeHttpsUrl, sourceDate, sourceDomain, sourceProvider, sourceViaLabel } from '../../lib/explore-sources.js'
 
 // The view's sources in the header's top-right corner: one icon and a count opening a popover
 // with each source's title, domain, date and an https link to open it.
@@ -11,7 +11,10 @@ defineProps({ sources: { type: Array, default: () => [] } })
 const { t } = useI18n()
 
 const href = (source) => safeHttpsUrl(source?.url)
-const meta = (source) => [sourceDomain(source?.url), sourceDate(source)].filter(Boolean).join(' · ')
+const meta = (source) =>
+  [sourceDomain(source?.url), sourceDate(source), sourceProvider(source) ? sourceViaLabel(source) : '']
+    .filter(Boolean)
+    .join(' · ')
 </script>
 
 <template>
@@ -49,6 +52,7 @@ const meta = (source) => [sourceDomain(source?.url), sourceDate(source)].filter(
           />
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="min-w-0 truncate text-label text-fg">{{ source.title }}</span>
+            <span v-if="source.credit" class="min-w-0 truncate text-meta text-fg-muted">{{ source.credit }}</span>
             <span v-if="meta(source)" class="min-w-0 truncate text-meta text-fg-muted">{{ meta(source) }}</span>
           </div>
           <a

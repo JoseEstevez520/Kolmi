@@ -346,8 +346,9 @@ def test_explore_prompts_state_the_required_rules() -> None:
     assert "Allowed values:" in agent.ORCHESTRATOR_SYSTEM
     assert "at most 4 ghosts" in agent.ORCHESTRATOR_SYSTEM
     assert "breadth overview" in agent.ORCHESTRATOR_SYSTEM
-    assert "Hero rule:" in view
+    assert "Choose the shape from the subject" in view
+    assert "Hero rule:" not in view
     assert "Cards([card])" in view
-    assert "Visual-first overview:" in view and "Text-first deep view:" in view
+    assert "Three different shapes" in view
     assert "ignore their whole-page, root, notes and hoisting instructions" in statement
     assert "exactly one line" in statement

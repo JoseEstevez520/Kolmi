@@ -2,7 +2,7 @@
   "root": "Page",
   "components": {
     "Page": {
-      "signature": "Page(blocks: (Heading | Text | CodeBlock | CodeDiff | CodeWalkthrough | Callout | Steps | Table | DescriptionList | Accordion | Cards | Logos | TerminalReplay | AgentReplay | Chat | Figure | Chart | Diagram | Artifact)[])",
+      "signature": "Page(blocks: (Heading | Text | CodeBlock | CodeDiff | CodeWalkthrough | Callout | Steps | Table | DescriptionList | Accordion | Cards | ImageParts | ImageCards | KeyFigures | Logos | TerminalReplay | AgentReplay | Chat | Figure | Chart | Diagram | Artifact)[])",
       "description": "The whole page: its blocks, top to bottom, in one column. Always the root."
     },
     "Heading": {
@@ -68,6 +68,30 @@
     "Card": {
       "signature": "Card(title: string, text?: string, href?: string, image?: string)",
       "description": "One card: a title, an optional line, an optional link (the whole card opens it) and an optional image URL."
+    },
+    "ImageParts": {
+      "signature": "ImageParts(image: string, alt: string, parts: ImagePart[], caption?: string, credit?: string)",
+      "description": "A real image with its parts listed as buttons under it (no markers are placed on the picture), one sentence open at a time, with caption and credit. Use it for the main real image when it has parts worth explaining; the image must be one of the view's source images."
+    },
+    "ImagePart": {
+      "signature": "ImagePart(title: string, text: string)",
+      "description": "One clickable part of an ImageParts picture: a short title and one sentence shown when the part is selected."
+    },
+    "ImageCards": {
+      "signature": "ImageCards(items: ImageCard[])",
+      "description": "A grid of real image cards (2 or 3) for the other real images in the view, with titles, lines and credits."
+    },
+    "ImageCard": {
+      "signature": "ImageCard(image: string, title: string, text?: string, credit?: string, alt?: string)",
+      "description": "One real image card: image, title, optional line, credit and optional alt text. The image must be one of the view's source images."
+    },
+    "KeyFigures": {
+      "signature": "KeyFigures(items: KeyFigure[])",
+      "description": "A short row of key figures (2 to 4) in flat tonal tiles: real numbers from the brief or sources with their labels."
+    },
+    "KeyFigure": {
+      "signature": "KeyFigure(value: string, label: string, note?: string)",
+      "description": "One key figure: a value, its label and an optional one-line note. Use real numbers from the brief or sources only."
     },
     "Logos": {
       "signature": "Logos(names: string[])",
@@ -201,6 +225,24 @@
       "Card": {
         "$ref": "#/$defs/Card"
       },
+      "ImageParts": {
+        "$ref": "#/$defs/ImageParts"
+      },
+      "ImagePart": {
+        "$ref": "#/$defs/ImagePart"
+      },
+      "ImageCards": {
+        "$ref": "#/$defs/ImageCards"
+      },
+      "ImageCard": {
+        "$ref": "#/$defs/ImageCard"
+      },
+      "KeyFigures": {
+        "$ref": "#/$defs/KeyFigures"
+      },
+      "KeyFigure": {
+        "$ref": "#/$defs/KeyFigure"
+      },
       "Logos": {
         "$ref": "#/$defs/Logos"
       },
@@ -277,6 +319,12 @@
       "AccordionItem",
       "Cards",
       "Card",
+      "ImageParts",
+      "ImagePart",
+      "ImageCards",
+      "ImageCard",
+      "KeyFigures",
+      "KeyFigure",
       "Logos",
       "TerminalReplay",
       "TerminalEntry",
@@ -338,6 +386,15 @@
                 },
                 {
                   "$ref": "#/$defs/Cards"
+                },
+                {
+                  "$ref": "#/$defs/ImageParts"
+                },
+                {
+                  "$ref": "#/$defs/ImageCards"
+                },
+                {
+                  "$ref": "#/$defs/KeyFigures"
                 },
                 {
                   "$ref": "#/$defs/Logos"
@@ -685,6 +742,131 @@
         ],
         "additionalProperties": false,
         "description": "One card: a title, an optional line, an optional link (the whole card opens it) and an optional image URL."
+      },
+      "ImageParts": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string"
+          },
+          "alt": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ImagePart"
+            }
+          },
+          "caption": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "image",
+          "alt",
+          "parts"
+        ],
+        "additionalProperties": false,
+        "description": "A real image with its parts listed as buttons under it (no markers are placed on the picture), one sentence open at a time, with caption and credit. Use it for the main real image when it has parts worth explaining; the image must be one of the view's source images."
+      },
+      "ImagePart": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "One clickable part of an ImageParts picture: a short title and one sentence shown when the part is selected."
+      },
+      "ImageCards": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ImageCard"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "A grid of real image cards (2 or 3) for the other real images in the view, with titles, lines and credits."
+      },
+      "ImageCard": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "string"
+          },
+          "alt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "image",
+          "title"
+        ],
+        "additionalProperties": false,
+        "description": "One real image card: image, title, optional line, credit and optional alt text. The image must be one of the view's source images."
+      },
+      "KeyFigures": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/KeyFigure"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "A short row of key figures (2 to 4) in flat tonal tiles: real numbers from the brief or sources with their labels."
+      },
+      "KeyFigure": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "One key figure: a value, its label and an optional one-line note. Use real numbers from the brief or sources only."
       },
       "Logos": {
         "type": "object",

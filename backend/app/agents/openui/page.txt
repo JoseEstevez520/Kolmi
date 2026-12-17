@@ -70,7 +70,7 @@ Before making a piece, check whether a table or a code block is enough.
 
 Arguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.
 
-Page(blocks: (Heading | Text | CodeBlock | CodeDiff | CodeWalkthrough | Callout | Steps | Table | DescriptionList | Accordion | Cards | Logos | TerminalReplay | AgentReplay | Chat | Figure | Chart | Diagram | Artifact)[]) — The whole page: its blocks, top to bottom, in one column. Always the root.
+Page(blocks: (Heading | Text | CodeBlock | CodeDiff | CodeWalkthrough | Callout | Steps | Table | DescriptionList | Accordion | Cards | ImageParts | ImageCards | KeyFigures | Logos | TerminalReplay | AgentReplay | Chat | Figure | Chart | Diagram | Artifact)[]) — The whole page: its blocks, top to bottom, in one column. Always the root.
 Heading(text: string, level?: 2 | 3) — A section heading. The page title is shown already, so level 2 for sections and 3 for subsections. Prefer role headings that say what kind of section it is.
 Text(markdown: string) — Running text in Markdown: paragraphs, short lists (up to 5 points), **bold**, `inline code` and links. No headings, no code fences and no tables here.
 CodeBlock(code: string, language?: string, title?: string) — Code that simply is: a file, a command, a folder tree. Name it by its file (title) when it is one. Paste the real code; never describe code in prose. Long code that is only read goes here too, not in a CodeWalkthrough.
@@ -87,6 +87,12 @@ Accordion(items: AccordionItem[]) — Secondary detail that not everyone needs, 
 AccordionItem(title: string, text: string) — One folded section: its title and its content in Markdown.
 Cards(items: Card[]) — A grid of cards for related things side by side: pages to go to, tools, or the references the page comes from (a book, a talk, a project), each a card with its link. Two columns, one on a phone.
 Card(title: string, text?: string, href?: string, image?: string) — One card: a title, an optional line, an optional link (the whole card opens it) and an optional image URL.
+ImageParts(image: string, alt: string, parts: ImagePart[], caption?: string, credit?: string) — A real image with its parts listed as buttons under it (no markers are placed on the picture), one sentence open at a time, with caption and credit. Use it for the main real image when it has parts worth explaining; the image must be one of the view's source images.
+ImagePart(title: string, text: string) — One clickable part of an ImageParts picture: a short title and one sentence shown when the part is selected.
+ImageCards(items: ImageCard[]) — A grid of real image cards (2 or 3) for the other real images in the view, with titles, lines and credits.
+ImageCard(image: string, title: string, text?: string, credit?: string, alt?: string) — One real image card: image, title, optional line, credit and optional alt text. The image must be one of the view's source images.
+KeyFigures(items: KeyFigure[]) — A short row of key figures (2 to 4) in flat tonal tiles: real numbers from the brief or sources with their labels.
+KeyFigure(value: string, label: string, note?: string) — One key figure: a value, its label and an optional one-line note. Use real numbers from the brief or sources only.
 Logos(names: string[]) — A row of technology or brand names with their logos, to name a stack without spending text (Java, Spring Boot, Vue, Docker...). Names only; the logos are looked up.
 TerminalReplay(entries: TerminalEntry[], title?: string) — A terminal session played back: the commands typed, one after another, with their output. For a short sequence the reader will type and what it prints. A single command with no output is a CodeBlock instead.
 TerminalEntry(command: string, output?: string, comment?: string) — One command: what is typed, what it printed, and an optional comment saying what it is for.

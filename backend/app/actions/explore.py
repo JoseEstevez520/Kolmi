@@ -27,6 +27,11 @@ class Piece(BaseModel):
     )
     ref: str = Field("", description="OpenUI statement name or related item title.")
     text: str = Field("", description="The selected text.")
+    grain: str = Field(
+        "", max_length=40, description="The fine part clicked inside a block: cell, item, node, bar, card, step, text…"
+    )
+    locator: str = Field("", max_length=240, description="Where that part sits in the statement, such as r0:c1 or item 2.")
+    label: str = Field("", max_length=160, description="A short label for the selected part.")
 
 
 class GhostInput(BaseModel):
@@ -85,6 +90,25 @@ class ExplorePrefetchParams(BaseModel):
     )
     piece: Piece | None = Field(default=None, description="The selected piece, when one is involved.")
     ghost: GhostInput | None = Field(default=None, description="The ghost topic being warm-opened.")
+
+
+class ExploreCardParams(BaseModel):
+    session_id: str = Field(..., description="The Explore session.")
+    view_id: str = Field(..., description="The view whose concept was clicked.")
+    concept: str = Field(..., max_length=120, description="The concept slug or title clicked.")
+    context: str = Field(default="", max_length=4000, description="The paragraph around the concept.")
+
+
+class ExploreClickParams(BaseModel):
+    session_id: str = Field(..., description="The Explore session.")
+    view_id: str = Field(..., description="The view where the click happened.")
+    key: str = Field(..., max_length=240, description="The offered key that was clicked.")
+    kind: str = Field(default="", max_length=40, description="concept, related, ghost or piece.")
+    label: str = Field(default="", max_length=200, description="A readable label for the click.")
+
+
+class ExplorePredictStatsParams(BaseModel):
+    session_id: str | None = Field(default=None, description="Limit the hit rate to one session.")
 
 
 class ExploreKnownParams(BaseModel):
@@ -192,6 +216,54 @@ def explore_prefetch(ctx: Context, params: ExplorePrefetchParams):
     store = ExploreStore(ctx.client, ctx.user_id)
     run = agent.prepare_step(ctx, store, params)
     return prefetch.start(run)
+
+
+@action(
+    name="explore_card",
+    description="Read a concept's pre-warmed Explore card, when the predictor already built it; otherwise null and the normal stream answers.",
+    params=ExploreCardParams,
+)
+def explore_card(ctx: Context, params: ExploreCardParams):
+    store, session = _owned_session(ctx, params.session_id)
+    view = store.get_view(params.view_id)
+    if view is None or str(view.get("session_id")) != str(session["id"]):
+        raise HTTPException(404, "There is no such view in this Explore session")
+    text = prefetch.take_card(
+        str(ctx.user_id), str(session["id"]), str(params.view_id), params.concept
+    )
+    return {"text": text}
+
+
+@action(
+    name="explore_click",
+    description="Log that the person clicked an offered Explore concept, related card or ghost, and return the hit rate.",
+    params=ExploreClickParams,
+)
+def explore_click(ctx: Context, params: ExploreClickParams):
+    store, session = _owned_session(ctx, params.session_id)
+    view = store.get_view(params.view_id)
+    if view is None or str(view.get("session_id")) != str(session["id"]):
+        raise HTTPException(404, "There is no such view in this Explore session")
+    stats = store.record_click(
+        str(session["id"]),
+        str(params.view_id),
+        params.key,
+        kind=params.kind,
+        label=params.label,
+    )
+    return {"ok": True, **stats}
+
+
+@action(
+    name="explore_predict_stats",
+    description="How many Explore candidates were offered and clicked for this person (and hit rate).",
+    params=ExplorePredictStatsParams,
+    method="GET",
+    read_only=True,
+)
+def explore_predict_stats(ctx: Context, params: ExplorePredictStatsParams):
+    store = ExploreStore(ctx.client, ctx.user_id)
+    return store.click_stats(params.session_id)
 
 
 @action(

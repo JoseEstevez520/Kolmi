@@ -163,11 +163,20 @@ export const liveTransport = {
   step: (params, onEvent, signal) => streamExplore(params, onEvent, signal),
   known: ({ view_id, known }) => request('/explore_known', { method: 'POST', body: { view_id, known } }),
   prefetch: (params) => request('/explore_prefetch', { method: 'POST', body: params }),
+  card: (params) => request('/explore_card', { method: 'POST', body: params }),
+  click: (params) => request('/explore_click', { method: 'POST', body: params }),
   prefs: (prefs) => request('/explore_prefs', { method: 'POST', body: { prefs } }),
   remove: (session_id) => request('/explore_delete', { method: 'POST', body: { session_id } }),
 }
 
 const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// Whether a piece's ref names a top-level statement in this source (only then can a rewrite replace
+// just that statement).
+export function hasStatementRef(source, ref) {
+  if (!source || !ref) return false
+  return new RegExp(`^\\s*${escapeRegExp(ref)}\\s*=`, 'm').test(source)
+}
 
 // The span of one statement in an OpenUI Lang source: from `name =` to the next top-level
 // statement assignment. Used while a replacement statement streams, so the rest of the view
@@ -462,6 +471,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     })
     state.live = live
     let finished = false
+    let buildingId = null
     let failure = ''
     let createdViewId = null
     let tokenSeen = false
@@ -517,8 +527,40 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       slowTimer?.unref?.()
     }
 
+    // A saved view can still receive late updates (the tool-backed research pass, a drawing)
+    // after `done`; they only add to a view that is already in the cache, never disturb a newer
+    // stream that is editing the same view.
+    function applyLateView(answer) {
+      if (!answer?.id) return
+      const current = state.views[answer.id]
+      if (!current) return
+      if (state.streaming && state.live?.viewId === answer.id) {
+        const merged = [...(current.sources ?? [])]
+        for (const source of answer.sources ?? []) {
+          if (!merged.some((one) => one.url === source.url && one.title === source.title)) merged.push(source)
+        }
+        current.sources = merged
+        return
+      }
+      state.views[answer.id] = {
+        ...current,
+        ...answer,
+        sources: Array.isArray(answer.sources) ? answer.sources : current.sources ?? [],
+        related: Array.isArray(answer.related) ? answer.related : current.related ?? [],
+        ghosts: Array.isArray(answer.ghosts) ? answer.ghosts : current.ghosts ?? [],
+        _streaming: false,
+      }
+      rememberCurrentSession()
+    }
+
     const onEvent = (type, data) => {
-      if (controller.signal.aborted || activeRun !== runToken) return
+      if (controller.signal.aborted) return
+      if (type === 'update' || type === 'visual') {
+        if (type === 'visual' && state.views[data.view?.id]) state.views[data.view.id]._building = false
+        applyLateView(data.view)
+        return
+      }
+      if (activeRun !== runToken) return
       if (type === 'session') {
         const session = data.session
         if (!session) return
@@ -590,7 +632,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
         return
       }
       if (type === 'status') {
-        state.status = data.text || ''
+        if (state.streaming) state.status = data.text || ''
         return
       }
       if (type === 'source') {
@@ -640,7 +682,9 @@ export function createExploreStore(transport = liveTransport, options = {}) {
             related: Array.isArray(answer.related) ? answer.related : previous.related ?? [],
             ghosts: Array.isArray(answer.ghosts) ? answer.ghosts : previous.ghosts ?? [],
             _streaming: false,
+            _building: Boolean(data.building),
           }
+          if (data.building) buildingId = answer.id
           if (state.viewId !== answer.id) {
             enterView(answer.id)
             noteTrail(answer.id)
@@ -655,24 +699,14 @@ export function createExploreStore(transport = liveTransport, options = {}) {
           }
           live.viewId = null
         }
+        // The view is saved and usable now; the HTTP stream may stay open for late research
+        // results or a drawing, and those arrive as `update` / `visual` above without locking
+        // the screen.
+        state.streaming = false
         state.status = ''
+        state.live = null
+        state._controller = null
         clearSlow()
-        return
-      }
-      if (type === 'visual') {
-        const answer = data.view
-        if (answer?.id) {
-          const previous = state.views[answer.id] ?? emptyView(answer.id)
-          state.views[answer.id] = {
-            ...previous,
-            ...answer,
-            sources: Array.isArray(answer.sources) ? answer.sources : previous.sources ?? [],
-            related: Array.isArray(answer.related) ? answer.related : previous.related ?? [],
-            ghosts: Array.isArray(answer.ghosts) ? answer.ghosts : previous.ghosts ?? [],
-            _streaming: false,
-          }
-          if (live.viewId === answer.id) live.viewId = null
-        }
         return
       }
       if (type === 'error') {
@@ -686,6 +720,8 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     } catch (e) {
       if (!controller.signal.aborted) failure = e?.message || t('explore.error')
     }
+    // The connection is closed: no piece is coming any more.
+    if (buildingId && state.views[buildingId]) state.views[buildingId]._building = false
     // A session load or reset since this run began owns the state now: its late finish must not
     // restore an old snapshot or clear a newer stream's flags.
     const stillActive = () =>
@@ -781,9 +817,14 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     for (const key of Object.keys(body)) {
       if (body[key] === undefined || body[key] === null) delete body[key]
     }
+    const piece = params?.piece
+    const source = state.views[state.viewId]?.source || ''
+    const replaceable =
+      (piece?.kind === 'block' || (piece?.kind === 'span' && piece?.grain === 'text')) &&
+      Boolean(piece?.ref) &&
+      hasStatementRef(source, piece.ref)
     const singleReplace =
-      params?.piece?.kind === 'block' &&
-      Boolean(params?.piece?.ref) &&
+      replaceable &&
       (params.gesture === 'what_if' || params.gesture === 'rewrite' || params.gesture === 'asked')
     await runStream('step', body, { singleReplace })
   }
@@ -856,6 +897,48 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       return await transport.prefetch(body)
     } catch {
       return null
+    }
+  }
+
+  // Read a concept's pre-warmed card. A miss returns null quickly and the caller streams the
+  // normal Curio answer, so prediction never delays the click.
+  async function card(params = {}) {
+    if (!state.session || !state.viewId) return null
+    if (typeof transport.card !== 'function') return null
+    const body = {
+      session_id: state.session.id,
+      view_id: state.viewId,
+      concept: String(params.concept || ''),
+      context: String(params.context || '').slice(0, 4000),
+    }
+    try {
+      // Never let a slow card lookup hold up the Curio click: after a short wait, stream normally.
+      const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 350))
+      return await Promise.race([
+        Promise.resolve(transport.card(body)).catch(() => null),
+        timeout,
+      ])
+    } catch {
+      return null
+    }
+  }
+
+  // Best-effort prediction log: what was offered is logged by the server; a click updates it.
+  function click(params = {}) {
+    if (!state.session || !state.viewId) return
+    if (typeof transport.click !== 'function') return
+    const body = {
+      session_id: state.session.id,
+      view_id: state.viewId,
+      key: String(params.key || ''),
+      kind: String(params.kind || ''),
+      label: String(params.label || '').slice(0, 200),
+    }
+    if (!body.key) return
+    try {
+      Promise.resolve(transport.click(body)).catch(() => {})
+    } catch {
+      // invisible and best-effort
     }
   }
 
@@ -1043,6 +1126,8 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     openView,
     openGhost,
     prefetch,
+    card,
+    click,
     compareWith,
     back,
     forward,

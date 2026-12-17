@@ -203,6 +203,31 @@ test('a concept link opens Curio with its paragraph, and See more sends a deeper
   await waitFor(() => !store.state.streaming)
 })
 
+test('a concept link opens Curio on the word shown, not on its slug, with no Explore button', async () => {
+  const { store } = await sketchStore()
+  const readerCalls = []
+  const readerStream = async (text, _context, { onText, onTextDone }) => {
+    readerCalls.push(text)
+    onText('A note.')
+    onTextDone?.()
+    return 'A note.'
+  }
+  const router = await exploreRouter()
+  mount(ExploreView, { store, readerStream }, { router })
+  await waitFor(() => document.querySelector('a[href="concept:synapse"]'))
+
+  const link = document.querySelector('a[href="concept:synapse"]')
+  link.textContent = 'nerve junction'
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  await waitFor(() => readerCalls.length === 1)
+  assert.deepEqual(readerCalls, ['nerve junction'])
+  await waitFor(() => document.body.textContent.includes('A note.'))
+  assert.ok(document.body.textContent.includes('nerve junction'))
+  assert.equal(document.body.textContent.includes('Explore →'), false)
+  assert.equal(document.querySelector('[data-explore-gesture-bar]'), null)
+  await waitFor(() => !store.state.streaming)
+})
+
 test('right-click and Shift+F10 open the piece menu and run its gesture on that piece', async () => {
   const { store, steps } = await sketchStore()
   const router = await exploreRouter()
@@ -303,3 +328,108 @@ test('branch cards show a blurb, tolerate one missing, and open on click', async
   cards[0].click()
   assert.equal(opened?.title, 'Neuron')
 })
+
+test('a left click asks Curio about a table cell; right-click gestures act on that cell', async () => {
+  const { store, steps } = await sketchStore()
+  const router = await exploreRouter()
+  const asked = []
+  const readerStream = async (selection, _context, { onText, onTextDone }) => {
+    asked.push(selection)
+    onText('A note.')
+    onTextDone?.()
+    return 'A note.'
+  }
+  mount(ExploreView, { store, readerStream }, { router })
+  await waitFor(() => document.querySelector('table td[data-explore-part="cell"]'))
+
+  const cell = document.querySelector('table td[data-explore-part="cell"]')
+  cell.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  await waitFor(() => asked.length === 1)
+  assert.deepEqual(asked, ['Molecules'])
+  assert.equal(cell.getAttribute('data-explore-selected'), null)
+  assert.equal(document.querySelector('[data-explore-gesture-bar]'), null)
+  assert.equal(document.body.textContent.includes('Explore →'), false)
+  assert.equal(steps.length, 0)
+
+  cell.dispatchEvent(
+    new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 200, clientY: 200 }),
+  )
+  await waitFor(() => document.querySelector('[role="menu"]'))
+  const whatIf = [...document.querySelectorAll('[role="menuitem"]')].find(
+    (item) => item.textContent.trim() === 'What if…',
+  )
+  whatIf.click()
+  await waitFor(() => steps.length === 1)
+  assert.equal(steps[0].gesture, 'what_if')
+  assert.equal(steps[0].piece.kind, 'block')
+  assert.equal(steps[0].piece.grain, 'cell')
+  assert.equal(steps[0].piece.locator, 'r0:c0')
+  assert.equal(steps[0].piece.label, 'Molecules')
+  await waitFor(() => !store.state.streaming)
+})
+
+test('menu hides gestures that make no sense on related cards and concepts', async () => {
+  const { store } = await sketchStore()
+  const router = await exploreRouter()
+  mount(ExploreView, { store, readerStream: async () => '' }, { router })
+  await waitFor(() => document.querySelector('[data-explore-related="Neuron"]'))
+  await waitFor(() => document.querySelector('a[href="concept:synapse"]'))
+
+  const card = document.querySelector('[data-explore-related="Neuron"]')
+  card.dispatchEvent(
+    new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 200, clientY: 200 }),
+  )
+  await waitFor(() => document.querySelector('[role="menu"]'))
+  assert.deepEqual(
+    [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent.trim()),
+    ['Deeper', 'Beside'],
+  )
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  await waitFor(() => !document.querySelector('[role="menu"]'))
+
+  document.querySelector('a[href="concept:synapse"]').dispatchEvent(
+    new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 200, clientY: 200 }),
+  )
+  await waitFor(() => document.querySelector('[role="menu"]'))
+  const labels = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent.trim())
+  assert.ok(labels.includes('Deeper') && labels.includes('Beside'))
+  assert.ok(!labels.includes('What if…') && !labels.includes('Rewrite') && !labels.includes('I know this'))
+})
+
+test('a failed action shows an error with a retry that runs it again', async () => {
+  const transport = createFixtureTransport({ tick: 0, statusTick: 0, visualTick: 0 })
+  let calls = 0
+  const actualStep = transport.step
+  transport.step = (params, onEvent, signal) => {
+    calls += 1
+    if (calls === 1) {
+      onEvent('error', { type: 'error', message: 'Simulated failure.' })
+      return Promise.resolve()
+    }
+    return actualStep(params, onEvent, signal)
+  }
+  const store = createExploreStore(transport, { slowMs: 0, errorMs: 0 })
+  await store.loadSession('fixture-neuro')
+  store.openView('v-neuro')
+  const router = await exploreRouter()
+  mount(ExploreView, { store, readerStream: async () => '' }, { router })
+  await waitFor(() => document.querySelector('table td[data-explore-part="cell"]'))
+
+  const cell = document.querySelector('table td[data-explore-part="cell"]')
+  cell.dispatchEvent(
+    new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 200, clientY: 200 }),
+  )
+  await waitFor(() => document.querySelector('[role="menu"]'))
+  ;[...document.querySelectorAll('[role="menuitem"]')]
+    .find((item) => item.textContent.trim() === 'Rewrite')
+    .click()
+  await waitFor(() => document.querySelector('[role="alert"]'))
+  assert.match(document.querySelector('[role="alert"]').textContent, /Simulated failure/)
+  const retry = document.querySelector('button[aria-label="Try again"]')
+  assert.ok(retry)
+  retry.click()
+  await waitFor(() => calls === 2)
+  await waitFor(() => !document.querySelector('[role="alert"]'))
+  await waitFor(() => !store.state.streaming)
+})
+

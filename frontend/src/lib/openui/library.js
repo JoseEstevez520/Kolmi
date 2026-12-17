@@ -20,6 +20,9 @@ import {
   DescriptionItem,
   DescriptionList,
   Diagram,
+  ImageCards,
+  ImageParts,
+  KeyFigures,
   DiagramArea,
   DiagramArrow,
   DiagramChip,
@@ -51,7 +54,15 @@ import { createParser, useIsStreaming } from '@openuidev/vue-lang'
 import sandboxRuntime from 'elastic-ui/sandbox-runtime.js?url'
 import { allowedImageUrl, safeLinkUrl } from '../explore-sources.js'
 import { buildLibrary, ROOT } from './catalog.js'
-import { ALLOWED_IMAGES } from './context.js'
+import {
+  ALLOWED_IMAGES,
+  EXPLORE_BUILDING,
+  EXPLORE_BUSY,
+  EXPLORE_PARTS,
+  EXPLORE_PICK,
+  EXPLORE_PIECE_REF,
+  EXPLORE_SELECTION,
+} from './context.js'
 import { COLOR_VALUES } from './colors.js'
 import { iconFor } from './icons.js'
 import { logoFor } from './logos.js'
@@ -68,7 +79,14 @@ function renderer(render) {
     setup: (p) => {
       const streaming = useIsStreaming()
       const onPieceError = inject('kolmi:piece-error', null)
-      return () => render(p.props ?? {}, p.renderNode, streaming.value, onPieceError)
+      const parts = inject(EXPLORE_PARTS, false)
+      const pieceRef = inject(EXPLORE_PIECE_REF, null)
+      const selected = inject(EXPLORE_SELECTION, null)
+      const busy = inject(EXPLORE_BUSY, null)
+      const pick = inject(EXPLORE_PICK, null)
+      const building = inject(EXPLORE_BUILDING, null)
+      const ctx = parts ? { ref: pieceRef, selected, busy, pick, building } : null
+      return () => render(p.props ?? {}, p.renderNode, streaming.value, onPieceError, ctx)
     },
   }
 }
@@ -76,6 +94,55 @@ function renderer(render) {
 // A child component's props, read as data (a session's events, a terminal's entries).
 const propsOf = (node) => node?.props ?? {}
 const list = (value) => (Array.isArray(value) ? value : [])
+
+const plainText = (value, max = 120) =>
+  String(value ?? '')
+    .replace(/[*_`~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max)
+
+function partAttrs(ctx, grain, locator, label, extra = {}) {
+  if (!ctx) return {}
+  const ref = ctx.ref?.value
+  const cleanLocator = String(locator ?? '').trim().slice(0, 220)
+  const attrs = {
+    'data-explore-part': grain,
+    'data-explore-locator': cleanLocator,
+    'data-explore-label': plainText(label, 120),
+  }
+  if (extra.text !== undefined) attrs['data-explore-text'] = String(extra.text).replace(/\s+/g, ' ').trim().slice(0, 1600)
+  if (extra.href) attrs['data-explore-href'] = extra.href
+  const sel = ctx.selected?.value
+  if (
+    ref &&
+    sel &&
+    sel.ref === ref &&
+    (sel.grain || 'block') === grain &&
+    (sel.locator || '') === cleanLocator
+  ) {
+    attrs['data-explore-selected'] = 'true'
+  }
+  const work = ctx.busy?.value
+  if (
+    ref &&
+    work &&
+    work.ref === ref &&
+    (work.grain || 'block') === grain &&
+    (work.locator || '') === cleanLocator
+  ) {
+    attrs['data-explore-busy'] = 'true'
+  }
+  return attrs
+}
+
+function selectedLocator(ctx, grains) {
+  const sel = ctx?.selected?.value
+  const ref = ctx?.ref?.value
+  if (!sel || !ref || sel.ref !== ref) return null
+  if (!grains.includes(sel.grain)) return null
+  return sel.locator || ''
+}
 
 // -- figures ---------------------------------------------------------------------------------
 
@@ -97,7 +164,10 @@ const layoutOf = (value) => (value === 'row' || value === 'column' || value === 
 // allowed-image set (Explore), it must be one of that view's source images.
 const CardView = {
   name: 'CardView',
-  props: { item: { type: Object, default: () => ({}) } },
+  props: {
+    item: { type: Object, default: () => ({}) },
+    partAttrs: { type: Object, default: () => ({}) },
+  },
   setup(props) {
     const allowed = inject(ALLOWED_IMAGES, null)
     const loaded = ref(false)
@@ -124,7 +194,7 @@ const CardView = {
             ? { to: href }
             : { href: href || undefined }
       const showImage = Boolean(src) && !failed.value
-      return h(Card, { size: 'sm', ...link, class: ['h-full', showImage && 'relative'] }, () => [
+      return h(Card, { size: 'sm', ...link, ...props.partAttrs, class: ['h-full', showImage && 'relative'] }, () => [
         showImage
           ? h(CardImage, {
               src,
@@ -150,10 +220,73 @@ const CardView = {
   },
 }
 
-const cardNode = {
-  props: declared,
-  setup: (p) => () => h(CardView, { item: p.props ?? {} }),
+const ImagePartsView = {
+  name: 'ImagePartsView',
+  props: {
+    item: { type: Object, default: () => ({}) },
+    partAttrs: { type: Object, default: () => ({}) },
+  },
+  setup(props) {
+    const allowed = inject(ALLOWED_IMAGES, null)
+    return () => {
+      const { image, alt = '', parts, caption, credit } = props.item ?? {}
+      const src = allowedImageUrl(image, unref(allowed))
+      if (!src) return null
+      const cleanParts = list(parts)
+        .map(propsOf)
+        .filter((part) => part.title)
+        .map(({ title, text }) => ({ title: String(title), text: text ? String(text) : '' }))
+      return h(ImageParts, {
+        src,
+        alt: String(alt),
+        parts: cleanParts,
+        caption: caption ? String(caption) : undefined,
+        credit: credit ? String(credit) : undefined,
+        ...props.partAttrs,
+      })
+    }
+  },
 }
+
+const ImageCardsView = {
+  name: 'ImageCardsView',
+  props: {
+    item: { type: Object, default: () => ({}) },
+    partAttrs: { type: Object, default: () => ({}) },
+  },
+  setup(props) {
+    const allowed = inject(ALLOWED_IMAGES, null)
+    return () => {
+      const { items } = props.item ?? {}
+      const clean = list(items)
+        .map(propsOf)
+        .map((item) => {
+          const src = allowedImageUrl(item.image, unref(allowed))
+          if (!src || !item.title) return null
+          return {
+            image: src,
+            title: String(item.title),
+            text: item.text ? String(item.text) : undefined,
+            credit: item.credit ? String(item.credit) : undefined,
+            alt: item.alt ? String(item.alt) : undefined,
+          }
+        })
+        .filter(Boolean)
+      if (!clean.length) return null
+      return h(ImageCards, { items: clean, ...props.partAttrs })
+    }
+  },
+}
+
+const cardNode = renderer((props, _rn, _streaming, _err, ctx) => {
+  const item = props ?? {}
+  return h(CardView, {
+    item,
+    partAttrs: partAttrs(ctx, 'card', 'card:0', item.title, {
+      text: [item.title, item.text].filter(Boolean).join(' — '),
+    }),
+  })
+})
 
 // Line numbers such as "3-5, 9"; anything else (a model pasting the code) lights up what the step adds.
 const lineRanges = (value) => (/^\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*$/.test(value ?? '') ? value : undefined)
@@ -185,12 +318,25 @@ export function createRenderers({ html = true } = {}) {
     CodeDiff: renderer(({ before = '', after = '', file }) => h(CodeDiff, { before, after, file })),
 
     // Each step carries the whole code as it stands then; the file is the walkthrough's, one for all.
-    CodeWalkthrough: renderer(({ steps, file }) => {
+    CodeWalkthrough: renderer(({ steps, file }, _rn, _streaming, _err, ctx) => {
       const rows = list(steps).map(propsOf).filter((step) => step.code)
       if (!rows.length) return null
       return h(CodeWalkthrough, { class: 'my-8' }, () =>
         rows.map(({ title, text, code, highlight }, i) =>
-          h(CodeWalkthroughStep, { key: i, title, code, highlight: lineRanges(highlight), file }, () => markdown(text)),
+          h(
+            CodeWalkthroughStep,
+            {
+              key: i,
+              title,
+              code,
+              highlight: lineRanges(highlight),
+              file,
+              ...partAttrs(ctx, 'step', `step:${i}`, title || file || `step ${i + 1}`, {
+                text: [title, text].filter(Boolean).join(' — '),
+              }),
+            },
+            () => markdown(text),
+          ),
         ),
       )
     }),
@@ -204,16 +350,64 @@ export function createRenderers({ html = true } = {}) {
       h(Steps, { static: true }, () => renderNode(items ?? [])),
     ),
 
-    StepItem: renderer(({ title, text }) => h(StepsItem, { title }, () => markdown(text))),
+    StepItem: renderer(({ title, text }, _rn, _streaming, _err, ctx) =>
+      h(
+        StepsItem,
+        {
+          title,
+          ...partAttrs(ctx, 'step', `step:${plainText(title)}`, title, {
+            text: [title, text].filter(Boolean).join(' — '),
+          }),
+        },
+        () => markdown(text),
+      ),
+    ),
 
-    Table: renderer(({ columns, rows, caption }) => {
+    Table: renderer(({ columns, rows, caption }, _rn, _streaming, _err, ctx) => {
       const cols = list(columns)
       if (!cols.length) return null
       return h(Table, null, () => [
-        h(TableHeader, null, () => h(TableRow, null, () => cols.map((name, i) => h(TableHead, { key: i }, () => cell(name))))),
+        h(TableHeader, null, () =>
+          h(
+            TableRow,
+            { ...partAttrs(ctx, 'row', 'head', 'header', { text: cols.map((name) => plainText(name)).join(' · ') }) },
+            () =>
+              cols.map((name, i) =>
+                h(
+                  TableHead,
+                  {
+                    key: i,
+                    ...partAttrs(ctx, 'head', `h:${i}`, plainText(name), { text: String(name ?? '') }),
+                  },
+                  () => cell(name),
+                ),
+              ),
+          ),
+        ),
         h(TableBody, null, () =>
           list(rows).map((row, r) =>
-            h(TableRow, { key: r }, () => cols.map((_, i) => h(TableCell, { key: i }, () => cell(list(row)[i])))),
+            h(
+              TableRow,
+              {
+                key: r,
+                ...partAttrs(ctx, 'row', `r${r}`, `row ${r + 1}`, {
+                  text: list(row).map((value) => plainText(value)).join(' · '),
+                }),
+              },
+              () =>
+                cols.map((_, i) =>
+                  h(
+                    TableCell,
+                    {
+                      key: i,
+                      ...partAttrs(ctx, 'cell', `r${r}:c${i}`, plainText(list(row)[i]), {
+                        text: String(list(row)[i] ?? ''),
+                      }),
+                    },
+                    () => cell(list(row)[i]),
+                  ),
+                ),
+            ),
           ),
         ),
         caption ? h(TableCaption, null, () => caption) : null,
@@ -225,18 +419,27 @@ export function createRenderers({ html = true } = {}) {
     ),
 
     // The term goes in the `#term` slot so its inline Markdown (`code`, **bold**) is drawn, as in a cell.
-    DescriptionItem: renderer(({ term, text }) =>
-      h(DescriptionItem, null, {
-        term: () => cell(term),
-        default: () => markdown(text, 'text-fg-secondary [&_p]:m-0'),
-      }),
+    DescriptionItem: renderer(({ term, text }, _rn, _streaming, _err, ctx) =>
+      h(
+        DescriptionItem,
+        partAttrs(ctx, 'item', `term:${plainText(term)}`, term, {
+          text: [plainText(term), String(text ?? '')].filter(Boolean).join(': '),
+        }),
+        {
+          term: () => cell(term),
+          default: () => markdown(text, 'text-fg-secondary [&_p]:m-0'),
+        },
+      ),
     ),
 
-    Accordion: renderer(({ items }) =>
+    Accordion: renderer(({ items }, _rn, _streaming, _err, ctx) =>
       h(Accordion, { type: 'multiple' }, () =>
         list(items).map((item, i) => {
           const { title = '', text } = propsOf(item)
-          return h(AccordionItem, { value: String(i), key: i }, () => [
+          const attrs = partAttrs(ctx, 'item', `accordion:${i}`, title, {
+            text: [title, text].filter(Boolean).join(' — '),
+          })
+          return h(AccordionItem, { value: String(i), key: i, ...attrs }, () => [
             h(AccordionTrigger, null, () => title),
             h(AccordionContent, null, () => markdown(text)),
           ])
@@ -245,19 +448,82 @@ export function createRenderers({ html = true } = {}) {
     ),
     AccordionItem: renderer(() => null),
 
-    Cards: renderer(({ items }) =>
+    Cards: renderer(({ items }, _rn, _streaming, _err, ctx) =>
       h(
         'div',
         { class: 'not-prose grid gap-4 sm:grid-cols-2' },
-        list(items).map((item, index) => h(CardView, { key: index, item: propsOf(item) })),
+        list(items).map((item, index) => {
+          const props = propsOf(item)
+          return h(CardView, {
+            key: index,
+            item: props,
+            partAttrs: partAttrs(ctx, 'card', `card:${index}`, props.title, {
+              text: [props.title, props.text].filter(Boolean).join(' — '),
+            }),
+          })
+        }),
       ),
     ),
     Card: cardNode,
 
+    ImageParts: renderer((props, _rn, _s, _e, ctx) => {
+      const item = props ?? {}
+      const partsText = list(item.parts).map((part) => propsOf(part).title).filter(Boolean).join(', ')
+      return h(ImagePartsView, {
+        item,
+        partAttrs: partAttrs(ctx, 'figure', 'image-parts', item.alt || item.caption || 'image', {
+          text: [item.alt, item.caption, partsText].filter(Boolean).join(' — '),
+        }),
+      })
+    }),
+    ImagePart: renderer(() => null),
+
+    ImageCards: renderer((props, _rn, _s, _e, ctx) => {
+      const item = props ?? {}
+      const titles = list(item.items).map((card) => propsOf(card).title).filter(Boolean).join(', ')
+      return h(ImageCardsView, {
+        item,
+        partAttrs: partAttrs(ctx, 'figure', 'image-cards', titles || 'image cards', {
+          text: titles,
+        }),
+      })
+    }),
+    ImageCard: renderer(() => null),
+
+    KeyFigures: renderer((props, _rn, _s, _e, ctx) => {
+      const items = list(props?.items)
+        .map(propsOf)
+        .filter((item) => item.value && item.label)
+        .map(({ value, label, note }) => ({
+          value: String(value),
+          label: String(label),
+          note: note ? String(note) : undefined,
+        }))
+      if (!items.length) return null
+      return h(KeyFigures, {
+        items,
+        ...partAttrs(ctx, 'figure', 'key-figures', items.map((item) => item.label).join(', '), {
+          text: items.map((item) => `${item.label}: ${item.value}${item.note ? ` — ${item.note}` : ''}`).join('; '),
+        }),
+      })
+    }),
+    KeyFigure: renderer(() => null),
+
     // In the text's colour: the app is grey, and colour only carries meaning (design.md).
-    Logos: renderer(({ names }) =>
+    Logos: renderer(({ names }, _rn, _streaming, _err, ctx) =>
       h(LogoList, null, () =>
-        list(names).map((name) => h(LogoListItem, { key: String(name), icon: logoFor(name), mono: true }, () => String(name))),
+        list(names).map((name) =>
+          h(
+            LogoListItem,
+            {
+              key: String(name),
+              icon: logoFor(name),
+              mono: true,
+              ...partAttrs(ctx, 'logo', `logo:${plainText(name)}`, name, { text: String(name) }),
+            },
+            () => String(name),
+          ),
+        ),
       ),
     ),
 
@@ -299,12 +565,32 @@ export function createRenderers({ html = true } = {}) {
     AgentStep: renderer(() => null),
     AgentAnswer: renderer(() => null),
 
-    Chat: renderer(({ messages }, renderNode) =>
-      h('div', { class: 'not-prose my-6 flex flex-col gap-6 rounded-[var(--radius-xl)] bg-bg-subtle p-4 sm:p-6' }, renderNode(messages ?? [])),
+    Chat: renderer(({ messages }, _rn, _streaming, _err, ctx) =>
+      h(
+        'div',
+        { class: 'not-prose my-6 flex flex-col gap-6 rounded-[var(--radius-xl)] bg-bg-subtle p-4 sm:p-6' },
+        list(messages).map((node, index) => {
+          const { role, text } = propsOf(node)
+          return h(
+            ChatMessage,
+            {
+              key: index,
+              role: role === 'user' ? 'user' : 'assistant',
+              ...partAttrs(ctx, 'message', `m:${index}`, role === 'user' ? 'You' : 'Assistant', { text: String(text ?? '') }),
+            },
+            () => markdown(text, '[&>:first-child]:mt-0 [&>:last-child]:mb-0'),
+          )
+        }),
+      ),
     ),
-    ChatMessage: renderer(({ role, text }) =>
-      h(ChatMessage, { role: role === 'user' ? 'user' : 'assistant' }, () =>
-        markdown(text, '[&>:first-child]:mt-0 [&>:last-child]:mb-0'),
+    ChatMessage: renderer(({ role, text }, _rn, _streaming, _err, ctx) =>
+      h(
+        ChatMessage,
+        {
+          role: role === 'user' ? 'user' : 'assistant',
+          ...partAttrs(ctx, 'message', 'm:0', role === 'user' ? 'You' : 'Assistant', { text: String(text ?? '') }),
+        },
+        () => markdown(text, '[&>:first-child]:mt-0 [&>:last-child]:mb-0'),
       ),
     ),
 
@@ -320,37 +606,78 @@ export function createRenderers({ html = true } = {}) {
       h(DiagramGroup, { layout: layoutOf(layout) ?? 'column' }, () => renderNode(parts ?? [])),
     ),
 
-    Area: renderer(({ title = '', parts, color, icon, note, layout }, renderNode) =>
+    Area: renderer(({ title = '', parts, color, icon, note, layout }, renderNode, _s, _e, ctx) =>
       h(
         DiagramArea,
-        { title, icon: iconFor(icon), color: colorOf(color), note, layout: layoutOf(layout) },
+        {
+          title,
+          icon: iconFor(icon),
+          color: colorOf(color),
+          note,
+          layout: layoutOf(layout),
+          ...partAttrs(ctx, 'node', `area:${plainText(title)}`, title, {
+            text: [title, note].filter(Boolean).join(' — '),
+          }),
+        },
         list(parts).length ? () => renderNode(parts) : undefined,
       ),
     ),
 
-    Chip: renderer(({ text = '', color, icon, note }) =>
-      h(DiagramChip, { icon: iconFor(icon), color: colorOf(color), note }, () => text),
+    Chip: renderer(({ text = '', color, icon, note }, _rn, _s, _e, ctx) =>
+      h(
+        DiagramChip,
+        {
+          icon: iconFor(icon),
+          color: colorOf(color),
+          note,
+          ...partAttrs(ctx, 'node', `chip:${plainText(text)}`, text, {
+            text: [text, note].filter(Boolean).join(' — '),
+          }),
+        },
+        () => text,
+      ),
     ),
 
-    Label: renderer(({ text = '', icon, color }) =>
-      h(DiagramItem, { icon: iconFor(icon), color: colorOf(color) }, () => text),
+    Label: renderer(({ text = '', icon, color }, _rn, _s, _e, ctx) =>
+      h(
+        DiagramItem,
+        {
+          icon: iconFor(icon),
+          color: colorOf(color),
+          ...partAttrs(ctx, 'node', `label:${plainText(text)}`, text, { text }),
+        },
+        () => text,
+      ),
     ),
 
-    Arrow: renderer(({ label, both }) => h(DiagramArrow, { label, both: !!both })),
+    Arrow: renderer(({ label, both }, _rn, _s, _e, ctx) =>
+      h(DiagramArrow, {
+        label,
+        both: !!both,
+        ...partAttrs(ctx, 'arrow', `arrow:${plainText(label) || 'arrow'}`, label || 'arrow', { text: label || 'arrow' }),
+      }),
+    ),
 
     // Drawn as an image by the library, so the SVG cannot run scripts or reach the page. A page
     // written before briefs carried the SVG as its second argument. While the drawing is still
     // being built from its brief, a placeholder holds its place.
-    Diagram: renderer(({ label = '', brief = '', caption, svg }) => {
+    Diagram: renderer(({ label = '', brief = '', caption, svg }, _rn, _streaming, _err, ctx) => {
       const source = svg || (brief.trim().startsWith('<svg') ? brief : '')
       if (!/<\/svg>\s*$/i.test(source)) return visualPlaceholder(label)
-      return h(Diagram, { label, caption, class: 'rounded-[var(--radius-xl)] bg-bg-subtle p-4 sm:p-5' }, () =>
-        h(DiagramImage, { svg: source }),
+      return h(
+        Diagram,
+        {
+          label,
+          caption,
+          ...partAttrs(ctx, 'diagram', 'diagram', label, { text: label }),
+          class: 'rounded-[var(--radius-xl)] bg-bg-subtle p-4 sm:p-5',
+        },
+        () => h(DiagramImage, { svg: source }),
       )
     }),
 
     // Values on real axes, the library's Chart. The axes keep only what the catalogue offers.
-    Chart: renderer(({ label = '', series, variant, x, y, caption }) => {
+    Chart: renderer(({ label = '', series, variant, x, y, caption }, _rn, _streaming, _err, ctx) => {
       const drawn = list(series)
         .map(propsOf)
         .map(({ name = '', points, color }) => ({
@@ -367,6 +694,9 @@ export function createRenderers({ html = true } = {}) {
         variant: ['line', 'bars', 'points'].includes(variant) ? variant : 'line',
         x: axisOf(x),
         y: axisOf(y),
+        picked: selectedLocator(ctx, ['bar', 'point', 'position']),
+        onPick: (detail, event) => ctx?.pick?.({ ...detail, event }),
+        ...(ctx ? { 'data-explore-chart': '' } : {}),
         class: 'not-prose my-8',
       })
     }),
@@ -377,12 +707,13 @@ export function createRenderers({ html = true } = {}) {
     // of the library's parts (a Vue component, from <template>) runs on the sandbox runtime; a page
     // written before it carries a whole HTML document, in that slot or, older, in the brief's.
     // While the server builds the component from its brief, a placeholder shows its title and shape.
-    Artifact: renderer(({ title = '', brief = '', height, piece }, _, streaming, onPieceError) => {
+    Artifact: renderer(({ title = '', brief = '', height, piece }, _, streaming, onPieceError, ctx) => {
       const common = { label: title, height: Number(height) > 0 ? Number(height) : undefined, bare: true, onError: onPieceError }
       if (hasPiece(piece)) return h(PieceFrame, { ...common, piece, runtime: sandboxRuntime })
       const html = !/^\s*<template[\s>]/i.test(piece ?? '') ? piece || (/^\s*<(!doctype|html)/i.test(brief) ? brief : '') : ''
       if (html && (!streaming || /<\/(html|body|script|div)>\s*$/i.test(html))) return h(SandboxFrame, { ...common, html })
-      return streaming ? visualPlaceholder(title, true) : null
+      // It holds the piece's own height while it is built, so nothing below jumps.
+      return streaming || ctx?.building?.value ? visualPlaceholder(title, true, common.height || 320) : null
     }),
   }
 }
@@ -409,11 +740,12 @@ const hasPiece = (piece) =>
   (!/<script[\s>]/i.test(piece) || /<\/script>/i.test(piece)) &&
   (!/<style[\s>]/i.test(piece) || /<\/style>\s*$/i.test(piece))
 
-function visualPlaceholder(title, controls = false) {
+function visualPlaceholder(title, controls = false, minHeight) {
   return h(
     'div',
     {
       'aria-busy': 'true',
+      style: minHeight ? { minHeight: `${minHeight}px` } : undefined,
       class: 'flex flex-col gap-3 rounded-[var(--radius-xl)] bg-bg-subtle p-5 sm:p-6 [--skeleton-bg:var(--color-border)]',
     },
     [
