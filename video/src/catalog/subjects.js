@@ -1,5 +1,6 @@
 import { DOMAINS } from '../domains/index.js'
 import { PIECES } from '../engine/layout.js'
+import { ENGINE_PIECES } from '../pieces/index.js'
 
 // A subject says which brief and which extra parts a video gets:
 //   general              the engine alone
@@ -26,9 +27,14 @@ export function subjects() {
   return ['general', ...Object.values(DOMAINS).flatMap((d) => [d.name, ...Object.keys(d.sets ?? {}).map((s) => `${d.name}/${s}`)])]
 }
 
-/** Every part a registered set defines, by name (a plan is checked against the resolved subject's own). */
+/** The engine-level pieces a domain loads (all of them when a piece names no domains). */
+export function enginePieces(domain) {
+  return Object.fromEntries(Object.entries(ENGINE_PIECES).filter(([, m]) => !m.domains || (domain && m.domains.includes(domain.name))))
+}
+
+/** Every part beyond the base pieces, by name: the engine-level ones and each registered set's. */
 export function allSetParts() {
-  const parts = {}
+  const parts = { ...ENGINE_PIECES }
   for (const d of Object.values(DOMAINS)) for (const set of Object.values(d.sets ?? {})) Object.assign(parts, set.parts)
   return parts
 }

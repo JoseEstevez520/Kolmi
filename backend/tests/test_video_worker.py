@@ -138,3 +138,14 @@ def test_a_silent_hole_in_the_narration_fails_the_gate(tmp_path):
         check=True,
     )
     assert any("silence" in p for p in audio.gate(holey, expected=6.0)["problems"])
+
+
+def test_silence_at_the_very_end_is_the_tail_not_a_hole(tmp_path):
+    tail = tmp_path / "tail.mp4"
+    subprocess.run(
+        [audio.ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=24:duration=5", "-f", "lavfi", "-i",
+         "sine=frequency=330:duration=3[a];anullsrc=d=2[s];[a][s]concat=n=2:v=0:a=1",
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(tail)],
+        check=True,
+    )
+    assert not any("silence" in p for p in audio.gate(tail, expected=5.0)["problems"])

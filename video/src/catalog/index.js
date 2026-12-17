@@ -1,7 +1,7 @@
 import { createLibrary, defineComponent } from '@openuidev/lang-core'
 import { DESCRIPTIONS, ROOT, defineCore, defineStructure } from './core.js'
 import { LIMITS as L } from './limits.js'
-import { resolveSubject, subjects } from './subjects.js'
+import { enginePieces, resolveSubject, subjects } from './subjects.js'
 
 export { LIMITS } from './limits.js'
 export { ROOT } from './core.js'
@@ -14,12 +14,12 @@ export { DOMAINS } from '../domains/index.js'
  * and validator pass stubs). Domains and sets come from the registry; nothing here names one.
  */
 export function buildLibrary(renderers, subject = 'general') {
-  const { set } = resolveSubject(subject)
+  const { set, domain } = resolveSubject(subject)
   const component = (name, props, description) =>
     defineComponent({ name, props, description: description ?? DESCRIPTIONS[name], component: renderers?.[name] ?? null })
   const core = defineCore(component)
-  const extra = Object.entries(set?.parts ?? {}).map(([name, def]) => component(name, def.props(), def.description))
-  const { Beat, Screen, Video } = defineStructure(component, core, extra)
+  const extra = Object.entries({ ...enginePieces(domain), ...(set?.parts ?? {}) }).map(([name, def]) => component(name, def.props(), def.description))
+  const { Beat, Screen, Video } = defineStructure(component, core, extra, { checks: Boolean(set?.verify) })
   return createLibrary({ root: ROOT, components: [Video, Screen, Beat, ...Object.values(core), ...extra] })
 }
 

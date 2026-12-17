@@ -49,5 +49,8 @@ def validate_plan(source: str, subject: str = "general") -> dict[str, Any]:
             return json.loads(
                 ctx.eval(f"videoKit.validate({json.dumps(source)}, {json.dumps(subject)})", timeout=TIMEOUT_MS)
             )
+        except Exception as exc:  # a check that never ends, or the engine giving up: the plan is the thing to fix
+            return {"ok": False, "errors": [{"where": "plan", "message": f"The check did not finish ({type(exc).__name__}): a check expression runs for too long or fails to run"}],
+                    "beats": 0, "seconds": 0, "title": "", "says": [], "subtitles": False}
         finally:
             ctx.close()

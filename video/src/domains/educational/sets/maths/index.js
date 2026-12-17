@@ -42,7 +42,7 @@ const Plot = {
     return {
       prims: [
         { k: `${name}.label`, e: `${name}.label`, x: B.x, y, w: B.w, h: 50, t: label, c: 'text mono muted' },
-        { k: name, e: name, x: B.x + (B.w - PLOT.w) / 2, y: y + 56, w: PLOT.w, h: PLOT.h, html: svg, t: label, c: 'plot' },
+        { k: name, e: name, x: B.x + (B.w - PLOT.w) / 2, y: y + 56, w: PLOT.w, h: PLOT.h, html: svg, t: label, c: 'plot draw' },
       ],
       height: 56 + PLOT.h,
     }

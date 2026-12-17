@@ -34,10 +34,43 @@ const Transform = {
   },
 }
 
+// The reference series runs every snippet and compares the result with what the video says. A check is
+// [expression, expected]: the expression is evaluated for real (sandboxed, with a time limit) and its
+// JSON is compared with `expected`. In Node the code runs in a vm context with a timeout; in the
+// MiniRacer bundle the engine's own timeout stops a loop that never ends.
+const run = (code) => {
+  const vm = globalThis.process?.getBuiltinModule?.('node:vm')
+  if (vm) return vm.runInNewContext(code, Object.create(null), { timeout: 1000 })
+  // eslint-disable-next-line no-new-func
+  return new Function('process', 'require', 'globalThis', `"use strict"; return (${code})`)(undefined, undefined, undefined)
+}
+
+function verify(checks, add) {
+  checks.forEach(([code, expected], i) => {
+    const where = `Check ${i + 1}`
+    let want
+    try {
+      want = JSON.stringify(JSON.parse(expected))
+    } catch {
+      add(where, `"${expected}" is not JSON: write the expected value as JSON, such as [2,4,6] or "text"`)
+      return
+    }
+    let got
+    try {
+      got = JSON.stringify(run(code))
+    } catch (error) {
+      add(where, `Check: ${code} throws (${String(error.message).slice(0, 80)})`)
+      return
+    }
+    if (got !== want) add(where, `Check: ${code} gives ${got}, the video says ${want}`)
+  })
+}
+
 export default {
   name: 'programming',
   summary: 'code and data structures',
   parts: { Transform },
+  verify,
   example: `root = Video("map doubles every element", [s])
 s = Screen("Array.map", [b1, b2], code)
 code = Code(["const doubled = [1, 2, 3].map(x => x * 2);"])

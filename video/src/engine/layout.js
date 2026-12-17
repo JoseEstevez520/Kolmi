@@ -57,9 +57,11 @@ export const PIECES = {
 
   Table(name, { title = '', rows = [] }, y, B = COL) {
     const prims = [text(`${name}.title`, `${name}.title`, B.x, y, title, 'muted', B.w)]
+    // The key column grows with its longest key (a column of short keys keeps the reference's 250 px).
+    const kw = Math.min(310, Math.max(250, MONO * Math.max(1, ...rows.map((r) => String(r[0]).length)) + 40))
     rows.forEach(([a, b], i) => {
-      prims.push(box(`${name}.${a}k`, `${name}.${a}`, B.x, y + 66 + i * 76, 250, 66, a, 'box mono'))
-      prims.push(box(`${name}.${a}`, `${name}.${a}`, B.x + 258, y + 66 + i * 76, B.w - 258, 66, b, 'box mono'))
+      prims.push(box(`${name}.${a}k`, `${name}.${a}`, B.x, y + 66 + i * 76, kw, 66, a, 'box mono'))
+      prims.push(box(`${name}.${a}`, `${name}.${a}`, B.x + kw + 8, y + 66 + i * 76, B.w - kw - 8, 66, b, 'box mono'))
     })
     return { prims, height: 66 + rows.length * 76 - 10 }
   },

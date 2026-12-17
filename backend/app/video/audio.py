@@ -113,7 +113,12 @@ def gate(mp4: Path, expected: float) -> dict[str, Any]:
     except (ValueError, KeyError):
         problems.append("the loudness of the file could not be measured")
     silence = _run([ffmpeg(), "-hide_banner", "-nostats", "-i", str(mp4), "-vn", "-af", f"silencedetect=noise=-45dB:d={MAX_SILENCE}", "-f", "null", "-"])
-    holes = [float(x) for x in re.findall(r"silence_duration: ([0-9.]+)", silence.stderr)]
+    # A silence that runs to the end of the file is the video's tail, not a broken take.
+    holes = [
+        float(d)
+        for end, d in re.findall(r"silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)", silence.stderr)
+        if float(end) < audio - 0.15
+    ]
     if holes:
         problems.append(f"{len(holes)} silence(s) of at least {MAX_SILENCE:.0f}s (longest {max(holes):.1f}s)")
     return {"video_seconds": video, "audio_seconds": audio, "integrated_lufs": lufs, "true_peak_dbtp": peak, "silences": holes, "problems": problems}

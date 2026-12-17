@@ -117,6 +117,12 @@ export function validatePlan(source, subject = 'general') {
       }
     })
   })
+  if (video.checks.length) {
+    const verify = resolveSubject(subject).set?.verify
+    if (!verify) add('Video', 'checks run code, and only the programming subject can: leave them out here')
+    else if (video.checks.length > 12) add('Video', `${video.checks.length} checks; at most 12`)
+    else verify(video.checks, (where, message) => add(where, message))
+  }
   if (total > L.totalBeats) add('Video', `${total} beats; at most ${L.totalBeats}`)
   const seconds = Math.round(chars / L.charsPerSecond + total * L.pause)
   if (seconds > L.maxSeconds) add('Video', `About ${seconds} seconds; at most ${L.maxSeconds}`)

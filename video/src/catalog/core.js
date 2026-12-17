@@ -44,7 +44,7 @@ export function defineCore(component) {
 }
 
 /** Structure: `pieces` are the refs a beat may show (base plus a set's). */
-export function defineStructure(component, core, extra) {
+export function defineStructure(component, core, extra, { checks = false } = {}) {
   const pieces = [core.Cells, core.Vars, core.Table, core.Tree, core.Browser, core.List, core.Console, core.Note, ...extra]
   const Beat = component(
     'Beat',
@@ -56,6 +56,8 @@ export function defineStructure(component, core, extra) {
     }),
   )
   const Screen = component('Screen', z.object({ title: z.string(), beats: z.array(Beat.ref), code: core.Code.ref.optional() }))
-  const Video = component('Video', z.object({ title: z.string(), screens: z.array(Screen.ref) }))
+  // `checks` exist only where the subject can run code: the validator evaluates each expression and compares it with what the video says.
+  const checkProp = checks ? { checks: z.array(z.array(z.string())).optional().describe('[expression, expected JSON] pairs: the validator runs each expression and compares it with what the video says') } : {}
+  const Video = component('Video', z.object({ title: z.string(), screens: z.array(Screen.ref), ...checkProp }), checks ? `${DESCRIPTIONS.Video} Claims to verify: [expression, expected JSON] pairs for numbers or results the narration states.` : undefined)
   return { Beat, Screen, Video }
 }

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generateSystemPrompt } from '@openuidev/lang-core'
 import { DOMAINS } from '../src/domains/index.js'
+import { ENGINE_PIECES } from '../src/pieces/index.js'
 import { buildLibrary, promptOptions, resolveSubject, subjects } from '../src/catalog/index.js'
 import { validatePlan } from '../src/validate.js'
 
@@ -55,4 +56,17 @@ for (const domain of Object.values(DOMAINS)) {
       assert.equal(result.ok, true, `the example must validate: ${JSON.stringify(result.errors)}`)
     })
   }
+}
+
+for (const [name, piece] of Object.entries(ENGINE_PIECES)) {
+  test(`engine piece ${name}: meets the contract and its example validates`, () => {
+    assert.ok(typeof piece.description === 'string' && piece.description.length > 0, 'description')
+    assert.equal(typeof piece.props().parse, 'function', 'props() returns a zod schema')
+    assert.equal(typeof piece.layout, 'function', 'layout')
+    assert.equal(typeof piece.check, 'function', 'check')
+    assert.ok(typeof piece.example === 'string' && piece.example.includes(name), 'the example uses the piece')
+    const subject = piece.domains?.[0] ?? 'general'
+    const result = validatePlan(piece.example, subject)
+    assert.equal(result.ok, true, JSON.stringify(result.errors))
+  })
 }

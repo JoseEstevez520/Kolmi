@@ -8,6 +8,7 @@ export function toVideo(root) {
   let shown = []
   return {
     title: String(root?.props?.title ?? ''),
+    checks: list(root?.props?.checks).filter((c) => Array.isArray(c) && c.length >= 2).map((c) => [String(c[0]), String(c[1])]),
     screens: nodes(root?.props?.screens).map((s) => ({
       title: String(s.props.title ?? ''),
       code: s.props.code ? list(s.props.code.props?.lines).map(String) : null,

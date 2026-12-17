@@ -104,7 +104,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
   const content = (p) => p.html ?? p.t
 
   // A plot's svg exists from the start so its path can be traced when it enters.
-  for (const b of beats) for (const p of b.prims) if (/\bplot\b/.test(p.c) && p.html) els.get(p.k).innerHTML = p.html
+  for (const b of beats) for (const p of b.prims) if (/\bdraw\b/.test(p.c) && p.html) els.get(p.k).innerHTML = p.html
   const prev = (i) => new Map((i ? beats[i - 1].prims : []).map((p) => [p.k, p]))
   const first = new Set()
   // Elements exist for every key that ever appears; all start hidden.
@@ -174,19 +174,24 @@ export function buildStage(root, beats, starts, total, lead = 0) {
           ranks.set(owner, order + 1)
           const delay = Math.min(0.06 * order, 0.3)
           const written = /\bcod\b/.test(pn.c) || /\bout\b/.test(pn.c)
-          tl.set(el, { ...(/\bplot\b/.test(pn.c) ? {} : { innerHTML: content(pn) }), ...boxProps(pn), top: written ? pn.y : pn.y + RISE, backgroundColor: look_.backgroundColor, color: look_.color, textDecoration: look_.textDecoration, ...(written ? { clipPath: 'inset(0 100% 0 0)', opacity: look_.opacity } : {}) }, t0 + delay)
+          const grows = /\bgrow\b/.test(pn.c)
+          const counts = /\bcount\b/.test(pn.c) ? countUp(String(content(pn)).replace(NUMBER, '0'), String(content(pn))) : null
+          tl.set(el, { ...(/\bdraw\b/.test(pn.c) ? {} : { innerHTML: counts ? String(content(pn)).replace(NUMBER, '0') : content(pn) }), ...boxProps(pn), ...(grows ? { top: pn.y + pn.h, height: 0 } : {}), top: grows ? pn.y + pn.h : written ? pn.y : pn.y + RISE, backgroundColor: look_.backgroundColor, color: look_.color, textDecoration: look_.textDecoration, ...(written ? { clipPath: 'inset(0 100% 0 0)', opacity: look_.opacity } : {}) }, t0 + delay)
           if (written) {
             tl.to(el, { clipPath: 'inset(0 0% 0 0)', duration: TRANSITION * 1.1, ease: 'none' }, t0 + delay)
+          } else if (grows) {
+            // A bar rises from its base to its height.
+            tl.to(el, { opacity: look_.opacity, top: pn.y, height: pn.h, duration: TRANSITION * 1.4, ease: 'power2.out' }, t0 + delay)
           } else {
             tl.to(el, { opacity: look_.opacity, top: pn.y, duration: TRANSITION, ease: EASE }, t0 + delay)
           }
-          if (/\bplot\b/.test(pn.c)) {
-            const path = el.querySelector('path')
-            if (path) {
+          if (counts) counts.forEach((text, n) => tl.set(el, { innerHTML: text }, t0 + delay + (TRANSITION * 1.4 * (n + 1)) / counts.length))
+          if (/\bdraw\b/.test(pn.c)) {
+            el.querySelectorAll('path').forEach((path, n) => {
               const len = path.getTotalLength()
               gsap.set(path, { strokeDasharray: len, strokeDashoffset: len })
-              tl.to(path, { strokeDashoffset: 0, duration: TRANSITION * 2, ease: 'power1.inOut' }, t0 + delay + 0.1)
-            }
+              tl.to(path, { strokeDashoffset: 0, duration: TRANSITION * 2, ease: 'power1.inOut' }, t0 + delay + 0.1 + n * 0.15)
+            })
           }
         }
       } else if (pa) {
