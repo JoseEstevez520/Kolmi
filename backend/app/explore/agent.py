@@ -2183,6 +2183,11 @@ def _provisional_title(
             concept = str(piece.get("ref") or piece.get("text") or "").strip()
             if concept:
                 return concept
+        # A card opened as its own view is named after the card, not the view it sits in.
+        if gesture == "deeper" and piece.get("grain") == "card":
+            card = str(piece.get("label") or "").strip()
+            if card:
+                return card[:80]
         return current_title or run.topic
     if gesture == "compare":
         left = current_title
