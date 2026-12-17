@@ -217,6 +217,14 @@ MONID_CALL_TIMEOUT = 12.0
 # What of each run is kept for the pieces: the runs and the characters of each.
 FETCHED_RUNS = 3
 FETCHED_CHARS = 1800
+DATASET_CHARS = 9000
+
+
+class _DatasetReady:
+    """Put on a step's event queue when a Monid run came back with a dataset."""
+
+
+DATASET_READY = _DatasetReady()
 FIND_TOOLS_TTL = 600.0
 MAX_FIND_CACHE_ENTRIES = 128
 _find_cache: dict[str, tuple[float, str]] = {}
@@ -307,6 +315,28 @@ def _set_path(value: Any, path: tuple[Any, ...], replacement: Any) -> Any:
     for part in path[:-1]:
         node = node[part]
     node[path[-1]] = replacement
+    return value
+
+
+_EPOCH_KEYS = frozenset({"timestamp", "time", "date", "datetime", "ts", "epoch"})
+
+
+def _condense_data(value: Any, key: str = "") -> Any:
+    """A dataset with its noise taken out: long floats rounded, unix times written as dates.
+
+    Rows of a price series carry fifteen digits of float and an epoch; a model reading them
+    drafts a chart just as well from `312.24` and `2022-01-01`, in a third of the characters.
+    """
+    if isinstance(value, dict):
+        return {name: _condense_data(item, str(name).lower()) for name, item in value.items()}
+    if isinstance(value, list):
+        return [_condense_data(item, key) for item in value]
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) and key in _EPOCH_KEYS and 10**9 <= value < 4 * 10**9:
+        return time.strftime("%Y-%m-%d", time.gmtime(value))
+    if isinstance(value, float):
+        return round(value, 2) if abs(value) >= 1 else float(f"{value:.3g}")
     return value
 
 
@@ -753,7 +783,7 @@ class MonidTools:
         self.budget_logged = False
         self.cards: dict[tuple[str, str], dict[str, Any]] = {}
         # What this step's runs returned, kept short, for the pieces drawn from real numbers.
-        self.fetched: list[dict[str, str]] = []
+        self.fetched: list[dict[str, Any]] = []
 
     def _emit(self, event: dict[str, Any]) -> None:
         if self.events is not None:
@@ -1005,18 +1035,28 @@ class MonidTools:
                 raise
             cost = float(result.get("cost") or 0.0)
             session_total = self._settle(amount, cost)
-            for source in _sources_from_output(
+            found = _sources_from_output(
                 result.get("output"), provider=provider, endpoint=endpoint
-            ):
+            )
+            for source in found:
                 self._emit({"type": "source", "source": source})
+            # A run that brought numbers rather than pages is a dataset: kept whole enough to
+            # draw from, and announced so a view already written can be given its chart.
+            dataset = not found and result.get("output") not in (None, "", [], {})
             if len(self.fetched) < FETCHED_RUNS and result.get("output") not in (None, "", [], {}):
                 self.fetched.append(
                     {
                         "provider": provider,
                         "endpoint": endpoint,
-                        "data": _compact(result.get("output"), FETCHED_CHARS),
+                        "data": _compact(
+                            _condense_data(result.get("output")) if dataset else result.get("output"),
+                            DATASET_CHARS if dataset else FETCHED_CHARS,
+                        ),
+                        "dataset": dataset,
                     }
                 )
+                if dataset:
+                    self._emit(DATASET_READY)
             if session_total is None:
                 session_total = self._current_cost() or 0.0
             log.info(
@@ -1529,6 +1569,11 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
             f"Summary: {current.get('summary')}\n"
             f"OpenUI Lang source:\n<current>\n{(current.get('source') or '')[:SOURCE_CONTEXT]}\n</current>"
         )
+        if not add_to_current and run.gesture != "compare":
+            parts.append(
+                "The current view is context, not a template: do not copy its charts, tables, "
+                "images or blocks into this new view; what is new here has to be its own."
+            )
     if run.compare_view:
         other = run.compare_view
         parts.append(
@@ -2564,6 +2609,61 @@ def save_statement_view(run: Run, target: Target, source: str) -> dict[str, Any]
     if isinstance(row.get("ask"), dict):
         target.ask = row.get("ask")
     return row
+
+
+def _data_user(run: Run, view: dict[str, Any], datasets: list[dict[str, Any]]) -> str:
+    lines = [
+        f"Add real data to this Explore view, in {language_name(run.language)}.",
+        f"Topic: {run.session.get('topic') or run.topic}",
+        f"View title: {view.get('title')}",
+        f"View summary: {view.get('summary')}",
+        "The view as it is now (OpenUI Lang):",
+        f"<current>\n{(view.get('source') or '')[:SOURCE_CONTEXT]}\n</current>",
+        "",
+        "Real data Monid returned after the view was written (use only numbers found here):",
+    ]
+    for item in datasets:
+        lines.append(f"- {item['provider']}{item['endpoint']}: {item['data']}")
+    lines.append(
+        "\nInstruction: if a Chart (or KeyFigures or Table) drawn from these real numbers would "
+        "make the view better, return the complete view with exactly one new block added where "
+        "it fits best, every statement already there kept exactly as it is, and a new "
+        "statement name that does not clash. Give the axes, units, the period and where the "
+        "numbers come from. If the data does not help this view, answer exactly NO_CHANGE. "
+        "Answer with OpenUI Lang only (starting with root = Page([...])), or NO_CHANGE."
+    )
+    return "\n".join(lines)
+
+
+def write_with_data(run: Run, view: dict[str, Any], datasets: list[dict[str, Any]]) -> str | None:
+    """The saved view's source with one block drawn from real fetched data, or None.
+
+    None when the model finds nothing worth adding, or when what it returns would change or lose
+    a statement the view already had: the view stays exactly as the person is reading it.
+    """
+    old_source = str(view.get("source") or "")
+    llm = get_explore_web_llm()
+    raw = llm.complete_text(view_system(llm), _data_user(run, view, datasets))
+    text = openui.strip_fence(raw or "").strip()
+    if not text or text.upper().startswith("NO_CHANGE"):
+        return None
+    try:
+        new_source = finalize_source(text, view.get("sources"))
+        new_source, problems = _strict_repair(new_source)
+    except RootBrokenError as exc:
+        log.info("explore data pass wrote an unusable view: %s", exc)
+        return None
+    if problems:
+        log.info("explore data pass broke the catalogue: %s", problems)
+        return None
+    before = dict(openui.statements(old_source))
+    after = dict(openui.statements(new_source))
+    kept = all(name in after and openui.dump([(name, expr)]) == openui.dump([(name, after[name])])
+               for name, expr in before.items() if name != "root")
+    if not kept or new_source.strip() == old_source.strip():
+        log.info("explore data pass changed what the view already had; dropped")
+        return None
+    return new_source
 
 
 def piece_notes(run: Run) -> str:

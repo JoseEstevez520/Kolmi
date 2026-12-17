@@ -168,3 +168,58 @@ def test_an_image_the_session_already_showed_is_passed_over(monkeypatch):
     )
     assert images.search("neuron", client=client)["image"] == "https://upload.wikimedia.org/neuron.jpg"
     assert images.search("neuron", client=client, exclude={"https://upload.wikimedia.org/neuron.jpg"}) is None
+
+
+class _Pictures:
+    """A Monid that answers an image search, or a text search without any picture."""
+
+    def __init__(self, image: str | None) -> None:
+        self.image = image
+
+    def discover(self, query: str, limit: int = 5):
+        return {"items": []}
+
+    def run(self, provider, endpoint, input, max_cost=None):
+        row = {"title": "A neuron", "url": "https://example.com/neuron"}
+        if self.image:
+            row["image_url"] = self.image
+        return {"status": "COMPLETED", "output": {"results": [row]}, "cost": 0.001, "httpStatus": 200}
+
+
+def _research_with_pictures(monkeypatch, image: str | None):
+    client = _Client()
+    llm = DelayedLLM(
+        tool_rounds=[
+            [("run_tool", {"provider": "exa", "endpoint": "/search", "input": {"body": {}}})]
+        ],
+        tools_delay=0.3,
+    )
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: llm)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: llm)
+    monkeypatch.setattr(monid, "get_monid", lambda: _Pictures(image))
+    monkeypatch.setattr(explore_stream_module, "get_settings", lambda: _settings())
+    searched: list[float] = []
+
+    def commons(query: str, **_):
+        searched.append(time.monotonic())
+        return None
+
+    monkeypatch.setattr(explore_stream_module.explore_images, "search", commons)
+    events = []
+    for chunk in stream_explore(
+        _ctx(client), ExploreStreamParams(gesture="start", topic="neuroscience")
+    ):
+        if not chunk.startswith(":"):
+            events.append((time.monotonic(), json.loads(chunk[6:].strip())))
+    return events, searched
+
+
+def test_commons_waits_for_monid_research_and_steps_aside_when_it_brings_a_picture(monkeypatch):
+    # No picture from Monid: Commons is asked only once the research has ended.
+    events, searched = _research_with_pictures(monkeypatch, None)
+    done_at = next(at for at, event in events if event["type"] == "done")
+    assert len(searched) >= 1 and searched[0] > done_at
+
+    # A picture from Monid: Commons is never asked.
+    events, searched = _research_with_pictures(monkeypatch, "https://example.com/neuron.jpg")
+    assert searched == []

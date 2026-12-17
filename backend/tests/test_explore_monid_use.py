@@ -219,3 +219,70 @@ def test_pieces_are_drawn_from_the_numbers_a_run_brought_back():
     notes = agent.piece_notes(run)
     assert "Data fetched with Monid" in notes
     assert "litescrape/yahoo/finance-history" in notes and '"close":103' in notes
+
+
+WITH_CHART = (
+    'root = Page([t, s, c])\n'
+    't = Text("**Fast.** Neurons signal fast.")\n'
+    's = Text("Old idea.")\n'
+    'p1 = ChartSeries("Close", [{"x": 1, "y": 101}, {"x": 2, "y": 102}, {"x": 3, "y": 103}])\n'
+    'c = Chart("AAPL close, Jan-Mar 2026", [p1], "line", {title: "Month"}, {title: "USD"}, "Yahoo Finance via Monid")'
+)
+
+
+class _Prices:
+    def discover(self, query, limit=5):
+        return {"items": []}
+
+    def run(self, provider, endpoint, input, max_cost=None):
+        rows = [{"date": f"2026-0{month}", "close": 100 + month} for month in range(1, 4)]
+        return {"status": "COMPLETED", "output": {"symbol": "AAPL", "prices": rows}, "cost": 0.00015}
+
+
+def _stream_with_dataset(monkeypatch, answer: str):
+    client = _Client()
+    llm = DelayedLLM(
+        token_delay=0.01,
+        tools_delay=0.2,
+        tool_rounds=[
+            [("run_tool", {"provider": "litescrape", "endpoint": "/yahoo/finance-history", "input": {}})]
+        ],
+    )
+    llm.text_response = answer
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: llm)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: llm)
+    monkeypatch.setattr(monid, "get_monid", lambda: _Prices())
+    events = [
+        event
+        for _, event in _events(
+            stream_explore(_ctx(client), ExploreStreamParams(gesture="start", topic="markets"))
+        )
+    ]
+    return client, llm, events
+
+
+def test_a_dataset_that_arrives_after_the_view_becomes_a_chart_on_it(monkeypatch):
+    client, llm, events = _stream_with_dataset(monkeypatch, WITH_CHART)
+    types = [event["type"] for event in events]
+    assert types.index("done") < len(types) - 1
+    charted = [event["view"] for event in events if event["type"] == "update" and "Chart(" in event["view"]["source"]]
+    assert charted, types
+    # The model was handed the real numbers, and the saved view is the one with the chart.
+    data_prompt = next(call[2] for call in llm.calls if call[0] == "text" and "Real data Monid returned" in call[2])
+    assert '"close":101' in data_prompt
+    assert "Chart(" in client.rows("explore_views")[0]["source"]
+
+
+def test_the_view_is_left_alone_when_the_data_changes_what_it_had(monkeypatch):
+    changed = WITH_CHART.replace("Old idea.", "A different idea.")
+    client, _, events = _stream_with_dataset(monkeypatch, changed)
+    assert "Chart(" not in client.rows("explore_views")[0]["source"]
+    _, _, events = _stream_with_dataset(monkeypatch, "NO_CHANGE")
+    assert not any(event["type"] == "update" and "Chart(" in event["view"]["source"] for event in events)
+
+
+def test_a_dataset_is_condensed_before_a_model_reads_it():
+    rows = [{"timestamp": 1641013200, "close": 312.239990234375, "volume": 1916006400, "r": 0.000123456}]
+    assert agent._condense_data({"prices": rows}) == {
+        "prices": [{"timestamp": "2022-01-01", "close": 312.24, "volume": 1916006400, "r": 0.000123}]
+    }

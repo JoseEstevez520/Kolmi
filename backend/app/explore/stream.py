@@ -495,33 +495,46 @@ def events(run) -> Iterator[str]:
                 for source in target.sources:
                     if note_source(source) is not None:
                         yield line({"type": "source", "source": source})
+        open_image_queries: list[str] = []
+        image_deferred = False
+
+        def start_open_image():
+            """Look for an openly licensed photo on Wikimedia Commons, alongside the view."""
+            nonlocal image_pending
+            if not open_image_queries:
+                return
+            shown = {
+                str(source.get("image"))
+                for view in run.views
+                for source in view.get("sources") or []
+                if source.get("image")
+            }
+
+            def image_in_worker() -> None:
+                try:
+                    for query in open_image_queries:
+                        found = explore_images.search(query, exclude=shown)
+                        if found:
+                            image_out["source"] = found
+                            break
+                except BaseException as exc:
+                    image_out["error"] = exc
+                finally:
+                    work_queue.put(IMAGE_DONE)
+
+            threading.Thread(target=image_in_worker, daemon=True, name="explore-open-image").start()
+            image_pending = True
+            yield line({"type": "status", "text": "Finding an image · Wikimedia Commons"})
+
         if _wants_open_image(run, plan):
-            queries = _open_image_queries(run, plan)
-            if queries:
-                shown = {
-                    str(source.get("image"))
-                    for view in run.views
-                    for source in view.get("sources") or []
-                    if source.get("image")
-                }
-
-                def image_in_worker() -> None:
-                    try:
-                        for query in queries:
-                            found = explore_images.search(query, exclude=shown)
-                            if found:
-                                image_out["source"] = found
-                                break
-                    except BaseException as exc:
-                        image_out["error"] = exc
-                    finally:
-                        work_queue.put(IMAGE_DONE)
-
-                threading.Thread(
-                    target=image_in_worker, daemon=True, name="explore-open-image"
-                ).start()
-                image_pending = True
-                yield line({"type": "status", "text": "Finding an image · Wikimedia Commons"})
+            open_image_queries = _open_image_queries(run, plan)
+            if open_image_queries:
+                if research_pending:
+                    # Monid is looking for pictures of this very subject: Commons is the fallback
+                    # for when it brings none, not a rival that gets there first.
+                    image_deferred = True
+                else:
+                    yield from start_open_image()
         ui = explore_agent.get_explore_web_llm()
         if target.one_statement:
             assert target.existing_view is not None
@@ -853,14 +866,76 @@ def events(run) -> Iterator[str]:
         if run.cancel.is_set():
             return
 
+        def has_image(sources) -> bool:
+            return any(source.get("image") for source in sources or [])
+
+        if image_deferred and not research_pending:
+            image_deferred = False
+            if not has_image(target.sources) and not has_image(received_sources):
+                yield from start_open_image()
+
+        data_started = False
+        data_pending = False
+        data_out: dict[str, Any] = {}
+        data_before = ""
+        DATA_DONE = object()
+
+        def start_data_pass() -> None:
+            """Give the saved view a chart from a dataset Monid brought back after it was written."""
+            nonlocal data_started, data_pending, data_before
+            if data_started or run.monid is None or target is None or target.one_statement:
+                return
+            datasets = [dict(item) for item in run.monid.fetched if item.get("dataset")]
+            if not datasets or run.cancel.is_set():
+                return
+            data_started = True
+            data_pending = True
+            data_before = str(view.get("source") or "")
+            snapshot = dict(view)
+
+            def data_in_worker() -> None:
+                try:
+                    data_out["source"] = explore_agent.write_with_data(run, snapshot, datasets)
+                except BaseException as exc:
+                    data_out["error"] = exc
+                finally:
+                    work_queue.put(DATA_DONE)
+
+            threading.Thread(target=data_in_worker, daemon=True, name="explore-data").start()
+
         def late(item):
             """What the research and the open image bring once the view is saved, each kept on
             the saved view as it arrives: the person may open the next view before the research
             ends, and that view is written from what is saved."""
             nonlocal view, research_finished, research_pending, image_finished, image_pending
+            nonlocal image_deferred, data_pending
+            if item is explore_agent.DATASET_READY:
+                start_data_pass()
+                return
+            if item is DATA_DONE:
+                data_pending = False
+                new_source = data_out.get("source")
+                if new_source and target is not None:
+                    row = run.store.get_view(str(view["id"]))
+                    # Only when the view is still as the data pass read it: never over a piece
+                    # that was drawn in the meantime.
+                    if row is not None and str(row.get("source") or "") == data_before:
+                        row = run.store.update_view(str(view["id"]), {"source": new_source})
+                        if row is not None:
+                            view = row
+                            yield line({"type": "update", "view": view_to_web(view)})
+                    else:
+                        log.info("explore data pass skipped: the view changed while it ran")
+                elif data_out.get("error") is not None:
+                    log.warning("explore data pass failed: %s", data_out.get("error"))
+                return
             if item is RESEARCH_DONE:
                 research_finished = True
                 research_pending = False
+                if image_deferred:
+                    image_deferred = False
+                    if not has_image(view.get("sources")) and not has_image(received_sources):
+                        yield from start_open_image()
                 research_plan = research_out.get("plan")
                 if research_plan is not None and target is not None:
                     updated = _update_saved_view(run, target, view, research_plan, received_sources)
@@ -895,6 +970,7 @@ def events(run) -> Iterator[str]:
             elif isinstance(item, dict) and item.get("type") == "status":
                 yield line(item)
 
+        start_data_pass()
         if builder.pending():
             yield line({"type": "status", "text": "Building the interactive piece"})
             deadline = time.monotonic() + PIECE_AFTER_DONE_TIMEOUT
@@ -918,9 +994,9 @@ def events(run) -> Iterator[str]:
         # A still-running research pass or open image lookup may add real sources/related after
         # the view is already usable. Keep the connection open only for a bounded time and send
         # the update then.
-        if research_pending or image_pending:
+        if research_pending or image_pending or data_pending:
             deadline = time.monotonic() + RESEARCH_AFTER_DONE_TIMEOUT
-            while (research_pending or image_pending) and time.monotonic() < deadline:
+            while (research_pending or image_pending or data_pending) and time.monotonic() < deadline:
                 if run.cancel.is_set():
                     return
                 try:
@@ -928,9 +1004,9 @@ def events(run) -> Iterator[str]:
                 except queue.Empty:
                     continue
                 yield from late(item)
-            if research_pending or image_pending:
+            if research_pending or image_pending or data_pending:
                 log.warning(
-                    "explore research or image still running after the saved view; continuing without it"
+                    "explore research, image or data still running after the saved view; continuing without it"
                 )
                 run.cancel.set()
 
