@@ -1358,7 +1358,7 @@ onBeforeUnmount(() => {
             @seek="seekTrail"
           />
         </div>
-        <div class="explore-composer pointer-events-auto w-full max-w-[560px] rounded-[2rem] ring-[0.75rem] ring-bg">
+        <div class="explore-composer pointer-events-auto w-full max-w-[560px]">
           <ExploreComposer
             v-model="composerText"
             :piece="selectedPiece"
