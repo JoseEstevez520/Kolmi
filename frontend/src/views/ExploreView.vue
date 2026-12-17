@@ -852,12 +852,12 @@ onBeforeUnmount(() => {
       v-if="showStart"
       class="flex min-h-[calc(100dvh-var(--page-header-height,0px))] items-center px-[6vw]"
     >
-      <div class="flex w-full max-w-xl flex-col gap-8 pb-24">
-        <h1 class="m-0 text-[clamp(2rem,4.5vw,3.5rem)] leading-[1.05] font-semibold tracking-tight text-fg">
+      <div class="flex w-full flex-col gap-8 pb-24 text-center">
+        <h1 class="m-0 text-balance text-[clamp(2rem,4.5vw,3.5rem)] leading-[1.05] font-semibold tracking-tight text-fg">
           {{ t('explore.startTitle') }}
         </h1>
         <form
-          class="flex items-center gap-2 rounded-full bg-bg-muted py-2 pr-2 pl-5 outline-2 outline-offset-2 outline-transparent transition-[outline-color] focus-within:outline-accent motion-reduce:transition-none"
+          class="flex w-full items-center gap-2 rounded-full bg-bg-muted py-2 pr-2 pl-5 text-left outline-2 outline-offset-2 outline-transparent transition-[outline-color] focus-within:outline-accent motion-reduce:transition-none"
           @submit.prevent="submitTopic"
         >
           <Input
