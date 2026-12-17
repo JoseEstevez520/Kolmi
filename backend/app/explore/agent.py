@@ -1141,9 +1141,16 @@ line, paragraph, cards".
 - Open with something readable at once, usually one or two short sentences. A Figure is one \
 option among others: use it only when the relations between parts are the point, and Chart \
 only with real numbers from the brief or sources (axes, units, source and date).
+- `Artifact(title, brief, height?)` is the piece to play with: when the subject has a quantity \
+to change, behaviours to compare or a process to run (a simulation, a calculator, a sheet whose \
+parts change together), commission exactly one and place it right after the opening text. Another \
+model builds it from your brief while you write, so the brief says what the person touches, what \
+changes and the real numbers or rules it follows. Look for one in most subjects; never more than \
+one per view, and none when there is nothing to play with. This goes for a topic's first view too: \
+if compound interest, a lever or the tides is the topic, the overview carries the Artifact above \
+its cards. Do not write `piece`.
 - Use Diagram only when a real picture is needed that neither Figure nor Chart can show (a \
-molecule, an anatomy, a mechanism, a curve or timeline), and Artifact only when the person \
-should touch or change something; the server draws those from a brief after the view is written. \
+molecule, an anatomy, a mechanism, a curve or timeline); it is drawn from a brief the same way. \
 Neither replaces a Figure or Chart that already shows the idea.
 - On gesture "start", give breadth: a short overview of the topic plus the session's regions as \
 doors, so the person can pick a branch. Each door's text says in plain words, in the view's language, what is behind it and how \
@@ -1162,7 +1169,7 @@ overview means fewer blocks and regional doors; deep means more substance.
 - Concept links: mark 3 to 6 key concepts of the view in Text/Markdown as \
 `[word](concept:slug)` (slug lowercase letters, digits and hyphens, for example \
 `[synapse](concept:synapse)`). Link only real concepts worth their own page, never more than \
-one link per concept, and never in headings or Card titles. Use no scheme other than https or \
+one link per concept, and never in headings or inside Cards. Use no scheme other than https or \
 concept:, and never put concept: links in images, Card href or sources.
 - Cite sources where a fact comes from by naming the source or linking its URL in Text or a \
 caption. Never invent URLs, numbers or facts not in the brief or sources.
@@ -1435,7 +1442,7 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
             "\nInstruction: Write the first view for this session. Give breadth: a short "
             "overview and the session's regions as doors (Cards or a Figure "
             "grid). Open with something readable at once and pick the shape that fits the "
-            "subject."
+            "subject. If the topic itself can be played with, commission one Artifact above the cards."
         )
     elif run.gesture == "deeper":
         parts.append(
@@ -2439,6 +2446,20 @@ def save_statement_view(run: Run, target: Target, source: str) -> dict[str, Any]
     return row
 
 
+def piece_notes(run: Run) -> str:
+    """What a drawing may use as data: the plan's summary, brief and sources."""
+    plan = run.plan
+    parts: list[str] = []
+    if plan is not None:
+        if plan.summary:
+            parts.append(plan.summary)
+        if plan.brief:
+            parts.append(plan.brief)
+        if plan.sources:
+            parts.append(_sources_text(plan.sources))
+    return "\n\n".join(parts)
+
+
 def draw_view_visuals(run: Run, view: dict[str, Any]) -> dict[str, Any] | None:
     """Draw the saved view's Diagram/Artifact briefs, reusing the page visual pass.
 
@@ -2450,16 +2471,7 @@ def draw_view_visuals(run: Run, view: dict[str, Any]) -> dict[str, Any] | None:
         return None
     from ..agents.web import draw_visuals
 
-    plan = run.plan
-    notes_parts: list[str] = []
-    if plan is not None:
-        if plan.summary:
-            notes_parts.append(plan.summary)
-        if plan.brief:
-            notes_parts.append(plan.brief)
-        if plan.sources:
-            notes_parts.append(_sources_text(plan.sources))
-    notes = "\n\n".join(notes_parts)
+    notes = piece_notes(run)
 
     tried: list[Any] = []
     for get_llm in (get_explore_web_llm, get_explore_llm):

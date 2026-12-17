@@ -471,6 +471,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     })
     state.live = live
     let finished = false
+    let buildingId = null
     let failure = ''
     let createdViewId = null
     let tokenSeen = false
@@ -555,6 +556,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     const onEvent = (type, data) => {
       if (controller.signal.aborted) return
       if (type === 'update' || type === 'visual') {
+        if (type === 'visual' && state.views[data.view?.id]) state.views[data.view.id]._building = false
         applyLateView(data.view)
         return
       }
@@ -680,7 +682,9 @@ export function createExploreStore(transport = liveTransport, options = {}) {
             related: Array.isArray(answer.related) ? answer.related : previous.related ?? [],
             ghosts: Array.isArray(answer.ghosts) ? answer.ghosts : previous.ghosts ?? [],
             _streaming: false,
+            _building: Boolean(data.building),
           }
+          if (data.building) buildingId = answer.id
           if (state.viewId !== answer.id) {
             enterView(answer.id)
             noteTrail(answer.id)
@@ -716,6 +720,8 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     } catch (e) {
       if (!controller.signal.aborted) failure = e?.message || t('explore.error')
     }
+    // The connection is closed: no piece is coming any more.
+    if (buildingId && state.views[buildingId]) state.views[buildingId]._building = false
     // A session load or reset since this run began owns the state now: its late finish must not
     // restore an old snapshot or clear a newer stream's flags.
     const stillActive = () =>

@@ -56,6 +56,7 @@ import { allowedImageUrl, safeLinkUrl } from '../explore-sources.js'
 import { buildLibrary, ROOT } from './catalog.js'
 import {
   ALLOWED_IMAGES,
+  EXPLORE_BUILDING,
   EXPLORE_BUSY,
   EXPLORE_PARTS,
   EXPLORE_PICK,
@@ -83,7 +84,8 @@ function renderer(render) {
       const selected = inject(EXPLORE_SELECTION, null)
       const busy = inject(EXPLORE_BUSY, null)
       const pick = inject(EXPLORE_PICK, null)
-      const ctx = parts ? { ref: pieceRef, selected, busy, pick } : null
+      const building = inject(EXPLORE_BUILDING, null)
+      const ctx = parts ? { ref: pieceRef, selected, busy, pick, building } : null
       return () => render(p.props ?? {}, p.renderNode, streaming.value, onPieceError, ctx)
     },
   }
@@ -705,12 +707,13 @@ export function createRenderers({ html = true } = {}) {
     // of the library's parts (a Vue component, from <template>) runs on the sandbox runtime; a page
     // written before it carries a whole HTML document, in that slot or, older, in the brief's.
     // While the server builds the component from its brief, a placeholder shows its title and shape.
-    Artifact: renderer(({ title = '', brief = '', height, piece }, _, streaming, onPieceError) => {
+    Artifact: renderer(({ title = '', brief = '', height, piece }, _, streaming, onPieceError, ctx) => {
       const common = { label: title, height: Number(height) > 0 ? Number(height) : undefined, bare: true, onError: onPieceError }
       if (hasPiece(piece)) return h(PieceFrame, { ...common, piece, runtime: sandboxRuntime })
       const html = !/^\s*<template[\s>]/i.test(piece ?? '') ? piece || (/^\s*<(!doctype|html)/i.test(brief) ? brief : '') : ''
       if (html && (!streaming || /<\/(html|body|script|div)>\s*$/i.test(html))) return h(SandboxFrame, { ...common, html })
-      return streaming ? visualPlaceholder(title, true) : null
+      // It holds the piece's own height while it is built, so nothing below jumps.
+      return streaming || ctx?.building?.value ? visualPlaceholder(title, true, common.height || 320) : null
     }),
   }
 }
@@ -737,11 +740,12 @@ const hasPiece = (piece) =>
   (!/<script[\s>]/i.test(piece) || /<\/script>/i.test(piece)) &&
   (!/<style[\s>]/i.test(piece) || /<\/style>\s*$/i.test(piece))
 
-function visualPlaceholder(title, controls = false) {
+function visualPlaceholder(title, controls = false, minHeight) {
   return h(
     'div',
     {
       'aria-busy': 'true',
+      style: minHeight ? { minHeight: `${minHeight}px` } : undefined,
       class: 'flex flex-col gap-3 rounded-[var(--radius-xl)] bg-bg-subtle p-5 sm:p-6 [--skeleton-bg:var(--color-border)]',
     },
     [

@@ -10,3 +10,5 @@ export const EXPLORE_PIECE_REF = Symbol('kolmi:explore-piece-ref')
 export const EXPLORE_SELECTION = Symbol('kolmi:explore-selection')
 export const EXPLORE_BUSY = Symbol('kolmi:explore-busy')
 export const EXPLORE_PICK = Symbol('kolmi:explore-pick')
+// Whether the view's commissioned pieces are still being built after it was written.
+export const EXPLORE_BUILDING = Symbol('kolmi:explore-building')

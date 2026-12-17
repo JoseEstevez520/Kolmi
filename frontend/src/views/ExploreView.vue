@@ -1192,6 +1192,7 @@ onBeforeUnmount(() => {
                           :selected-piece="selectedPiece"
                           :busy-piece="busyPiece"
                           :known="Boolean(view.known)"
+                          :building="Boolean(view._building)"
                           :view-id="view.id"
                           :sources="store.currentSources"
                           :ask="store.currentAsk"

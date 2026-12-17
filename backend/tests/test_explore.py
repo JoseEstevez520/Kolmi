@@ -376,12 +376,10 @@ def test_visual_event_after_done_draws_a_diagram_brief(monkeypatch):
     events = _parse(list(stream_explore(_ctx(client), ExploreStreamParams(gesture="start", topic="neuroscience"))))
     types = [event["type"] for event in events]
     assert "error" not in types
-    assert types.index("done") < types.index("visual")
-    assert types[-1] == "visual"
-    done = next(event for event in events if event["type"] == "done")
-    visual = events[-1]["view"]
-    assert done["view"]["id"] == visual["id"]
-    assert done["view"]["source"] == DIAGRAM_SOURCE
+    # It is built while the view is written: it arrives with `done`, or in a `visual` after it.
+    visual = next(
+        event for event in reversed(events) if event["type"] in ("done", "visual")
+    )["view"]
     drawing = next(expr for name, expr in openui.statements(visual["source"]) if name == "d")
     assert drawing.args[3] == DRAWN_SVG
     row = client.rows("explore_views")[0]

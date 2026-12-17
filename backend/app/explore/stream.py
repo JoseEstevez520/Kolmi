@@ -12,6 +12,7 @@ from typing import Any, Iterator
 from . import agent as explore_agent
 from . import images as explore_images
 from . import ml
+from . import pieces as explore_pieces
 from . import prefetch
 from .agent import (
     _anchor_ghosts,
@@ -38,6 +39,8 @@ log = logging.getLogger(__name__)
 # After the saved view is done, wait at most this long for the tool-backed research pass so its
 # sources and related topics can land as an `update`; the view itself is already usable.
 RESEARCH_AFTER_DONE_TIMEOUT = 20.0
+# How long the connection stays open for a commissioned piece after the view is saved.
+PIECE_AFTER_DONE_TIMEOUT = 120.0
 
 
 def line(data: dict[str, Any]) -> str:
@@ -522,6 +525,11 @@ def events(run) -> Iterator[str]:
             stream = stream_statement(ui, run, plan, target.one_statement, statement_sources)
         else:
             stream = stream_full_source(ui, run, plan, add_to_current=target.in_place)
+        builder = explore_pieces.Builder(
+            [explore_agent.get_explore_llm, explore_agent.get_explore_web_llm],
+            lambda: explore_agent.piece_notes(run),
+            run.language,
+        )
         ui_queue: queue.Queue = queue.Queue()
         _start_ui_stream(stream, ui_queue)
         source = None
@@ -690,6 +698,7 @@ def events(run) -> Iterator[str]:
                 live_source += value or ""
                 token_count += 1
                 yield line({"type": "token", "text": value})
+                builder.watch(value)
                 maybe_predict()
             elif kind == "reset":
                 yield line({"type": "reset"})
@@ -823,6 +832,8 @@ def events(run) -> Iterator[str]:
                 if run.gesture == "start":
                     yield line({"type": "session", "session": session_to_web(run.session)})
 
+        builder.watch(source)
+        source = builder.apply(source)
         if target.one_statement:
             view = save_statement_view(run, target, source)
         else:
@@ -832,9 +843,25 @@ def events(run) -> Iterator[str]:
         appended = False
         prediction_saved.set()
         yield line({"type": "meta", **target.meta()})
-        yield line({"type": "done", "view": view_to_web(view)})
+        yield line({"type": "done", "view": view_to_web(view), "building": builder.pending()})
         if run.cancel.is_set():
             return
+
+        if builder.pending():
+            yield line({"type": "status", "text": "Building the interactive piece"})
+            deadline = time.monotonic() + PIECE_AFTER_DONE_TIMEOUT
+            while builder.pending() and time.monotonic() < deadline:
+                if run.cancel.is_set():
+                    return
+                time.sleep(0.1)
+            row = run.store.get_view(str(view["id"]))
+            saved_source = str((row or view).get("source") or "")
+            built = builder.apply(saved_source)
+            if built != saved_source:
+                row = run.store.update_view(str(view["id"]), {"source": built})
+                if row is not None:
+                    view = row
+                    yield line({"type": "visual", "view": view_to_web(view)})
 
         # A still-running research pass or open image lookup may add real sources/related after
         # the view is already usable. Keep the connection open only for a bounded time and send
@@ -890,7 +917,7 @@ def events(run) -> Iterator[str]:
                 run.cancel.set()
 
         try:
-            drawn = explore_agent.draw_view_visuals(run, view)
+            drawn = None if builder.asked else explore_agent.draw_view_visuals(run, view)
         except Exception as exc:  # a drawing pass never turns a saved view into an error
             log.warning("Explore visual pass failed: %s", exc)
             drawn = None
