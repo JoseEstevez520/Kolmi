@@ -1141,14 +1141,10 @@ line, paragraph, cards".
 - Open with something readable at once, usually one or two short sentences. A Figure is one \
 option among others: use it only when the relations between parts are the point, and Chart \
 only with real numbers from the brief or sources (axes, units, source and date).
-- `Artifact(title, brief, height?)` is the piece to play with: when the subject has a quantity \
-to change, behaviours to compare or a process to run (a simulation, a calculator, a sheet whose \
-parts change together), commission exactly one and place it right after the opening text. Another \
-model builds it from your brief while you write, so the brief says what the person touches, what \
-changes and the real numbers or rules it follows. Look for one in most subjects; never more than \
-one per view, and none when there is nothing to play with. This goes for a topic's first view too: \
-if compound interest, a lever or the tides is the topic, the overview carries the Artifact above \
-its cards. Do not write `piece`.
+- `Artifact(title, brief, height?)` is an interactive piece, for something better understood by \
+touching it or seeing it live than by reading it. Whether a view has one, and where, is your \
+call. Another model builds it from your brief while you write, so the brief says what the person \
+touches, what changes and the real numbers or rules it follows. Do not write `piece`.
 - Use Diagram only when a real picture is needed that neither Figure nor Chart can show (a \
 molecule, an anatomy, a mechanism, a curve or timeline); it is drawn from a brief the same way. \
 Neither replaces a Figure or Chart that already shows the idea.
@@ -1442,7 +1438,7 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
             "\nInstruction: Write the first view for this session. Give breadth: a short "
             "overview and the session's regions as doors (Cards or a Figure "
             "grid). Open with something readable at once and pick the shape that fits the "
-            "subject. If the topic itself can be played with, commission one Artifact above the cards."
+            "subject."
         )
     elif run.gesture == "deeper":
         parts.append(
