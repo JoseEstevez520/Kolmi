@@ -49,6 +49,7 @@ const meta = (source) => [sourceDomain(source?.url), sourceDate(source)].filter(
           />
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="min-w-0 truncate text-label text-fg">{{ source.title }}</span>
+            <span v-if="source.credit" class="min-w-0 truncate text-meta text-fg-muted">{{ source.credit }}</span>
             <span v-if="meta(source)" class="min-w-0 truncate text-meta text-fg-muted">{{ meta(source) }}</span>
           </div>
           <a

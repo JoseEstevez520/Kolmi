@@ -47,7 +47,11 @@ onBeforeUnmount(() => roomyQuery.removeEventListener('change', onRoomy))
   <!-- In the header's row from the start: over the faded header in full screen. -->
   <div :class="!zen && !roomy ? 'sticky top-14 z-20 bg-bg px-4 py-2' : 'contents'">
     <Teleport defer :to="zen ? '#zen-actions' : '#header-actions'" :disabled="!zen && !roomy">
-      <div ref="bar" class="relative flex min-w-0 items-center gap-3" :class="zen || !roomy ? 'w-full' : 'w-96'">
+      <div
+        ref="bar"
+        class="relative flex min-w-0 items-center gap-3"
+        :class="[zen || !roomy ? 'w-full' : 'w-96', zen && 'pointer-events-auto bg-bg']"
+      >
         <div :class="fade" :inert="hidden">
           <Button :to="backTo" variant="ghost" size="icon" :icon="X" :aria-label="t('routes.reader.close')" :title="t('routes.reader.close')" />
         </div>

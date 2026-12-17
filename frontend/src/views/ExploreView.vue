@@ -40,6 +40,7 @@ import {
 } from '@lucide/vue'
 import ReaderSelection from '../components/ReaderSelection.vue'
 import ExploreComposer from '../components/explore/ExploreComposer.vue'
+import ExploreImages from '../components/explore/ExploreImages.vue'
 import ExploreMap from '../components/explore/ExploreMap.vue'
 import ExplorePieceBar from '../components/explore/ExplorePieceBar.vue'
 import ExploreRelated from '../components/explore/ExploreRelated.vue'
@@ -100,7 +101,18 @@ const setupSaving = ref(false)
 const setupError = ref('')
 const curio = ref(null)
 const scroller = ref(null)
-const readerRunner = computed(() => props.readerStream || streamReader)
+async function exploreReader(selection, context, options = {}) {
+  if (!props.readerStream && !options.detail) {
+    const warmed = await store.card({ concept: selection, context })
+    if (warmed?.text) {
+      options.onText?.(warmed.text)
+      options.onTextDone?.()
+      return warmed.text
+    }
+  }
+  return (props.readerStream || streamReader)(selection, context, options)
+}
+const readerRunner = computed(() => exploreReader)
 const headerBar = ref(null)
 const { hidden: headerHidden } = useIdleChrome(zen, headerBar, zen)
 const headerFade = computed(() => [
@@ -252,11 +264,16 @@ function cancelPrefetch() {
   prefetchScheduler.cancel()
 }
 
+function scrollToTop() {
+  window.scrollTo(0, 0)
+}
+
 // Route: /explore starts clean, /explore/:sessionId opens a saved session from the server.
 watch(
   () => route.params.sessionId,
   (sessionId) => {
     if (props.store) return
+    scrollToTop()
     if (sessionId) {
       if (String(state.session?.id) !== String(sessionId)) store.loadSession(String(sessionId))
     } else if (state.session) {
@@ -279,6 +296,7 @@ watch(
 watch(
   () => state.viewId,
   () => {
+    scrollToTop()
     clearSelection()
     cancelPrefetch()
     contextOpen.value = false
@@ -292,6 +310,13 @@ watch(
 watch(
   () => state.session?.id,
   () => prefetchScheduler.reset(),
+)
+
+watch(
+  () => state.loading,
+  (loading) => {
+    if (loading) scrollToTop()
+  },
 )
 
 watch(
@@ -547,6 +572,7 @@ async function runAction(action) {
       const item = action.item || {}
       const title = String(item.title || '').trim()
       if (!title) return
+      store.click({ key: `related:${title.toLowerCase()}`, kind: 'related', label: title })
       busyPiece.value = makePiece({
         kind: 'related',
         grain: 'card',
@@ -562,6 +588,7 @@ async function runAction(action) {
       })
     } else if (action.kind === 'concept-more') {
       curio.value?.close()
+      store.click({ key: `concept:${String(action.concept || '').toLowerCase()}`, kind: 'concept', label: action.concept })
       await store.step({
         gesture: 'deeper',
         piece: { kind: 'span', ref: action.concept, text: action.paragraph },
@@ -569,6 +596,8 @@ async function runAction(action) {
     } else if (action.kind === 'ask') {
       await store.answerAsk(action.option)
     } else if (action.kind === 'ghost') {
+      const title = String(action.ghost?.title || '').trim()
+      if (title) store.click({ key: `ghost:${title.toLowerCase()}`, kind: 'ghost', label: title })
       await store.openGhost(action.ghost)
     } else if (action.kind === 'map-compare') {
       await store.step({
@@ -642,6 +671,7 @@ function onMenuCompare(view) {
 function onConcept({ concept, context: paragraph, element }) {
   if (state.streaming || state.mapOpen) return
   clearSelection()
+  store.click({ key: `concept:${String(concept || '').toLowerCase()}`, kind: 'concept', label: concept })
   curio.value?.openAt({ text: concept, context: paragraph, anchor: element })
 }
 
@@ -729,56 +759,8 @@ function compareFromMap(a, b) {
   runAction({ kind: 'map-compare', fromId: a, otherId: b })
 }
 
-// Wheel out at the top, trackpad pinch or a two-finger pinch opens the map; Escape toggles the
-// map and closes the gesture bar first.
-let wheelAccum = 0
-let pinchStart = 0
-let pinchFired = false
-
-function onWheel(event) {
-  if (!state.session || state.mapOpen || state.streaming || setupOpen.value) return
-  if (event.ctrlKey) {
-    if (event.deltaY > 0) {
-      event.preventDefault()
-      openMap()
-    }
-    return
-  }
-  const top = (window.scrollY || document.documentElement.scrollTop || 0) <= 2
-  if (top && event.deltaY < -18) {
-    wheelAccum += -event.deltaY
-    if (wheelAccum > 70) {
-      wheelAccum = 0
-      event.preventDefault()
-      openMap()
-    }
-  } else {
-    wheelAccum = 0
-  }
-}
-
-const touchDistance = (touches) =>
-  Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)
-
-function onTouchStart(event) {
-  if (event.touches.length === 2) {
-    pinchStart = touchDistance(event.touches)
-    pinchFired = false
-  }
-}
-function onTouchMove(event) {
-  if (!pinchStart || event.touches.length !== 2) return
-  if (!state.session || state.mapOpen || setupOpen.value) return
-  const ratio = touchDistance(event.touches) / pinchStart
-  if (ratio < 0.78 && !pinchFired) {
-    pinchFired = true
-    openMap()
-  }
-}
-function onTouchEnd() {
-  if (pinchStart) pinchStart = 0
-}
-
+// The map opens only by an explicit action (the map button or Escape); scrolling never leaves the
+// view. Escape closes the gesture bar first and then toggles the map.
 function onKeydown(event) {
   if (event.key === 'Escape') {
     if (zen.value && !event.defaultPrevented && !setupOpen.value) {
@@ -845,35 +827,19 @@ function onPointerDown(event) {
   clearSelection()
 }
 
-function onScroll() {
-  if (state.mapOpen) wheelAccum = 0
-}
-
 onMounted(() => {
   onRoomy()
   store.loadProfile()
-  window.addEventListener('wheel', onWheel, { passive: false })
-  window.addEventListener('touchstart', onTouchStart, { passive: true })
-  window.addEventListener('touchmove', onTouchMove, { passive: true })
-  window.addEventListener('touchend', onTouchEnd, { passive: true })
-  window.addEventListener('touchcancel', onTouchEnd, { passive: true })
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('pointerdown', onPointerDown, { capture: true })
-  window.addEventListener('scroll', onScroll, { passive: true })
 })
 
 onBeforeUnmount(() => {
   roomyQuery.removeEventListener('change', onRoomy)
   exitZen()
   prefetchScheduler.cancel()
-  window.removeEventListener('wheel', onWheel)
-  window.removeEventListener('touchstart', onTouchStart)
-  window.removeEventListener('touchmove', onTouchMove)
-  window.removeEventListener('touchend', onTouchEnd)
-  window.removeEventListener('touchcancel', onTouchEnd)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pointerdown', onPointerDown, { capture: true })
-  window.removeEventListener('scroll', onScroll)
   store.abort()
 })
 
@@ -922,7 +888,13 @@ onBeforeUnmount(() => {
     <template v-else>
       <!-- The same row as the reader and writing a note: in the app's header, or over the faded
            header in full screen. Narrow screens keep it atop the page. -->
-      <div :class="!zen && (!roomy || !hasHeaderTarget) ? 'sticky top-14 z-20 bg-bg px-4 py-2' : 'contents'">
+      <div
+        :class="
+          !zen && (!roomy || !hasHeaderTarget)
+            ? ['sticky z-20 bg-bg px-4 py-2', hasHeaderTarget ? 'top-14' : 'top-0']
+            : 'contents'
+        "
+      >
         <Teleport
           defer
           :to="zen ? '#zen-actions' : '#header-actions'"
@@ -933,6 +905,8 @@ onBeforeUnmount(() => {
             :class="[
               'flex min-w-0 items-center gap-1.5',
               zen || !roomy ? 'w-full' : undefined,
+              zen && 'bg-bg',
+              headerHidden ? 'pointer-events-none' : 'pointer-events-auto',
               headerFade,
             ]"
             :inert="headerHidden"
@@ -1012,8 +986,11 @@ onBeforeUnmount(() => {
         </Teleport>
       </div>
 
-      <div v-if="state.loading" class="article pt-8" aria-busy="true">
-        <Skeleton class="mb-6 h-12 w-64" />
+      <div v-if="state.loading" class="article pt-5" aria-busy="true">
+        <div class="mb-6 flex items-center gap-3">
+          <Skeleton class="size-12 shrink-0 rounded-2xl" />
+          <Skeleton class="h-9 w-64" />
+        </div>
         <Skeleton class="mb-4 h-64 w-full rounded-[var(--radius-xl)]" />
         <SkeletonText :lines="4" />
       </div>
@@ -1086,6 +1063,8 @@ onBeforeUnmount(() => {
                 </h1>
                 <ExploreSources v-if="store.currentSources.length" :sources="store.currentSources" />
               </header>
+
+              <ExploreImages :sources="store.currentSources" :source="source" />
 
               <div class="mt-6">
                 <Menu context v-model:open="contextOpen" :modal="false">

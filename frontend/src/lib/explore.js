@@ -163,6 +163,8 @@ export const liveTransport = {
   step: (params, onEvent, signal) => streamExplore(params, onEvent, signal),
   known: ({ view_id, known }) => request('/explore_known', { method: 'POST', body: { view_id, known } }),
   prefetch: (params) => request('/explore_prefetch', { method: 'POST', body: params }),
+  card: (params) => request('/explore_card', { method: 'POST', body: params }),
+  click: (params) => request('/explore_click', { method: 'POST', body: params }),
   prefs: (prefs) => request('/explore_prefs', { method: 'POST', body: { prefs } }),
   remove: (session_id) => request('/explore_delete', { method: 'POST', body: { session_id } }),
 }
@@ -892,6 +894,48 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     }
   }
 
+  // Read a concept's pre-warmed card. A miss returns null quickly and the caller streams the
+  // normal Curio answer, so prediction never delays the click.
+  async function card(params = {}) {
+    if (!state.session || !state.viewId) return null
+    if (typeof transport.card !== 'function') return null
+    const body = {
+      session_id: state.session.id,
+      view_id: state.viewId,
+      concept: String(params.concept || ''),
+      context: String(params.context || '').slice(0, 4000),
+    }
+    try {
+      // Never let a slow card lookup hold up the Curio click: after a short wait, stream normally.
+      const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 350))
+      return await Promise.race([
+        Promise.resolve(transport.card(body)).catch(() => null),
+        timeout,
+      ])
+    } catch {
+      return null
+    }
+  }
+
+  // Best-effort prediction log: what was offered is logged by the server; a click updates it.
+  function click(params = {}) {
+    if (!state.session || !state.viewId) return
+    if (typeof transport.click !== 'function') return
+    const body = {
+      session_id: state.session.id,
+      view_id: state.viewId,
+      key: String(params.key || ''),
+      kind: String(params.kind || ''),
+      label: String(params.label || '').slice(0, 200),
+    }
+    if (!body.key) return
+    try {
+      Promise.resolve(transport.click(body)).catch(() => {})
+    } catch {
+      // invisible and best-effort
+    }
+  }
+
   function compareWith(otherId, piece = null) {
     return step({
       gesture: 'compare',
@@ -1076,6 +1120,8 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     openView,
     openGhost,
     prefetch,
+    card,
+    click,
     compareWith,
     back,
     forward,

@@ -69,7 +69,7 @@ onMounted(async () => {
         </template>
       </SidebarLayoutHeader>
       <div class="pointer-events-none fixed inset-x-0 top-0 z-30 flex h-14 items-center">
-        <div id="zen-actions" class="article pointer-events-auto flex justify-end bg-bg empty:hidden" />
+        <div id="zen-actions" class="article flex justify-end empty:hidden" />
       </div>
       <main class="pt-4 pb-24">
         <ExploreView :store="store" :reader-stream="fakeReader" />

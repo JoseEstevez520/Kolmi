@@ -306,6 +306,7 @@ const SOURCES = {
       kind: 'image',
       via: 'monid/wikimedia/search',
       provider: 'wikimedia',
+      credit: 'Blausen Medical · CC BY 3.0',
       date: '2014-10-20',
       image:
         'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Blausen_0657_MultipolarNeuron.png/960px-Blausen_0657_MultipolarNeuron.png',

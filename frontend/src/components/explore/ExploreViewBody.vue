@@ -312,13 +312,22 @@ function onKeydown(event) {
 .explore-body :deep(a[href^="concept:"]) {
   color: var(--color-fg);
   text-decoration-line: underline;
-  text-decoration-style: dotted;
+  text-decoration-style: solid;
   text-decoration-color: var(--color-border-strong);
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: 1.5px;
   text-underline-offset: 0.2em;
   cursor: pointer;
   border-radius: var(--radius-sm);
   transition: text-decoration-color 150ms var(--ease-soft, ease-out);
+}
+.explore-body :deep(a[href^="concept:"]::after) {
+  content: "↗";
+  display: inline-block;
+  margin-left: 0.12em;
+  font-size: 0.72em;
+  line-height: 1;
+  color: var(--color-fg-muted);
+  text-decoration: none;
 }
 .explore-body :deep(a[href^="concept:"]:hover),
 .explore-body :deep(a[href^="concept:"]:focus-visible) {

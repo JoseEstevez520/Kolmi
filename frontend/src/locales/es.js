@@ -325,6 +325,7 @@ export default {
     concept: {
       seeMore: 'Ver más',
     },
+    images: { label: 'Imagen' },
     sources: {
       label: 'Fuentes ({n})',
       open: 'Abrir {title}',
