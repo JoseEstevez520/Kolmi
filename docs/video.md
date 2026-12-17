@@ -48,7 +48,7 @@ Placing the MP4 on a course is the existing, separate flow for study videos (Adm
 The API container is small on purpose (384 MB); a render needs a browser, FFmpeg and a voice.
 The worker is its own opt-in service: `docker compose --profile video up -d video-worker`
 (`deploy/video.Dockerfile`; **never built in CI or by the author, no Docker was available: the
-first build is the test**). Apply `supabase/migrations/20261217120000_video_jobs.sql` first.
+first build is the test**). Apply `supabase/migrations/20261217130000_video_jobs.sql` first.
 Outside Docker: `npm ci && npm run build` in `video/`, then `python -m app.video.worker` with FFmpeg,
 Node and Chrome (`hyperframes browser ensure`) on the machine.
 

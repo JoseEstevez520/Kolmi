@@ -1,0 +1,5 @@
+root = Page([title, code, input, output])
+title = Title("Transformar un array con map")
+code = Code("[1, 2, 3].map(x => x * 2)")
+input = Array(["1", "2", "3"])
+output = Array(["2", "4", "6"])

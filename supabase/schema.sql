@@ -516,7 +516,7 @@ on conflict (id) do nothing;
 alter table public.settings add column if not exists export_enabled boolean not null default true;
 
 -- Lesson videos (the plan, its render job and the MP4's place in the `videos` bucket).
--- migrations/20261217120000_video_jobs.sql.
+-- migrations/20261217130000_video_jobs.sql.
 create table if not exists video_jobs (
   id bigserial primary key,
   user_id uuid not null references profiles(id) on delete cascade,

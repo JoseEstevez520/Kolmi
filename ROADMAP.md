@@ -10,7 +10,7 @@ Apply these migrations before deploying, in this order (in the Supabase SQL edit
 1. `supabase/migrations/20261215120000_setup_token_admin.sql`
 2. `supabase/migrations/20261215130000_first_run.sql`
 3. `supabase/migrations/20261216150000_route_videos.sql`
-4. `supabase/migrations/20261217120000_video_jobs.sql`
+4. `supabase/migrations/20261217130000_video_jobs.sql`
 
 ## Done
 
@@ -379,7 +379,7 @@ Same tools, same loop, another trigger.
   leaves the file in a private bucket (`render_educational_video`, `get_video_job`). Nothing is
   published by itself. Built and run end to end on one VM; the worker image, the Google/Monid
   voices, listening quality and an admin screen are not done. Apply
-  `supabase/migrations/20261217120000_video_jobs.sql` before deploying. See [docs/video.md](docs/video.md).
+  `supabase/migrations/20261217130000_video_jobs.sql` before deploying. See [docs/video.md](docs/video.md).
 - [ ] **Artifacts**: a place for study material made outside the pages (videos, exercises, interactive pieces), and later generating them in Kolmi.
 - [ ] **Live notes: follow the class through someone's notes** — during a class, one person takes
   notes and the rest watch them appear in real time, to keep up when they get lost, miss a moment

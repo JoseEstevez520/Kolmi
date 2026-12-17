@@ -1,0 +1,11 @@
+{
+  "title": "Transformar un array con map",
+  "scenes": [
+    {"narration": "Con map podemos transformar cada elemento de un array. Veamos un ejemplo.",
+     "visual": "root = Page([Title(\"Transformar un array con map\")])"},
+    {"narration": "Partimos del array uno, dos, tres. Llamamos a map con una función que multiplica por dos. El resultado es un array nuevo.",
+     "visual": "root = Page([Code(\"[1, 2, 3].map(x => x * 2)\"), Array([\"1\", \"2\", \"3\"]), Array([\"2\", \"4\", \"6\"])])"},
+    {"narration": "El array original no cambia: map siempre devuelve uno nuevo.",
+     "visual": "root = Page([Title(\"map no modifica el original\"), Array([\"1\", \"2\", \"3\"])])"}
+  ]
+}
