@@ -2941,6 +2941,15 @@ def write_full_source(llm: LLM, run: Run, plan: Plan, *, add_to_current: bool = 
         raise ValueError("the model wrote a view that breaks the catalogue")
 
 
+def _same_statements(streamed: str, source: str) -> bool:
+    """Whether the screen already holds the saved view. The model's blank lines are only layout:
+    resetting over them would blank the view and draw it again."""
+    def lines(text: str) -> list[str]:
+        return [line.rstrip() for line in text.splitlines() if line.strip()]
+
+    return lines(streamed) == lines(source)
+
+
 def _source_chunks(source: str) -> list[str]:
     lines = source.splitlines(keepends=True)
     return lines or [source]
@@ -3090,8 +3099,7 @@ def stream_full_source(
         else:
             source, problems = _strict_repair(source)
             if not problems and source is not None:
-                streamed = "".join(emitted)
-                if streamed != source and streamed.rstrip("\n") != source:
+                if not _same_statements("".join(emitted), source):
                     yield STREAM_RESET
                     for chunk in _source_chunks(source):
                         if chunk:

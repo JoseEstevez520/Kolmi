@@ -96,6 +96,17 @@ def test_stream_full_source_emits_complete_statements_before_model_finishes():
     assert "".join(tokens) == source
 
 
+def test_blank_lines_between_statements_do_not_redraw_the_view(monkeypatch):
+    client = _Client()
+    ui = CharByCharLLM(SOURCE.replace("\n", "\n\n"))
+    _wire(monkeypatch, _orch({**START_PLAN, "sources": []}), ui)
+    events = _read_events(
+        stream_explore(_ctx(client), ExploreStreamParams(gesture="start", topic="neuroscience")),
+        ui,
+    )
+    assert "reset" not in [event["type"] for event in events]
+
+
 def test_stream_full_source_skips_unsafe_and_unknown_statements(monkeypatch):
     client = _Client()
     ui = CharByCharLLM(UNSAFE_SOURCE)
