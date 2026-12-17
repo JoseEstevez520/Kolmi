@@ -1,0 +1,108 @@
+{
+  "title": "CRISPR in 2026",
+  "icon": "pencil",
+  "region": "mechanism",
+  "summary": "CRISPR has grown from cutting DNA into base and prime editing, with several therapies in clinical use or trials.",
+  "brief": "Text-first deep view: open with one bold line on where CRISPR stands in 2026, then two short Text blocks on how Cas9 cuts DNA and how base and prime editing differ. Add a Cards grid of the five session regions as doors with relation scent, then Steps for the editing process and a Table comparing Cas9, base editing and prime editing. Cite the sources.",
+  "sources": [
+    {
+      "title": "Genome editing",
+      "url": "https://www.nih.gov/research-training/genome-editing",
+      "kind": "web",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "NIH introduction to CRISPR-Cas9 and other genome-editing approaches."
+    },
+    {
+      "title": "CRISPR",
+      "url": "https://www.nature.com/subjects/crispr",
+      "kind": "paper",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "Research and reviews on CRISPR mechanisms, base editing and prime editing."
+    },
+    {
+      "title": "CRISPR and base-editing clinical progress",
+      "url": "https://www.genome.gov/about-genomics/fact-sheets/CRISPR",
+      "kind": "news",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "An overview of approved CRISPR therapies and newer editing trials."
+    }
+  ],
+  "related": [
+    {
+      "title": "Base editing",
+      "icon": "pencil",
+      "relation": "example_of"
+    },
+    {
+      "title": "Prime editing",
+      "icon": "pencil",
+      "relation": "example_of"
+    },
+    {
+      "title": "Casgevy",
+      "icon": "flask",
+      "relation": "used_in"
+    },
+    {
+      "title": "Off-target effects",
+      "icon": "bug",
+      "relation": "causes"
+    }
+  ],
+  "ghosts": [
+    {
+      "title": "Prime editing in vivo",
+      "icon": "pencil",
+      "region": "editing",
+      "relation": "leads_to"
+    },
+    {
+      "title": "CRISPR screening",
+      "icon": "search",
+      "region": "mechanism",
+      "relation": "used_in"
+    },
+    {
+      "title": "Germline editing",
+      "icon": "shield",
+      "region": "ethics",
+      "relation": "related"
+    },
+    {
+      "title": "Lipid nanoparticle delivery",
+      "icon": "package",
+      "region": "therapy",
+      "relation": "used_in"
+    }
+  ],
+  "regions": [
+    {
+      "id": "mechanism",
+      "title": "How it works",
+      "icon": "puzzle"
+    },
+    {
+      "id": "editing",
+      "title": "Base & prime editing",
+      "icon": "pencil"
+    },
+    {
+      "id": "therapy",
+      "title": "Therapies",
+      "icon": "flask"
+    },
+    {
+      "id": "trials",
+      "title": "Clinical trials",
+      "icon": "list-checks"
+    },
+    {
+      "id": "ethics",
+      "title": "Access & ethics",
+      "icon": "shield"
+    }
+  ]
+}

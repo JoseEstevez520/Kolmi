@@ -1,4 +1,4 @@
-import { h, inject, ref } from 'vue'
+import { h, inject, ref, unref, watch } from 'vue'
 import {
   Accordion,
   AccordionContent,
@@ -49,7 +49,9 @@ import { createParser, useIsStreaming } from '@openuidev/vue-lang'
 // The runtime an Artifact's piece runs on, served as a file of its own: only a page with a piece
 // loads it, inside the piece's frame.
 import sandboxRuntime from 'elastic-ui/sandbox-runtime.js?url'
+import { allowedImageUrl, safeLinkUrl } from '../explore-sources.js'
 import { buildLibrary, ROOT } from './catalog.js'
+import { ALLOWED_IMAGES } from './context.js'
 import { COLOR_VALUES } from './colors.js'
 import { iconFor } from './icons.js'
 import { logoFor } from './logos.js'
@@ -71,9 +73,6 @@ function renderer(render) {
   }
 }
 
-// A Markdown block that flows in the page's own Prose instead of opening a second article.
-const markdown = (source) => h(Markdown, { source: source ?? '', class: 'contents' })
-
 // A child component's props, read as data (a session's events, a terminal's entries).
 const propsOf = (node) => node?.props ?? {}
 const list = (value) => (Array.isArray(value) ? value : [])
@@ -94,237 +93,301 @@ const layoutOf = (value) => (value === 'row' || value === 'column' || value === 
 // -- cards -----------------------------------------------------------------------------------
 
 // A link to a page of the notes (`/node/12`) goes through the router, so it never reloads the app.
-function card({ title = '', text, href, image }) {
-  const link = href?.startsWith('/') ? { to: href } : { href: href || undefined }
-  return h(Card, { size: 'sm', ...link, class: 'h-full' }, () => [
-    image ? h(CardImage, { src: image, alt: title, fade: true, class: 'aspect-video' }) : null,
-    h(CardHeader, { class: 'gap-1' }, () => [
-      h(CardTitle, { as: 'h3' }, () => title),
-      text ? h(CardDescription, null, () => text) : null,
-    ]),
-  ])
+// Its image is a remote https URL drawn lazy with a skeleton until it loads; when the view has an
+// allowed-image set (Explore), it must be one of that view's source images.
+const CardView = {
+  name: 'CardView',
+  props: { item: { type: Object, default: () => ({}) } },
+  setup(props) {
+    const allowed = inject(ALLOWED_IMAGES, null)
+    const loaded = ref(false)
+    const failed = ref(false)
+    watch(
+      () => props.item?.image,
+      () => {
+        loaded.value = false
+        failed.value = false
+      },
+    )
+    return () => {
+      const { title = '', text, href, image } = props.item ?? {}
+      const src = allowedImageUrl(image, unref(allowed))
+      // In Explore, a model-written card link is only followed when it is an explicit http(s)
+      // URL; anywhere else a path stays an app route and a full URL a normal link.
+      const safeHref = allowed != null ? safeLinkUrl(href) : null
+      const link =
+        allowed != null
+          ? safeHref
+            ? { href: safeHref }
+            : {}
+          : href?.startsWith('/')
+            ? { to: href }
+            : { href: href || undefined }
+      const showImage = Boolean(src) && !failed.value
+      return h(Card, { size: 'sm', ...link, class: ['h-full', showImage && 'relative'] }, () => [
+        showImage
+          ? h(CardImage, {
+              src,
+              alt: title,
+              fade: true,
+              class: ['aspect-video', !loaded.value && 'opacity-0'],
+              referrerpolicy: 'no-referrer',
+              onLoad: () => (loaded.value = true),
+              onError: () => (failed.value = true),
+            })
+          : null,
+        showImage && !loaded.value
+          ? h(Skeleton, {
+              class: 'pointer-events-none absolute inset-x-0 top-0 aspect-video rounded-none',
+            })
+          : null,
+        h(CardHeader, { class: 'gap-1' }, () => [
+          h(CardTitle, { as: 'h3' }, () => title),
+          text ? h(CardDescription, null, () => text) : null,
+        ]),
+      ])
+    }
+  },
 }
 
-// A cell's Markdown (`code`, **bold**), in the table's own type rather than an article's.
-const cell = (value) => h(Markdown, { source: String(value ?? ''), class: 'text-ui [color:inherit] [&_p]:m-0' })
+const cardNode = {
+  props: declared,
+  setup: (p) => () => h(CardView, { item: p.props ?? {} }),
+}
 
 // Line numbers such as "3-5, 9"; anything else (a model pasting the code) lights up what the step adds.
 const lineRanges = (value) => (/^\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*$/.test(value ?? '') ? value : undefined)
 
 // -- the renderers ---------------------------------------------------------------------------
 
-export const renderers = {
-  Page: renderer((props, renderNode) => h(Prose, null, () => renderNode(props.blocks ?? []))),
+export function createRenderers({ html = true } = {}) {
+  // A Markdown block that flows in the page's own Prose instead of opening a second article.
+  const markdown = (source, className = 'contents') =>
+    h(Markdown, { source: source ?? '', html, class: className })
 
-  Heading: renderer(({ text = '', level }) =>
-    h(level === 3 ? 'h3' : 'h2', { id: slugify(text) }, text),
-  ),
+  // A cell's Markdown (`code`, **bold**), in the table's own type rather than an article's.
+  const cell = (value) =>
+    h(Markdown, { source: String(value ?? ''), html, class: 'text-ui [color:inherit] [&_p]:m-0' })
 
-  Text: renderer(({ markdown: source }) => markdown(source)),
+  return {
+    Page: renderer((props, renderNode) => h(Prose, null, () => renderNode(props.blocks ?? []))),
 
-  CodeBlock: renderer(({ code = '', language, title }) =>
-    h(CodeBlock, { code, language, title }),
-  ),
+    Heading: renderer(({ text = '', level }) =>
+      h(level === 3 ? 'h3' : 'h2', { id: slugify(text) }, text),
+    ),
 
-  CodeDiff: renderer(({ before = '', after = '', file }) => h(CodeDiff, { before, after, file })),
+    Text: renderer(({ markdown: source }) => markdown(source)),
 
-  // Each step carries the whole code as it stands then; the file is the walkthrough's, one for all.
-  CodeWalkthrough: renderer(({ steps, file }) => {
-    const rows = list(steps).map(propsOf).filter((step) => step.code)
-    if (!rows.length) return null
-    return h(CodeWalkthrough, { class: 'my-8' }, () =>
-      rows.map(({ title, text, code, highlight }, i) =>
-        h(CodeWalkthroughStep, { key: i, title, code, highlight: lineRanges(highlight), file }, () => markdown(text)),
-      ),
-    )
-  }),
-  WalkthroughStep: renderer(() => null),
+    CodeBlock: renderer(({ code = '', language, title }) =>
+      h(CodeBlock, { code, language, title }),
+    ),
 
-  Callout: renderer(({ type = 'note', text, title }) =>
-    h(Callout, { type, title }, () => markdown(text)),
-  ),
+    CodeDiff: renderer(({ before = '', after = '', file }) => h(CodeDiff, { before, after, file })),
 
-  Steps: renderer(({ items }, renderNode) =>
-    h(Steps, { static: true }, () => renderNode(items ?? [])),
-  ),
-
-  StepItem: renderer(({ title, text }) => h(StepsItem, { title }, () => markdown(text))),
-
-  Table: renderer(({ columns, rows, caption }) => {
-    const cols = list(columns)
-    if (!cols.length) return null
-    return h(Table, null, () => [
-      h(TableHeader, null, () => h(TableRow, null, () => cols.map((name, i) => h(TableHead, { key: i }, () => cell(name))))),
-      h(TableBody, null, () =>
-        list(rows).map((row, r) =>
-          h(TableRow, { key: r }, () => cols.map((_, i) => h(TableCell, { key: i }, () => cell(list(row)[i])))),
+    // Each step carries the whole code as it stands then; the file is the walkthrough's, one for all.
+    CodeWalkthrough: renderer(({ steps, file }) => {
+      const rows = list(steps).map(propsOf).filter((step) => step.code)
+      if (!rows.length) return null
+      return h(CodeWalkthrough, { class: 'my-8' }, () =>
+        rows.map(({ title, text, code, highlight }, i) =>
+          h(CodeWalkthroughStep, { key: i, title, code, highlight: lineRanges(highlight), file }, () => markdown(text)),
         ),
-      ),
-      caption ? h(TableCaption, null, () => caption) : null,
-    ])
-  }),
-
-  DescriptionList: renderer(({ items }, renderNode) =>
-    h(DescriptionList, { divided: true, class: 'not-prose' }, () => renderNode(items ?? [])),
-  ),
-
-  // The term goes in the `#term` slot so its inline Markdown (`code`, **bold**) is drawn, as in a cell.
-  DescriptionItem: renderer(({ term, text }) =>
-    h(DescriptionItem, null, {
-      term: () => cell(term),
-      default: () => h(Markdown, { source: text ?? '', class: 'text-fg-secondary [&_p]:m-0' }),
+      )
     }),
-  ),
+    WalkthroughStep: renderer(() => null),
 
-  Accordion: renderer(({ items }) =>
-    h(Accordion, { type: 'multiple' }, () =>
-      list(items).map((item, i) => {
-        const { title = '', text } = propsOf(item)
-        return h(AccordionItem, { value: String(i), key: i }, () => [
-          h(AccordionTrigger, null, () => title),
-          h(AccordionContent, null, () => markdown(text)),
-        ])
+    Callout: renderer(({ type = 'note', text, title }) =>
+      h(Callout, { type, title }, () => markdown(text)),
+    ),
+
+    Steps: renderer(({ items }, renderNode) =>
+      h(Steps, { static: true }, () => renderNode(items ?? [])),
+    ),
+
+    StepItem: renderer(({ title, text }) => h(StepsItem, { title }, () => markdown(text))),
+
+    Table: renderer(({ columns, rows, caption }) => {
+      const cols = list(columns)
+      if (!cols.length) return null
+      return h(Table, null, () => [
+        h(TableHeader, null, () => h(TableRow, null, () => cols.map((name, i) => h(TableHead, { key: i }, () => cell(name))))),
+        h(TableBody, null, () =>
+          list(rows).map((row, r) =>
+            h(TableRow, { key: r }, () => cols.map((_, i) => h(TableCell, { key: i }, () => cell(list(row)[i])))),
+          ),
+        ),
+        caption ? h(TableCaption, null, () => caption) : null,
+      ])
+    }),
+
+    DescriptionList: renderer(({ items }, renderNode) =>
+      h(DescriptionList, { divided: true, class: 'not-prose' }, () => renderNode(items ?? [])),
+    ),
+
+    // The term goes in the `#term` slot so its inline Markdown (`code`, **bold**) is drawn, as in a cell.
+    DescriptionItem: renderer(({ term, text }) =>
+      h(DescriptionItem, null, {
+        term: () => cell(term),
+        default: () => markdown(text, 'text-fg-secondary [&_p]:m-0'),
       }),
     ),
-  ),
-  AccordionItem: renderer(() => null),
 
-  Cards: renderer(({ items }) =>
-    h('div', { class: 'not-prose grid gap-4 sm:grid-cols-2' }, list(items).map((item) => card(propsOf(item)))),
-  ),
-  Card: renderer((props) => card(props)),
-
-  // In the text's colour: the app is grey, and colour only carries meaning (design.md).
-  Logos: renderer(({ names }) =>
-    h(LogoList, null, () =>
-      list(names).map((name) => h(LogoListItem, { key: String(name), icon: logoFor(name), mono: true }, () => String(name))),
+    Accordion: renderer(({ items }) =>
+      h(Accordion, { type: 'multiple' }, () =>
+        list(items).map((item, i) => {
+          const { title = '', text } = propsOf(item)
+          return h(AccordionItem, { value: String(i), key: i }, () => [
+            h(AccordionTrigger, null, () => title),
+            h(AccordionContent, null, () => markdown(text)),
+          ])
+        }),
+      ),
     ),
-  ),
+    AccordionItem: renderer(() => null),
 
-  TerminalReplay: renderer(({ entries, title }) => {
-    const rows = list(entries)
-      .map(propsOf)
-      .filter((entry) => entry.command)
-      .map(({ command, output, comment }) => ({ command, output, comment }))
-    return rows.length ? h(TerminalReplay, { entries: rows, title }) : null
-  }),
-  TerminalEntry: renderer(() => null),
-
-  AgentReplay: renderer(({ events }) => {
-    const out = list(events).flatMap((node) => {
-      const p = propsOf(node)
-      if (node?.typeName === 'AgentPrompt' && p.text) return [{ kind: 'prompt', text: p.text, note: p.note }]
-      if (node?.typeName === 'AgentAnswer' && p.text) {
-        return [{ kind: 'answer', text: p.text, note: p.note, code: p.code ? { code: p.code } : undefined }]
-      }
-      if (node?.typeName === 'AgentStep' && p.running) {
-        return [
-          {
-            kind: 'step',
-            running: p.running,
-            done: p.done || p.running,
-            icon: iconFor(p.icon),
-            output: p.output,
-            note: p.note,
-            permission: p.permission,
-            asking: p.permission?.startsWith('ask') ? p.running : undefined,
-          },
-        ]
-      }
-      return []
-    })
-    return out.length ? h(AgentReplay, { events: out }) : null
-  }),
-  AgentPrompt: renderer(() => null),
-  AgentStep: renderer(() => null),
-  AgentAnswer: renderer(() => null),
-
-  Chat: renderer(({ messages }, renderNode) =>
-    h('div', { class: 'not-prose my-6 flex flex-col gap-6 rounded-[var(--radius-xl)] bg-bg-subtle p-4 sm:p-6' }, renderNode(messages ?? [])),
-  ),
-  ChatMessage: renderer(({ role, text }) =>
-    h(ChatMessage, { role: role === 'user' ? 'user' : 'assistant' }, () =>
-      h(Markdown, { source: text ?? '', class: '[&>:first-child]:mt-0 [&>:last-child]:mb-0' }),
+    Cards: renderer(({ items }) =>
+      h(
+        'div',
+        { class: 'not-prose grid gap-4 sm:grid-cols-2' },
+        list(items).map((item, index) => h(CardView, { key: index, item: propsOf(item) })),
+      ),
     ),
-  ),
+    Card: cardNode,
 
-  // The figure pieces, on elastic-ui's diagram parts. A row runs down when it no longer fits and
-  // its arrows turn with it; that is the library's, measured from the parts.
-  Figure: renderer(({ label = '', parts, layout, caption }, renderNode) =>
-    h(Diagram, { label, caption, class: 'rounded-[var(--radius-xl)] bg-bg-subtle p-5 sm:p-6' }, () =>
-      h(DiagramGroup, { layout: layoutOf(layout) ?? 'row' }, () => renderNode(parts ?? [])),
+    // In the text's colour: the app is grey, and colour only carries meaning (design.md).
+    Logos: renderer(({ names }) =>
+      h(LogoList, null, () =>
+        list(names).map((name) => h(LogoListItem, { key: String(name), icon: logoFor(name), mono: true }, () => String(name))),
+      ),
     ),
-  ),
 
-  Group: renderer(({ parts, layout }, renderNode) =>
-    h(DiagramGroup, { layout: layoutOf(layout) ?? 'column' }, () => renderNode(parts ?? [])),
-  ),
+    TerminalReplay: renderer(({ entries, title }) => {
+      const rows = list(entries)
+        .map(propsOf)
+        .filter((entry) => entry.command)
+        .map(({ command, output, comment }) => ({ command, output, comment }))
+      return rows.length ? h(TerminalReplay, { entries: rows, title }) : null
+    }),
+    TerminalEntry: renderer(() => null),
 
-  Area: renderer(({ title = '', parts, color, icon, note, layout }, renderNode) =>
-    h(
-      DiagramArea,
-      { title, icon: iconFor(icon), color: colorOf(color), note, layout: layoutOf(layout) },
-      list(parts).length ? () => renderNode(parts) : undefined,
+    AgentReplay: renderer(({ events }) => {
+      const out = list(events).flatMap((node) => {
+        const p = propsOf(node)
+        if (node?.typeName === 'AgentPrompt' && p.text) return [{ kind: 'prompt', text: p.text, note: p.note }]
+        if (node?.typeName === 'AgentAnswer' && p.text) {
+          return [{ kind: 'answer', text: p.text, note: p.note, code: p.code ? { code: p.code } : undefined }]
+        }
+        if (node?.typeName === 'AgentStep' && p.running) {
+          return [
+            {
+              kind: 'step',
+              running: p.running,
+              done: p.done || p.running,
+              icon: iconFor(p.icon),
+              output: p.output,
+              note: p.note,
+              permission: p.permission,
+              asking: p.permission?.startsWith('ask') ? p.running : undefined,
+            },
+          ]
+        }
+        return []
+      })
+      return out.length ? h(AgentReplay, { events: out }) : null
+    }),
+    AgentPrompt: renderer(() => null),
+    AgentStep: renderer(() => null),
+    AgentAnswer: renderer(() => null),
+
+    Chat: renderer(({ messages }, renderNode) =>
+      h('div', { class: 'not-prose my-6 flex flex-col gap-6 rounded-[var(--radius-xl)] bg-bg-subtle p-4 sm:p-6' }, renderNode(messages ?? [])),
     ),
-  ),
+    ChatMessage: renderer(({ role, text }) =>
+      h(ChatMessage, { role: role === 'user' ? 'user' : 'assistant' }, () =>
+        markdown(text, '[&>:first-child]:mt-0 [&>:last-child]:mb-0'),
+      ),
+    ),
 
-  Chip: renderer(({ text = '', color, icon, note }) =>
-    h(DiagramChip, { icon: iconFor(icon), color: colorOf(color), note }, () => text),
-  ),
+    // The figure pieces, on elastic-ui's diagram parts. A row runs down when it no longer fits and
+    // its arrows turn with it; that is the library's, measured from the parts.
+    Figure: renderer(({ label = '', parts, layout, caption }, renderNode) =>
+      h(Diagram, { label, caption, class: 'rounded-[var(--radius-xl)] bg-bg-subtle p-5 sm:p-6' }, () =>
+        h(DiagramGroup, { layout: layoutOf(layout) ?? 'row' }, () => renderNode(parts ?? [])),
+      ),
+    ),
 
-  Label: renderer(({ text = '', icon, color }) =>
-    h(DiagramItem, { icon: iconFor(icon), color: colorOf(color) }, () => text),
-  ),
+    Group: renderer(({ parts, layout }, renderNode) =>
+      h(DiagramGroup, { layout: layoutOf(layout) ?? 'column' }, () => renderNode(parts ?? [])),
+    ),
 
-  Arrow: renderer(({ label, both }) => h(DiagramArrow, { label, both: !!both })),
+    Area: renderer(({ title = '', parts, color, icon, note, layout }, renderNode) =>
+      h(
+        DiagramArea,
+        { title, icon: iconFor(icon), color: colorOf(color), note, layout: layoutOf(layout) },
+        list(parts).length ? () => renderNode(parts) : undefined,
+      ),
+    ),
 
-  // Drawn as an image by the library, so the SVG cannot run scripts or reach the page. A page
-  // written before briefs carried the SVG as its second argument. While the drawing is still
-  // being built from its brief, a placeholder holds its place.
-  Diagram: renderer(({ label = '', brief = '', caption, svg }, _, streaming) => {
-    const source = svg || (brief.trim().startsWith('<svg') ? brief : '')
-    if (!/<\/svg>\s*$/i.test(source)) return streaming ? visualPlaceholder(label) : null
-    return h(Diagram, { label, caption, class: 'rounded-[var(--radius-xl)] bg-bg-subtle p-4 sm:p-5' }, () =>
-      h(DiagramImage, { svg: source }),
-    )
-  }),
+    Chip: renderer(({ text = '', color, icon, note }) =>
+      h(DiagramChip, { icon: iconFor(icon), color: colorOf(color), note }, () => text),
+    ),
 
-  // Values on real axes, the library's Chart. The axes keep only what the catalogue offers.
-  Chart: renderer(({ label = '', series, variant, x, y, caption }) => {
-    const drawn = list(series)
-      .map(propsOf)
-      .map(({ name = '', points, color }) => ({
-        name,
-        color: colorOf(color),
-        points: list(points).filter((p) => p && p.x != null && Number.isFinite(Number(p.y))).map((p) => ({ x: p.x, y: Number(p.y), label: p.label || undefined })),
-      }))
-      .filter((one) => one.points.length)
-    if (!drawn.length) return null
-    return h(Chart, {
-      label,
-      caption,
-      series: drawn,
-      variant: ['line', 'bars', 'points'].includes(variant) ? variant : 'line',
-      x: axisOf(x),
-      y: axisOf(y),
-      class: 'not-prose my-8',
-    })
-  }),
-  ChartSeries: renderer(() => null),
+    Label: renderer(({ text = '', icon, color }) =>
+      h(DiagramItem, { icon: iconFor(icon), color: colorOf(color) }, () => text),
+    ),
 
-  // An interactive piece in the library's sandboxed frame: no way to the app or the network, the
-  // theme's tokens, and as tall as what it holds. `height` is only where it starts. A piece made
-  // of the library's parts (a Vue component, from <template>) runs on the sandbox runtime; a page
-  // written before it carries a whole HTML document, in that slot or, older, in the brief's.
-  // While the server builds the component from its brief, a placeholder shows its title and shape.
-  Artifact: renderer(({ title = '', brief = '', height, piece }, _, streaming, onPieceError) => {
-    const common = { label: title, height: Number(height) > 0 ? Number(height) : undefined, bare: true, onError: onPieceError }
-    if (hasPiece(piece)) return h(PieceFrame, { ...common, piece, runtime: sandboxRuntime })
-    const html = !/^\s*<template[\s>]/i.test(piece ?? '') ? piece || (/^\s*<(!doctype|html)/i.test(brief) ? brief : '') : ''
-    if (html && (!streaming || /<\/(html|body|script|div)>\s*$/i.test(html))) return h(SandboxFrame, { ...common, html })
-    return streaming ? visualPlaceholder(title, true) : null
-  }),
+    Arrow: renderer(({ label, both }) => h(DiagramArrow, { label, both: !!both })),
+
+    // Drawn as an image by the library, so the SVG cannot run scripts or reach the page. A page
+    // written before briefs carried the SVG as its second argument. While the drawing is still
+    // being built from its brief, a placeholder holds its place.
+    Diagram: renderer(({ label = '', brief = '', caption, svg }) => {
+      const source = svg || (brief.trim().startsWith('<svg') ? brief : '')
+      if (!/<\/svg>\s*$/i.test(source)) return visualPlaceholder(label)
+      return h(Diagram, { label, caption, class: 'rounded-[var(--radius-xl)] bg-bg-subtle p-4 sm:p-5' }, () =>
+        h(DiagramImage, { svg: source }),
+      )
+    }),
+
+    // Values on real axes, the library's Chart. The axes keep only what the catalogue offers.
+    Chart: renderer(({ label = '', series, variant, x, y, caption }) => {
+      const drawn = list(series)
+        .map(propsOf)
+        .map(({ name = '', points, color }) => ({
+          name,
+          color: colorOf(color),
+          points: list(points).filter((p) => p && p.x != null && Number.isFinite(Number(p.y))).map((p) => ({ x: p.x, y: Number(p.y), label: p.label || undefined })),
+        }))
+        .filter((one) => one.points.length)
+      if (!drawn.length) return null
+      return h(Chart, {
+        label,
+        caption,
+        series: drawn,
+        variant: ['line', 'bars', 'points'].includes(variant) ? variant : 'line',
+        x: axisOf(x),
+        y: axisOf(y),
+        class: 'not-prose my-8',
+      })
+    }),
+    ChartSeries: renderer(() => null),
+
+    // An interactive piece in the library's sandboxed frame: no way to the app or the network, the
+    // theme's tokens, and as tall as what it holds. `height` is only where it starts. A piece made
+    // of the library's parts (a Vue component, from <template>) runs on the sandbox runtime; a page
+    // written before it carries a whole HTML document, in that slot or, older, in the brief's.
+    // While the server builds the component from its brief, a placeholder shows its title and shape.
+    Artifact: renderer(({ title = '', brief = '', height, piece }, _, streaming, onPieceError) => {
+      const common = { label: title, height: Number(height) > 0 ? Number(height) : undefined, bare: true, onError: onPieceError }
+      if (hasPiece(piece)) return h(PieceFrame, { ...common, piece, runtime: sandboxRuntime })
+      const html = !/^\s*<template[\s>]/i.test(piece ?? '') ? piece || (/^\s*<(!doctype|html)/i.test(brief) ? brief : '') : ''
+      if (html && (!streaming || /<\/(html|body|script|div)>\s*$/i.test(html))) return h(SandboxFrame, { ...common, html })
+      return streaming ? visualPlaceholder(title, true) : null
+    }),
+  }
 }
+
+export const renderers = createRenderers()
 
 // A piece that fails as it runs goes from the page instead of showing its error; whoever is
 // listening (a page that asks for it to be redrawn) is told.

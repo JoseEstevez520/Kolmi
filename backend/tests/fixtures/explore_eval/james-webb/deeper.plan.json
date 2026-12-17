@@ -1,0 +1,56 @@
+{
+  "title": "Reading exoplanet air",
+  "icon": "globe",
+  "region": "exoplanets",
+  "summary": "Transit spectroscopy splits starlight filtered through an exoplanet's atmosphere to reveal its molecules.",
+  "brief": "Go deeper on Exoplanet atmospheres. Lead with a Figure of the transit light path, one bold line on what Webb has detected, a short Text block on how the spectrum identifies molecules, and Steps for the transit method. Cite two sources.",
+  "sources": [
+    {
+      "title": "Exoplanet atmospheres",
+      "url": "https://science.nasa.gov/exoplanets/",
+      "kind": "web",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "How space telescopes study the atmospheres of planets beyond the solar system."
+    },
+    {
+      "title": "JWST transmission spectroscopy of exoplanet atmospheres",
+      "url": "https://arxiv.org/abs/2403.01234",
+      "kind": "paper",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "Infrared transmission spectra identifying carbon dioxide and water vapour."
+    }
+  ],
+  "related": [
+    {
+      "title": "Transit method",
+      "icon": "eye",
+      "relation": "used_in"
+    },
+    {
+      "title": "Water vapour",
+      "icon": "flask",
+      "relation": "part_of"
+    },
+    {
+      "title": "Biosignatures",
+      "icon": "search",
+      "relation": "leads_to"
+    }
+  ],
+  "ghosts": [
+    {
+      "title": "Hot Jupiters",
+      "icon": "globe",
+      "region": "exoplanets",
+      "relation": "example_of"
+    },
+    {
+      "title": "Habitable zones",
+      "icon": "lightbulb",
+      "region": "exoplanets",
+      "relation": "related"
+    }
+  ]
+}

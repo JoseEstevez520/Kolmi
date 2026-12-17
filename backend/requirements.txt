@@ -1,6 +1,7 @@
 fastapi
 uvicorn[standard]
 supabase
+httpx
 pydantic
 pydantic-settings
 python-dotenv

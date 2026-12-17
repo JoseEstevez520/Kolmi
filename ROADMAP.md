@@ -4,12 +4,15 @@ What we're building and what's next. Open to whatever the class needs.
 
 ## Before deploying
 
-Apply these migrations before deploying, in this order (in the Supabase SQL editor or with
-`python -m app.migrate`):
+Apply these migrations before deploying this integration, in this order (in the Supabase SQL
+editor or with `python -m app.migrate`):
 
 1. `supabase/migrations/20261215120000_setup_token_admin.sql`
 2. `supabase/migrations/20261215130000_first_run.sql`
-3. `supabase/migrations/20261216150000_route_videos.sql`
+3. `supabase/migrations/20261216120000_explore.sql`
+4. `supabase/migrations/20261216130000_explore_embeddings.sql`
+5. `supabase/migrations/20261216140000_explore_budget.sql`
+6. `supabase/migrations/20261216150000_route_videos.sql`
 
 ## Done
 
@@ -109,6 +112,18 @@ Apply these migrations before deploying, in this order (in the Supabase SQL edit
   whole node, on a group or on a topic, in order; never inside pages or notes. They show on its
   index as sunk-tone pills with a native player in a dialog, and an admin places them from Admin
   → Content. Apply `supabase/migrations/20261216150000_route_videos.sql` before deploying.
+
+## Next: Explore
+
+A space to wander through any topic: one generated OpenUI view at a time, gestures around
+pieces, a semantic map with ghosts and a trail, real material from Monid tools, saved privately
+for each person and never written into notes or pages. Concept and backend contract:
+[docs/explore.md](docs/explore.md). Apply
+`supabase/migrations/20261216120000_explore.sql`,
+`supabase/migrations/20261216130000_explore_embeddings.sql` (view embeddings, elicitive asks,
+session revisit links, ask counters and behaviour signals) and
+`supabase/migrations/20261216140000_explore_budget.sql` (atomic per-session Monid budget
+reservation) in the Supabase SQL editor before deploying.
 
 ## Next: actions as tools, users and the MCP
 

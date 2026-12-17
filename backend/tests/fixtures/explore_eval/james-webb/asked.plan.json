@@ -1,0 +1,46 @@
+{
+  "title": "Webb vs Hubble",
+  "icon": "eye",
+  "region": "optics",
+  "summary": "Hubble observes visible and ultraviolet light from low Earth orbit; Webb observes infrared from a million miles away with a much larger mirror.",
+  "brief": "Compare Webb and Hubble in a Table (mirror size, wavelengths, orbit, best targets), one bold line at the top, and a short closing Text citing both NASA sources.",
+  "sources": [
+    {
+      "title": "Hubble Space Telescope",
+      "url": "https://science.nasa.gov/mission/hubble/",
+      "kind": "web",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "NASA's overview of Hubble's mirror, orbit and instruments."
+    },
+    {
+      "title": "James Webb Space Telescope",
+      "url": "https://science.nasa.gov/mission/webb/",
+      "kind": "web",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "NASA's overview of Webb's mirror, orbit at L2 and infrared instruments."
+    }
+  ],
+  "related": [
+    {
+      "title": "Infrared astronomy",
+      "icon": "eye",
+      "relation": "related"
+    },
+    {
+      "title": "Mirror segments",
+      "icon": "puzzle",
+      "relation": "part_of"
+    }
+  ],
+  "ghosts": [
+    {
+      "title": "Roman Space Telescope",
+      "icon": "search",
+      "region": "optics",
+      "relation": "leads_to"
+    }
+  ],
+  "in_place": false
+}

@@ -1,0 +1,8 @@
+root = Page([stat, t, t2, steps])
+stat = Text("**Base editors change one DNA letter without cutting both strands.**")
+t = Text("A base editor combines a Cas9 nickase with a deaminase enzyme. The guide RNA brings it to the target, the deaminase converts cytosine to thymine or adenine to guanine, and the cell copies the new letter on the opposite strand — [NIH: Genome editing](https://www.nih.gov/research-training/genome-editing).")
+t2 = Text("Because the DNA backbone is only nicked, not cut through, base editing produces fewer indels and rearrangements than traditional Cas9 editing.")
+steps = Steps([st1, st2, st3])
+st1 = StepItem("Find the site", "A guide RNA directs a Cas9 nickase to one DNA location.")
+st2 = StepItem("Convert a base", "A deaminase changes C to U (read as T) or A to inosine (read as G).")
+st3 = StepItem("Resolve the nick", "The cell's repair machinery pairs the edited letter with the opposite strand.")

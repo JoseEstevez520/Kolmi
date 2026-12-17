@@ -1,0 +1,139 @@
+{
+  "runId": "01M9Z444VFRQRRWST9PQX2PMZE",
+  "status": "COMPLETED",
+  "output": {
+    "search_parameters": {
+      "q": "CRISPR base editing clinical trial",
+      "hl": "en",
+      "sort": "date",
+      "page": 1,
+      "limit": 5
+    },
+    "articles": [
+      {
+        "position": 1,
+        "title": "CD7 CAR-T therapy in T-cell acute leukemia/lymphoma: past, present and future",
+        "link": "https://ashpublications.org/hematology/article-abstract/2026/1/1/572442",
+        "authors": [
+          {
+            "name": "P Lu",
+            "profile_url": null
+          }
+        ],
+        "publication_info": "P Lu - Hematology, 2026 - ashpublications.org",
+        "snippet": "4 days ago - … CRISPR / Cas9 or base editing . Across tri als, CD7 CAR-T ther apy has achieved high remis sion rates, with bone mar row com plete remis sion rates of approx i ma tely 50…",
+        "cited_by_count": null,
+        "cited_by_url": null,
+        "versions_count": null,
+        "versions_url": null,
+        "full_text_url": null
+      },
+      {
+        "position": 2,
+        "title": "Research progress on precise DNA and RNA editing",
+        "link": "https://www.nature.com/articles/s41434-026-00654-w",
+        "authors": [
+          {
+            "name": "S Wu",
+            "profile_url": null
+          },
+          {
+            "name": "Y Bai",
+            "profile_url": null
+          },
+          {
+            "name": "Q Xiong",
+            "profile_url": null
+          },
+          {
+            "name": "PA Valdes-Sosa",
+            "profile_url": null
+          },
+          {
+            "name": "J Wang",
+            "profile_url": null
+          }
+        ],
+        "publication_info": "S Wu, Y Bai, Q Xiong, PA Valdes-Sosa, J Wang - Gene Therapy, 2026 - nature.com",
+        "snippet": "5 days ago - … In 2024, clinical trials of in vivo RNA editing therapy … , current base editors can achieve nearly all types of base … Cas9 variants for base editors [118], dual-AAV for prime …",
+        "cited_by_count": null,
+        "cited_by_url": null,
+        "versions_count": null,
+        "versions_url": null,
+        "full_text_url": null
+      },
+      {
+        "position": 3,
+        "title": "Current trends in gene therapy",
+        "link": "https://pubmed.ncbi.nlm.nih.gov/43153293/",
+        "authors": [
+          {
+            "name": "H Skočdopolová",
+            "profile_url": null
+          },
+          {
+            "name": "R Šolc",
+            "profile_url": null
+          }
+        ],
+        "publication_info": "H Skočdopolová, R Šolc - Casopis lekaru ceskych, 2026 - pubmed.ncbi.nlm.nih.gov",
+        "snippet": "7 days ago - … of safer and more effective nanoparticles for precise genome editing using techniques like prime editing or base editing . Today, there are approved gene therapies for a …",
+        "cited_by_count": null,
+        "cited_by_url": null,
+        "versions_count": null,
+        "versions_url": null,
+        "full_text_url": null
+      },
+      {
+        "position": 4,
+        "title": "CRISPR / Cas9 in Cancer: Pioneering Gene Editing for Enhanced Drug Discovery",
+        "link": "https://www.frontiersin.org/journals/pharmacology/articles/10.3389/fphar.2026.2070402/full",
+        "authors": [
+          {
+            "name": "M Tilaoui",
+            "profile_url": "https://scholar.google.com/citations?user=mp002dsAAAAJ"
+          },
+          {
+            "name": "NSS Yee",
+            "profile_url": null
+          }
+        ],
+        "publication_info": "M Tilaoui , NSS Yee - Frontiers in Pharmacology - frontiersin.org",
+        "snippet": "7 days ago - … , and anticipate safety constraints prior to clinical studies , which is a pivotal step for … expansion of CRISPR modalities, including epigenome engineering, base editing , …",
+        "cited_by_count": null,
+        "cited_by_url": null,
+        "versions_count": null,
+        "versions_url": null,
+        "full_text_url": null
+      },
+      {
+        "position": 5,
+        "title": "Recent Advances in Gene Therapy for Hemoglobinopathies, with Focus on Sickle Cell Disease and β-Thalassemia",
+        "link": "https://www.researchgate.net/profile/Yusuf-Abdulwariz-Oniyangi/publication/418711275_Recent_Advances_in_Gene_Therapy_for_Hemoglobinopathies_with_Focus_on_Sickle_Cell_Disease_and_b-Thalassemia/links/6b107a32556c183a48bf14c7/Recent-Advances-in-Gene-Therapy-for-Hemoglobinopathies-with-Focus-on-Sickle-Cell-Disease-and-b-Thalassemia.pdf",
+        "authors": [
+          {
+            "name": "YA Oniyangi",
+            "profile_url": null
+          }
+        ],
+        "publication_info": "YA Oniyangi - researchgate.net",
+        "snippet": "12 days ago - … This review synthesizes evidence from recent clinical trials and discusses … Base editors are fusion proteins consisting of a catalytically impaired Cas9 (dCas9 or Cas9 …",
+        "cited_by_count": null,
+        "cited_by_url": null,
+        "versions_count": null,
+        "versions_url": null,
+        "full_text_url": "https://www.researchgate.net/profile/Yusuf-Abdulwariz-Oniyangi/publication/418711275_Recent_Advances_in_Gene_Therapy_for_Hemoglobinopathies_with_Focus_on_Sickle_Cell_Disease_and_b-Thalassemia/links/6b107a32556c183a48bf14c7/Recent-Advances-in-Gene-Therapy-for-Hemoglobinopathies-with-Focus-on-Sickle-Cell-Disease-and-b-Thalassemia.pdf"
+      }
+    ],
+    "pagination": {
+      "has_more": true,
+      "next_page": 2,
+      "next_page_token": null
+    },
+    "billed": true
+  },
+  "cost": 0.00015,
+  "httpStatus": 200,
+  "provider": "litescrape",
+  "endpoint": "/google/scholar"
+}

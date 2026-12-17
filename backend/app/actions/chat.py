@@ -563,10 +563,11 @@ PING = ": ping\n\n"
 _DONE = object()
 
 
-def with_heartbeat(source, interval: float = HEARTBEAT_SECONDS):
+def with_heartbeat(source, interval: float = HEARTBEAT_SECONDS, on_close=None):
     """`source` (a generator of SSE chunks) with a `PING` comment sent whenever nothing came for
     `interval` seconds. `source` runs in a worker thread that feeds a queue. When the reader leaves,
-    the worker closes `source` after its current step, so its `finally` still runs, and stops."""
+    `on_close` is told at once, the worker closes `source` after its current step, so its `finally`
+    still runs, and stops."""
     items: queue.Queue = queue.Queue()
     stop = threading.Event()
 
@@ -599,6 +600,11 @@ def with_heartbeat(source, interval: float = HEARTBEAT_SECONDS):
             yield item
     finally:
         stop.set()
+        if on_close is not None:
+            try:
+                on_close()
+            except Exception:
+                pass
 
 
 def stream_chat(ctx: Context, params: AskChatParams):

@@ -1,0 +1,109 @@
+{
+  "title": "Webb's newest windows on the universe",
+  "icon": "search",
+  "region": "galaxies",
+  "summary": "Webb's infrared mirror and instruments are revealing early galaxies, newborn stars and exoplanet atmospheres.",
+  "brief": "Open with a Figure of Webb's 6.5-metre segmented mirror, sunshield and instruments. Add one bold line with a striking number, a short Text block on why infrared matters, a Card with the fetched image inside a Cards block, and a Cards grid of the five session regions as doors with their relation word scent. Cite the sources.",
+  "sources": [
+    {
+      "title": "James Webb Space Telescope",
+      "url": "https://science.nasa.gov/mission/webb/",
+      "kind": "web",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "NASA's overview of Webb's mirror, instruments and science goals.",
+      "image": "https://science.nasa.gov/wp-content/uploads/2023/09/webb-primary-mirror.jpg"
+    },
+    {
+      "title": "Early galaxies from JWST",
+      "url": "https://arxiv.org/abs/2401.01234",
+      "kind": "paper",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "A survey of surprisingly bright galaxies in the early universe seen by Webb."
+    },
+    {
+      "title": "Webb mission news",
+      "url": "https://www.nasa.gov/missions/webb/",
+      "kind": "news",
+      "via": "monid/exa/search",
+      "provider": "exa",
+      "snippet": "Recent results on exoplanet atmospheres and star formation."
+    }
+  ],
+  "related": [
+    {
+      "title": "Exoplanet atmospheres",
+      "icon": "globe",
+      "relation": "part_of"
+    },
+    {
+      "title": "Cosmic dawn",
+      "icon": "clock",
+      "relation": "precedes"
+    },
+    {
+      "title": "Transit spectroscopy",
+      "icon": "eye",
+      "relation": "used_in"
+    },
+    {
+      "title": "Infrared detectors",
+      "icon": "image",
+      "relation": "used_in"
+    }
+  ],
+  "ghosts": [
+    {
+      "title": "Dark energy",
+      "icon": "zap",
+      "region": "origins",
+      "relation": "related"
+    },
+    {
+      "title": "Protoplanetary disks",
+      "icon": "layers",
+      "region": "exoplanets",
+      "relation": "part_of"
+    },
+    {
+      "title": "Galaxy mergers",
+      "icon": "route",
+      "region": "galaxies",
+      "relation": "leads_to"
+    },
+    {
+      "title": "The first stars",
+      "icon": "lightbulb",
+      "region": "stars",
+      "relation": "precedes"
+    }
+  ],
+  "regions": [
+    {
+      "id": "optics",
+      "title": "Optics",
+      "icon": "eye"
+    },
+    {
+      "id": "galaxies",
+      "title": "Galaxies",
+      "icon": "globe"
+    },
+    {
+      "id": "stars",
+      "title": "Star birth",
+      "icon": "zap"
+    },
+    {
+      "id": "exoplanets",
+      "title": "Exoplanets",
+      "icon": "layers"
+    },
+    {
+      "id": "origins",
+      "title": "Origins",
+      "icon": "clock"
+    }
+  ]
+}

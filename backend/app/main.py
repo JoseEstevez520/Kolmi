@@ -8,6 +8,7 @@ from .actions import get_registry  # noqa: F401  (imports the action modules)
 from .api import register_routes
 from .chat_api import router as chat_router
 from .config import get_settings
+from .explore_api import router as explore_router
 from .first_run import announce
 from .supabase_client import get_client
 from .export_api import router as export_router
@@ -45,6 +46,7 @@ app.add_middleware(
 
 register_routes(app)
 app.include_router(chat_router)
+app.include_router(explore_router)
 app.include_router(avatar_router)
 app.include_router(files_router)
 app.include_router(export_router)
