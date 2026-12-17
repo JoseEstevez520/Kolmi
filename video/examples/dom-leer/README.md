@@ -31,7 +31,7 @@ Known differences, looked at on the sheet:
 | | Edge (original voice) | Piper (local) |
 |---|---|---|
 | Video | 72.5 s | 70.6 s |
-| Voice only | see `stages` of the job | 57.1 s |
+| Voice only (sum of the beats) | 59.1 s | 57.1 s |
 | Loudness / true peak of the file | -16.03 LUFS / -4.0 dBTP | -16.04 LUFS / -3.7 dBTP |
 | Silences over 1 s | none | none |
 
