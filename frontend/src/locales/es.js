@@ -366,6 +366,7 @@ export default {
     },
     map: {
       open: 'Mapa',
+      openView: 'Abrir vista',
       other: 'Otros',
       ghost: 'Aún sin ver',
     },

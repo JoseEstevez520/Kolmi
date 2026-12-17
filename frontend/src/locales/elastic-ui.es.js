@@ -21,6 +21,8 @@ export default {
   stop: 'Parar',
   somethingWentWrong: 'Algo ha fallado',
   next: 'Siguiente',
+  mindMap: 'Mapa',
+  mindMapOpen: 'Abrir',
   tour: 'Visita guiada',
   skip: 'Saltar',
   menu: 'Menú',

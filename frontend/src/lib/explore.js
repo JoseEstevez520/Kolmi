@@ -630,7 +630,7 @@ export function createExploreStore(transport = liveTransport, options = {}) {
         return
       }
       if (type === 'status') {
-        state.status = data.text || ''
+        if (state.streaming) state.status = data.text || ''
         return
       }
       if (type === 'source') {

@@ -1004,6 +1004,7 @@ onBeforeUnmount(() => {
           class="relative h-[calc(100dvh-var(--page-header-height,0px)-9.5rem)] min-h-[26rem] w-full"
         >
           <ExploreMap
+            :topic="state.session?.topic || ''"
             :regions="state.session?.regions ?? []"
             :views="knownViews"
             :ghosts="allGhosts"

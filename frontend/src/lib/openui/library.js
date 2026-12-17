@@ -20,6 +20,9 @@ import {
   DescriptionItem,
   DescriptionList,
   Diagram,
+  ImageCards,
+  ImageParts,
+  KeyFigures,
   DiagramArea,
   DiagramArrow,
   DiagramChip,
@@ -215,6 +218,64 @@ const CardView = {
   },
 }
 
+const ImagePartsView = {
+  name: 'ImagePartsView',
+  props: {
+    item: { type: Object, default: () => ({}) },
+    partAttrs: { type: Object, default: () => ({}) },
+  },
+  setup(props) {
+    const allowed = inject(ALLOWED_IMAGES, null)
+    return () => {
+      const { image, alt = '', parts, caption, credit } = props.item ?? {}
+      const src = allowedImageUrl(image, unref(allowed))
+      if (!src) return null
+      const cleanParts = list(parts)
+        .map(propsOf)
+        .filter((part) => part.title)
+        .map(({ title, text }) => ({ title: String(title), text: text ? String(text) : '' }))
+      return h(ImageParts, {
+        src,
+        alt: String(alt),
+        parts: cleanParts,
+        caption: caption ? String(caption) : undefined,
+        credit: credit ? String(credit) : undefined,
+        ...props.partAttrs,
+      })
+    }
+  },
+}
+
+const ImageCardsView = {
+  name: 'ImageCardsView',
+  props: {
+    item: { type: Object, default: () => ({}) },
+    partAttrs: { type: Object, default: () => ({}) },
+  },
+  setup(props) {
+    const allowed = inject(ALLOWED_IMAGES, null)
+    return () => {
+      const { items } = props.item ?? {}
+      const clean = list(items)
+        .map(propsOf)
+        .map((item) => {
+          const src = allowedImageUrl(item.image, unref(allowed))
+          if (!src || !item.title) return null
+          return {
+            image: src,
+            title: String(item.title),
+            text: item.text ? String(item.text) : undefined,
+            credit: item.credit ? String(item.credit) : undefined,
+            alt: item.alt ? String(item.alt) : undefined,
+          }
+        })
+        .filter(Boolean)
+      if (!clean.length) return null
+      return h(ImageCards, { items: clean, ...props.partAttrs })
+    }
+  },
+}
+
 const cardNode = renderer((props, _rn, _streaming, _err, ctx) => {
   const item = props ?? {}
   return h(CardView, {
@@ -402,6 +463,49 @@ export function createRenderers({ html = true } = {}) {
       ),
     ),
     Card: cardNode,
+
+    ImageParts: renderer((props, _rn, _s, _e, ctx) => {
+      const item = props ?? {}
+      const partsText = list(item.parts).map((part) => propsOf(part).title).filter(Boolean).join(', ')
+      return h(ImagePartsView, {
+        item,
+        partAttrs: partAttrs(ctx, 'figure', 'image-parts', item.alt || item.caption || 'image', {
+          text: [item.alt, item.caption, partsText].filter(Boolean).join(' — '),
+        }),
+      })
+    }),
+    ImagePart: renderer(() => null),
+
+    ImageCards: renderer((props, _rn, _s, _e, ctx) => {
+      const item = props ?? {}
+      const titles = list(item.items).map((card) => propsOf(card).title).filter(Boolean).join(', ')
+      return h(ImageCardsView, {
+        item,
+        partAttrs: partAttrs(ctx, 'figure', 'image-cards', titles || 'image cards', {
+          text: titles,
+        }),
+      })
+    }),
+    ImageCard: renderer(() => null),
+
+    KeyFigures: renderer((props, _rn, _s, _e, ctx) => {
+      const items = list(props?.items)
+        .map(propsOf)
+        .filter((item) => item.value && item.label)
+        .map(({ value, label, note }) => ({
+          value: String(value),
+          label: String(label),
+          note: note ? String(note) : undefined,
+        }))
+      if (!items.length) return null
+      return h(KeyFigures, {
+        items,
+        ...partAttrs(ctx, 'figure', 'key-figures', items.map((item) => item.label).join(', '), {
+          text: items.map((item) => `${item.label}: ${item.value}${item.note ? ` — ${item.note}` : ''}`).join('; '),
+        }),
+      })
+    }),
+    KeyFigure: renderer(() => null),
 
     // In the text's colour: the app is grey, and colour only carries meaning (design.md).
     Logos: renderer(({ names }, _rn, _streaming, _err, ctx) =>

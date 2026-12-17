@@ -20,6 +20,7 @@ export const GRAIN_ICONS = {
   logo: 'layers',
   message: 'message',
   diagram: 'image',
+  figure: 'image',
   bar: 'chart',
   point: 'chart',
   position: 'chart',
