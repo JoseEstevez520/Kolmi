@@ -12,11 +12,11 @@ from app.auth import Context
 from app.video import jobs
 
 GOOD = (
-    'root = Lesson("Map", [a, b])\n'
+    'root = Video("Map", [a, b])\n'
     'a = Scene("Map transforms every element.", [Heading("map")])\n'
     'b = Scene("Here each number is doubled.", [Code("[1, 2].map(x => x * 2)", "js"), Array(["1", "2"], "in")])'
 )
-BAD = 'root = Lesson("Map", [a])\na = Scene("Hi.", [Image("x")])'
+BAD = 'root = Video("Map", [a])\na = Scene("Hi.", [Image("x")])'
 
 
 class Query:

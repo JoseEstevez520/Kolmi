@@ -15,7 +15,7 @@ const cases = [
   { file: 'bad-array-mark.lang', subject: 'programming', where: 'Scene 1, part 1 (Array)', message: 'Array: mark 5 is not a cell index (0 to 1)' },
   { file: 'bad-plot-expr.lang', subject: 'maths', where: 'Scene 1, part 1 (Plot)', message: 'Plot: "y" is not allowed: use x, numbers, + - * / ^, parentheses, sin, cos, tan, sqrt, abs, exp, ln, pi' },
   { file: 'bad-double-wrap.lang', subject: 'general', where: 'Scene /parts/0', message: 'field "/parts/0" expects Heading | Bullets | Callout | Code | Table but got array' },
-  { file: 'bad-invented-part.lang', subject: 'general', where: 'Foo', message: 'Unknown component "Foo" — not found in catalog or builtins. Available components: Lesson, Scene, Heading, Bullets, Callout, Code, Table' },
+  { file: 'bad-invented-part.lang', subject: 'general', where: 'Foo', message: 'Unknown component "Foo" — not found in catalog or builtins. Available components: Video, Scene, Heading, Bullets, Callout, Code, Table' },
   { file: 'bad-code-width.lang', subject: 'general', where: 'Scene 1, part 1 (Code)', message: 'Code: a line is 47 characters; at most 46' },
 ]
 

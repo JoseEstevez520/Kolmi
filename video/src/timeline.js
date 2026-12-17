@@ -1,6 +1,6 @@
 import gsap from 'gsap'
 
-// The HyperFrames timeline of a lesson. The scenes' start and length come from the measured
+// The HyperFrames timeline of a video. The scenes' start and length come from the measured
 // narration clips (scene i speaks from `start` for `duration` seconds); inside a scene each part
 // is revealed when its sentence starts: `cues` are the sentences' start times, in seconds from
 // the scene's start. With fewer sentences than parts, the parts are spread over the first 80%

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { evaluate, parseExpression } from '../src/sets/expression.js'
+import { evaluate, parseExpression } from '../src/domains/educational/sets/maths/expression.js'
 
 // The Plot expression evaluator: a fixed grammar (numbers, x, + - * / ^, parentheses, a few
 // functions), parsed here and never passed to eval().
@@ -41,7 +41,7 @@ test('rejects identifiers and anything outside the grammar', () => {
 })
 
 test('never reaches eval or Function', () => {
-  const source = readFileSync(new URL('../src/sets/expression.js', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../src/domains/educational/sets/maths/expression.js', import.meta.url), 'utf8')
   const code = source
     .split('\n')
     .filter((line) => !line.trim().startsWith('//'))

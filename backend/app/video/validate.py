@@ -47,7 +47,7 @@ def validate_plan(source: str, subject: str = "general") -> dict[str, Any]:
         try:
             ctx.eval(_source(), timeout=TIMEOUT_MS)
             return json.loads(
-                ctx.eval(f"kolmiVideo.validate({json.dumps(source)}, {json.dumps(subject)})", timeout=TIMEOUT_MS)
+                ctx.eval(f"videoKit.validate({json.dumps(source)}, {json.dumps(subject)})", timeout=TIMEOUT_MS)
             )
         finally:
             ctx.close()

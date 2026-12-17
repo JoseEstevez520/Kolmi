@@ -1,2 +1,2 @@
-root = Lesson("T", [s])
+root = Video("T", [s])
 s = Scene("ok", [Array(["1", "2"], "nums", 5)])

@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { validate } from '../lib/arms.mjs'
 import { jsonToOpenUI, jsonSchema, JSON_EXAMPLES } from '../lib/json-plan.mjs'
 
-const goodGeneral = `root = Lesson("Why we test", [intro, why])
+const goodGeneral = `root = Video("Why we test", [intro, why])
 intro = Scene("Before shipping, we check that the code does what we expect.", [Heading("Why we test")])
 why = Scene("A test fails early, when fixing it is cheap. It also documents the expected behaviour.", [Bullets(["Fails early", "Documents behaviour"]), Callout("tip", "Write the test first.")])`
 
-const orphaned = `root = Lesson("Why we test", [intro])
+const orphaned = `root = Video("Why we test", [intro])
 intro = Scene("Before shipping, we check that the code does what we expect.", [Heading("Why we test")])
 unused = Scene("This one is dropped", [Heading("Dropped")])`
 

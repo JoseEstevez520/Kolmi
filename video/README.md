@@ -1,26 +1,31 @@
 # Video
 
-The page HyperFrames captures as a lesson video. A lesson plan written in
-[OpenUI Lang](https://openui.com) is drawn with [elastic-ui](https://github.com/JoseEstevez520/elastic-ui)
-over the real `@openuidev/vue-lang` runtime, and HyperFrames films the result. Voice and render
-happen outside this package; this package is only the plan, its check, and the page that draws it.
+Narrated videos described as [OpenUI Lang](https://openui.com) programs. A plan is drawn with
+[elastic-ui](https://github.com/JoseEstevez520/elastic-ui) over the real `@openuidev/vue-lang`
+runtime and HyperFrames films the page. Voice and render happen outside this package; this package
+is the plan, its check, and the page that draws it.
 
-This is a standalone package, free of any dependency on the rest of Kolmi, so it can be published
-on its own later. Paths stay relative to `video/`; anything Kolmi-specific lives only in package
-scripts such as `prompt:kolmi`.
+It is a standalone package with no dependency on any app that uses it, so it can be published on its
+own later. Paths stay relative to `video/`; app-specific steps live only in package scripts such as
+`prompt:kolmi`.
 
 ## The layers
 
-1. **The plan** — OpenUI Lang. A `Lesson` has `Scene`s in order; each scene is the narration the
-   narrator reads (plain sentences) and the parts drawn while it is said, in the same order.
-2. **The core parts** (`src/catalog/core.js`) — `Heading`, `Bullets`, `Callout`, `Code`, `Table`,
-   plus the `Lesson`/`Scene` structure. Every subject has these, and a subject never changes them.
-3. **The subject sets** (`src/sets/`) — one module per subject (`programming` = `Array`,
-   `Transform`; `maths` = `Equation`, `Plot`). A set is self-contained: its parts' descriptions,
-   schemas, renderers and checks, plus a small example plan, in one file.
-4. **The page** (`src/main.js`) — draws the plan with `@openuidev/vue-lang`, registers
-   `window.__timelines.main` synchronously at load (HyperFrames waits for it), and reports
-   overflows and duration.
+1. **Engine and base parts** — a `Video` has `Scene`s in order; each scene is the narration a narrator
+   reads (plain sentences) and the parts drawn while it is said. Base parts (`src/catalog/core.js`):
+   `Heading`, `Bullets`, `Callout`, `Code`, `Table`. The validator, the timeline, the theme and the
+   layout gate live here. The engine knows nothing about any kind of video.
+2. **Domains** (`src/domains/<name>/`) — one per kind of video: its brief, its own skill, its quality
+   criteria and optionally content sets. `educational` is done; `exercise-review` and
+   `product-showcase` are documented stubs ([src/domains/README.md](src/domains/README.md)). Adding
+   one changes no engine file (`tests/domains.test.mjs` proves it).
+3. **Content sets** (`src/domains/<domain>/sets/<name>/`) — parts for one subject matter:
+   `educational/programming` (`Array`, `Transform`), `educational/maths` (`Equation`, `Plot`). A set
+   is one self-contained module: descriptions, schemas, renderers, checks and an example plan.
+4. **The page** (`src/main.js`) — draws the plan, registers `window.__timelines.main` synchronously at
+   load (HyperFrames waits for it), and reports overflows and duration.
+
+Subjects: `general` (engine only), `<domain>`, `<domain>/<set>`, or a set's bare name when unique.
 
 ## Build
 
@@ -50,7 +55,7 @@ The layout stays the same, so a restyle never breaks the frame.
 ## Validate a plan
 
 ```bash
-echo '{"source":"root = Lesson(\"T\", [s])\ns = Scene(\"A test fails early.\", [Heading(\"Why we test\")])","subject":"general"}' | npm run validate
+echo '{"source":"root = Video(\"T\", [s])\ns = Scene(\"A test fails early.\", [Heading(\"Why we test\")])","subject":"general"}' | npm run validate
 ```
 
 `validate.mjs` reads JSON `{source, subject}` on stdin and writes JSON on stdout:
@@ -70,13 +75,13 @@ npm run prompt:kolmi   # writes them into backend/app/agents/openui (Kolmi-speci
 The prompts come from the same catalogue the parser uses, so they cannot drift. Run
 `prompt:kolmi` after changing the catalogue and commit the output.
 
-## Add a set
+## Add a set or a domain
 
-A subject is one module and one line in the registry — nothing in the core, the validator or the
-renderer changes. Write `src/sets/<name>/index.js` (the contract is in
-[docs/set-contract.md](docs/set-contract.md)), list it in `src/sets/index.js`, and run
-`npm test` and `npm run prompt:kolmi`. See also the agent skill in
-[skills/lesson-video-sets](skills/lesson-video-sets/SKILL.md), which walks an agent through it.
+A set is one module and one line in its domain's `sets/index.js`; a domain is one folder and one line
+in `src/domains/index.js`. Nothing in the engine changes. Contracts: [docs/set-contract.md](docs/set-contract.md)
+and [src/domains/README.md](src/domains/README.md). Agent skills: [skills/video-engine](skills/video-engine/SKILL.md)
+(plan, theme, extend) and [skills/educational-video](skills/educational-video/SKILL.md) (the educational domain
+and its quality criteria).
 
 ## Tests
 
@@ -99,7 +104,7 @@ by a real parser with limits — code-checkable gates whose errors a model can f
 JSON storyboard with script lints. Subjects are sets that extend the catalogue without touching
 the core. HyperFrames renders the page instead of Remotion. The voice is selectable (local CC0
 Piper / Google / Monid, outside this package) instead of macOS `say`, and a video is one of the
-app's queued actions with storage, with measured loudness and layout gates. From chalkreel we took,
+host app's queued actions with storage, with measured loudness and layout gates. From chalkreel we took,
 with attribution, the segment budgets (10–30 s an idea, ~145 words per 60 s), "on-screen text
 never duplicates the narration verbatim", negative fixtures that prove the validator fails when it
 should, and labelling anything synthetic or unlistened. An earlier in-app draft
@@ -108,13 +113,11 @@ this package replaces that with the typed plan and the real parser.
 
 ## Layout of `src/`
 
-- `catalog/core.js` — the core parts and the `Lesson`/`Scene` structure.
-- `catalog/limits.js` — what fits on a 1280×720 frame and in a lesson, in one place.
-- `catalog/index.js` — `buildLibrary` and `promptOptions`, derived from the registry.
-- `sets/` — the subject sets and the registry (`sets/index.js`), plus `sets/check.js` (shared
-  check helpers) and `sets/expression.js` (the `Plot` evaluator).
-- `render/` — `render/core.js` (core renderers) and `render/index.js` (wraps each set part's
-  `render`).
-- `validate.js` — the plan check; `main.js`, `timeline.js`, `overflow.js` — the page HyperFrames
-  captures.
+- `catalog/` — `core.js` (base parts, `Video`/`Scene`), `limits.js` (what fits on a 1280×720 frame and
+  in a video), `subjects.js` (subject resolution), `index.js` (`buildLibrary`, `promptOptions`).
+- `domains/` — the registry (`index.js`) and one folder per domain; `educational/sets/` holds the
+  `programming` and `maths` sets (and `maths/expression.js`, the `Plot` evaluator).
+- `check.js` — shared check helpers for part limits.
+- `render/` — `core.js` (base renderers) and `index.js` (wraps each set part's `render`).
+- `validate.js` — the plan check; `main.js`, `timeline.js`, `overflow.js` — the page HyperFrames captures.
 - `theme.css` / `theme.light.css` — the looks, tokens only; `style.css` — the layout.

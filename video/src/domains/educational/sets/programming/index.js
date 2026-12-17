@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { h } from 'vue'
 import { DiagramChip } from 'elastic-ui'
-import { LIMITS as L } from '../../catalog/limits.js'
-import { arrayOf, checks } from '../check.js'
+import { LIMITS as L } from '../../../../catalog/limits.js'
+import { arrayOf, checks } from '../../../../check.js'
 
 // A subject's set: pieces added beside the core. A set is data (name, summary, its parts) plus
 // the parts' renderers and checks, all in one place. The registry (../index.js) lists it;
@@ -76,7 +76,7 @@ export default {
   name: 'programming',
   summary: 'code and data structures',
   parts: { Array, Transform },
-  example: `root = Lesson("Transform an array with map", [intro, demo])
+  example: `root = Video("Transform an array with map", [intro, demo])
 intro = Scene("The map method builds a new array by applying a function to every element.", [Heading("Array.map")])
 demo = Scene("Here each number is doubled. The original array does not change.", [Code("[1, 2, 3].map(x => x * 2)", "js"), Transform(["1", "2", "3"], "x => x * 2", ["2", "4", "6"])])`,
 }

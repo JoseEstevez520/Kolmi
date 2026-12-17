@@ -1,13 +1,13 @@
 # The set contract
 
 A **set** is a subject's own pieces, added beside the core parts. One set = one module under
-`src/sets/<name>/`, listed in the registry `src/sets/index.js`. Everything else — the library,
+`src/domains/<domain>/sets/<name>/`, listed in the registry `src/domains/<domain>/sets/index.js`. Everything else — the library,
 the prompt, the renderers, the validator — derives from the registry, so a set that meets this
 contract works end to end: the model can write it, the page can draw it, and the plan is checked.
 
 ## The shape
 
-A set module (`src/sets/<name>/index.js`) exports one object:
+A set module (`src/domains/<domain>/sets/<name>/index.js`) exports one object:
 
 ```js
 export default {
@@ -22,7 +22,7 @@ export default {
       example: '…',             // optional: one line, folded into the set's example
     },
   },
-  example: `root = Lesson(…) …`, // a complete, small plan that validates
+  example: `root = Video(…) …`, // a complete, small plan that validates
 }
 ```
 
@@ -81,7 +81,7 @@ does not require it; the set's top-level `example` is required.
 
 ## The registry
 
-`src/sets/index.js` is the single list of sets. Add one import and one key; that is the only file
+`src/domains/<domain>/sets/index.js` is the single list of sets. Add one import and one key; that is the only file
 besides the new module that changes:
 
 ```js
@@ -102,7 +102,7 @@ that passes this test works with `scripts/validate.mjs` and `scripts/prompt.mjs`
 
 ## Worked example
 
-`src/sets/chemistry/index.js` — two parts, both over elastic-ui's `DiagramChip` and the shared
+`src/domains/educational/sets/chemistry/index.js` — two parts, both over elastic-ui's `DiagramChip` and the shared
 layout classes, with checks for what the schema cannot express:
 
 ```js
@@ -158,11 +158,11 @@ export default {
   name: 'chemistry',
   summary: 'molecules and reactions',
   parts: { Molecule, Reaction },
-  example: `root = Lesson("Water is H2O", [intro, react])
+  example: `root = Video("Water is H2O", [intro, react])
 intro = Scene("A water molecule has two hydrogen atoms and one oxygen atom.", [Heading("Water"), Molecule("H₂O", ["2 × H", "1 × O"])])
 react = Scene("Hydrogen and oxygen react to make water.", [Reaction(["2 H₂", "O₂"], ["2 H₂O"])])`,
 }
 ```
 
-Then `src/sets/index.js` lists it, `npm test` checks the contract, and `npm run prompt:kolmi`
+Then `src/domains/<domain>/sets/index.js` lists it, `npm test` checks the contract, and `npm run prompt:kolmi`
 regenerates the prompts.

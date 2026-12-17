@@ -1,4 +1,4 @@
-// Copy this to src/sets/<name>/index.js and fill in the placeholders. A set is one module:
+// Copy this to src/domains/<domain>/sets/<name>/index.js and fill in the placeholders. A set is one module:
 // its parts' descriptions, schemas, renderers and checks, plus a complete example plan. The
 // contract is in docs/set-contract.md; build parts from elastic-ui and the src/style.css classes.
 import { z } from 'zod'
@@ -32,6 +32,6 @@ export default {
   name: 'subject', // == the folder name and the registry key
   summary: 'what the subject covers', // one line, shown in the prompt preamble
   parts: { PartName },
-  example: `root = Lesson("T", [s])
+  example: `root = Video("T", [s])
 s = Scene("Narration in plain spoken sentences.", [Heading("Idea"), PartName(["a"])])`,
 }

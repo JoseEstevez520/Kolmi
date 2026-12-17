@@ -1,14 +1,14 @@
 import { z } from 'zod'
 import { LIMITS as L } from './limits.js'
 
-// The base catalogue: a lesson is scenes, a scene is the sentence that is spoken and the parts
-// drawn while it is. Every subject has these. A subject's set (sets/*.js) adds pieces beside
-// them; it never changes them.
+// The base catalogue: a video is scenes, a scene is the sentences that are spoken and the parts
+// drawn while they are. Every video has these. A domain's sets (src/domains/*) add parts beside
+// them; they never change them.
 
-export const ROOT = 'Lesson'
+export const ROOT = 'Video'
 
 export const DESCRIPTIONS = {
-  Lesson: 'The whole video: its title and its scenes, in order. Always the root.',
+  Video: 'The whole video: its title and its scenes, in order. Always the root.',
   Scene: `One idea: what the narrator says (plain sentences, no markup, at most ${L.narration} characters) and the parts drawn while it is said. The parts appear one after another, in order, as the narration goes on, so the first part goes with the first sentence. One to ${L.parts[1]} parts.`,
   Heading: 'A big title for the idea. Few words.',
   Bullets: `A short list of points, up to ${L.bullets}, each a few words.`,
@@ -50,6 +50,6 @@ export function defineStructure(component, parts, z_ = z) {
     'Scene',
     z_.object({ narration: z_.string().max(L.narration), parts: z_.array(z_.union(parts.map((p) => p.ref))) }),
   )
-  const Lesson = component('Lesson', z_.object({ title: z_.string().max(L.title), scenes: z_.array(Scene.ref) }))
-  return { Scene, Lesson }
+  const Video = component('Video', z_.object({ title: z_.string().max(L.title), scenes: z_.array(Scene.ref) }))
+  return { Scene, Video }
 }

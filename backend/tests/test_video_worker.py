@@ -16,7 +16,7 @@ from tests.test_video_plan import Store
 pytestmark = pytest.mark.skipif(not ffmpeg_available(), reason="FFmpeg is needed")
 
 PLAN = (
-    'root = Lesson("Map", [a, b])\n'
+    'root = Video("Map", [a, b])\n'
     'a = Scene("Map transforms every element of an array.", [Heading("map")])\n'
     'b = Scene("Each number is doubled. The original array does not change.", [Code("[1, 2].map(x => x * 2)", "js"), Array(["1", "2"], "in")])'
 )
@@ -97,7 +97,7 @@ def test_a_plan_that_does_not_fit_fails_before_any_voice_is_paid_for(stubs, tmp_
 
 
 def test_a_plan_that_no_longer_passes_the_parser_fails_with_its_errors(stubs, tmp_path):
-    store, job = store_with_job('root = Lesson("x", [a])\na = Scene("Hi.", [Image("x")])')
+    store, job = store_with_job('root = Video("x", [a])\na = Scene("Hi.", [Image("x")])')
     worker.run_job(store, job, ToneVoice(), tmp_path)
     row = jobs.get(store, job["id"])
     assert row["status"] == "failed" and "Image" in row["error"]

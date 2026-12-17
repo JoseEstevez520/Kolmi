@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import { h } from 'vue'
 import { Chart } from 'elastic-ui'
-import { LIMITS as L } from '../../catalog/limits.js'
-import { arrayOf, checks } from '../check.js'
-import { evaluate, parseExpression } from '../expression.js'
+import { LIMITS as L } from '../../../../catalog/limits.js'
+import { arrayOf, checks } from '../../../../check.js'
+import { evaluate, parseExpression } from './expression.js'
 
 // A subject's set, one module, everything in one place (see programming/index.js for the
 // part contract). The registry (../index.js) lists it; the Plot's expression is the one thing
@@ -59,7 +59,7 @@ export default {
   name: 'maths',
   summary: 'equations and functions',
   parts: { Equation, Plot },
-  example: `root = Lesson("Completing the square", [intro, steps])
+  example: `root = Video("Completing the square", [intro, steps])
 intro = Scene("We rewrite a quadratic so that its minimum can be read at once.", [Heading("Completing the square")])
 steps = Scene("Half of the middle coefficient, squared, is added and subtracted. Then the first three terms form a perfect square.", [Equation(["x² + 6x + 5", "x² + 6x + 9 − 9 + 5", "(x + 3)² − 4"]), Plot("(x+3)^2-4", -7, 1, "y = (x + 3)² − 4")])`,
 }

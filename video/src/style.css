@@ -3,7 +3,7 @@
 @source "../node_modules/elastic-ui/dist";
 @import "@video-theme";
 
-/* Kolmi's warm neutrals (frontend/design.md), in the dark theme: a video is a dark screen. */
+/* A warm-neutral palette, in the dark theme: a video is a dark screen. */
 html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); }
 #video { position: relative; width: 1280px; height: 720px; overflow: hidden; font-size: 28px; }
 

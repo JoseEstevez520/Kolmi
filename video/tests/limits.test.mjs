@@ -9,7 +9,7 @@ import { validatePlan } from '../src/validate.js'
 const errors = (source, subject = 'general') => validatePlan(source, subject).errors
 const has = (list, where, message) => list.some((e) => e.where === where && e.message === message)
 
-const scene = (narration, parts) => `root = Lesson("T", [s])\ns = Scene(${JSON.stringify(narration)}, [${parts}])`
+const scene = (narration, parts) => `root = Video("T", [s])\ns = Scene(${JSON.stringify(narration)}, [${parts}])`
 
 const cases = [
   // Core parts
@@ -25,17 +25,17 @@ const cases = [
   { name: 'Table cell too long', source: scene('ok', `Table(["a"], [[${JSON.stringify('a'.repeat(29))}]])`), where: 'Scene 1, part 1 (Table)', message: 'Table: a cell is 29 characters; keep it to 28' },
   { name: 'Table header too long', source: scene('ok', `Table([${JSON.stringify('a'.repeat(29))}], [["x"]])`), where: 'Scene 1, part 1 (Table)', message: 'Table: a header is 29 characters; keep it to 28' },
 
-  // Lesson and scene structure
-  { name: 'Lesson title too long', source: `root = Lesson(${JSON.stringify('a'.repeat(71))}, [s])\ns = Scene("ok", [Heading("A")])`, where: 'Lesson', message: 'The title is 71 characters; keep it to 70' },
-  { name: 'Too many scenes', source: `root = Lesson("T", [${Array.from({ length: 9 }, (_, i) => `s${i}`).join(', ')}])\n${Array.from({ length: 9 }, (_, i) => `s${i} = Scene("ok", [Heading("A")])`).join('\n')}`, where: 'Lesson', message: '9 scenes; between 1 and 8' },
+  // Video and scene structure
+  { name: 'Video title too long', source: `root = Video(${JSON.stringify('a'.repeat(71))}, [s])\ns = Scene("ok", [Heading("A")])`, where: 'Video', message: 'The title is 71 characters; keep it to 70' },
+  { name: 'Too many scenes', source: `root = Video("T", [${Array.from({ length: 9 }, (_, i) => `s${i}`).join(', ')}])\n${Array.from({ length: 9 }, (_, i) => `s${i} = Scene("ok", [Heading("A")])`).join('\n')}`, where: 'Video', message: '9 scenes; between 1 and 8' },
   { name: 'Narration empty', source: scene('', `Heading("A")`), where: 'Scene 1', message: 'The narration is empty' },
   { name: 'Narration too long', source: scene('a'.repeat(381), `Heading("A")`), where: 'Scene 1', message: 'The narration is 381 characters; at most 380. Split the idea in two scenes' },
   { name: 'Narration has unreadable symbols', source: scene('see https://x.com now', `Heading("A")`), where: 'Scene 1', message: 'The narration has symbols that cannot be read aloud (markup, code, links); say it in words' },
   { name: 'Too many parts in a scene', source: scene('ok', `Heading("A"), Heading("A"), Heading("A"), Heading("A"), Heading("A")`), where: 'Scene 1', message: '5 parts; between 1 and 4' },
   {
     name: 'Narration too long in total',
-    source: `root = Lesson("T", [${Array.from({ length: 5 }, (_, i) => `s${i}`).join(', ')}])\n${Array.from({ length: 5 }, (_, i) => `s${i} = Scene("${'a'.repeat(380)}", [Heading("A")])`).join('\n')}`,
-    where: 'Lesson',
+    source: `root = Video("T", [${Array.from({ length: 5 }, (_, i) => `s${i}`).join(', ')}])\n${Array.from({ length: 5 }, (_, i) => `s${i} = Scene("${'a'.repeat(380)}", [Heading("A")])`).join('\n')}`,
+    where: 'Video',
     message: 'About 127 seconds of narration; at most 120',
   },
 

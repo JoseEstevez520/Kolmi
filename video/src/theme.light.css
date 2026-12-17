@@ -1,4 +1,4 @@
-/* The light theme: the same tokens as theme.css, with Kolmi's warm neutrals in their light
+/* The light theme: the same tokens as theme.css, with the warm neutrals in their light
    values (frontend/design.md). Restyle by building with VIDEO_THEME=src/theme.light.css. Only
    the colours change; the --video-* layout tokens below are the same in every theme. */
 :root {

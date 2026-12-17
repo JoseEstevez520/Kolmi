@@ -9,7 +9,7 @@ const libraryFor = (subject) => buildLibrary(new Proxy({}, { get: () => stub }),
 // is the zod schema serialised by the library itself, so the limits (maxLength etc.) are the same.
 export function jsonSchema(subject) {
   const defs = libraryFor(subject).toSpec().schema.$defs
-  const partTypes = Object.keys(defs).filter((n) => n !== 'Lesson' && n !== 'Scene')
+  const partTypes = Object.keys(defs).filter((n) => n !== 'Video' && n !== 'Scene')
   const partDefs = {}
   for (const name of partTypes) {
     const d = defs[name]
@@ -25,7 +25,7 @@ export function jsonSchema(subject) {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     type: 'object',
     properties: {
-      title: defs.Lesson.properties.title,
+      title: defs.Video.properties.title,
       scenes: { type: 'array', items: { $ref: '#/$defs/Scene' } },
     },
     required: ['title', 'scenes'],
@@ -61,13 +61,13 @@ function expr(value) {
 export function jsonToOpenUI(json, subject) {
   const defs = libraryFor(subject).toSpec().schema.$defs
   if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error('the plan must be a JSON object')
-  if (typeof json.title !== 'string') throw new Error('Lesson: missing "title" string')
-  if (!Array.isArray(json.scenes)) throw new Error('Lesson: missing "scenes" array')
+  if (typeof json.title !== 'string') throw new Error('Video: missing "title" string')
+  if (!Array.isArray(json.scenes)) throw new Error('Video: missing "scenes" array')
 
   const known = new Set(Object.keys(defs))
   const lines = []
   const sceneNames = json.scenes.map((_, i) => `scene${i + 1}`)
-  lines.push(`root = Lesson(${expr(json.title)}, [${sceneNames.join(', ')}])`)
+  lines.push(`root = Video(${expr(json.title)}, [${sceneNames.join(', ')}])`)
 
   json.scenes.forEach((scene, i) => {
     const name = sceneNames[i]
@@ -78,7 +78,7 @@ export function jsonToOpenUI(json, subject) {
       if (!part || typeof part !== 'object' || Array.isArray(part)) throw new Error(`Scene ${i + 1} part ${j + 1}: must be an object`)
       const type = part.type
       const def = defs[type]
-      if (!def || type === 'Lesson' || type === 'Scene') {
+      if (!def || type === 'Video' || type === 'Scene') {
         throw new Error(`Scene ${i + 1} part ${j + 1}: unknown part type "${type}"`)
       }
       const keys = Object.keys(def.properties ?? {})

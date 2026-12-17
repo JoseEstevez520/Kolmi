@@ -1,5 +1,5 @@
 {
-  "skill_name": "lesson-video-sets",
+  "skill_name": "video-engine",
   "note": "Trigger eval for the description field: each prompt is a realistic user message. Run each against the agent with the skill installed and record whether the skill was consulted. A prompt passes when should_trigger matches whether it triggered. Half should NOT trigger — the negatives are near-misses, not obviously unrelated requests.",
   "queries": [
     { "query": "make a lesson video plan about how Array.map works", "should_trigger": true },

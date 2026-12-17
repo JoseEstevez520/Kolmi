@@ -11,7 +11,7 @@ export const renderer = (render) => ({
 const list = (v) => (Array.isArray(v) ? v : [])
 
 export const coreRenderers = {
-  Lesson: renderer(({ scenes }, renderNode) => h('div', { class: 'lesson' }, renderNode(list(scenes)))),
+  Video: renderer(({ scenes }, renderNode) => h('div', { class: 'video' }, renderNode(list(scenes)))),
 
   // A scene is a frame; its parts are revealed one by one by the timeline (timeline.js).
   Scene: renderer(({ parts }, renderNode) => {

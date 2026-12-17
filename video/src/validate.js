@@ -1,7 +1,7 @@
 import { createParser } from '@openuidev/lang-core'
 import { LIMITS as L, ROOT, buildLibrary } from './catalog/index.js'
-import { SETS } from './sets/index.js'
-import { checks } from './sets/check.js'
+import { allSetParts } from './catalog/subjects.js'
+import { checks } from './check.js'
 
 // The plan check that stands before any voice or render is paid for. Three layers, each with
 // messages written for the model that wrote the plan, so it can fix them on a retry:
@@ -23,17 +23,12 @@ function parserFor(subject) {
 const arrayOf = (v) => (Array.isArray(v) ? v : [])
 const nodes = (v) => arrayOf(v).filter((n) => n && typeof n === 'object' && n.typeName)
 
-// A set part's check, keyed by part name, read once from the registry. The core parts' checks are
-// the `if (name === ...)` blocks below; a set's parts are checked by the set's own code.
-const SET_CHECKS = new Map()
-for (const set of Object.values(SETS)) {
-  for (const [name, part] of Object.entries(set.parts)) SET_CHECKS.set(name, part.check)
-}
-
 function checkPart(part, where, add) {
   const p = part.props ?? {}
   const name = part.typeName
   const { long, count } = checks(name, where, add)
+  const setPart = allSetParts()[name]
+  if (setPart) setPart.check(p, where, add)
   if (name === 'Heading') long(p.text, L.title, 'the text')
   if (name === 'Bullets') {
     count(p.items, L.bullets, 'points')
@@ -55,8 +50,6 @@ function checkPart(part, where, add) {
     })
     arrayOf(p.headers).forEach((c) => long(c, L.cell, 'a header'))
   }
-  const check = SET_CHECKS.get(name)
-  if (check) check(p, where, add)
 }
 
 /** @returns {{ok: boolean, errors: {where: string, message: string}[], scenes: number, seconds: number}} */
@@ -79,9 +72,9 @@ export function validatePlan(source, subject = 'general') {
     add('plan', `The root must be root = ${ROOT}("title", [scenes])`)
     return { ok: false, errors, scenes: 0, seconds: 0 }
   }
-  if (typeof root.props.title === 'string' && root.props.title.length > L.title) add('Lesson', `The title is ${root.props.title.length} characters; keep it to ${L.title}`)
+  if (typeof root.props.title === 'string' && root.props.title.length > L.title) add('Video', `The title is ${root.props.title.length} characters; keep it to ${L.title}`)
   const scenes = nodes(root.props.scenes)
-  if (scenes.length < L.scenes[0] || scenes.length > L.scenes[1]) add('Lesson', `${scenes.length} scenes; between ${L.scenes[0]} and ${L.scenes[1]}`)
+  if (scenes.length < L.scenes[0] || scenes.length > L.scenes[1]) add('Video', `${scenes.length} scenes; between ${L.scenes[0]} and ${L.scenes[1]}`)
   let chars = 0
   scenes.forEach((scene, i) => {
     const where = `Scene ${i + 1}`
@@ -95,6 +88,6 @@ export function validatePlan(source, subject = 'general') {
     parts.forEach((part, j) => checkPart(part, `${where}, part ${j + 1} (${part.typeName})`, add))
   })
   const seconds = Math.round(chars / L.charsPerSecond)
-  if (seconds > L.maxSeconds) add('Lesson', `About ${seconds} seconds of narration; at most ${L.maxSeconds}`)
+  if (seconds > L.maxSeconds) add('Video', `About ${seconds} seconds of narration; at most ${L.maxSeconds}`)
   return { ok: errors.length === 0, errors, scenes: scenes.length, seconds }
 }

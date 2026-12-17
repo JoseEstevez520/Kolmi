@@ -1,6 +1,6 @@
 /* The look of a video, as tokens only: restyle by editing this file (or passing another one at
    build time, see README). elastic-ui reads the --color-* names; the layout (style.css) reads the
-   --video-* ones. Kolmi's warm neutrals (frontend/design.md), dark: a video is a dark screen. */
+   --video-* ones. A warm-neutral palette, dark: a video is a dark screen. */
 :root {
   color-scheme: dark;
   --color-accent: #f4f4f5;

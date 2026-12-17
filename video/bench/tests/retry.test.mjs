@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { runOne } from '../lib/runner.mjs'
 import { scriptedClient } from './helpers.mjs'
 
-const validOpenUI = `root = Lesson("Why we test", [intro, why])
+const validOpenUI = `root = Video("Why we test", [intro, why])
 intro = Scene("Before shipping, we check that the code does what we expect.", [Heading("Why we test")])
 why = Scene("A test fails early, when fixing it is cheap. It also documents the expected behaviour.", [Bullets(["Fails early", "Documents behaviour"]), Callout("tip", "Write the test first.")])`
 
-const invalidOpenUI = `root = Lesson("Why we test", [intro])
+const invalidOpenUI = `root = Video("Why we test", [intro])
 intro = Scene("Before shipping, we check that the code does what we expect.", [Heading("Why we test")])
 unused = Scene("This one is dropped", [Heading("Dropped")])`
 

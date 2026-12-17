@@ -1,0 +1,33 @@
+import { DOMAINS } from '../domains/index.js'
+
+// A subject says which brief and which extra parts a video gets:
+//   general              the engine alone
+//   <domain>             a domain's brief, no extra parts
+//   <domain>/<set>       a domain's brief plus one of its content sets
+//   <set>                a bare set name, when exactly one domain has it (an alias)
+export function resolveSubject(subject = 'general') {
+  if (subject === 'general') return { name: 'general', domain: null, set: null }
+  if (subject.includes('/')) {
+    const [d, s] = subject.split('/')
+    const domain = DOMAINS[d]
+    const set = domain?.sets?.[s]
+    if (!set) throw new Error(`Unknown subject "${subject}"`)
+    return { name: subject, domain, set }
+  }
+  if (DOMAINS[subject]) return { name: subject, domain: DOMAINS[subject], set: null }
+  const owners = Object.values(DOMAINS).filter((d) => d.sets?.[subject])
+  if (owners.length === 1) return { name: `${owners[0].name}/${subject}`, domain: owners[0], set: owners[0].sets[subject] }
+  throw new Error(owners.length ? `Subject "${subject}" is in several domains; write domain/${subject}` : `Unknown subject "${subject}"`)
+}
+
+/** Canonical subject names (what a caller may list), computed from the registry. */
+export function subjects() {
+  return ['general', ...Object.values(DOMAINS).flatMap((d) => [d.name, ...Object.keys(d.sets ?? {}).map((s) => `${d.name}/${s}`)])]
+}
+
+/** Every part a registered set defines, by name (a plan is checked against the resolved subject's own). */
+export function allSetParts() {
+  const parts = {}
+  for (const d of Object.values(DOMAINS)) for (const set of Object.values(d.sets ?? {})) Object.assign(parts, set.parts)
+  return parts
+}

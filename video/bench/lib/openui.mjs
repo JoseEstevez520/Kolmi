@@ -4,4 +4,4 @@
 // self-contained (the AGENTS.md "no Kolmi imports" rule is read as "no backend/frontend app
 // code", and the task explicitly requires validating arm (a) with `validatePlan`).
 export { validatePlan } from '../../src/validate.js'
-export { buildLibrary, LIMITS, ROOT, SUBJECTS, promptOptions } from '../../src/catalog/index.js'
+export { buildLibrary, LIMITS, ROOT, promptOptions, subjects } from '../../src/catalog/index.js'

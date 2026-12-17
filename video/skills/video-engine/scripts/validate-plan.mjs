@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Validate a lesson plan written in OpenUI Lang — the loop of the "make a video" workflow.
+// Validate a plan written in OpenUI Lang — the loop of the "make a video" workflow.
 // Reads the plan from a file or stdin, checks it with the package's own validator, and prints
 // what to fix. The errors are written for the model that wrote the plan, so fix and re-run.
 
@@ -8,7 +8,7 @@ import { validatePlan } from '../../../src/validate.js'
 
 const HELP = `Usage: node scripts/validate-plan.mjs [OPTIONS] [PLAN_FILE]
 
-Validate a lesson plan in OpenUI Lang (root = Lesson(...) and Scene assignments).
+Validate a plan in OpenUI Lang (root = Video(...) and Scene assignments).
 
 Options:
   --subject SUBJECT   The subject whose parts are allowed (default: general)

@@ -1,8 +1,8 @@
-// The validator as one script with no DOM and no Node APIs, so a host without Node (Kolmi's API,
-// through MiniRacer) can run it. `kolmiVideo.validate(source, subject)` returns the JSON string
-// scripts/validate.mjs would print; `kolmiVideo.narrations` is read from the same parse.
+// The validator as one script with no DOM and no Node APIs, so a host without Node (an API server,
+// through MiniRacer) can run it. `videoKit.validate(source, subject)` returns the JSON string
+// scripts/validate.mjs would print; `videoKit.narrations` is read from the same parse.
 import { createParser } from '@openuidev/lang-core'
-import { ROOT, SUBJECTS, buildLibrary } from './catalog/index.js'
+import { ROOT, buildLibrary, subjects } from './catalog/index.js'
 import { validatePlan } from './validate.js'
 
 const stub = { render: () => null }
@@ -15,4 +15,4 @@ export function validate(source, subject) {
   return JSON.stringify(result)
 }
 
-export const subjects = SUBJECTS
+export { subjects }
