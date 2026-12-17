@@ -14,7 +14,30 @@ import { zen } from '../lib/zen.js'
 // with its trail and opens a view, `?screen=gesture` does the same, and `?screen=map` opens the
 // map over the full trail.
 const route = useRoute()
-const store = createExploreStore(createFixtureTransport())
+const numberQuery = (key) => {
+  const raw = route.query[key]
+  if (raw == null || raw === '') return undefined
+  const value = Number(raw)
+  return Number.isFinite(value) ? value : undefined
+}
+const transport = createFixtureTransport({
+  ...(numberQuery('tick') != null ? { tick: numberQuery('tick') } : {}),
+  ...(numberQuery('statusTick') != null ? { statusTick: numberQuery('statusTick') } : {}),
+  ...(numberQuery('visualTick') != null ? { visualTick: numberQuery('visualTick') } : {}),
+})
+if (route.query.fail) {
+  let failed = false
+  const actualStep = transport.step
+  transport.step = async (params, onEvent, signal) => {
+    if (!failed) {
+      failed = true
+      onEvent('error', { type: 'error', message: 'The view could not be built. Try again.' })
+      return
+    }
+    return actualStep(params, onEvent, signal)
+  }
+}
+const store = createExploreStore(transport)
 
 async function fakeReader(selection, _context, { signal, onText, onTextDone }) {
   const answer = `**${selection}** is one of the key concepts in this view. It names the part of the picture that connects the cells, the signals and what they do together.`

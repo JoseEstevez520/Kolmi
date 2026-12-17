@@ -1468,6 +1468,14 @@ def _statement_user(run: "Run", plan: "Plan", ref: str, statement: str) -> str:
     piece_note = ""
     if run.piece:
         piece_note = f"\nSelected piece: {json.dumps(run.piece, ensure_ascii=False)}"
+        grain = str(run.piece.get("grain") or "").strip()
+        locator = str(run.piece.get("locator") or "").strip()
+        if grain and grain not in ("block", "text"):
+            where = f" at {locator}" if locator else ""
+            piece_note += (
+                f"\nThe person selected the {grain}{where} inside `{ref}`. Keep the statement's "
+                "component and change only that selected part, leaving the rest of the statement as it is."
+            )
     return "\n".join(
         [
             f"Rewrite one statement of an Explore view in {language_name(run.language)}.",
@@ -1794,11 +1802,16 @@ def _piece_dict(piece: Any) -> dict[str, Any] | None:
         piece = piece.model_dump()
     if not isinstance(piece, dict):
         return None
-    return {
+    out = {
         "kind": str(piece.get("kind") or "block"),
         "ref": str(piece.get("ref") or ""),
         "text": str(piece.get("text") or ""),
     }
+    for key in ("grain", "locator", "label"):
+        value = str(piece.get(key) or "").strip()
+        if value:
+            out[key] = value[:240]
+    return out
 
 
 def _ghost_dict(ghost: Any) -> dict[str, Any] | None:
@@ -2133,6 +2146,10 @@ def _provisional_title(
             if related:
                 return related
         if gesture == "deeper" and kind == "span":
+            if piece.get("grain") == "text":
+                selected = str(piece.get("label") or piece.get("text") or "").strip()
+                if selected:
+                    return selected[:80]
             concept = str(piece.get("ref") or piece.get("text") or "").strip()
             if concept:
                 return concept

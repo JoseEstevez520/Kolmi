@@ -141,6 +141,7 @@ export default {
     section: 'Descargar',
     working: 'Descargando',
     done: 'Descargado',
+    retry: 'Reintentar',
     error: 'No se ha podido descargar',
   },
 
@@ -298,6 +299,7 @@ export default {
     related: 'Relacionado',
     trail: 'Recorrido',
     error: 'Algo ha fallado.',
+    retry: 'Reintentar',
     dropped: 'La conexión se cerró antes de que llegara la vista. Inténtalo otra vez.',
     sessions: {
       delete: 'Borrar {topic}',
@@ -318,6 +320,7 @@ export default {
       whatIf: 'Y si…',
       rewrite: 'Reescribir',
       known: 'Ya lo sé',
+      working: 'Trabajando…',
     },
     concept: {
       seeMore: 'Ver más',

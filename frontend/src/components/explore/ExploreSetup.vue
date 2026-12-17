@@ -13,6 +13,7 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   prefs: { type: Object, default: () => ({}) },
   first: { type: Boolean, default: false },
+  saving: { type: Boolean, default: false },
 })
 const emit = defineEmits(['save', 'skip'])
 const { t } = useI18n()
@@ -174,10 +175,10 @@ function save() {
         </div>
 
         <div class="flex items-center gap-2 pt-2">
-          <Button variant="solid" size="lg" :icon="Check" @click="save">
+          <Button variant="solid" size="lg" :icon="Check" :loading="saving" :disabled="saving" @click="save">
             {{ first ? t('explore.setup.start') : t('explore.setup.save') }}
           </Button>
-          <Button variant="ghost" size="lg" :icon="X" @click="emit('skip')">
+          <Button variant="ghost" size="lg" :icon="X" :disabled="saving" @click="emit('skip')">
             {{ first ? t('explore.setup.skip') : t('explore.setup.close') }}
           </Button>
         </div>

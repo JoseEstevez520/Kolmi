@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
@@ -14,6 +14,9 @@ import {
   MenuSubContent,
   MenuSubTrigger,
   MenuTrigger,
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
   Skeleton,
   SkeletonText,
   StatusText,
@@ -32,17 +35,28 @@ import {
   Minimize2,
   Pencil,
   Plus,
+  RotateCw,
   SlidersHorizontal,
 } from '@lucide/vue'
 import ReaderSelection from '../components/ReaderSelection.vue'
 import ExploreComposer from '../components/explore/ExploreComposer.vue'
 import ExploreMap from '../components/explore/ExploreMap.vue'
+import ExplorePieceBar from '../components/explore/ExplorePieceBar.vue'
 import ExploreRelated from '../components/explore/ExploreRelated.vue'
 import ExploreSetup from '../components/explore/ExploreSetup.vue'
 import ExploreSources from '../components/explore/ExploreSources.vue'
 import ExploreViewBody from '../components/explore/ExploreViewBody.vue'
 import { DEFAULT_PREFS, useExploreStore } from '../lib/explore.js'
 import { exploreIcon } from '../lib/explore-icons.js'
+import {
+  gesturesFor,
+  makePiece,
+  pieceFromElement,
+  pieceFromRange,
+  pieceFromSelection,
+  stripPiece as stripPiecePayload,
+} from '../lib/explore-pieces.js'
+import { conceptFromHref, conceptLinkFromTarget, conceptParagraph } from '../lib/explore-concepts.js'
 import {
   createPrefetchScheduler,
   isIntentEvent,
@@ -74,9 +88,15 @@ const setupFirst = ref(false)
 const composerText = ref('')
 
 const selectedPiece = ref(null)
-const selectedBlockRef = ref(null)
+const selectedAnchor = shallowRef(null)
 const contextOpen = ref(false)
 const contextPiece = ref(null)
+const contextAnchor = shallowRef(null)
+const busyPiece = ref(null)
+const busyAction = ref('')
+const actionError = ref('')
+const lastFailedAction = ref(null)
+const setupSaving = ref(false)
 const curio = ref(null)
 const scroller = ref(null)
 const readerRunner = computed(() => props.readerStream || streamReader)
@@ -91,8 +111,14 @@ const headerFade = computed(() => [
 // the breadcrumbs; narrower screens keep the controls atop the page. In zen mode they move to
 // the app's full-screen row over the faded header.
 const roomyQuery = matchMedia('(min-width: 1024px)')
-const roomy = ref(roomyQuery.matches)
-const onRoomy = () => (roomy.value = roomyQuery.matches)
+const hasHeaderTarget = ref(false)
+const roomy = ref(false)
+const onRoomy = () => {
+  hasHeaderTarget.value = Boolean(
+    document.getElementById('header-actions') || document.getElementById('zen-actions'),
+  )
+  roomy.value = roomyQuery.matches && Boolean(document.getElementById('header-actions'))
+}
 roomyQuery.addEventListener('change', onRoomy)
 
 // A failed or cancelled start can leave a saved session with no views: that is the start
@@ -138,6 +164,41 @@ const allGhosts = computed(() => {
 
 const compareChoices = computed(() =>
   knownViews.value.filter((view) => view.id !== state.viewId && !String(view.id).startsWith('cmp:')),
+)
+
+const BUSY_KEYS = {
+  deeper: 'deeper',
+  beside: 'beside',
+  compare: 'compare',
+  what_if: 'whatIf',
+  rewrite: 'rewrite',
+  known: 'known',
+}
+const busyText = computed(() => {
+  const key = BUSY_KEYS[busyAction.value]
+  if (!key) return t('explore.gestures.working')
+  const label = t(`explore.gestures.${key}`)
+  return label.endsWith('…') ? label : `${label}…`
+})
+const barOpen = computed(
+  () =>
+    Boolean(selectedPiece.value && selectedAnchor.value) &&
+    !state.mapOpen &&
+    !contextOpen.value &&
+    !setupOpen.value,
+)
+const selectedGestures = computed(() =>
+  gesturesFor(selectedPiece.value).filter(
+    (gesture) => gesture !== 'compare' || compareChoices.value.length > 0,
+  ),
+)
+const menuGestures = computed(() =>
+  gesturesFor(contextPiece.value).filter(
+    (gesture) => gesture !== 'compare' || compareChoices.value.length > 0,
+  ),
+)
+const busyRelated = computed(() =>
+  busyPiece.value?.kind === 'related' ? busyPiece.value.ref : '',
 )
 
 // Intent prefetch: hovering or keyboard-focusing a related item or ghost for 500 ms warms the
@@ -221,6 +282,9 @@ watch(
     cancelPrefetch()
     contextOpen.value = false
     contextPiece.value = null
+    contextAnchor.value = null
+    actionError.value = ''
+    lastFailedAction.value = null
   },
 )
 
@@ -237,6 +301,7 @@ watch(
       clearSelection()
       contextOpen.value = false
       contextPiece.value = null
+      contextAnchor.value = null
     }
   },
 )
@@ -279,151 +344,294 @@ function openProfile() {
 }
 
 async function onSetupSave(prefs) {
-  setupOpen.value = false
-  const saved = await store.updatePrefs(prefs).catch(() => prefs)
-  if (pendingTopic.value) {
-    const topic = pendingTopic.value
-    pendingTopic.value = ''
-    startTopic(topic, saved || prefs)
+  if (setupSaving.value) return
+  setupSaving.value = true
+  try {
+    const saved = await store.updatePrefs(prefs).catch(() => prefs)
+    setupOpen.value = false
+    if (pendingTopic.value) {
+      const topic = pendingTopic.value
+      pendingTopic.value = ''
+      startTopic(topic, saved || prefs)
+    }
+  } finally {
+    setupSaving.value = false
   }
 }
 
 async function onSetupSkip() {
+  if (setupSaving.value) return
   const first = setupFirst.value
-  setupOpen.value = false
-  if (first) {
-    const prefs = { ...DEFAULT_PREFS, ...(state.prefs || {}) }
-    if (!state.hasPrefs || !Object.keys(state.prefs || {}).length) {
-      await store.updatePrefs(prefs).catch(() => {})
+  setupSaving.value = true
+  try {
+    setupOpen.value = false
+    if (first) {
+      const prefs = { ...DEFAULT_PREFS, ...(state.prefs || {}) }
+      if (!state.hasPrefs || !Object.keys(state.prefs || {}).length) {
+        await store.updatePrefs(prefs).catch(() => {})
+      }
+      if (pendingTopic.value) {
+        const topic = pendingTopic.value
+        pendingTopic.value = ''
+        startTopic(topic, prefs)
+      }
     }
-    if (pendingTopic.value) {
-      const topic = pendingTopic.value
-      pendingTopic.value = ''
-      startTopic(topic, prefs)
-    }
+    pendingTopic.value = ''
+  } finally {
+    setupSaving.value = false
   }
-  pendingTopic.value = ''
 }
 
 function clearSelection() {
   selectedPiece.value = null
-  selectedBlockRef.value = null
+  selectedAnchor.value = null
 }
 
-function makeBlockPiece({ ref, element, text = '' }) {
-  const heading = element?.querySelector?.('h2, h3')?.textContent?.trim()
-  const label = heading || String(text).replace(/\s+/g, ' ').slice(0, 48) || ref
-  return { kind: 'block', ref, text, label, icon: 'layers' }
-}
-
-function selectBlock(payload) {
-  if (state.streaming) return
+function selectPiece(payload) {
+  if (state.streaming || busyPiece.value || state.mapOpen) return
   if (!payload?.ref || !payload.element) {
     clearSelection()
     return
   }
-  selectedPiece.value = makeBlockPiece(payload)
-  selectedBlockRef.value = payload.ref
+  const piece = makePiece(payload)
+  selectedPiece.value = piece
+  selectedAnchor.value = payload.anchor || payload.element
+  contextOpen.value = false
+  actionError.value = ''
 }
 
-function selectSpan({ text }) {
-  if (state.streaming) return
+function selectSpan({ text, range }) {
+  if (state.streaming || busyPiece.value || contextOpen.value) return
   const clean = String(text || '').trim()
   if (!clean) return
-  selectedPiece.value = {
+  const piece = pieceFromRange(range, clean) || {
     kind: 'span',
+    grain: 'text',
     ref: clean.slice(0, 240),
+    locator: '',
     text: clean.slice(0, 1600),
     label: clean.replace(/\s+/g, ' ').slice(0, 42),
     icon: 'pencil',
   }
-  selectedBlockRef.value = null
+  selectedPiece.value = piece
+  selectedAnchor.value = range || piece.element || null
+  contextOpen.value = false
+  actionError.value = ''
 }
 
-async function openRelated({ item }) {
-  if (state.streaming || !item?.title) return
-  const title = String(item.title).trim()
-  if (!title) return
-  clearSelection()
-  cancelPrefetch()
-  await store.step({
-    gesture: relatedGesture(item),
-    piece: { kind: 'related', ref: title, text: title },
+function conceptPiece(target) {
+  const link = conceptLinkFromTarget(target)
+  if (!link) return null
+  const concept = conceptFromHref(link.getAttribute?.('href') ?? link.href ?? '')
+  if (!concept) return null
+  return makePiece({
+    kind: 'span',
+    grain: 'concept',
+    ref: concept,
+    locator: '',
+    label: concept,
+    text: conceptParagraph(link),
+    icon: 'lightbulb',
+    element: link,
+  })
+}
+
+function relatedPiece(target) {
+  const card = target.closest?.('[data-explore-related]')
+  if (!card) return null
+  const title = card.getAttribute('data-explore-related') || ''
+  if (!title) return null
+  const item = (store.currentRelated || []).find((one) => one.title === title) || {
+    title,
+    icon: '',
+    relation: '',
+  }
+  return makePiece({
+    kind: 'related',
+    grain: 'card',
+    ref: title,
+    locator: '',
+    label: title,
+    text: title,
+    icon: item.icon || 'lightbulb',
+    element: card,
   })
 }
 
 function pieceFromTarget(target) {
   if (!target || typeof target.closest !== 'function') return null
-  const block = target.closest('[data-explore-piece]')
-  if (block) {
-    const ref = block.getAttribute('data-explore-piece')
-    const text = (block.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 1600)
-    return ref ? makeBlockPiece({ ref, element: block, text }) : null
+  if (target.closest('.explore-body')) {
+    const concept = conceptPiece(target)
+    if (concept) return concept
+    return pieceFromElement(target)
   }
-  const card = target.closest('[data-explore-related]')
-  if (card) {
-    const title = card.getAttribute('data-explore-related') || ''
-    if (!title) return null
-    const item = (store.currentRelated || []).find((one) => one.title === title) || {
-      title,
-      icon: '',
-      relation: '',
-    }
-    return {
-      kind: 'related',
-      ref: title,
-      text: title,
-      label: title,
-      icon: item.icon || 'lightbulb',
-    }
-  }
-  return null
+  return relatedPiece(target)
 }
 
 function onContextMenu(event) {
-  const piece = pieceFromTarget(event.target)
-  if (!piece || state.streaming || state.mapOpen) {
+  const selection = window.getSelection()
+  const selectedInView =
+    selection && !selection.isCollapsed && targetInView(event.target)
+      ? pieceFromSelection(selection)
+      : null
+  const piece = selectedInView || pieceFromTarget(event.target)
+  if (!piece || state.streaming || busyPiece.value || state.mapOpen) {
     event.preventDefault()
     event.stopPropagation()
     return
   }
   contextPiece.value = piece
+  contextAnchor.value = selectedInView?.range || piece.element || event.target
+}
+
+function targetInView(target) {
+  return target instanceof Element && Boolean(target.closest('.explore-body'))
 }
 
 function onContextKeydown(event) {
   if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
   const piece = pieceFromTarget(event.target)
-  if (!piece || state.streaming || state.mapOpen) {
+  if (!piece || state.streaming || busyPiece.value || state.mapOpen) {
     event.stopPropagation()
     return
   }
   contextPiece.value = piece
+  contextAnchor.value = piece.element || event.target
 }
 
-function stripPiece(piece) {
-  if (!piece) return undefined
-  return { kind: piece.kind, ref: piece.ref, text: piece.text }
-}
-
-async function onMenuGesture(gesture) {
-  if (state.streaming) return
-  const piece = contextPiece.value
-  if (!piece) return
-  if (gesture === 'known') {
-    clearSelection()
-    await store.toggleKnown()
-    return
+async function runAction(action) {
+  if (!action) return
+  if (state.streaming || busyPiece.value) return
+  actionError.value = ''
+  lastFailedAction.value = null
+  const piece = action.piece || null
+  const anchor = action.anchor || null
+  if (piece) {
+    busyPiece.value = piece
+    busyAction.value = action.gesture || action.kind
+    if (action.expose !== false && piece.kind !== 'related' && anchor instanceof Element) {
+      selectedPiece.value = piece
+      selectedAnchor.value = anchor
+    }
+  } else if (action.kind === 'asked' || action.kind === 'ghost' || action.kind === 'map-compare') {
+    busyAction.value = action.kind === 'map-compare' ? 'compare' : action.kind
   }
-  clearSelection()
-  await store.step({ gesture, piece: stripPiece(piece) })
+  contextOpen.value = false
+  contextPiece.value = null
+  contextAnchor.value = null
+  cancelPrefetch()
+  try {
+    if (action.kind === 'gesture' || action.kind === 'known') {
+      if (action.gesture === 'known') {
+        await store.toggleKnown()
+      } else if (action.gesture === 'compare' && action.compareView) {
+        await store.compareWith(action.compareView.id, stripPiecePayload(piece))
+      } else {
+        await store.step({
+          gesture: action.gesture,
+          ...(piece ? { piece: stripPiecePayload(piece) } : {}),
+        })
+      }
+    } else if (action.kind === 'asked') {
+      await store.step({
+        gesture: 'asked',
+        text: action.text,
+        ...(piece ? { piece: stripPiecePayload(piece) } : {}),
+      })
+    } else if (action.kind === 'related') {
+      const item = action.item || {}
+      const title = String(item.title || '').trim()
+      if (!title) return
+      busyPiece.value = makePiece({
+        kind: 'related',
+        grain: 'card',
+        ref: title,
+        label: title,
+        text: title,
+        element: anchor,
+      })
+      busyAction.value = relatedGesture(item)
+      await store.step({
+        gesture: relatedGesture(item),
+        piece: { kind: 'related', ref: title, text: title },
+      })
+    } else if (action.kind === 'concept-more') {
+      curio.value?.close()
+      await store.step({
+        gesture: 'deeper',
+        piece: { kind: 'span', ref: action.concept, text: action.paragraph },
+      })
+    } else if (action.kind === 'ask') {
+      await store.answerAsk(action.option)
+    } else if (action.kind === 'ghost') {
+      await store.openGhost(action.ghost)
+    } else if (action.kind === 'map-compare') {
+      await store.step({
+        gesture: 'compare',
+        from_view_id: action.fromId,
+        compare_with: action.otherId,
+      })
+    }
+    if (state.error) {
+      actionError.value = state.error
+      lastFailedAction.value = action
+    } else {
+      actionError.value = ''
+      lastFailedAction.value = null
+      clearSelection()
+    }
+  } catch (error) {
+    actionError.value = error?.message || t('explore.error')
+    lastFailedAction.value = action
+  } finally {
+    busyPiece.value = null
+    busyAction.value = ''
+  }
 }
 
-async function onMenuCompare(view) {
-  if (state.streaming) return
-  const piece = contextPiece.value
-  if (!piece || !view?.id) return
+function retryAction() {
+  if (!lastFailedAction.value || state.streaming || busyPiece.value) return
+  runAction(lastFailedAction.value)
+}
+
+function onBarGesture(gesture, compareView = null) {
+  if (!selectedPiece.value || state.streaming || busyPiece.value) return
+  runAction({
+    kind: 'gesture',
+    gesture,
+    piece: selectedPiece.value,
+    anchor: selectedAnchor.value,
+    compareView,
+  })
+}
+
+async function openRelated({ item, event }) {
+  if (state.streaming || !item?.title) return
   clearSelection()
-  await store.compareWith(view.id, stripPiece(piece))
+  await runAction({ kind: 'related', item, anchor: event?.currentTarget || null, expose: false })
+}
+
+function onMenuGesture(gesture) {
+  if (!contextPiece.value || state.streaming || busyPiece.value) return
+  runAction({
+    kind: 'gesture',
+    gesture,
+    piece: contextPiece.value,
+    anchor: contextAnchor.value,
+    fromMenu: true,
+  })
+}
+
+function onMenuCompare(view) {
+  if (!contextPiece.value || !view?.id || state.streaming || busyPiece.value) return
+  runAction({
+    kind: 'gesture',
+    gesture: 'compare',
+    piece: contextPiece.value,
+    anchor: contextAnchor.value,
+    compareView: view,
+    fromMenu: true,
+  })
 }
 
 function onConcept({ concept, context: paragraph, element }) {
@@ -433,31 +641,33 @@ function onConcept({ concept, context: paragraph, element }) {
 }
 
 async function onConceptSeeMore({ concept, paragraph }) {
-  if (state.streaming) return
-  curio.value?.close()
+  if (state.streaming || busyPiece.value) return
   clearSelection()
-  await store.step({
-    gesture: 'deeper',
-    piece: { kind: 'span', ref: concept, text: paragraph },
+  await runAction({
+    kind: 'concept-more',
+    concept,
+    paragraph,
   })
 }
 
 async function onComposerSend(text) {
   if (state.streaming || !text.trim()) return
   const piece = selectedPiece.value
+  const anchor = selectedAnchor.value
   composerText.value = ''
-  clearSelection()
-  await store.step({
-    gesture: 'asked',
+  await runAction({
+    kind: 'asked',
     text: text.trim(),
-    ...(piece ? { piece: stripPiece(piece) } : {}),
+    piece,
+    anchor,
+    clearSelection: true,
   })
 }
 
 async function onAskAnswer(option) {
-  if (state.streaming) return
+  if (state.streaming || busyPiece.value) return
   clearSelection()
-  await store.answerAsk(option)
+  await runAction({ kind: 'ask', option })
 }
 
 function stopStream() {
@@ -490,12 +700,12 @@ function seekTrail(index) {
   if (id) openFromMap(id)
 }
 function openGhost(ghost) {
-  if (state.streaming) return
-  store.openGhost(ghost)
+  if (state.streaming || busyPiece.value) return
+  runAction({ kind: 'ghost', ghost })
 }
 function compareFromMap(a, b) {
-  if (state.streaming) return
-  store.step({ gesture: 'compare', from_view_id: a, compare_with: b })
+  if (state.streaming || busyPiece.value) return
+  runAction({ kind: 'map-compare', fromId: a, otherId: b })
 }
 
 // Wheel out at the top, trackpad pinch or a two-finger pinch opens the map; Escape toggles the
@@ -618,6 +828,7 @@ function onScroll() {
 }
 
 onMounted(() => {
+  onRoomy()
   store.loadProfile()
   window.addEventListener('wheel', onWheel, { passive: false })
   window.addEventListener('touchstart', onTouchStart, { passive: true })
@@ -689,8 +900,12 @@ onBeforeUnmount(() => {
     <template v-else>
       <!-- The same row as the reader and writing a note: in the app's header, or over the faded
            header in full screen. Narrow screens keep it atop the page. -->
-      <div :class="!zen && !roomy ? 'sticky top-14 z-20 bg-bg px-4 py-2' : 'contents'">
-        <Teleport defer :to="zen ? '#zen-actions' : '#header-actions'" :disabled="!zen && !roomy">
+      <div :class="!zen && (!roomy || !hasHeaderTarget) ? 'sticky top-14 z-20 bg-bg px-4 py-2' : 'contents'">
+        <Teleport
+          defer
+          :to="zen ? '#zen-actions' : '#header-actions'"
+          :disabled="!hasHeaderTarget || (!zen && !roomy)"
+        >
           <div
             ref="headerBar"
             :class="[
@@ -743,7 +958,7 @@ onBeforeUnmount(() => {
                 size="icon"
                 class="size-9 rounded-xl bg-bg-muted hover:bg-bg-inset"
                 :icon="SlidersHorizontal"
-                :disabled="state.streaming"
+                :disabled="state.streaming || Boolean(busyPiece)"
                 :aria-label="t('explore.profile')"
                 :title="t('explore.profile')"
                 @click="openProfile"
@@ -808,7 +1023,27 @@ onBeforeUnmount(() => {
         <div v-show="!state.mapOpen" class="pb-56">
           <Transition name="explore-swap" mode="out-in" :css="motionOn">
           <div :key="view?.id || 'pending'" class="article pt-5">
-            <StatusText v-if="state.error" :text="state.error" error class="mb-4 text-label" />
+            <div v-if="actionError" class="mb-4 flex items-center gap-2">
+              <StatusText :text="actionError" error class="min-w-0 flex-1 text-label" />
+              <Tooltip :content="t('explore.retry')">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="size-8 shrink-0"
+                  :icon="RotateCw"
+                  :disabled="state.streaming || Boolean(busyPiece)"
+                  :aria-label="t('explore.retry')"
+                  :title="t('explore.retry')"
+                  @click="retryAction"
+                />
+              </Tooltip>
+            </div>
+            <StatusText
+              v-else-if="state.error"
+              :text="state.error"
+              error
+              class="mb-4 text-label"
+            />
 
             <div v-if="!view" class="flex flex-col gap-5" aria-busy="true">
               <div class="flex items-center gap-3">
@@ -862,13 +1097,14 @@ onBeforeUnmount(() => {
                           :key="view.id"
                           :source="source"
                           :streaming="state.streaming"
-                          :selected-ref="selectedBlockRef"
+                          :selected-piece="selectedPiece"
+                          :busy-piece="busyPiece"
                           :known="Boolean(view.known)"
                           :view-id="view.id"
                           :sources="store.currentSources"
                           :ask="store.currentAsk"
-                          :disabled="state.streaming"
-                          @select-block="selectBlock"
+                          :disabled="state.streaming || Boolean(busyPiece)"
+                          @select-piece="selectPiece"
                           @select-span="selectSpan"
                           @concept="onConcept"
                           @answer="onAskAnswer"
@@ -880,7 +1116,7 @@ onBeforeUnmount(() => {
                               size="icon"
                               class="size-7 shrink-0"
                               :icon="Plus"
-                              :disabled="state.streaming"
+                              :disabled="state.streaming || Boolean(busyPiece)"
                               :aria-label="t('explore.concept.seeMore')"
                               :title="t('explore.concept.seeMore')"
                               @click="onConceptSeeMore({ concept: selected, paragraph: context })"
@@ -891,7 +1127,8 @@ onBeforeUnmount(() => {
 
                       <ExploreRelated
                         :related="store.currentRelated"
-                        :disabled="state.streaming"
+                        :disabled="state.streaming || Boolean(busyPiece)"
+                        :busy-title="busyRelated"
                         @open="openRelated"
                         @intent="prefetchRelated"
                         @cancel="cancelPrefetch"
@@ -905,24 +1142,23 @@ onBeforeUnmount(() => {
                     :aria-label="t('explore.gestures.label')"
                   >
                     <MenuItem
+                      v-if="menuGestures.includes('deeper')"
                       :icon="ArrowDown"
-                      :disabled="state.streaming"
+                      :disabled="state.streaming || Boolean(busyPiece)"
                       @select="onMenuGesture('deeper')"
                     >
                       {{ t('explore.gestures.deeper') }}
                     </MenuItem>
                     <MenuItem
+                      v-if="menuGestures.includes('beside')"
                       :icon="ArrowRight"
-                      :disabled="state.streaming"
+                      :disabled="state.streaming || Boolean(busyPiece)"
                       @select="onMenuGesture('beside')"
                     >
                       {{ t('explore.gestures.beside') }}
                     </MenuItem>
-                    <MenuSub>
-                      <MenuSubTrigger
-                        :icon="ArrowLeftRight"
-                        :disabled="state.streaming || compareChoices.length === 0"
-                      >
+                    <MenuSub v-if="menuGestures.includes('compare')">
+                      <MenuSubTrigger :icon="ArrowLeftRight" :disabled="state.streaming || Boolean(busyPiece)">
                         {{ t('explore.gestures.compare') }}
                       </MenuSubTrigger>
                       <MenuSubContent>
@@ -930,7 +1166,7 @@ onBeforeUnmount(() => {
                           v-for="other in compareChoices"
                           :key="other.id"
                           :icon="exploreIcon(other.icon)"
-                          :disabled="state.streaming"
+                          :disabled="state.streaming || Boolean(busyPiece)"
                           @select="onMenuCompare(other)"
                         >
                           {{ other.title }}
@@ -938,23 +1174,26 @@ onBeforeUnmount(() => {
                       </MenuSubContent>
                     </MenuSub>
                     <MenuItem
+                      v-if="menuGestures.includes('what_if')"
                       :icon="SlidersHorizontal"
-                      :disabled="state.streaming"
+                      :disabled="state.streaming || Boolean(busyPiece)"
                       @select="onMenuGesture('what_if')"
                     >
                       {{ t('explore.gestures.whatIf') }}
                     </MenuItem>
                     <MenuItem
+                      v-if="menuGestures.includes('rewrite')"
                       :icon="Pencil"
-                      :disabled="state.streaming"
+                      :disabled="state.streaming || Boolean(busyPiece)"
                       @select="onMenuGesture('rewrite')"
                     >
                       {{ t('explore.gestures.rewrite') }}
                     </MenuItem>
-                    <MenuSeparator />
+                    <MenuSeparator v-if="menuGestures.includes('known')" />
                     <MenuItem
+                      v-if="menuGestures.includes('known')"
                       :icon="Check"
-                      :disabled="state.streaming"
+                      :disabled="state.streaming || Boolean(busyPiece)"
                       @select="onMenuGesture('known')"
                     >
                       {{ t('explore.gestures.known') }}
@@ -962,6 +1201,32 @@ onBeforeUnmount(() => {
                   </MenuContent>
                 </Menu>
               </div>
+
+              <!-- The visible gesture bar for the selected piece (left click or text selection). -->
+              <Popover :open="barOpen" :modal="false">
+                <PopoverAnchor v-if="selectedAnchor" :reference="selectedAnchor" />
+                <PopoverContent
+                  v-if="selectedPiece"
+                  side="top"
+                  align="center"
+                  :side-offset="10"
+                  :collision-padding="12"
+                  class="w-auto max-w-[min(92vw,30rem)] overflow-visible p-0"
+                  @open-auto-focus.prevent
+                  @close-auto-focus.prevent
+                >
+                  <ExplorePieceBar
+                    :piece="selectedPiece"
+                    :gestures="selectedGestures"
+                    :compare-choices="compareChoices"
+                    :busy="Boolean(busyPiece)"
+                    :busy-text="busyText"
+                    :disabled="state.streaming || Boolean(busyPiece)"
+                    @gesture="onBarGesture"
+                    @stop="stopStream"
+                  />
+                </PopoverContent>
+              </Popover>
             </template>
           </div>
         </Transition>
@@ -1002,6 +1267,7 @@ onBeforeUnmount(() => {
       :open="setupOpen"
       :prefs="state.prefs"
       :first="setupFirst"
+      :saving="setupSaving"
       @save="onSetupSave"
       @skip="onSetupSkip"
     />

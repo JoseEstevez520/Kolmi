@@ -27,6 +27,11 @@ class Piece(BaseModel):
     )
     ref: str = Field("", description="OpenUI statement name or related item title.")
     text: str = Field("", description="The selected text.")
+    grain: str = Field(
+        "", max_length=40, description="The fine part clicked inside a block: cell, item, node, bar, card, step, text…"
+    )
+    locator: str = Field("", max_length=240, description="Where that part sits in the statement, such as r0:c1 or item 2.")
+    label: str = Field("", max_length=160, description="A short label for the selected part.")
 
 
 class GhostInput(BaseModel):

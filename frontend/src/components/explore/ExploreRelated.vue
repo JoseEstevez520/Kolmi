@@ -1,6 +1,6 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
-import { Card, CardDescription, CardHeader, CardTitle, Tooltip, TruncatedText } from 'elastic-ui'
+import { Card, CardDescription, CardHeader, CardTitle, StatusText, Tooltip, TruncatedText } from 'elastic-ui'
 import { exploreIcon, relationIcon } from '../../lib/explore-icons.js'
 import { RELATION_LABEL } from '../../lib/explore.js'
 import { isIntentEvent } from '../../lib/explore-prefetch.js'
@@ -11,6 +11,7 @@ import { isIntentEvent } from '../../lib/explore-prefetch.js'
 const props = defineProps({
   related: { type: Array, default: () => [] },
   disabled: { type: Boolean, default: false },
+  busyTitle: { type: String, default: '' },
 })
 const emit = defineEmits(['open', 'intent', 'cancel'])
 const { t, te } = useI18n()
@@ -25,9 +26,9 @@ function relatedLabel(item) {
   return relation ? `${item.title} · ${relation}` : item.title
 }
 
-function open(item) {
-  if (props.disabled) return
-  emit('open', { item })
+function open(item, event) {
+  if (props.disabled || props.busyTitle) return
+  emit('open', { item, event })
 }
 
 function intent(item, event) {
@@ -49,10 +50,11 @@ function intent(item, event) {
         type="button"
         size="sm"
         class="h-full text-left"
-        :disabled="disabled"
+        :disabled="disabled || Boolean(busyTitle)"
+        :aria-busy="busyTitle === item.title ? 'true' : undefined"
         :data-explore-related="item.title"
         :aria-label="relatedLabel(item)"
-        @click="open(item)"
+        @click="open(item, $event)"
         @pointerenter="intent(item, $event)"
         @pointerleave="emit('cancel')"
         @pointercancel="emit('cancel')"
@@ -77,6 +79,12 @@ function intent(item, event) {
           <CardDescription v-if="item.blurb" class="min-w-0">
             <TruncatedText>{{ item.blurb }}</TruncatedText>
           </CardDescription>
+          <StatusText
+            v-if="busyTitle === item.title"
+            :text="t('explore.gestures.working')"
+            working
+            class="text-meta"
+          />
         </CardHeader>
       </Card>
     </div>

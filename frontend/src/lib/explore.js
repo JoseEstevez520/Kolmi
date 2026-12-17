@@ -169,6 +169,13 @@ export const liveTransport = {
 
 const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+// Whether a piece's ref names a top-level statement in this source (only then can a rewrite replace
+// just that statement).
+export function hasStatementRef(source, ref) {
+  if (!source || !ref) return false
+  return new RegExp(`^\\s*${escapeRegExp(ref)}\\s*=`, 'm').test(source)
+}
+
 // The span of one statement in an OpenUI Lang source: from `name =` to the next top-level
 // statement assignment. Used while a replacement statement streams, so the rest of the view
 // stays in place and only that piece changes.
@@ -802,9 +809,14 @@ export function createExploreStore(transport = liveTransport, options = {}) {
     for (const key of Object.keys(body)) {
       if (body[key] === undefined || body[key] === null) delete body[key]
     }
+    const piece = params?.piece
+    const source = state.views[state.viewId]?.source || ''
+    const replaceable =
+      (piece?.kind === 'block' || (piece?.kind === 'span' && piece?.grain === 'text')) &&
+      Boolean(piece?.ref) &&
+      hasStatementRef(source, piece.ref)
     const singleReplace =
-      params?.piece?.kind === 'block' &&
-      Boolean(params?.piece?.ref) &&
+      replaceable &&
       (params.gesture === 'what_if' || params.gesture === 'rewrite' || params.gesture === 'asked')
     await runStream('step', body, { singleReplace })
   }
