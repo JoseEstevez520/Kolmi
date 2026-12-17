@@ -11,7 +11,10 @@ export default {
   props: () => z.object({ items: z.array(z.array(z.string())) }),
   layout(name, { items = [] }, y, B = { x: 1085, w: 780 }) {
     const n = items.length
-    const horizontal = B.w > 900 && n <= 4
+    // A row needs every label to fit its slot; otherwise a vertical line, where text has the whole width.
+    const pad0 = 130, slot0 = n > 1 ? Math.min(2 * pad0, (B.w - 2 * pad0) / (n - 1) - 24) : 2 * pad0
+    const fits = items.every(([, label, detail]) => label.length <= Math.floor((slot0 - 12) / 18) && (!detail || detail.length <= Math.floor((slot0 - 12) / 14.4)))
+    const horizontal = B.w > 900 && n <= 4 && fits
     const prims = []
     if (horizontal) {
       const pad = 130 // room for the first and last labels to sit inside the box
@@ -53,8 +56,8 @@ export default {
   },
   example: `root = Video("El proyecto", [s])
 s = Screen("Fases", [b1, b2, b3])
-plan = Timeline([["idea", "Idea", "marzo"], ["proto", "Prototipo", "mayo"], ["beta", "Beta", "septiembre"], ["fin", "Lanzamiento", "diciembre"]])
+plan = Timeline([["idea", "Idea", "marzo"], ["proto", "Prueba", "mayo"], ["beta", "Beta", "julio"], ["fin", "Salida", "octubre"]])
 b1 = Beat("El proyecto tiene cuatro fases.", [plan])
 b2 = Beat("Primero se prueba la idea con un prototipo.", [], 0, {"proto": "solid"})
-b3 = Beat("Y termina con el lanzamiento en diciembre.", [], 0, {"fin": "solid"})`,
+b3 = Beat("Y termina con la salida en octubre.", [], 0, {"fin": "solid"})`,
 }
