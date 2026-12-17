@@ -50,6 +50,31 @@ Decisions that are Jose's, not taken by the agent:
 
 Subjects add pieces without touching the engine (`programming`: Transform; `maths`: Equation, Plot). Nothing in a video is required.
 
+## Images
+
+A video may show real images where they help (a photo, a map, a diagram, a screenshot), never as
+filler. Sources, in order: (1) images attached to the course material — `files` rows with an image
+mime on the node or its pages, read from the `files` bucket; (2) Wikimedia Commons; (3) Openverse.
+Only free licences are kept — CC0, public domain, CC BY, CC BY-SA; anything NC, ND or unknown is
+dropped, and images are never AI-generated for real facts. The author and licence are kept and
+shown on screen ("Photo: …, CC BY-SA 4.0, Wikimedia Commons").
+
+The planning model is asked for up to 3 search queries (in the page's language and in English) for
+images that would genuinely help understand this page, or none; candidates are gathered from the
+three sources (deduplicated, capped at about 12), and the optional configured vision model keeps
+only the accurate and useful ones (at most 6). If no vision model is set, the licence-filtered
+candidates are kept by their title and description. The plan references an image as
+`Image("<id>", "<short caption>")` with an id it was given (`file:<id>`, `commons:<title>`,
+`openverse:<uuid>`), and an invented id fails the validator like any error. Failing to find images
+never fails the plan.
+
+What is stored on the job: for each id the plan actually uses, `stages.images` holds its title,
+description, size, licence, author, origin and where to download it; the worker downloads it into
+the private `videos` bucket under `jobs/<id>/images/<n>.<ext>` (or reuses that stored copy, so a
+re-render is offline and reproducible) and hands the file and its credit to `render.prepare`, which
+copies it into the page as `images/<n>.<ext>`. Downloads are bounded (8 MB, JPEG/PNG/WebP by magic
+bytes, and a pixel limit from the header), and a failed download fails the job naming the id.
+
 ## Actions
 
 All admin only, all offered to the chat and the MCP. None publishes.

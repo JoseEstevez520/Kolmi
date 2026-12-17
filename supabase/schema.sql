@@ -548,6 +548,7 @@ create index if not exists video_jobs_user_id_idx on video_jobs (user_id, create
 alter table video_jobs enable row level security;
 
 -- Private bucket: the worker uploads, and the backend hands out short-lived signed links.
+-- Also holds the images a plan references, under jobs/<id>/images/, so a re-render is offline.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('videos', 'videos', false, 52428800, array['video/mp4', 'image/jpeg'])
+values ('videos', 'videos', false, 52428800, array['video/mp4', 'image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do nothing;

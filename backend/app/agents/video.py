@@ -8,15 +8,21 @@ a model, go back to it for another try. Nothing here renders, speaks or stores.
 
 from __future__ import annotations
 
+import logging
 import re
+import time
 from typing import Any
 
 from pydantic import BaseModel
 
+from ..video import images
 from ..video.validate import SUBJECTS, prompt_for, validate_plan
+
+log = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 3  # the first try and up to two corrections
 _FENCE = re.compile(r"^```[a-zA-Z]*\n(.*?)\n```\s*$", re.DOTALL)
+_IMAGE_USE = re.compile(r'\bImage\(\s*"([^"]+)"')
 
 
 class Plan(BaseModel):
@@ -27,6 +33,8 @@ class Plan(BaseModel):
     seconds: int
     attempts: int
     usage: dict[str, int]
+    # the images the plan actually uses, in the order they first appear in the source
+    images: list[Any] = []
     # what each failed attempt was told, in order: how the model gets it wrong before it gets it right
     corrections: list[list[str]] = []
 
@@ -45,17 +53,119 @@ class PlanFailed(ValueError):
         self.attempts = attempts
 
 
-def plan_video(llm, *, title: str, content: str, instruction: str, subject: str = "general") -> Plan:
+def _topic(title: str, content: str) -> str:
+    head = " ".join(str(content or "").split())[:200]
+    return f"{title}: {head}".strip()
+
+
+def _image_queries(llm, title: str, content: str) -> list[str]:
+    """Up to 3 search queries for images that would genuinely help, or [] when none would."""
+    system = (
+        "You choose image search queries for a short lesson video. An image (a photo, a map, a "
+        "diagram or a screenshot) is worth showing only when it genuinely helps a student "
+        "understand THIS material, never as decoration or filler."
+    )
+    user = (
+        f"Page title: {title}\n\n{content[:2000]}\n\n"
+        "Name up to 3 search queries for images that would genuinely help understand this "
+        "material: one or two in the page's language and one or two in English. If no image "
+        "would help (for example, a programming or maths page the engine already draws), answer "
+        'with an empty list. Answer JSON: {"queries": ["..."]}.'
+    )
+    try:
+        data = llm.complete_json(system, user)
+        queries = data.get("queries") or []
+    except Exception:
+        log.warning("the model could not choose image queries", exc_info=True)
+        return []
+    return [str(q).strip() for q in queries[:3] if str(q).strip()]
+
+
+def find_images(llm, vision, client, node_id: int, title: str, content: str, *, limit: int = 6) -> list[Any]:
+    """The images the model may use for a page, chosen with context.
+
+    The model names up to 3 queries (or none); candidates come from the course's own files first,
+    then Commons and Openverse; the optional vision pass keeps only the accurate and useful ones,
+    at most `limit`. The list is empty when no image would help or none could be found, and a
+    failure at any point returns what was found rather than breaking the plan.
+    """
+    queries = _image_queries(llm, title, content)
+    if not queries:
+        return []
+    topic = _topic(title, content)
+    candidates: list[Any] = []
+    seen: set[str] = set()
+
+    def add(batch: list[Any]) -> None:
+        for candidate in batch:
+            if candidate.id and candidate.id not in seen:
+                seen.add(candidate.id)
+                candidates.append(candidate)
+
+    add(images.course_images(client, images.descendant_ids(client, node_id)))
+    http = images.http_client()
+    try:
+        for query in queries:
+            add(images.search_commons(query, images.SEARCH_LIMIT, http))
+            time.sleep(images.RATE_LIMIT_PAUSE)
+            add(images.search_openverse(query, images.SEARCH_LIMIT, http))
+            time.sleep(images.RATE_LIMIT_PAUSE)
+            if len(candidates) >= images.CANDIDATE_CAP:
+                break
+    finally:
+        http.close()
+    candidates = candidates[: images.CANDIDATE_CAP]
+    if not candidates:
+        return []
+    if vision is None:
+        log.info("no vision pass; keeping %d candidates by licence and title", len(candidates))
+        return candidates[:limit]
+    kept: list[Any] = []
+    for candidate in candidates:
+        verdict = vision(topic, candidate)
+        if verdict.get("ok"):
+            kept.append(candidate)
+            if len(kept) >= limit:
+                break
+    return kept
+
+
+def _image_line(candidate: Any) -> str:
+    what = (candidate.description or "").strip() or candidate.title
+    return f"{candidate.id} | {candidate.title} | {what} | {candidate.license} | {candidate.width}x{candidate.height}"
+
+
+def _used_image_ids(source: str) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for image_id in _IMAGE_USE.findall(source):
+        if image_id not in seen:
+            seen.add(image_id)
+            out.append(image_id)
+    return out
+
+
+def plan_video(llm, *, title: str, content: str, instruction: str, subject: str = "general", images: list[Any] | None = None) -> Plan:
     if subject not in SUBJECTS:
         raise ValueError(f"Unknown subject {subject!r}")
     system = prompt_for(subject)
     brief = f"Page title: {title}\nRequest: {instruction or 'Explain this page as a short lesson.'}\nCourse material:\n{content}"
+    ids = None
+    if images:
+        listing = "\n".join(_image_line(c) for c in images)
+        brief += (
+            f"\n\nImages you may use:\n{listing}\n\n"
+            'Use Image("<id>", "<short caption>") only when an image helps understand the idea, '
+            "never as filler, never an id not in the list, and none at all is fine."
+        )
+        ids = [c.id for c in images]
     user, errors, corrections = brief, [], []
     for attempt in range(1, MAX_ATTEMPTS + 1):
         source = _program(llm.complete_text(system, user))
-        result = validate_plan(source, subject)
+        result = validate_plan(source, subject, images=ids)
         if result["ok"]:
             usage: dict[str, Any] = getattr(llm, "usage", {}) or {}
+            used = [c for c in (images or []) if c.id in _used_image_ids(source)]
             return Plan(
                 title=result["title"],
                 subject=subject,
@@ -64,6 +174,7 @@ def plan_video(llm, *, title: str, content: str, instruction: str, subject: str 
                 seconds=result["seconds"],
                 attempts=attempt,
                 usage={"input": usage.get("input", 0), "output": usage.get("output", 0)},
+                images=used,
                 corrections=corrections,
             )
         errors = result["errors"]

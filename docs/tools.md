@@ -272,7 +272,10 @@ request is made just by opening the chat draft.
 the pages under a course, a group or a topic, and asks the configured model for narration and
 OpenUI visual beats. It validates the plan against the video catalogue and returns a draft
 (`video_jobs`, status `planned`); it does not render, store or publish a video. Model calls
-incur provider costs. `render_educational_video` (admin, confirmed in the chat, tool and MCP)
+incur provider costs. With `images` (default true) it also looks for course and free-licence
+images that help explain the page, chosen with context and credited on screen; images never
+fail the plan, and a plan that uses none is fine. `render_educational_video` (admin, confirmed
+in the chat, tool and MCP)
 queues the job for the video worker; `get_video_job` (admin, read only, tool and MCP) follows
 it and links the MP4 once done; `publish_educational_video` (admin, confirmed, tool and MCP)
 copies a done job's MP4 from the `videos` bucket into the `files` bucket and places it on a

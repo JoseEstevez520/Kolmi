@@ -8,6 +8,7 @@ course, group or topic. Nothing publishes by itself.
 
 from __future__ import annotations
 
+import logging
 from typing import Literal
 
 from fastapi import HTTPException
@@ -16,11 +17,13 @@ from pydantic import BaseModel, Field, ValidationError
 from .. import files as filelib
 from .. import route_videos as rv
 from ..agents.client import get_llm
-from ..agents.video import PlanFailed, plan_video
+from ..agents.video import PlanFailed, find_images, plan_video
 from ..auth import Context
-from ..video import jobs
+from ..video import images, jobs
 from ..video.material import material_of
 from .registry import action
+
+log = logging.getLogger(__name__)
 
 
 class PlanVideoParams(BaseModel):
@@ -32,6 +35,10 @@ class PlanVideoParams(BaseModel):
         "general",
         description="The page's subject: `programming` adds array transforms; `maths` adds equations and plots; `educational` and `general` use the base pieces.",
     )
+    images: bool = Field(
+        True,
+        description="Look for course and free-licence images that help explain the page, chosen with context and credited on screen.",
+    )
 
 
 class JobParams(BaseModel):
@@ -41,6 +48,26 @@ class JobParams(BaseModel):
 class PublishVideoParams(BaseModel):
     job_id: int = Field(..., description="The finished video job, from plan_educational_video.")
     node_id: int = Field(..., description="The course, group or topic the video is placed on.")
+
+
+def _image_stages(candidates: list) -> dict[str, dict]:
+    """The metadata of the images the plan uses, as stored on the job for the worker."""
+    out: dict[str, dict] = {}
+    for candidate in candidates:
+        out[candidate.id] = {
+            "title": candidate.title,
+            "description": candidate.description,
+            "width": candidate.width,
+            "height": candidate.height,
+            "mime": candidate.mime,
+            "license": candidate.license,
+            "author": candidate.author,
+            "page_url": candidate.page_url,
+            # Course images are read from their bucket key; the others download their thumbnail.
+            "download_url": candidate.page_url if candidate.origin == "course" else candidate.thumb_url,
+            "origin": candidate.origin,
+        }
+    return out
 
 
 @action(
@@ -58,6 +85,15 @@ class PublishVideoParams(BaseModel):
 )
 def plan_educational_video(ctx: Context, params: PlanVideoParams):
     material = material_of(ctx.client, params.node_id)
+    approved = None
+    if params.images:
+        try:
+            approved = find_images(
+                get_llm(), images.judge_image, ctx.client, params.node_id, material["title"], material["text"]
+            )
+        except Exception as exc:  # images never fail the plan: log and plan without them
+            log.warning("could not find images for node %s: %s", params.node_id, exc)
+            approved = None
     try:
         plan = plan_video(
             get_llm(),
@@ -65,12 +101,14 @@ def plan_educational_video(ctx: Context, params: PlanVideoParams):
             content=material["text"],
             instruction=params.instruction,
             subject=params.subject,
+            images=approved,
         )
     except PlanFailed as exc:
         problems = "; ".join(f"{e['where']}: {e['message']}" for e in exc.errors[:5])
         raise HTTPException(502, f"The model's plan did not pass the checks after {exc.attempts} tries ({problems}). Try again, or say more in `instruction`") from exc
     except (ValidationError, ValueError) as exc:
         raise HTTPException(502, "The video model failed; try again") from exc
+    stages = {"images": _image_stages(plan.images)} if plan.images else {}
     job = jobs.create(
         ctx.client,
         user_id=ctx.user_id,
@@ -82,6 +120,7 @@ def plan_educational_video(ctx: Context, params: PlanVideoParams):
         status="planned",
         stage="plan",
         usage={**plan.usage, "attempts": plan.attempts},
+        stages=stages,
     )
     return {**jobs.view(ctx.client, job, with_source=True), "narrations": plan.narrations, "estimated_seconds": plan.seconds}
 
