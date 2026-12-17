@@ -64,6 +64,25 @@ services:
     profiles:
       - pass
 
+  # Renders the lesson videos an admin queued (render_educational_video). Opt-in: a class that
+  # does not make videos never builds it. Start with `docker compose --profile video up -d video-worker`.
+  # One render at a time; its limits are for Chrome and FFmpeg, not the API's.
+  video-worker:
+    build:
+      context: .
+      dockerfile: deploy/video.Dockerfile
+    image: kolmi-video-worker:latest
+    env_file:
+      - ./backend/.env
+    restart: unless-stopped
+    profiles:
+      - video
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: "2"
+
   # The built static site behind nginx, reverse-proxying /api/ to the api container
   # (frontend/nginx.conf): one origin, no CORS, one port for the whole app, whatever
   # fronts it (a domain and a reverse proxy, a tunnel, or nothing for local use).

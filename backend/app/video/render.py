@@ -1,0 +1,104 @@
+"""Turn a plan and its narration clips into an MP4, with HyperFrames.
+
+The page is video/'s build (`video/dist`: the real OpenUI renderer over elastic-ui); this module
+copies it into a work folder, writes the plan and its timings next to it as `video-data.js`, puts the
+clips in as `<audio>` and runs two things: the layout check (the page lays itself out in headless
+Chrome and reports what does not fit) and the render. Both run as child processes, bounded in time.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+HYPERFRAMES_VERSION = "0.10.46"  # the one the output was verified with; bump it deliberately
+REPO = Path(__file__).resolve().parents[3]
+FPS = 24
+LAYOUT_TIMEOUT = 90
+RENDER_TIMEOUT = 20 * 60
+
+
+class RenderError(RuntimeError):
+    pass
+
+
+def dist_dir() -> Path:
+    return Path(os.environ.get("VIDEO_DIST", REPO / "video" / "dist"))
+
+
+def measure_script() -> Path:
+    return Path(os.environ.get("VIDEO_MEASURE", REPO / "video" / "scripts" / "measure.mjs"))
+
+
+def hyperframes_command() -> list[str]:
+    return os.environ.get("HYPERFRAMES", f"npx --yes hyperframes@{HYPERFRAMES_VERSION}").split()
+
+
+def _env() -> dict[str, str]:
+    # HyperFrames reports usage unless told not to; a class's lessons are not its business.
+    return {**os.environ, "DO_NOT_TRACK": "1"}
+
+
+def prepare(work: Path, *, source: str, subject: str, timing: list[dict[str, Any]], clips: list[Path] | None = None) -> None:
+    """Write the folder HyperFrames renders. `timing` is one `{start, duration, cues}` per scene;
+    `clips`, when given, are the narration files in scene order (copied as voice<i>.mp3)."""
+    dist = dist_dir()
+    if not (dist / "index.html").exists():
+        raise RenderError(f"The video page is not built ({dist}); run `npm run build` in video/")
+    if work.exists():
+        shutil.rmtree(work)
+    shutil.copytree(dist, work)
+    (work / "video-data.js").write_text(
+        "window.__VIDEO__ = " + json.dumps({"source": source, "subject": subject, "timing": timing}) + ";", encoding="utf-8"
+    )
+    audio = ""
+    for i, (clip, t) in enumerate(zip(clips or [], timing)):
+        shutil.copyfile(clip, work / f"voice{i}.mp3")
+        audio += f'<audio id="voice{i}" src="voice{i}.mp3" data-start="{t["start"]:.6f}" data-duration="{t["duration"]:.6f}" data-track-index="1"></audio>'
+    index = work / "index.html"
+    index.write_text(index.read_text(encoding="utf-8").replace("<!--AUDIO-->", audio), encoding="utf-8")
+
+
+def timings(durations: list[float], cues: list[list[float]] | None = None) -> list[dict[str, Any]]:
+    out, start = [], 0.0
+    for i, length in enumerate(durations):
+        out.append({"start": round(start, 6), "duration": round(length, 6), "cues": (cues[i] if cues else [])})
+        start += length
+    return out
+
+
+def layout(work: Path) -> dict[str, Any]:
+    """`{errors, overflow: [{scene, part, reason}], duration}` from the page's own measurement."""
+    try:
+        done = subprocess.run(
+            ["node", str(measure_script()), str(work)], capture_output=True, text=True, timeout=LAYOUT_TIMEOUT, env=_env()
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RenderError("The layout check did not finish") from exc
+    if done.returncode != 0:
+        raise RenderError(f"The layout check failed: {done.stderr.strip().splitlines()[-1:]}")
+    return json.loads(done.stdout)
+
+
+def overflow_lines(report: dict[str, Any]) -> list[str]:
+    lines = [f"the page reported: {e}" for e in report.get("errors", [])]
+    for o in report.get("overflow", []):
+        where = f"Scene {o['scene']}" + (f", part {o['part']}" if o.get("part") else "")
+        lines.append(f"{where}: {o['reason']}")
+    return lines
+
+
+def render(work: Path, out: Path) -> None:
+    """One worker, so a render's memory is a single Chrome's; `DO_NOT_TRACK` keeps it quiet."""
+    command = [*hyperframes_command(), "render", str(work), "--output", str(out), "--fps", str(FPS), "--workers", "1", "--quiet"]
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=RENDER_TIMEOUT, env=_env())
+    except subprocess.TimeoutExpired as exc:
+        raise RenderError(f"The render took more than {RENDER_TIMEOUT // 60} minutes and was stopped") from exc
+    if done.returncode != 0 or not out.exists():
+        tail = " ".join((done.stderr or done.stdout).strip().splitlines()[-3:])
+        raise RenderError(f"HyperFrames failed: {tail[:400]}")
