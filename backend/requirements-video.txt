@@ -1,0 +1,6 @@
+# Optional: the local Piper voice for narrated videos (app/video/piper.py).
+# Install into the backend venv on top of requirements.txt:
+#   pip install -r requirements-video.txt
+# The engine (OHF-Voice/piper1-gpl) is GPL-3.0 and embeds espeak-ng; the voice model is
+# downloaded separately with scripts/fetch_voice.py. See docs/video-voice.md for licences.
+piper-tts
