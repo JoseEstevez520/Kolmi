@@ -3,6 +3,7 @@ import { computed, h, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch
 import { Markdown, SelectionMenu } from 'elastic-ui'
 import { EXPLORE_ASK, loadExploreRenderer } from '../../lib/explore-openui.js'
 import {
+  EXPLORE_BUILDING,
   EXPLORE_BUSY,
   EXPLORE_PARTS,
   EXPLORE_PICK,
@@ -31,6 +32,7 @@ const props = defineProps({
   sources: { type: Array, default: () => [] },
   ask: { type: Object, default: null },
   disabled: { type: Boolean, default: false },
+  building: { type: Boolean, default: false },
 })
 const emit = defineEmits(['select-piece', 'select-span', 'concept', 'answer'])
 const { t } = useI18n()
@@ -100,6 +102,7 @@ onBeforeUnmount(clearMarked)
 
 const selected = computed(() => props.selectedPiece)
 provide(EXPLORE_PARTS, true)
+provide(EXPLORE_BUILDING, computed(() => props.building))
 provide(EXPLORE_SELECTION, selected)
 provide(EXPLORE_BUSY, computed(() => props.busyPiece))
 provide(EXPLORE_PICK, (detail) => {
@@ -162,8 +165,11 @@ function onError(errors) {
 
 // The writer sometimes closes a concept link in the middle of a word ("[combat](…)ants"): the
 // rest of the word belongs inside it.
+// A card shows its text as it is, so a link written there is left as its word.
 const shown = computed(() =>
-  props.source.replace(/\[([^\]\n]+)\]\((concept:[a-z0-9-]+)\)(\p{L}+)/gu, '[$1$3]($2)'),
+  props.source
+    .replace(/\[([^\]\n]+)\]\((concept:[a-z0-9-]+)\)(\p{L}+)/gu, '[$1$3]($2)')
+    .replace(/^\w+ = Card\(.*$/gm, (line) => line.replace(/\[([^\]\n]+)\]\(concept:[a-z0-9-]+\)/g, '$1')),
 )
 
 const canRender = computed(() => (openui.value ? openui.value.canRender(props.source) : true))
