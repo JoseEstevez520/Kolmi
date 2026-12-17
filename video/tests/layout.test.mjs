@@ -81,3 +81,14 @@ test('without code the engine composes by the pieces a screen shows, once per sc
   assert.deepEqual([first.x, first.y], [later.x, later.y], 'a piece does not move when another appears')
   assert.ok(two[1].prims.find((p) => p.k === 't.a').x > later.x + later.w - 1, 'the second piece takes the other column')
 })
+
+test('a piece that replaces one of the same kind is the same piece changing: cells keep their identity', () => {
+  const v = parse('root = Video("t", [s])\ns = Screen("T", [a, b, c], k)\nk = Code(["x"])\nx1 = Cells(["5", "2", "9"])\nx2 = Cells(["2", "5", "9"])\nx3 = Cells(["2", "5", "7", "9"])\na = Beat("x.", [x1], 0)\nb = Beat("y.", [x2], 0)\nc = Beat("z.", [x3], 0, {"x3.2": "solid"})')
+  const [a, b, c] = layoutVideo(v)
+  const at = (beat, k) => beat.prims.find((p) => p.k === k)
+  assert.ok(at(a, 'x1#5') && at(b, 'x1#5'), 'the 5 is the same element after the swap')
+  assert.ok(at(a, 'x1#5').x < at(b, 'x1#5').x, 'and it moved to the right')
+  assert.ok(at(c, 'x1#7') && !at(b, 'x1#7'), 'an inserted value is a new element')
+  assert.ok(at(c, 'x1#7').c.includes('solid'), 'a mark uses the name the plan gave the piece and a position')
+  assert.equal(at(c, 'x1#7').e, 'x3.2')
+})

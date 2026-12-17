@@ -9,6 +9,37 @@ import { FRAME } from './layout.js'
 export const TRANSITION = 0.5
 const EASE = 'power3.inOut'
 const RISE = 18
+const HOP = 26 // a cell that changes place with another lifts or dips this far, so two cells swapping pass each other
+
+const NUMBER = /-?\d+(?:[.,]\d+)?/g
+
+/**
+ * The texts a number passes through on its way from one text to the next, when the two differ only in
+ * numbers ("5" to "12", "Pulpo · 12" to "Pulpo · 15"); null when they differ otherwise. The steps are
+ * set at fixed times on the timeline, so seeking anywhere shows the right figure.
+ */
+export function countUp(from, to) {
+  if (from === to || /[<>]/.test(from + to)) return null
+  const a = from.match(NUMBER), b = to.match(NUMBER)
+  if (!a || !b || a.length !== b.length || from.replace(NUMBER, '#') !== to.replace(NUMBER, '#')) return null
+  const num = (t) => parseFloat(t.replace(',', '.'))
+  const jump = Math.max(...a.map((t, i) => Math.abs(num(b[i]) - num(t))))
+  if (!(jump > 0)) return null
+  const steps = Math.min(14, Math.max(4, Math.round(jump)))
+  const out = []
+  for (let k = 1; k <= steps; k++) {
+    const e = k / steps
+    const eased = e < 0.5 ? 4 * e * e * e : 1 - Math.pow(-2 * e + 2, 3) / 2
+    let i = 0
+    out.push(to.replace(NUMBER, (target) => {
+      const start = num(a[i++])
+      const decimals = (target.split(/[.,]/)[1] ?? '').length
+      if (k === steps) return target
+      return (start + (num(target) - start) * eased).toFixed(decimals).replace('.', target.includes(',') ? ',' : '.')
+    }))
+  }
+  return out
+}
 
 function tokens() {
   const css = getComputedStyle(document.documentElement)
@@ -107,8 +138,22 @@ export function buildStage(root, beats, starts, total, lead = 0) {
         } else {
           const moved = pa.x !== pn.x || pa.y !== pn.y || pa.w !== pn.w || pa.h !== pn.h
           const looks = JSON.stringify(paint(pa)) !== JSON.stringify(paint(pn))
-          if (moved || looks) tl.to(el, { ...(moved ? boxProps(pn) : {}), ...paint(pn), duration: TRANSITION, ease: EASE }, t0)
-          if (content(pa) !== content(pn)) tl.set(el, { innerHTML: content(pn) }, t0 + TRANSITION / 2)
+          // Cells that trade places along a row hop, one up and one down, instead of sliding through each other.
+          const hop = moved && k.includes('#') && pa.y === pn.y && pa.x !== pn.x
+          if (moved || looks) {
+            const { top, ...sideways } = boxProps(pn)
+            tl.to(el, { ...(moved ? (hop ? sideways : boxProps(pn)) : {}), ...paint(pn), duration: TRANSITION, ease: EASE }, t0)
+          }
+          if (hop) {
+            const lift = pn.x > pa.x ? -HOP : HOP
+            tl.to(el, { top: pn.y + lift, duration: TRANSITION / 2, ease: 'power2.out' }, t0)
+            tl.to(el, { top: pn.y, duration: TRANSITION / 2, ease: 'power2.in' }, t0 + TRANSITION / 2)
+          }
+          if (content(pa) !== content(pn)) {
+            const counted = countUp(content(pa), content(pn))
+            if (counted) counted.forEach((text, n) => tl.set(el, { innerHTML: text }, t0 + (TRANSITION * (n + 1)) / counted.length))
+            else tl.set(el, { innerHTML: content(pn) }, t0 + TRANSITION / 2)
+          }
         }
       } else if (pn) {
         if (pn.l) {

@@ -34,9 +34,14 @@ export const PIECES = {
     }
     // A wide region centres its row; the column beside code keeps it left-aligned.
     const x0 = B.w > COLUMN.w ? B.x + (B.w - rowWidth(items.length, w, 8)) / 2 : B.x
+    // A cell's identity is its value (the second "5" is `5~2`), so a reordered array moves its cells,
+    // an inserted value enters and a removed one leaves. Its element id stays its position: marks light a place.
+    const seen = new Map()
     items.forEach((v, i) => {
       const x = x0 + i * (w + 8)
-      prims.push(box(`${name}.${i}`, `${name}.${i}`, x, top, w, 90, String(v), 'box mono center'))
+      const n = (seen.get(String(v)) ?? 0) + 1
+      seen.set(String(v), n)
+      prims.push(box(`${name}#${v}${n > 1 ? '~' + n : ''}`, `${name}.${i}`, x, top, w, 90, String(v), 'box mono center'))
       if (index) prims.push(box(`${name}.${i}i`, `${name}.${i}`, x, top + 94, w, 40, String(i), 'text muted center small'))
     })
     return { prims, height: top - y + 90 + (index ? 44 : 0), width: rowWidth(items.length, w, 8) }
@@ -183,10 +188,41 @@ export function compose(hasCode, names) {
  * video = { screens: [{ title, code: string[]|null, beats: [{ say, show: [{ name, kind, props }], hl, mark }] }] }
  * -> [{ say, title, screen, prims: [...], problems, bottom }]
  */
+/**
+ * Pieces that stand for the same thing across beats. A piece keeps its identity by name; a piece that
+ * replaces one of the same kind in the next beat (a new `Cells` where the last beat had another,
+ * with the values reordered) is taken to be the same piece changing, so its elements are compared by
+ * identity: cells move or swap, inserted ones enter, removed ones leave, numbers count up. The model
+ * asks for none of this. Returns each beat's show list with an `id` (the identity) beside `name`.
+ */
+export function resolveIdentity(video) {
+  let prev = []
+  const ids = new Map() // statement name -> identity, as long as the piece is shown without a gap
+  for (const screen of video.screens) {
+    for (const beat of screen.beats) {
+      const free = prev.filter((p) => !beat.show.some((q) => q.name === p.name))
+      const next = new Map()
+      beat.show = beat.show.map((piece) => {
+        let id = ids.get(piece.name)
+        if (id === undefined || !prev.some((p) => p.name === piece.name)) {
+          const twin = free.find((p) => p.kind === piece.kind && !next.has(p.name) && ![...next.values()].includes(ids.get(p.name)))
+          id = twin ? ids.get(twin.name) : piece.name
+        }
+        next.set(piece.name, id)
+        return { ...piece, id }
+      })
+      for (const [name, id] of next) ids.set(name, id)
+      prev = beat.show
+    }
+  }
+  return video
+}
+
 export function layoutVideo(video, pieces = PIECES) {
   const out = []
+  resolveIdentity(video)
   video.screens.forEach((screen, si) => {
-    const names = [...new Set(screen.beats.flatMap((b) => b.show.map((p) => p.name)))]
+    const names = [...new Set(screen.beats.flatMap((b) => b.show.map((p) => p.id)))]
     const { regions, of } = compose(Boolean(screen.code), names)
     // First pass: how tall is the tallest stack in each region over the screen's beats?
     const tallest = regions.map(() => 0)
@@ -196,8 +232,8 @@ export function layoutVideo(video, pieces = PIECES) {
         for (const piece of beat.show) {
           const make = pieces[piece.kind]
           if (!make) continue
-          const r = of.get(piece.name)
-          used[r] += make(piece.name, piece.props ?? {}, 0, regions[r]).height + COLUMN.gap
+          const r = of.get(piece.id)
+          used[r] += make(piece.id, piece.props ?? {}, 0, regions[r]).height + COLUMN.gap
         }
         used.forEach((h, r) => (tallest[r] = Math.max(tallest[r], h - COLUMN.gap)))
       }
@@ -214,9 +250,13 @@ export function layoutVideo(video, pieces = PIECES) {
           problems.push(`unknown piece ${piece.kind}`)
           return
         }
-        const r = of.get(piece.name)
-        const res = make(piece.name, piece.props ?? {}, ys[r], regions[r])
-        for (const p of res.prims) prims.push(p)
+        const r = of.get(piece.id)
+        const res = make(piece.id, piece.props ?? {}, ys[r], regions[r])
+        // Keys follow the piece's identity; element ids (what a mark names) follow the name the plan gave it.
+        for (const p of res.prims) {
+          if (p.e && p.e.startsWith(piece.id + '.')) p.e = piece.name + p.e.slice(piece.id.length)
+          prims.push(p)
+        }
         ys[r] += res.height + COLUMN.gap
         if (res.width && res.width > regions[r].w) problems.push(`${piece.name}: ${piece.kind} is ${res.width}px wide; its space has ${regions[r].w}`)
         if (piece.kind === 'Tree' && res.leaves > 4) problems.push(`${piece.name}: Tree has ${res.leaves} leaves; at most 4`)

@@ -85,14 +85,17 @@ ignores them; determinism is shown by the frame comparison above, not by lint).
 
 Nebius Token Factory, `deepseek-ai/DeepSeek-V4.1-Flash-1017` (a reasoning model: output tokens include its thinking), temperature 0,
 3 lessons x 3 repetitions per cell, validated by the real parser (OpenUI and JSON arms) or by the spec's own shape checks. Money at
-DeepSeek's list price for its flash model ($0.30 / $1.20 per 1M tokens): Nebius' price could not be read. Retries are billed.
+DeepSeek's list price for its flash model ($0.30 / $1.20 per 1M tokens): Nebius' price could not be read. Retries are billed, and so is the reasoning: the figures are the API's `usage` (prompt + completion tokens, where completion
+includes the thinking), summed over every attempt; the answer-only row is shown because it is the one that flatters a compact format.
 Source: `video/bench` (`node bench/report.mjs`).
 
 **With the current catalogue (beats and stable pieces), repeated 2026-12-17:**
 
 | | (a) OpenUI Lang plan | (b) the same plan as JSON | (e) the reference series' `.mjs` spec |
 |---|--:|--:|--:|
-| mean tokens per video (3 lessons) | 7,627 | 10,980 (1.4x) | 26,718 (3.5x) |
+| **billed** tokens per video: input + output **including reasoning**, retries included | 7,627 | 10,980 (1.4x) | 26,718 (3.5x) |
+| of which the model's answer only (output without reasoning) | 1,213 | 1,881 (1.6x) | 2,891 (2.4x) |
+| reasoning as a share of the billed output | 76% | 69% | 86% |
 | passed the gate on the first attempt | 8 / 9 | 6 / 9 | 5 / 9 |
 | mean money per video | $0.0064 | $0.0073 (1.1x) | $0.0247 (3.9x) |
 
@@ -100,7 +103,7 @@ Static size of the same finished video (`dom-leer`, counted by the API as input)
 characters), this repo's first `.oui` 1,725 (4,913), and after compaction 1,419 (4,002): inherited pieces (a beat that lists none keeps the
 previous beat's), a lit line as a plain number and bare element ids that light the same element in every piece (`"a"` instead of
 `"tree.a"` and `"page.a"`). So the finished artifact is about as long as the series' format, 11% shorter once compacted. What costs
-tokens is not the artifact but the writing of it: with the series' format the model must also invent coordinates, sizes and helper calls
+tokens is not the artifact but the writing of it (mostly the model thinking before it writes): with the series' format the model must also invent coordinates, sizes and helper calls
 (3.5x the tokens in the same conditions), which the plan leaves to the engine. Caveats: one model, one provider, 9 runs per arm,
 temperature 0; arm (e)'s gate only checks shape and bounds (weaker than ours); (e) and (a) were asked for a video of about a minute and a half.
 
@@ -114,3 +117,14 @@ temperature 0; arm (e)'s gate only checks shape and bounds (weaker than ours); (
 Those hand-written arms asked for a simpler deliverable (3 to 5 static scenes), so they understate what an animated video of beats would
 cost them. Not repeated with the new catalogue. Voice and render costs are separate (Piper is free; the render is CPU time, about 4x real
 time on a small VM). Generative-video models bill per second and are priced apart in the report, with cited prices.
+
+**Related work on exactly this question.** Huang, *Shorter Is Not Cheaper: A Controlled Comparison of Declarative Animation
+Specifications and Free-Form Code for LLM-Generated Explanations* (arXiv:2610.32129, 23 Oct 2026), compares a declarative animation format
+with free-form HTML/JS pages across Claude models and Qwen3-14B. From its abstract (read at the source): the specifications were 25-48%
+shorter in answer tokens (output excluding reasoning); the Claude models reasoned far more before writing specifications (for the two
+larger ones, from 15-20% to 85-88% of generations); with reasoning on, total output fell significantly only for the largest Claude model;
+specifications were valid on the first attempt in 85-95% of cases and free-form pages after one repair round in 95-100%. The per-model
+tables were not checked here. Our numbers are one model (DeepSeek V4.1 Flash, which reasons in every call) and a different gap, but
+point the same way on one thing: the answer-only saving (here 1.6x to 2.4x) is smaller once reasoning is billed (1.4x to 3.5x here,
+because the free-form arm also reasons more), so count the total. First-attempt pass rate here: 8/9 plans, against 6/9 for the JSON form and 5/9 for
+the series' format.
