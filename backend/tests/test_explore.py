@@ -765,6 +765,87 @@ def test_replace_one_statement_keeps_view_id_and_other_statements(monkeypatch, g
     assert 's = Text("Old idea.")' in ui.calls[0][2]
 
 
+def test_fine_piece_grain_and_locator_reach_both_prompts(monkeypatch):
+    client = _Client()
+    started = _start(client, monkeypatch)
+    session_id = started["session"]["id"]
+    first_id = started["view"]["id"]
+
+    orchestrator = _orch(REWRITE_PLAN)
+    ui = _ui(REWRITTEN)
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    result = invoke(
+        get_action("explore_step"),
+        _ctx(client),
+        {
+            "session_id": session_id,
+            "from_view_id": first_id,
+            "gesture": "rewrite",
+            "piece": {
+                "kind": "block",
+                "ref": "s",
+                "text": "Old idea.",
+                "grain": "cell",
+                "locator": "r0:c1",
+                "label": "Old idea.",
+            },
+            "text": "Change this cell.",
+        },
+    )
+    assert result["replaced"] is True
+    assert '"grain": "cell"' in orchestrator.calls[0][2]
+    assert '"locator": "r0:c1"' in orchestrator.calls[0][2]
+    assert "cell at r0:c1" in ui.calls[0][2]
+    assert result["view"]["source"].endswith('s = Text("New idea.")')
+
+
+def test_text_span_piece_replaces_its_statement_and_titles_deeper_by_its_label(monkeypatch):
+    client = _Client()
+    started = _start(client, monkeypatch)
+    session_id = started["session"]["id"]
+    first_id = started["view"]["id"]
+
+    orchestrator = _orch(REWRITE_PLAN)
+    ui = _ui(REWRITTEN)
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orchestrator)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    result = invoke(
+        get_action("explore_step"),
+        _ctx(client),
+        {
+            "session_id": session_id,
+            "from_view_id": first_id,
+            "gesture": "what_if",
+            "piece": {
+                "kind": "span",
+                "ref": "s",
+                "text": "Old idea",
+                "grain": "text",
+                "label": "Old idea",
+            },
+            "text": "Make it new.",
+        },
+    )
+    assert result["replaced"] is True
+    assert result["view"]["source"].endswith('s = Text("New idea.")')
+
+    run = explore_stream_module._prepare(
+        _ctx(client),
+        ExploreStreamParams(
+            session_id=session_id,
+            from_view_id=first_id,
+            gesture="deeper",
+            piece={"kind": "span", "ref": "s", "text": "Old idea", "grain": "text", "label": "Old idea"},
+        ),
+    )
+    assert agent.provisional_target(run).title == "Old idea"
+
+
 def test_replace_one_statement_streams_only_the_statement(monkeypatch):
     client = _Client()
     started = _start(client, monkeypatch)

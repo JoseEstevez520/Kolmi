@@ -782,8 +782,9 @@ function onKeydown(event) {
     if (typing) return
     if (event.defaultPrevented || contextOpen.value) return
     // An open popover, Curio card or menu owns Escape: it closes itself, and the view must not
-    // also clear the selection or toggle the map underneath it.
-    if (document.querySelector('[data-dismissable-layer]')) return
+    // also clear the selection or toggle the map underneath it. The gesture bar is ours, so
+    // Escape clears the selected piece and closes it.
+    if (document.querySelector('[data-dismissable-layer]:not([data-explore-gesture-bar])')) return
     if (selectedPiece.value) {
       event.preventDefault()
       clearSelection()
@@ -1212,6 +1213,7 @@ onBeforeUnmount(() => {
                   :side-offset="10"
                   :collision-padding="12"
                   class="w-auto max-w-[min(92vw,30rem)] overflow-visible p-0"
+                  data-explore-gesture-bar
                   @open-auto-focus.prevent
                   @close-auto-focus.prevent
                 >

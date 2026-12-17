@@ -156,6 +156,11 @@ kept as given. A failed or cancelled `start` deletes its session when no view wa
   preferences are visual-first), and asks it to keep each source's `provider`, `image` (direct
   https URL) and `snippet` (at most 200 characters). Related blurbs are stripped of HTML,
   collapsed to one line, trimmed and capped at 90 characters, and related items are capped at 4.
+  In the streamed path its work is split in two concurrent passes: a fast tool-free plan
+  (`explore_fast_model`, `explore_model` or the fallback above, with sources always emptied so a
+  tool-free answer never invents URLs) gives the view its header and brief immediately, and the
+  tool-backed research pass runs in parallel, adding Monid statuses, real sources, related
+  topics and ghosts as they arrive. Without Monid the single pass is already tool-free.
 - **UI agent** (`explore_web_model`, falling back to `web_model`, then `llm_model`): turns the
   brief and sources into OpenUI Lang over the existing page catalogue, streamed. On `what_if`,
   `rewrite` or a selected piece it writes only the replacement statement. Its prompt prefers
@@ -212,6 +217,48 @@ links and validates the slug against `^[a-z0-9-]{1,60}$`; an invalid slug unwrap
 Raw HTML stays stripped, images stay `https`, and `Card` href and sources stay `http(s)` only.
 Opening a concept's own page sends a `deeper` step with a `span` piece (`ref` is the concept,
 `text` the paragraph); the provisional plan is titled after the concept.
+
+### Selection, fine pieces and feedback
+
+Every meaningful part of a generated view is selectable at its own grain, not only the whole
+top-level block. A piece carries `{kind, ref, text, grain, locator, label}`: `ref` is still the
+statement name (or related title / concept), `grain` says what was clicked (`block`, `cell`,
+`head`, `row`, `item`, `step`, `entry`, `node`, `arrow`, `card`, `logo`, `message`, `event`,
+`bar`, `point`, `position`, `diagram`, `paragraph`, `list-item`, `text` or `concept`) and
+`locator` is stable within the statement (`r0:c1`, `item:Synapse`, `bar:0:2`, `agent:step:1`).
+Both prompts receive the fields, and a single-statement rewrite is told to keep the statement's
+component and change only the selected grain. In the UI a direct left click selects the finest
+grain under the pointer and opens a gesture bar next to it; a right-click (or the keyboard
+context-menu key / Shift+F10) opens the same actions at the pointer, and a text selection is a
+`span` piece that can rewrite its containing statement. Gestures that make no sense are hidden:
+related cards offer only deeper/beside, concepts offer deeper/beside/compare (left click opens
+Curio, with See more as deeper), and compare is hidden while there is no other seen view.
+
+What each catalogue component exposes:
+- `Text`: paragraphs, Markdown list items, concepts, text selections.
+- `Table`: header cells, body cells and rows.
+- `DescriptionList`: each item (term + definition).
+- `Steps`: each step item.
+- `Accordion`: each folded item (the trigger still opens it).
+- `Cards` / `Card`: each card (a plain click selects it; a modifier-click follows its link, and
+  the gesture bar keeps an open-link action).
+- `Logos`: each logo item.
+- `Figure`: each area, chip, label and arrow node; the figure background is the block.
+- `Chart`: each bar, point and line-chart x position (left click and keyboard Enter pick the
+  nearest mark; right-click hits the exact bar or point).
+- `TerminalReplay`: each command/output entry.
+- `AgentReplay`: each prompt, step and answer event.
+- `Chat`: each message.
+- `CodeWalkthrough`: each step; `CodeBlock`, `CodeDiff`, `Callout`, `Heading`, `Diagram` and
+  `Artifact` are whole blocks (an Artifact's interior stays interactive; Tab + Enter selects the
+  block). Any other click falls back to the top-level block.
+
+Actions give immediate feedback where they were made: the selected piece shows a busy outline
+and its bar shows `StatusText working` with a stop control while running; a new view reserves its
+place with the header and skeleton and fills in as statements stream; related cards show their
+own working line; preferences show the button loading. Failures keep a visible alert with a
+Try again action that reruns the last request; a second click while busy is ignored, and done
+unlocks the screen before any late research update or drawing arrives.
 
 ### Elicitive preferences and signals
 
@@ -334,14 +381,23 @@ through the same checks and emits one JSON object per `data:` line, in this orde
    the final view id and a title taken from what is already known (`provisional: true`) before
    any model call. A revisit emits the updated `session` (with its new link), `plan` and `done`
    and nothing else.
-2. Live `status` per Monid tool call as it starts and `source` per real item as it returns: the
-   orchestrator runs in a worker thread and the generator drains its queue while it works.
-3. The final `plan` once the orchestrator answers, with the real title/icon/region
-   (`provisional: false`), and for start a second `session` with the real regions.
-4. `token` per completed, sanitized and individually checked statement (the root included,
+2. With Monid available, the fast tool-free plan and the tool-backed research pass start at once.
+   The fast final `plan` arrives first (`provisional: false`), with the real title/icon/region,
+   and for start a second `session` with the real regions; live `status` per Monid tool call and
+   `source` per real item are yielded while the UI stream runs. A prefetched plan still replays
+   its transcript and skips the orchestrator, and a tool-free/over-budget step runs its one plan
+   in a worker thread. Deterministic fake timing (1.2 s tool loop, 0.15 s quick plan, 0.15 s to
+   first statement) gives final plan 1.20 s → 0.15 s and first content 1.36 s → 0.31 s; real
+   model and Monid timings depend on the configured services.
+3. `token` per completed, sanitized and individually checked statement (the root included,
    wherever it appears) as soon as it is ready; a `reset` before a retry's statements clears the
-   live source; then `meta`, `done` with the final fully checked saved view, and after `done` a
-   `visual` with the whole updated view when a drawing was added, or a short `error`.
+   live source. Statuses and sources arriving during the stream are emitted between tokens.
+4. `meta`, then `done` with the final fully checked saved view (the view is saved and usable
+   here, and the client unlocks immediately). If the research pass is still running, the stream
+   waits up to about 20 s for it and emits an `update` with the whole view carrying its real
+   sources/related/ghosts; after `done` a `visual` carries the whole updated view when a drawing
+   was added, or a short `error` is emitted on failure. A late `update` or `visual` patches the
+   saved view in the client cache without disturbing a newer stream.
 
 The header therefore arrives in well under 2 s, while statuses and sources arrive during the
 slower planning work. If the client closes the stream mid-flight, the generator's `finally`
