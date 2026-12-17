@@ -371,6 +371,14 @@ def get_web_llm() -> LLM | None:
     )
 
 
+def _explore_effort(base_url: str) -> str | None:
+    """Gemini thinks before answering unless told otherwise, and `thinking` is DeepSeek's switch
+    only. Explore's views are watched as they appear, so ask for the lowest effort it accepts."""
+    if get_settings().explore_thinking or "generativelanguage.googleapis.com" not in base_url:
+        return None
+    return "low"
+
+
 @lru_cache
 def get_explore_llm() -> LLM:
     """Explore's planner: `explore_model`, else the chat's fast model, else the main one."""
@@ -380,6 +388,7 @@ def get_explore_llm() -> LLM:
         base_url=settings.llm_base_url,
         model=settings.explore_model or settings.chat_model or settings.llm_model,
         thinking=settings.explore_thinking,
+        reasoning_effort=_explore_effort(settings.llm_base_url),
     )
 
 
@@ -391,6 +400,7 @@ def _fast_explore_llm(model: str) -> LLM:
         base_url=settings.llm_base_url,
         model=model,
         thinking=settings.explore_thinking,
+        reasoning_effort=_explore_effort(settings.llm_base_url),
     )
 
 
@@ -418,12 +428,14 @@ def get_explore_web_llm() -> LLM:
             model=web_model,
             gateway=settings.web_prompt == "gateway",
             thinking=settings.explore_thinking,
+            reasoning_effort=_explore_effort(settings.web_base_url or settings.llm_base_url),
         )
     return OpenAILLM(
         api_key=settings.llm_api_key,
         base_url=settings.llm_base_url,
         model=settings.llm_model,
         thinking=settings.explore_thinking,
+        reasoning_effort=_explore_effort(settings.llm_base_url),
     )
 
 
