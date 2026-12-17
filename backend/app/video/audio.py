@@ -59,6 +59,24 @@ def normalize(src: Path, dst: Path) -> dict[str, Any]:
     return {"input_lufs": float(m["input_i"]), "input_true_peak": float(m["input_tp"])}
 
 
+def master(src: Path, dst: Path) -> dict[str, Any]:
+    """Level the finished file's audio to the target and remux it, video untouched.
+
+    The renderer mixes the clips itself, and what it writes was measured at -13.7 LUFS from clips
+    that were -16 each, so the level the person hears is set here, last, on the real mix."""
+    filt = f"loudnorm=I={TARGET_LUFS}:TP={TARGET_TP}:LRA=11"
+    first = _run([ffmpeg(), "-hide_banner", "-nostats", "-i", str(src), "-vn", "-af", f"{filt}:print_format=json", "-f", "null", "-"])
+    m = _json_block(first.stderr)
+    second = (
+        f"{filt}:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
+        f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true"
+    )
+    done = _run([ffmpeg(), "-hide_banner", "-y", "-i", str(src), "-c:v", "copy", "-af", second, "-ar", "44100", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(dst)])
+    if done.returncode != 0:
+        raise ValueError(f"mastering the audio failed: {done.stderr.strip().splitlines()[-1:]}")
+    return {"mix_lufs": float(m["input_i"]), "mix_true_peak": float(m["input_tp"])}
+
+
 def duration(path: Path) -> float:
     out = _run([ffprobe(), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)])
     if out.returncode != 0 or not out.stdout.strip():

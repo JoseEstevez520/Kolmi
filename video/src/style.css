@@ -10,10 +10,12 @@ html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); }
 #stage { position: absolute; inset: 0; }
 
 /* Safe area 96 x 72: what a part may use is what the overflow check measures (overflow.js). */
-.scene { position: absolute; inset: 0; padding: var(--video-safe-y) var(--video-safe-x); display: flex; flex-direction: column; justify-content: center; gap: var(--video-gap); }
+.scene { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; box-sizing: border-box; padding: var(--video-safe-y) var(--video-safe-x); display: flex; flex-direction: column; justify-content: center; gap: var(--video-gap); }
 .part { width: 100%; }
 .video-heading { font-size: var(--video-heading-size); line-height: 1.1; font-weight: 650; margin: 0; }
 .video-bullets { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 14px; font-size: var(--video-text-size); }
+/* elastic-ui has no static code block: its copy button and caption are web chrome. Hidden here until the library offers a variant without them (see video/README.md). */
+.video-code button { display: none; }
 .video-code { font-size: var(--video-code-size); }
 .video-code pre, .video-code code { font-size: var(--video-code-size); line-height: 1.5; }
 .video-table { font-size: 26px; }

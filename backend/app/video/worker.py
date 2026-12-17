@@ -71,10 +71,11 @@ def run_job(client, job: dict[str, Any], voice, work_root: Path) -> None:
         jobs.progress(client, job_id, "render", stages)
         timing = render.timings(durations, cues)
         render.prepare(work / "final", source=job["source"], subject=job["subject"], timing=timing, clips=clips)
-        out = work / "lesson.mp4"
+        raw, out = work / "render.mp4", work / "lesson.mp4"
         started = time.monotonic()
-        render.render(work / "final", out)
+        render.render(work / "final", raw)
         stages["render"] = {"seconds": round(time.monotonic() - started, 1), "fps": render.FPS}
+        stages["master"] = audio.master(raw, out)
 
         # 4. Gate on the finished file.
         jobs.progress(client, job_id, "check", stages)
