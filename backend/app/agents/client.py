@@ -101,6 +101,8 @@ class OpenAILLM:
         if reasoning_effort is not None:
             self._no_thinking = {"reasoning_effort": reasoning_effort}
         self._client = OpenAI(api_key=api_key, base_url=base_url)
+        # What the endpoint reported it billed (`usage`), summed over every call of this object.
+        self.usage = {"input": 0, "output": 0, "calls": 0}
 
     def complete_json(self, system: str, user: str) -> dict[str, Any]:
         response = self._client.chat.completions.create(
@@ -290,6 +292,11 @@ class OpenAILLM:
             temperature=0.2,
             extra_body=self._no_thinking,
         )
+        used = getattr(response, "usage", None)
+        if used is not None:
+            self.usage["input"] += getattr(used, "prompt_tokens", 0) or 0
+            self.usage["output"] += getattr(used, "completion_tokens", 0) or 0
+        self.usage["calls"] += 1
         choice = response.choices[0]
         if getattr(choice, "finish_reason", "stop") not in (None, "stop"):
             raise ValueError(f"the model stopped early ({choice.finish_reason})")

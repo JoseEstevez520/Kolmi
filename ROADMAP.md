@@ -10,6 +10,7 @@ Apply these migrations before deploying, in this order (in the Supabase SQL edit
 1. `supabase/migrations/20261215120000_setup_token_admin.sql`
 2. `supabase/migrations/20261215130000_first_run.sql`
 3. `supabase/migrations/20261216150000_route_videos.sql`
+4. `supabase/migrations/20261217120000_video_jobs.sql`
 
 ## Done
 
