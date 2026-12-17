@@ -403,8 +403,9 @@ def test_draw_failure_leaves_the_view_and_still_dones(monkeypatch, caplog):
     types = [event["type"] for event in events]
     assert "error" not in types
     assert "visual" not in types
-    assert types[-1] == "done"
-    done = events[-1]["view"]
+    # A "building the piece" status may still follow `done` while the failed drawing settles.
+    assert [kind for kind in types if kind != "status"][-1] == "done"
+    done = next(event for event in events if event["type"] == "done")["view"]
     assert done["source"] == DIAGRAM_SOURCE
     assert client.rows("explore_views")[0]["source"] == DIAGRAM_SOURCE
     assert "was not drawn" in caplog.text or "dropped" in caplog.text

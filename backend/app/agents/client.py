@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from typing import Any, Callable, Iterator, Protocol
 from urllib.parse import urlparse
@@ -64,6 +65,26 @@ def tool_status(name: str, args: dict[str, Any]) -> str:
     if name == "search_web":
         return "Searching the web..."
     return f"Using {name.replace('_', ' ')}..."
+
+
+def _run_tool_calls(calls: list[Any], run_tool: Callable[[str, dict[str, Any]], str]) -> list[str]:
+    """The result of each tool call of one turn, in order.
+
+    A runner that says it is safe (`parallel_safe`) gets the turn's calls at once, so two slow
+    searches cost the longer one, not both; any other runner is called one after another.
+    """
+
+    def one(call: Any) -> str:
+        try:
+            args = json.loads(call.function.arguments or "{}")
+        except ValueError:
+            args = {}
+        return run_tool(call.function.name, args if isinstance(args, dict) else {})
+
+    if len(calls) > 1 and getattr(run_tool, "parallel_safe", False):
+        with ThreadPoolExecutor(max_workers=len(calls)) as pool:
+            return list(pool.map(one, calls))
+    return [one(call) for call in calls]
 
 
 def _json_object(content: str | None) -> dict[str, Any] | None:
@@ -154,18 +175,10 @@ class OpenAILLM:
                 messages.append({"role": "user", "content": EMPTY_ANSWER})
                 continue
             messages.append(message.model_dump(exclude_none=True))
-            for call in message.tool_calls:
-                try:
-                    args = json.loads(call.function.arguments or "{}")
-                except ValueError:
-                    args = {}
-                messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": call.id,
-                        "content": run_tool(call.function.name, args),
-                    }
-                )
+            for call, content in zip(
+                message.tool_calls, _run_tool_calls(message.tool_calls, run_tool)
+            ):
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": content})
         log.warning("still calling tools after %d rounds; asking for the answer", MAX_TOOL_ROUNDS)
         messages.append({"role": "user", "content": STOP_TOOLS})
         response = self._client.chat.completions.create(

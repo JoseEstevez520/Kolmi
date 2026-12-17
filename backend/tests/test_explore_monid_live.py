@@ -172,13 +172,14 @@ def test_orchestrator_prompt_prefers_fast_cheap_healthy_endpoints_and_timeout_ca
     system = agent.ORCHESTRATOR_SYSTEM
     assert "healthy/stable" in system
     assert "runTimeMs.p50" in system
-    assert 'type: "lite"' in system and "numResults <= 5" in system
-    assert 'mode: "fast"' in system
+    # The checked endpoints are listed with a small, fast input each.
+    assert '"type": "lite"' in system and '"numResults": 5' in system
+    assert '"mode": "fast"' in system
     assert "exa /search" in system
     assert "parallel /image-search" in system
     assert "litescrape /google/scholar" in system
     assert "litescrape /wikipedia/article" in system
-    assert "hints, not rules" in system
+    assert "without find_tools or tool_input" in system and "starting point, not a rule" in system
     assert "timeout parameter" in system and "10 seconds or less" in system
 
 

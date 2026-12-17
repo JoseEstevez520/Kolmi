@@ -266,6 +266,12 @@ def events(run) -> Iterator[str]:
         if run.gesture == "start":
             yield line({"type": "session", "session": session_to_web(run.session)})
         yield line({"type": "plan", "view": preview.plan_view(provisional=True)})
+        log.info(
+            "explore step session_id=%s gesture=%s inherited_sources=%d",
+            run.session.get("id"),
+            run.gesture,
+            len(explore_agent.inherited_sources(run)),
+        )
 
         # A prefetched plan (finished or still in flight) is reused instead of calling the
         # orchestrator again; its statuses and sources are replayed quickly.
@@ -847,13 +853,59 @@ def events(run) -> Iterator[str]:
         if run.cancel.is_set():
             return
 
+        def late(item):
+            """What the research and the open image bring once the view is saved, each kept on
+            the saved view as it arrives: the person may open the next view before the research
+            ends, and that view is written from what is saved."""
+            nonlocal view, research_finished, research_pending, image_finished, image_pending
+            if item is RESEARCH_DONE:
+                research_finished = True
+                research_pending = False
+                research_plan = research_out.get("plan")
+                if research_plan is not None and target is not None:
+                    updated = _update_saved_view(run, target, view, research_plan, received_sources)
+                    if updated is not None:
+                        view = updated
+                        run.plan = merge_plan(plan, research_plan)
+                        yield line({"type": "update", "view": view_to_web(view)})
+                elif research_out.get("error") is not None:
+                    log.warning(
+                        "explore research pass failed after save: %s", research_out.get("error")
+                    )
+                return
+            if item is IMAGE_DONE:
+                image_finished = True
+                image_pending = False
+                found = image_out.get("source")
+                if found and target is not None:
+                    updated = _add_source_to_saved_view(run, target, view, found)
+                    if updated is not None:
+                        view = updated
+                        yield line({"type": "update", "view": view_to_web(view)})
+                elif image_out.get("error") is not None:
+                    log.info("explore open image failed after save: %s", image_out.get("error"))
+                return
+            if isinstance(item, dict) and item.get("type") == "source":
+                found = note_source(item.get("source") or {})
+                if found is not None and target is not None:
+                    updated = _add_source_to_saved_view(run, target, view, found)
+                    if updated is not None:
+                        view = updated
+                        yield line({"type": "update", "view": view_to_web(view)})
+            elif isinstance(item, dict) and item.get("type") == "status":
+                yield line(item)
+
         if builder.pending():
             yield line({"type": "status", "text": "Building the interactive piece"})
             deadline = time.monotonic() + PIECE_AFTER_DONE_TIMEOUT
             while builder.pending() and time.monotonic() < deadline:
                 if run.cancel.is_set():
                     return
-                time.sleep(0.1)
+                try:
+                    item = work_queue.get(timeout=0.1)
+                except queue.Empty:
+                    continue
+                yield from late(item)
             row = run.store.get_view(str(view["id"]))
             saved_source = str((row or view).get("source") or "")
             built = builder.apply(saved_source)
@@ -875,41 +927,7 @@ def events(run) -> Iterator[str]:
                     item = work_queue.get(timeout=0.05)
                 except queue.Empty:
                     continue
-                if item is RESEARCH_DONE:
-                    research_finished = True
-                    research_pending = False
-                    research_plan = research_out.get("plan")
-                    if research_plan is not None and target is not None:
-                        updated = _update_saved_view(run, target, view, research_plan, received_sources)
-                        if updated is not None:
-                            view = updated
-                            run.plan = merge_plan(plan, research_plan)
-                            yield line({"type": "update", "view": view_to_web(view)})
-                    elif research_out.get("error") is not None:
-                        log.warning(
-                            "explore research pass failed after save: %s",
-                            research_out.get("error"),
-                        )
-                    continue
-                if item is IMAGE_DONE:
-                    image_finished = True
-                    image_pending = False
-                    found = image_out.get("source")
-                    if found and target is not None:
-                        updated = _add_source_to_saved_view(run, target, view, found)
-                        if updated is not None:
-                            view = updated
-                            yield line({"type": "update", "view": view_to_web(view)})
-                    elif image_out.get("error") is not None:
-                        log.info(
-                            "explore open image failed after save: %s",
-                            image_out.get("error"),
-                        )
-                    continue
-                if isinstance(item, dict) and item.get("type") == "source":
-                    note_source(item.get("source") or {})
-                elif isinstance(item, dict) and item.get("type") == "status":
-                    yield line(item)
+                yield from late(item)
             if research_pending or image_pending:
                 log.warning(
                     "explore research or image still running after the saved view; continuing without it"

@@ -19,7 +19,7 @@ from ..agents import openui
 from ..agents.client import LLM, get_explore_fast_llm, get_explore_llm, get_explore_web_llm
 from ..class_settings import FALLBACK_LANGUAGE, language_name
 from ..config import get_settings
-from . import ml, monid
+from . import ml, monid, playbook
 from .monid import MonidError
 from .sanitize import is_http_url, sanitize_markdown, strip_html
 from .store import ExploreStore, merge_prefs
@@ -212,8 +212,11 @@ TOOL_RESULT_CHARS = 7000
 # Plan speed: per view, a few runs that fetch something and a few lookups to choose them, each
 # bounded, and discovery cached per process. Counted apart, so looking never uses up the runs.
 MONID_MAX_LOOKUPS = 5
-MONID_MAX_RUNS = 2
+MONID_MAX_RUNS = 3
 MONID_CALL_TIMEOUT = 12.0
+# What of each run is kept for the pieces: the runs and the characters of each.
+FETCHED_RUNS = 3
+FETCHED_CHARS = 1800
 FIND_TOOLS_TTL = 600.0
 MAX_FIND_CACHE_ENTRIES = 128
 _find_cache: dict[str, tuple[float, str]] = {}
@@ -744,8 +747,13 @@ class MonidTools:
         self.cancel = cancel or threading.Event()
         self.lookups_made = 0
         self.runs_made = 0
+        self._count_lock = threading.Lock()
+        # The model may ask for several calls in one turn; the client runs them at once.
+        self.parallel_safe = True
         self.budget_logged = False
         self.cards: dict[tuple[str, str], dict[str, Any]] = {}
+        # What this step's runs returned, kept short, for the pieces drawn from real numbers.
+        self.fetched: list[dict[str, str]] = []
 
     def _emit(self, event: dict[str, Any]) -> None:
         if self.events is not None:
@@ -848,20 +856,24 @@ class MonidTools:
             return "There is no such tool. The tools you have are find_tools, tool_input and run_tool."
         if self._cancelled():
             return "This step was cancelled. Continue with what you have."
+        with self._count_lock:
+            if name == "run_tool":
+                self.runs_made += 1
+                over_runs = self.runs_made > self.max_runs
+            else:
+                self.lookups_made += 1
+                over_lookups = self.lookups_made > self.max_lookups
         if name == "run_tool":
-            self.runs_made += 1
-            if self.runs_made > self.max_runs:
+            if over_runs:
                 return (
                     f"This view has already used its {self.max_runs} tool runs. "
                     "Continue with what you have."
                 )
-        else:
-            self.lookups_made += 1
-            if self.lookups_made > self.max_lookups:
-                return (
-                    "This view has looked for tools enough. Run one of those you found, or "
-                    "continue with what you have."
-                )
+        elif over_lookups:
+            return (
+                "This view has looked for tools enough. Run one of those you found, or "
+                "continue with what you have."
+            )
         self._status(name, args)
         spent = self._current_cost()
         if spent is None:
@@ -941,10 +953,18 @@ class MonidTools:
                     return "tool_input needs provider and endpoint from find_tools."
                 if self._cancelled():
                     return "This step was cancelled. Continue with what you have."
+                # An endpoint's schema does not change from one view to the next: keep it.
+                inspect_key = "inspect:%s:%s" % _endpoint_key(provider, endpoint)
+                cached_schema = _find_cache_get(inspect_key)
+                if cached_schema is not None:
+                    return cached_schema
                 inspected = self._with_timeout(self.client.inspect, provider, endpoint)
                 if isinstance(inspected, dict):
                     self._remember_card(provider, endpoint, inspected)
-                return _compact(inspected)
+                reply = _compact(inspected)
+                if isinstance(inspected, dict) and inspected:
+                    _find_cache_put(inspect_key, reply)
+                return reply
             provider = str(args.get("provider") or "").strip()
             endpoint = str(args.get("endpoint") or "").strip()
             if not provider or not endpoint:
@@ -989,6 +1009,14 @@ class MonidTools:
                 result.get("output"), provider=provider, endpoint=endpoint
             ):
                 self._emit({"type": "source", "source": source})
+            if len(self.fetched) < FETCHED_RUNS and result.get("output") not in (None, "", [], {}):
+                self.fetched.append(
+                    {
+                        "provider": provider,
+                        "endpoint": endpoint,
+                        "data": _compact(result.get("output"), FETCHED_CHARS),
+                    }
+                )
             if session_total is None:
                 session_total = self._current_cost() or 0.0
             log.info(
@@ -1066,15 +1094,19 @@ view in focus, the gesture, the selected piece, the person's text, and any compa
 context. You may call Monid tools to pull real external material (recent papers, web pages, \
 news, images, data, video) when it makes this view better. Always consider fetching one real \
 image or one real number/dataset through Monid when it makes the view better, especially when \
-the person's preferences are visual-first. Decide freely which tool fits; call find_tools to \
-discover endpoints and tool_input to learn an endpoint's input schema before run_tool. Keep \
-tool calls few and purposeful: at most one image or dataset fetch beyond a search. find_tools cards \
-show each endpoint's price and metrics (status and runTimeMs.p50): prefer healthy/stable, fast and \
-cheap endpoints, small result counts and fast modes (for example exa /search with type: "lite" and \
-numResults <= 5, or parallel /image-search with mode: "fast"). Good defaults to try first when \
-they fit (hints, not rules): exa /search for recent web, parallel /image-search for images, \
-litescrape /google/scholar for papers, and litescrape /wikipedia/article for grounding. When an \
-endpoint's input schema has its own timeout parameter, pass 10 seconds or less.
+the person's preferences are visual-first. Decide freely which tool fits.
+
+These endpoints were checked live and take the input shown, so run them straight away, without \
+find_tools or tool_input (the list is a starting point, not a rule):
+{PLAYBOOK}
+
+Time is the cost that matters: put the runs that do not depend on each other in the same turn \
+(they run at once), and give each its own query for this view's subject, not the session topic. \
+Use find_tools and tool_input only when nothing above fits, then run what you found. Keep tool \
+calls few and purposeful: usually one search plus one image or dataset. find_tools cards show \
+each endpoint's price and metrics (status and runTimeMs.p50): prefer healthy/stable, fast and \
+cheap endpoints and small result counts. When an endpoint's input schema has its own timeout \
+parameter, pass 10 seconds or less.
 
 Cite real sources only: each source is {title, url, kind, via, provider, image?, snippet?, credit?}, \
 with kind one of paper, web, news, image, data, video, via like \
@@ -1137,6 +1169,8 @@ only when the person should touch or change something. \
 Include one striking bold line for a key fact or number, and Steps, Cards or Table when useful. \
 Respect prefs (visual vs text, overview/balanced/deep, known topics, pace) and avoid repeating \
 what the person already knows or what nearby views covered."""
+ORCHESTRATOR_SYSTEM = ORCHESTRATOR_SYSTEM.replace("{PLAYBOOK}", playbook.prompt_text())
+
 
 EXPLORE_VIEW_GUIDE = """\
 You are writing one generated view of Explore in Kolmi, a space to wander through any topic. \
@@ -1357,6 +1391,9 @@ def _orchestrator_user(run: "Run", *, tools_enabled: bool) -> str:
         parts.append("This view compares the current view with the view to compare with.")
     elif run.gesture == "ghost":
         parts.append("This view opens the ghost topic that was half-made on the map.")
+    inherited = _inherited_text(run)
+    if inherited:
+        parts.append(inherited)
     if tools_enabled and run.monid is not None:
         visual_first = bool((run.prefs or {}).get("visual"))
         media_hint = (
@@ -1401,6 +1438,63 @@ def _sources_text(sources: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+INHERITED_LIMIT = 6
+
+
+def inherited_sources(run: "Run") -> list[dict[str, Any]]:
+    """The real sources the view in focus (and the ghost's parent) already carry.
+
+    A new view is written from what Monid brought for the one before it, without waiting for new
+    searches. Nothing here is fetched: these are the rows already saved on those views. A
+    statement rewrite keeps the view it edits, so it has nothing to inherit.
+    """
+    if run.gesture == "start":
+        return []
+    if run.piece and run.piece.get("kind") in ("block", "span") and run.gesture in (
+        "what_if",
+        "rewrite",
+        "asked",
+    ):
+        return []
+    views: list[dict[str, Any]] = []
+    if run.current_view:
+        views.append(run.current_view)
+    ghost_from = str((run.ghost or {}).get("from") or "")
+    if ghost_from:
+        views.extend(view for view in run.views if view.get("id") == ghost_from)
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for view in views:
+        for source in view.get("sources") or []:
+            if not isinstance(source, dict) or not source.get("url"):
+                continue
+            key = source_key(source)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(source)
+            if len(out) >= INHERITED_LIMIT:
+                return out
+    return out
+
+
+def _inherited_text(run: "Run") -> str:
+    sources = inherited_sources(run)
+    if not sources:
+        return ""
+    lines = [
+        "Material already gathered for the view in focus (real, found with Monid tools; use "
+        "what helps this view and cite it by name, without fetching it again):"
+    ]
+    for source in sources:
+        snippet = f" — {source['snippet']}" if source.get("snippet") else ""
+        credit = f" — {source['credit']}" if source.get("credit") else ""
+        lines.append(
+            f"- [{source.get('kind', 'web')}] {source.get('title')} — {source.get('url')}{credit}{snippet}"
+        )
+    return "\n".join(lines)
+
+
 def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str:
     session = run.session
     parts = [
@@ -1418,6 +1512,9 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
         "",
         _sources_text(plan.sources),
     ]
+    inherited = _inherited_text(run)
+    if inherited:
+        parts.extend(["", inherited])
     if run.piece:
         parts.append(f"\nSelected piece: {json.dumps(run.piece, ensure_ascii=False)}")
     if run.text.strip():
@@ -2172,6 +2269,20 @@ def merge_plan(base: Plan, extra: Plan) -> Plan:
     )
 
 
+def _union_sources(*groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Sources from several lists, the first occurrence of each kept."""
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for group in groups:
+        for source in group or []:
+            key = source_key(source)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(source)
+    return out
+
+
 def _anchor_ghosts(ghosts: list[dict[str, Any]], view_id: str) -> list[dict[str, Any]]:
     """Store every ghost under the view that carries it; never trust a supplied `from`."""
     return [{**ghost, "from": view_id} for ghost in ghosts]
@@ -2320,7 +2431,7 @@ def build_target(run: Run, plan: Plan) -> Target:
             icon=plan.icon or str(current.get("icon") or ""),
             region=plan.region or str(current.get("region") or ""),
             summary=plan.summary,
-            sources=plan.sources,
+            sources=_union_sources(current.get("sources") or [], plan.sources),
             related=plan.related,
             ghosts=_anchor_ghosts(plan.ghosts, current["id"]),
             replaced=True,
@@ -2466,6 +2577,14 @@ def piece_notes(run: Run) -> str:
             parts.append(plan.brief)
         if plan.sources:
             parts.append(_sources_text(plan.sources))
+    inherited = _inherited_text(run)
+    if inherited:
+        parts.append(inherited)
+    if run.monid is not None and run.monid.fetched:
+        lines = ["Data fetched with Monid for this view (real; draw numbers only from it):"]
+        for item in list(run.monid.fetched):
+            lines.append(f"- {item['provider']}{item['endpoint']}: {item['data']}")
+        parts.append("\n".join(lines))
     return "\n\n".join(parts)
 
 
