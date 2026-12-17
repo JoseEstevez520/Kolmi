@@ -4,7 +4,10 @@ import { createFixtureTransport, FIXTURE_VIEWS } from '../src/lib/explore-fixtur
 import {
   allowedImageUrl,
   allowedSourceImages,
+  safeHttpsUrl,
   safeLinkUrl,
+  sourceDate,
+  sourceDomain,
   sourceProvider,
   sourceViaLabel,
 } from '../src/lib/explore-sources.js'
@@ -57,4 +60,16 @@ test('only explicit http(s) URLs are kept as Explore link targets', () => {
   assert.equal(safeLinkUrl('/node/12'), null)
   assert.equal(safeLinkUrl('not a url'), null)
   assert.equal(safeLinkUrl(''), null)
+})
+
+test('source popover links are https only, with a domain and date for each row', () => {
+  assert.equal(safeHttpsUrl('https://www.nature.com/articles/x'), 'https://www.nature.com/articles/x')
+  assert.equal(safeHttpsUrl('http://www.nature.com/articles/x'), null)
+  assert.equal(safeHttpsUrl('javascript:alert(1)'), null)
+  assert.equal(sourceDomain('https://www.nature.com/articles/x'), 'nature.com')
+  assert.equal(sourceDomain('not a url'), '')
+  assert.equal(sourceDate({ date: '2024-03-12' }), '2024-03-12')
+  assert.equal(sourceDate({ date: '2024-03-12T10:00:00Z' }), '2024-03-12')
+  assert.equal(sourceDate({ published_at: '2017-02-01' }), '2017-02-01')
+  assert.equal(sourceDate({}), '')
 })

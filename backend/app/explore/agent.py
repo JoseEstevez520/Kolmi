@@ -39,6 +39,8 @@ RELATIONS = {
     "part_of", "leads_to", "causes", "example_of", "contrasts", "precedes", "used_in", "related",
 }
 SOURCE_KINDS = {"paper", "web", "news", "image", "data", "video"}
+RELATED_LIMIT = 4
+BLURB_LIMIT = 90
 GESTURES = ("start", "deeper", "beside", "compare", "what_if", "rewrite", "asked", "ghost")
 
 # Elicitive UI asks: one optional quiet question per view, attached to a top-level piece.
@@ -1055,8 +1057,13 @@ empty sources list.
 Allowed values: icon must be one name from the app icon set listed in the user message; \
 relation must be one of part_of, leads_to, causes, example_of, contrasts, precedes, used_in, \
 related; region must be one of the session's region ids (on start, one of the regions you \
-return); kind must be one of paper, web, news, image, data, video. Return 2 to 5 related topics \
-and at most 4 ghosts.
+return); kind must be one of paper, web, news, image, data, video. Return 2 to 4 related topics \
+(the view's next doors) and at most 4 ghosts.
+
+Related items are the branches under the view: 2 to 4 next doors, each with a short title, an \
+icon, a relation and a blurb. The blurb is one plain line of at most 90 characters that gives \
+scent of what is behind that door (a concrete hook, not a restatement of the title); no trailing \
+period needed.
 
 Answer only with a JSON object in this shape:
 {
@@ -1066,7 +1073,7 @@ Answer only with a JSON object in this shape:
   "summary": "one sentence saying what this view shows",
   "brief": "rich, concrete plan for the UI agent: what to show, which facts/values to include, what structure or visual to lead with, what to emphasize",
   "sources": [{"title": "...", "url": "https://...", "kind": "paper", "via": "monid/provider/endpoint", "provider": "provider", "image": "https://...", "snippet": "..."}],
-  "related": [{"title": "...", "icon": "...", "relation": "part_of|leads_to|causes|example_of|contrasts|precedes|used_in|related"}],
+  "related": [{"title": "...", "icon": "...", "relation": "part_of|leads_to|causes|example_of|contrasts|precedes|used_in|related", "blurb": "one plain line, at most 90 characters"}],
   "ghosts": [{"title": "...", "icon": "...", "region": "...", "relation": "related"}],
   "regions": [{"id": "short-id", "title": "Region", "icon": "..."}]
 }
@@ -1135,6 +1142,11 @@ sparingly. Keep Diagram for a real picture and Artifact for interaction; neither
 Figure or Chart that already shows the idea.
 - Respect the person's preferences: visual-first leads with visuals; text-first leads with text; \
 overview means fewer blocks and regional doors; deep means more substance.
+- Concept links: mark 3 to 6 key concepts of the view in Text/Markdown as \
+`[word](concept:slug)` (slug lowercase letters, digits and hyphens, for example \
+`[synapse](concept:synapse)`). Link only real concepts worth their own page, never more than \
+one link per concept, and never in headings or Card titles. Use no scheme other than https or \
+concept:, and never put concept: links in images, Card href or sources.
 - Cite sources where a fact comes from by naming the source or linking its URL in Text or a \
 caption. Never invent URLs, numbers or facts not in the brief or sources.
 - Source images: only a Card has an image prop. When a source has an image URL, place it once \
@@ -1146,12 +1158,13 @@ sources.
 
 Two shapes as examples (not templates; follow the brief and preferences):
 Visual-first overview:
-root = Page([hero, stat, doors])
+root = Page([hero, stat, intro, doors])
 hero = Figure("A signal travels from one neuron to the next.", [a, arrow, b])
 a = Chip("Presynaptic neuron", "violet", "brain")
 arrow = Arrow("neurotransmitter")
 b = Chip("Postsynaptic neuron", "cyan", "brain")
-stat = Text("**A synapse is about 20 nanometres wide.**")
+stat = Text("**A [synapse](concept:synapse) is about 20 nanometres wide.**")
+intro = Text("A [neuron](concept:neuron) releases [neurotransmitters](concept:neurotransmitter) to signal the next cell.")
 doors = Cards([d1, d2])
 d1 = Card("Cells", "Part of the story: neurons and glia.")
 d2 = Card("Circuits", "Leads to: networks that compute.")
@@ -1159,7 +1172,7 @@ d2 = Card("Circuits", "Leads to: networks that compute.")
 Text-first deep view:
 root = Page([stat, intro, steps, compare])
 stat = Text("**Base editors change one DNA letter without cutting both strands.**")
-intro = Text("A base editor pairs a Cas9 nickase with a deaminase that converts a target base.")
+intro = Text("A [base editor](concept:base-editor) pairs a [Cas9 nickase](concept:cas9-nickase) with a [deaminase](concept:deaminase) that converts a target base.")
 steps = Steps([s1, s2])
 s1 = StepItem("Find the site", "A guide RNA directs the enzyme to one DNA location.")
 s2 = StepItem("Convert a base", "A deaminase changes C to U, read as T during repair.")
@@ -1176,7 +1189,8 @@ EXPLORE_VIEW_CLOSING = """\
 Remember for this Explore view: follow the brief and the Explore guide above, not the page-notes \
 rules from the catalogue reference. Visual-first means a top-level hero Figure or Chart as \
 root's first block; text-first opens with short Text; one striking bold line at most; image \
-URLs only from sources and only inside Cards([Card(..., image)]). Answer with OpenUI Lang only: \
+URLs only from sources and only inside Cards([Card(..., image)]); concept links are \
+`[word](concept:slug)` in Text/Markdown only, 3 to 6 per view. Answer with OpenUI Lang only: \
 no prose, no code fence, starting with root = Page([...])."""
 
 REPLACE_GUIDE = """\
@@ -1600,6 +1614,12 @@ def _normalize_sources(raw: Any) -> list[dict[str, Any]]:
     return out
 
 
+def _normalize_blurb(raw: Any) -> str:
+    """One plain line, trimmed and capped at 90 characters."""
+    text = " ".join(strip_html(str(raw or "")).split())
+    return text[:BLURB_LIMIT].rstrip()
+
+
 def _normalize_related(raw: Any) -> list[dict[str, Any]]:
     out = []
     for item in _as_dicts(raw):
@@ -1614,8 +1634,11 @@ def _normalize_related(raw: Any) -> list[dict[str, Any]]:
                 "title": title,
                 "icon": str(item.get("icon") or "lightbulb").strip() or "lightbulb",
                 "relation": relation,
+                "blurb": _normalize_blurb(item.get("blurb")),
             }
         )
+        if len(out) >= RELATED_LIMIT:
+            break
     return out
 
 
@@ -2047,10 +2070,15 @@ def _provisional_title(
     if gesture == "ghost":
         return str(ghost.get("title") or "").strip() or current_title or run.topic
     if gesture in ("deeper", "beside"):
-        if piece.get("kind") == "related":
+        kind = piece.get("kind")
+        if kind == "related":
             related = str(piece.get("ref") or piece.get("text") or "").strip()
             if related:
                 return related
+        if gesture == "deeper" and kind == "span":
+            concept = str(piece.get("ref") or piece.get("text") or "").strip()
+            if concept:
+                return concept
         return current_title or run.topic
     if gesture == "compare":
         left = current_title

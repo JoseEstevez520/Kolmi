@@ -20,7 +20,7 @@ const DIAGRAM_BRIEF = "Draw an axon terminal on the left, an arrow labelled rele
 
 const sourceNeuroscience = `root = Page([lead, cards, sketch, fig, scale, areas, closing])
 
-lead = Text("The nervous system is a network of cells that carries signals through the body. It runs from single molecules and ion channels up to circuits, behaviour and disease.")
+lead = Text("The nervous system is a network of cells that carries signals through the body. A [synapse](concept:synapse) lets one neuron pass a signal to the next, and whole [circuits](concept:circuits) turn those signals into [behaviour](concept:behaviour).")
 
 cards = Cards([neuronCard])
 neuronCard = Card("How a neuron works", "Dendrites receive signals, the cell body sums them and the axon carries the impulse on.", "https://commons.wikimedia.org/wiki/File:Blausen_0657_MultipolarNeuron.png", "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Blausen_0657_MultipolarNeuron.png/960px-Blausen_0657_MultipolarNeuron.png")
@@ -227,6 +227,7 @@ const SOURCES = {
       kind: 'web',
       via: 'monid/exa/search',
       provider: 'exa',
+      date: '2024-03-12',
       snippet: 'Reviews and research highlights across molecular, cellular and cognitive neuroscience.',
     },
     {
@@ -235,6 +236,7 @@ const SOURCES = {
       kind: 'paper',
       via: 'monid/exa/search',
       provider: 'exa',
+      date: '2017-02-01',
       snippet: 'How molecules, cells and circuits give rise to behaviour and disease.',
     },
     {
@@ -243,6 +245,7 @@ const SOURCES = {
       kind: 'image',
       via: 'monid/wikimedia/search',
       provider: 'wikimedia',
+      date: '2014-10-20',
       image:
         'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Blausen_0657_MultipolarNeuron.png/960px-Blausen_0657_MultipolarNeuron.png',
       snippet: 'Diagram of a multipolar neuron showing its dendrites, cell body and axon.',
@@ -404,46 +407,46 @@ const GHOSTS = {
 
 const RELATED = {
   'v-neuro': [
-    { title: 'Neuron', icon: 'network', relation: 'part_of' },
-    { title: 'Synapse', icon: 'zap', relation: 'part_of' },
-    { title: 'Dopamine', icon: 'flask', relation: 'related' },
-    { title: 'Memory', icon: 'clock', relation: 'related' },
+    { title: 'Neuron', icon: 'network', relation: 'part_of', blurb: 'The cell that carries signals' },
+    { title: 'Synapse', icon: 'zap', relation: 'part_of', blurb: 'Where one cell passes a signal to the next' },
+    { title: 'Dopamine', icon: 'flask', relation: 'related', blurb: 'A neurotransmitter tied to reward and movement' },
+    { title: 'Memory', icon: 'clock', relation: 'related', blurb: 'How experience leaves a lasting change' },
   ],
   'v-neuron': [
-    { title: 'Synapse', icon: 'zap', relation: 'leads_to' },
-    { title: 'Neurotransmitter', icon: 'flask', relation: 'related' },
-    { title: 'Action potential', icon: 'zap', relation: 'leads_to' },
-    { title: 'Glia', icon: 'layers', relation: 'contrasts' },
+    { title: 'Synapse', icon: 'zap', relation: 'leads_to', blurb: 'The junction where neurons talk' },
+    { title: 'Neurotransmitter', icon: 'flask', relation: 'related', blurb: 'The chemical that crosses the gap' },
+    { title: 'Action potential', icon: 'zap', relation: 'leads_to', blurb: 'The all-or-nothing electrical pulse' },
+    { title: 'Glia', icon: 'layers', relation: 'contrasts', blurb: 'Supporting cells that speed up signals' },
   ],
   'v-synapse': [
-    { title: 'Plasticity', icon: 'repeat', relation: 'leads_to' },
-    { title: 'Dopamine', icon: 'flask', relation: 'example_of' },
-    { title: 'Neuron', icon: 'network', relation: 'part_of' },
+    { title: 'Plasticity', icon: 'repeat', relation: 'leads_to', blurb: 'How synapses strengthen or weaken with use' },
+    { title: 'Dopamine', icon: 'flask', relation: 'example_of', blurb: 'A transmitter involved in reward learning' },
+    { title: 'Neuron', icon: 'network', relation: 'part_of', blurb: 'The cell that sends and receives the signal' },
   ],
   'v-dopamine': [
-    { title: 'Parkinson’s disease', icon: 'bug', relation: 'causes' },
-    { title: 'Reward learning', icon: 'lightbulb', relation: 'leads_to' },
-    { title: 'Memory', icon: 'clock', relation: 'related' },
+    { title: 'Parkinson’s disease', icon: 'bug', relation: 'causes', blurb: 'Movement disorder from lost dopamine neurons' },
+    { title: 'Reward learning', icon: 'lightbulb', relation: 'leads_to', blurb: 'Learning from better or worse outcomes' },
+    { title: 'Memory', icon: 'clock', relation: 'related', blurb: 'How outcomes become lasting memories' },
   ],
   'v-memory': [
-    { title: 'Plasticity', icon: 'repeat', relation: 'leads_to' },
-    { title: 'Hippocampus', icon: 'brain', relation: 'part_of' },
-    { title: 'Alzheimer’s disease', icon: 'bug', relation: 'related' },
+    { title: 'Plasticity', icon: 'repeat', relation: 'leads_to', blurb: 'The cellular basis of learning and memory' },
+    { title: 'Hippocampus', icon: 'brain', relation: 'part_of', blurb: 'The structure that binds experiences together' },
+    { title: 'Alzheimer’s disease', icon: 'bug', relation: 'related', blurb: 'A disease that damages memory circuits' },
   ],
   'v-plasticity': [
-    { title: 'Synapse', icon: 'zap', relation: 'part_of' },
-    { title: 'Memory', icon: 'clock', relation: 'used_in' },
-    { title: 'Learning', icon: 'graduation-cap', relation: 'leads_to' },
+    { title: 'Synapse', icon: 'zap', relation: 'part_of', blurb: 'The junction whose strength changes with use' },
+    { title: 'Memory', icon: 'clock', relation: 'used_in', blurb: 'The lasting result of plastic change' },
+    { title: 'Learning', icon: 'graduation-cap', relation: 'leads_to', blurb: 'Behaviour shaped by experience' },
   ],
   'v-hippocampus': [
-    { title: 'Memory', icon: 'clock', relation: 'part_of' },
-    { title: 'Neuron', icon: 'network', relation: 'related' },
-    { title: 'Plasticity', icon: 'repeat', relation: 'related' },
+    { title: 'Memory', icon: 'clock', relation: 'part_of', blurb: 'Where the hippocampus builds lasting traces' },
+    { title: 'Neuron', icon: 'network', relation: 'related', blurb: 'Cells that carry signals into the circuit' },
+    { title: 'Plasticity', icon: 'repeat', relation: 'related', blurb: 'Changes in connections behind learning' },
   ],
   'v-alzheimer': [
-    { title: 'Memory', icon: 'clock', relation: 'related' },
-    { title: 'Synapse', icon: 'zap', relation: 'causes' },
-    { title: 'Hippocampus', icon: 'brain', relation: 'related' },
+    { title: 'Memory', icon: 'clock', relation: 'related', blurb: 'The kind of memory Alzheimer’s damages first' },
+    { title: 'Synapse', icon: 'zap', relation: 'causes', blurb: 'The connections that fail as the disease progresses' },
+    { title: 'Hippocampus', icon: 'brain', relation: 'related', blurb: 'An early region affected by the disease' },
   ],
 }
 
@@ -1009,11 +1012,15 @@ export function createFixtureTransport({ tick = 16, statusTick = 220, visualTick
           return
         }
       }
-      const next = findNextView(fromId, gesture, params.text || piece?.text || '')
+      const next = findNextView(
+        fromId,
+        gesture,
+        params.text || (piece?.kind === 'span' ? piece.ref : piece?.text) || '',
+      )
       const provisionalTitle =
         gesture === 'asked' && params.text?.trim()
           ? params.text.trim()
-          : piece?.kind === 'related'
+          : piece?.kind === 'related' || piece?.kind === 'span'
             ? piece.ref
             : from?.title || next.title
       await writeView(next, onEvent, signal, { fromId, gesture, provisionalTitle })
