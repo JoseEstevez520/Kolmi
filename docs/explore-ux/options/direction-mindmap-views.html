@@ -1,0 +1,133 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{font:inherit;font-size:13px;border:0;border-radius:99px;padding:7px 14px;background:var(--secondary);color:var(--muted-foreground);cursor:pointer}
+.tabs button.on{background:var(--foreground);color:var(--background)}
+.v{display:none}.v.on{display:block}
+img{display:block;width:100%}
+.w{cursor:pointer;border-radius:5px;padding:0 3px;transition:background .15s}
+/* mind map */
+#map{position:relative;width:100%}
+#map svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.n{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;cursor:pointer;font-size:13px;padding:6px 11px;border-radius:10px;background:#1b1b1d;color:#eceae4;border:1px solid #333336}
+.n.root{font-size:16px;font-weight:600;background:var(--foreground);color:var(--background);border:0;padding:11px 16px;border-radius:14px}
+.n.br{font-weight:600;border:0;background:color-mix(in srgb,var(--c) 26%,#111113);color:#fff}
+.n.rel::after{content:"";display:inline-block;width:6px;height:6px;border-radius:9px;background:#f0a320;margin-left:7px;vertical-align:middle}
+.n.dim{color:#5c5c60}.n.hot{border-color:#f0a320}
+.lbl{position:absolute;transform:translate(-50%,-50%);font-size:11px;background:#f0a320;color:#1a1200;padding:2px 8px;border-radius:99px;pointer-events:none;white-space:nowrap}
+/* shared figure */
+.fig{position:relative;background:#fff}
+.hs{position:absolute;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:99px;border:2px solid #fff;background:#1d1d1f;color:#fff;font-size:12px;font-weight:600;cursor:pointer;display:grid;place-items:center}
+.hs.on{background:#f0a320;color:#1a1200;width:30px;height:30px}
+.cr{font-size:9px;opacity:.55;margin-top:5px}
+/* 1 mosaico */
+.s1{background:#000;color:#f5f5f7;border-radius:22px;padding:16px;font-family:-apple-system,"SF Pro Display",Inter,system-ui,sans-serif}
+.s1 h1{font-size:40px;letter-spacing:-.03em;line-height:1.05;margin:14px 6px 18px}
+.s1 h1 span{color:#86868b}
+.g{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.t{background:#161618;border-radius:18px;padding:16px;overflow:hidden}
+.s1 .fig{border-radius:14px;padding:8px}
+.big{font-size:38px;font-weight:700;letter-spacing:-.03em}
+.sub{font-size:12px;color:#86868b}
+.s1 .w{background:#2c2c2e}.s1 .w:hover{background:#48484a}
+.part{min-height:54px;margin-top:10px;font-size:15px;line-height:1.4}
+.ph{position:relative;padding:0;min-height:200px}.ph img{height:100%;object-fit:cover;position:absolute;inset:0}
+.ph b{position:absolute;left:14px;bottom:12px;right:14px;font-size:18px;color:#fff;text-shadow:0 1px 8px #000}
+.ph.x:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,#000c)}.ph.x b{z-index:1}
+.nx{display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-size:15px;font-weight:600}
+/* 2 revista */
+.s2{background:#f4efe6;color:#211d18;border-radius:6px;padding:28px 26px;font-family:"Iowan Old Style","Source Serif 4",Charter,Georgia,serif}
+.s2 h1{font-size:52px;line-height:1;letter-spacing:-.02em;font-weight:600}
+.s2 .dek{font-style:italic;font-size:18px;margin:10px 0 18px;color:#6a6157}
+.s2 .fig{padding:10px 0;border-top:2px solid #211d18;border-bottom:1px solid #cfc6b8;background:#fff}
+.cols{columns:2 240px;column-gap:28px;margin-top:20px;font-size:15px;line-height:1.6}
+.cols p{margin-bottom:12px}
+.cols p:first-child::first-letter{float:left;font-size:54px;line-height:.9;padding:4px 8px 0 0;color:#b4461e}
+.s2 .w{background:#f0d9a8}.s2 .w:hover{background:#e8c274}
+.pull{break-inside:avoid;border-top:2px solid #b4461e;border-bottom:2px solid #b4461e;padding:10px 0;margin:6px 0 14px;font-size:26px;line-height:1.15;color:#b4461e}
+.duo{display:grid;grid-template-columns:1fr 1.4fr;gap:16px;margin-top:18px}
+.duo img{height:220px;object-fit:cover}
+/* 3 lienzo */
+.s3{background:#161614;color:#eceae4;border-radius:14px;padding:22px;font-family:Inter,system-ui,sans-serif}
+.s3 h1{font-size:24px;font-weight:500;letter-spacing:-.01em}
+.s3 .fig{border-radius:12px;padding:14px;margin-top:16px}
+.steps{display:flex;gap:4px;margin-top:12px;flex-wrap:wrap}
+.steps button{font:inherit;font-size:13px;background:none;border:0;border-bottom:2px solid #33322e;color:#8d8b84;padding:8px 10px;cursor:pointer;flex:1}
+.steps button.on{color:#eceae4;border-color:#f0a320}
+.s3 .part{font-size:21px;line-height:1.5;margin:18px 0;min-height:96px;max-width:560px}
+.s3 .w{background:#3a2d10;color:#ffd27a}
+.strip{display:flex;gap:10px;overflow-x:auto}
+.strip figure{flex:0 0 190px;cursor:pointer}.strip img{height:120px;object-fit:cover;border-radius:10px}
+.strip figcaption{font-size:13px;margin-top:6px;color:#b9b7b0}
+.ask{margin:20px auto 0;max-width:460px;background:#2b2b28;border-radius:99px;padding:13px 20px;color:#8d8b84;font-size:14px;display:flex;justify-content:space-between}
+@media(max-width:560px){.g>*{grid-column:1/-1!important}.duo{grid-template-columns:1fr}.s2 h1{font-size:38px}}
+</style></head><body>
+<div class="tabs"><button class="on" data-v="m">Mapa mental</button><button data-v="a">1 · Mosaico</button><button data-v="b">2 · Revista</button><button data-v="c">3 · Lienzo</button></div>
+
+<section class="v on" id="m"><div id="map"></div></section>
+
+<section class="v" id="a"><div class="s1">
+<h1>Cómo hablan las neuronas. <span>Electricidad que se vuelve química.</span></h1>
+<div class="g">
+ <div class="t" style="grid-column:span 6"><div class="fig" data-fig></div><div class="part" data-part></div><div class="cr">Blausen Medical · CC BY 3.0</div></div>
+ <div class="t" style="grid-column:span 2"><div class="big">20 nm</div><div class="sub">hueco entre dos células</div></div>
+ <div class="t" style="grid-column:span 2"><div class="big">120 m/s</div><div class="sub">el impulso más rápido</div></div>
+ <div class="t" style="grid-column:span 2"><div class="big">86 000 M</div><div class="sub">neuronas en tu cerebro</div></div>
+ <div class="t ph x" style="grid-column:span 3;min-height:240px"><img src="assets/synapse.jpg"><b>Cruzar el hueco</b></div>
+ <div class="t ph x" style="grid-column:span 3"><img src="assets/brain.jpg"><b>El órgano entero</b></div>
+ <div class="t nx" style="grid-column:span 3">Potencial de acción <span>›</span></div>
+ <div class="t nx" style="grid-column:span 3">Glía <span>›</span></div>
+</div></div></section>
+
+<section class="v" id="b"><div class="s2">
+<h1>Cómo hablan las neuronas</h1><div class="dek">Un pulso eléctrico que, al llegar al final, se convierte en química.</div>
+<div class="fig" data-fig></div><div class="cr">Blausen Medical · CC BY 3.0</div>
+<div class="part" data-part></div>
+<div class="cols"><p>Una neurona recoge señales de miles de vecinas, las suma en el cuerpo celular y decide si dispara. Si lo hace, un <span class="w">potencial de acción</span> recorre el axón.</p><p>En la <span class="w">sinapsis</span> las vesículas sueltan <span class="w">neurotransmisores</span> sobre la célula siguiente.</p><div class="pull">El hueco mide 20 nanómetros.</div><p>Alrededor, la <span class="w">glía</span> limpia, alimenta y aísla: sin ella los impulsos viajarían mucho más despacio.</p></div>
+<div class="duo"><div><img src="assets/synapse.jpg"><div class="cr">Christy Krames, NIH · dominio público</div></div><div><img src="assets/brain.jpg"><div class="cr">Jensflorian · CC BY-SA 4.0</div></div></div>
+</div></section>
+
+<section class="v" id="c"><div class="s3">
+<h1>Cómo hablan las neuronas</h1>
+<div class="fig" data-fig></div><div class="cr">Blausen Medical · CC BY 3.0</div>
+<div class="steps" data-steps></div>
+<div class="part" data-part></div>
+<div class="strip"><figure><img src="assets/synapse.jpg"><figcaption>Cruzar el hueco</figcaption></figure><figure><img src="assets/brain.jpg"><figcaption>El órgano entero</figcaption></figure><figure><img src="assets/neuron.png" style="background:#fff;object-fit:contain"><figcaption>La célula por dentro</figcaption></figure></div>
+<div class="ask">Pregunta o guía… <span>→</span></div>
+</div></section>
+
+<script>
+const P=[["Dendritas",11,25,"reciben las señales de otras neuronas."],["Cuerpo celular",20,53,"suma todo lo que llega."],["Cono axónico",27,42.5,"aquí se decide si la neurona <span class='w'>dispara</span>."],["Axón",47,23,"lleva el <span class='w'>potencial de acción</span> lejos."],["Terminales",83,30,"sueltan <span class='w'>neurotransmisores</span> sobre la siguiente célula."]];
+let cur=2;
+function pick(i){cur=i;document.querySelectorAll('.hs,[data-steps] button').forEach(e=>e.classList.toggle('on',+e.dataset.i===i));
+ document.querySelectorAll('[data-part]').forEach(e=>e.innerHTML=`<b>${P[i][0]}</b>: ${P[i][3]}`)}
+document.querySelectorAll('[data-fig]').forEach(f=>{f.innerHTML='<div style="position:relative"><img src="assets/neuron.png">'+P.map((p,i)=>`<button class="hs" data-i="${i}" style="left:${p[1]}%;top:${p[2]}%" aria-label="${p[0]}">${i+1}</button>`).join('')+'</div>'});
+document.querySelector('[data-steps]').innerHTML=P.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join('');
+document.querySelectorAll('.hs,[data-steps] button').forEach(e=>e.onclick=()=>pick(+e.dataset.i));pick(2);
+
+const B=[["Moléculas","#7c9cff",0,["Neurotransmisores","Dopamina","Glutamato"]],["Células","#4fc58a",0,["Neurona","Sinapsis","Glía"]],["Circuitos","#c58af0",1,["Redes neuronales","Arco reflejo","Plasticidad"]],["Conducta","#ef8b6b",1,["Aprendizaje","Memoria","Emoción"]]];
+const R=[["Neurotransmisores","Sinapsis","cruzan"],["Dopamina","Aprendizaje","refuerza"],["Plasticidad","Memoria","sostiene"],["Sinapsis","Plasticidad","cambia"]];
+const map=document.getElementById('map');let closed=new Set(),open=null;
+function draw(){
+ const W=map.clientWidth||700,narrow=W<600;let H,nodes=[],links=[];
+ if(!narrow){H=430;const cx=W/2,cy=H/2;nodes.push({t:"Neurociencia",x:cx,y:cy,k:'root'});
+  B.forEach((b,bi)=>{const side=b[2]?1:-1,by=(bi%2?3:1)*H/4,bx=cx+side*W*0.21;
+   nodes.push({t:b[0],x:bx,y:by,k:'br',c:b[1]});links.push([cx,cy,bx,by,b[1]]);
+   if(!closed.has(b[0]))b[3].forEach((l,i)=>{const x=cx+side*W*0.40,y=by+(i-1)*52;nodes.push({t:l,x,y,k:'leaf',c:b[1]});links.push([bx,by,x,y,b[1]])})})}
+ else{let y=26;const rx=62;nodes.push({t:"Neurociencia",x:rx,y,k:'root'});
+  B.forEach(b=>{y+=52;const bx=W*0.3;nodes.push({t:b[0],x:bx,y,k:'br',c:b[1]});links.push([24,40,bx-40,y,b[1]]);const by=y;
+   if(!closed.has(b[0]))b[3].forEach(l=>{y+=40;nodes.push({t:l,x:W*0.66,y,k:'leaf',c:b[1]});links.push([bx,by,W*0.66-70,y,b[1]])})});H=y+30}
+ map.style.height=H+'px';
+ const at=Object.fromEntries(nodes.map(n=>[n.t,n])),rels=R.filter(r=>open&&(r[0]===open||r[1]===open)&&at[r[0]]&&at[r[1]]);
+ let svg=links.map(([a,b,c,d,col])=>`<path d="M${a} ${b}C${(a+c)/2} ${b} ${(a+c)/2} ${d} ${c} ${d}" fill="none" stroke="${col}" stroke-opacity=".55" stroke-width="2"/>`).join('');
+ let labels='';rels.forEach(r=>{const a=at[r[0]],b=at[r[1]],mx=(a.x+b.x)/2,my=(a.y+b.y)/2,same=Math.abs(a.x-b.x)<10,qx=same?mx+(a.x<W/2?95:-95):mx,qy=same?my:H/2+(my>H/2?165:-165);
+  svg+=`<path d="M${a.x} ${a.y}Q${qx} ${qy} ${b.x} ${b.y}" fill="none" stroke="#f0a320" stroke-width="2" stroke-dasharray="5 5"/>`;
+  labels+=`<span class="lbl" style="left:${(mx+qx)/2}px;top:${(my+qy)/2}px">${r[2]}</span>`});
+ const on=new Set(rels.flatMap(r=>[r[0],r[1]]));
+ map.innerHTML=`<svg>${svg}</svg>`+nodes.map(n=>`<div class="n ${n.k} ${n.k==='leaf'&&R.some(r=>r[0]===n.t||r[1]===n.t)?'rel':''} ${rels.length&&n.k==='leaf'&&!on.has(n.t)?'dim':''} ${on.has(n.t)?'hot':''}" data-k="${n.k}" data-t="${n.t}" style="left:${n.x}px;top:${n.y}px;--c:${n.c||''}">${n.t}</div>`).join('')+labels;
+ map.querySelectorAll('.n').forEach(e=>e.onclick=()=>{const t=e.dataset.t;if(e.dataset.k==='br'){closed.has(t)?closed.delete(t):closed.add(t)}else open=open===t?null:t;draw()});
+}
+draw();addEventListener('resize',draw);
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button,.v').forEach(e=>e.classList.remove('on'));b.classList.add('on');document.getElementById(b.dataset.v).classList.add('on');if(b.dataset.v==='m')draw()});
+if(location.hash){document.querySelector(`[data-v="${location.hash.slice(1)}"]`)?.click()}
+</script></body></html>
