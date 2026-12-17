@@ -44,17 +44,37 @@ def _env() -> dict[str, str]:
     return {**os.environ, "DO_NOT_TRACK": "1"}
 
 
-def prepare(work: Path, *, source: str, subject: str, starts: list[float], total: float, mix: Path | None = None, subtitles: bool = False, lead: float = 0.0) -> None:
+def prepare(work: Path, *, source: str, subject: str, starts: list[float], total: float, mix: Path | None = None, subtitles: bool = False, lead: float = 0.0, images: dict[str, dict[str, Any]] | None = None) -> None:
     """Write the folder HyperFrames renders: the page, the plan, when each beat starts, and the audio
-    track (one file, already mixed and levelled) when there is one."""
+    track (one file, already mixed and levelled) when there is one.
+
+    `images` maps an id to `{path, credit, width, height}`; each file is copied into
+    `work/images/<n>.<ext>` and handed to the page as `{"src": "images/<n>.<ext>", ...}` so the
+    engine's `Image` piece can show it with the credit on screen."""
     dist = dist_dir()
     if not (dist / "index.html").exists():
         raise RenderError(f"The video page is not built ({dist}); run `npm run build` in video/")
     if work.exists():
         shutil.rmtree(work)
     shutil.copytree(dist, work)
+    data: dict[str, Any] = {"source": source, "subject": subject, "starts": starts, "total": total, "subtitles": subtitles, "lead": lead}
+    if images:
+        image_assets: dict[str, dict[str, Any]] = {}
+        image_dir = work / "images"
+        image_dir.mkdir(parents=True, exist_ok=True)
+        for n, (image_id, image) in enumerate(images.items(), start=1):
+            path = Path(image["path"])
+            name = f"{n}{path.suffix.lower() or '.jpg'}"
+            shutil.copyfile(path, image_dir / name)
+            image_assets[image_id] = {
+                "src": f"images/{name}",
+                "credit": image.get("credit") or "",
+                "width": int(image.get("width") or 0),
+                "height": int(image.get("height") or 0),
+            }
+        data["images"] = image_assets
     (work / "video-data.js").write_text(
-        "window.__VIDEO__ = " + json.dumps({"source": source, "subject": subject, "starts": starts, "total": total, "subtitles": subtitles, "lead": lead}) + ";", encoding="utf-8"
+        "window.__VIDEO__ = " + json.dumps(data) + ";", encoding="utf-8"
     )
     audio = ""
     if mix is not None:

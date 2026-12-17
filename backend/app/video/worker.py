@@ -18,7 +18,7 @@ from typing import Any
 from ..class_settings import class_language
 from ..config import get_settings
 from ..supabase_client import get_client
-from . import audio, jobs, render
+from . import audio, images, jobs, render
 from .pronunciation import for_speech
 from .validate import validate_plan
 from .voice import get_voice, speak
@@ -32,14 +32,77 @@ class JobFailed(Exception):
     """A reason for the job's `error`, already written for a person."""
 
 
+def _images_for_render(client, job_id: int, images_meta: dict[str, Any], work: Path) -> dict[str, dict[str, Any]]:
+    """Download (or reuse) the plan's images and return what `render.prepare` takes.
+
+    Each image is kept in the private bucket under `jobs/<job_id>/images/<n>.<ext>` so a re-render
+    is offline and reproducible. `images_meta` is updated in place with the file's extension and
+    credit, so the final `stages` carry them. A failed download fails the whole job: the plan
+    references the image, so rendering without it is wrong.
+    """
+    bucket = client.storage.from_(jobs.BUCKET)
+    files_bucket = client.storage.from_("files")
+    dest = work / "images"
+    dest.mkdir(parents=True, exist_ok=True)
+    local: dict[str, dict[str, Any]] = {}
+    for n, (image_id, meta) in enumerate(images_meta.items(), start=1):
+        try:
+            ext = (meta.get("ext") or "").lstrip(".")
+            path: Path | None = None
+            if ext:
+                key = f"jobs/{job_id}/images/{n}.{ext}"
+                try:
+                    data = bucket.download(key)
+                    path = dest / f"{n}.{ext}"
+                    path.write_bytes(data)
+                except Exception:
+                    path = None
+            if path is None:
+                if meta.get("origin") == "course":
+                    data = files_bucket.download(meta["download_url"])
+                    mime, _ = images.validate_image(data)
+                    ext = images.MIME_TO_EXT[mime].lstrip(".")
+                    path = dest / f"{n}.{ext}"
+                    path.write_bytes(data)
+                else:
+                    fetched, _, _ = images.download(meta["download_url"], dest)
+                    ext = fetched.suffix.lstrip(".")
+                    path = dest / f"{n}.{ext}"
+                    fetched.replace(path)
+                bucket.upload(
+                    f"jobs/{job_id}/images/{n}.{ext}",
+                    path.read_bytes(),
+                    {"content-type": images.EXT_TO_MIME[f".{ext}"], "upsert": "true"},
+                )
+                meta["ext"] = ext
+            meta["credit"] = images.credit(meta)
+            local[image_id] = {
+                "path": path,
+                "credit": meta["credit"],
+                "width": int(meta.get("width") or 0),
+                "height": int(meta.get("height") or 0),
+            }
+        except Exception as exc:
+            raise JobFailed(f"The image '{image_id}' could not be prepared: {exc}") from exc
+    return local
+
+
 def run_job(client, job: dict[str, Any], voice, work_root: Path) -> None:
     job_id, stages = job["id"], dict(job.get("stages") or {})
     work = work_root / f"job-{job_id}"
     try:
-        checked = validate_plan(job["source"], job["subject"])
+        image_ids = list((stages.get("images") or {}).keys()) or None
+        checked = validate_plan(job["source"], job["subject"], images=image_ids)
         if not checked["ok"]:
             raise JobFailed("The plan no longer passes the checks: " + "; ".join(f"{e['where']}: {e['message']}" for e in checked["errors"][:5]))
         says: list[str] = checked["says"]
+
+        # 0. The plan's images, downloaded before the layout: a missing one fails here, before any
+        #    voice is paid for, with the id so the plan can be made again.
+        images_meta = dict(stages.get("images") or {})
+        local_images = _images_for_render(client, job_id, images_meta, work)
+        if images_meta:
+            stages["images"] = images_meta
 
         # 1. Layout in a real browser, with beat times estimated from the text: a plan that does not
         #    fit fails here, before any voice is paid for. The stage also says which sound goes where.
@@ -47,7 +110,7 @@ def run_job(client, job: dict[str, Any], voice, work_root: Path) -> None:
         for text in says:
             estimate.append(at)
             at += len(text) / CHARS_PER_SECOND + audio.PAUSE
-        render.prepare(work / "layout", source=job["source"], subject=job["subject"], starts=render.visual_starts(estimate), total=at, subtitles=checked.get("subtitles", False), lead=audio.LEAD)
+        render.prepare(work / "layout", source=job["source"], subject=job["subject"], starts=render.visual_starts(estimate), total=at, subtitles=checked.get("subtitles", False), lead=audio.LEAD, images=local_images)
         report = render.layout(work / "layout")
         lines = render.overflow_lines(report)
         stages["layout"] = {"problems": report.get("problems", []), "overflow": report.get("overflow", []), "errors": report.get("errors", [])}
@@ -71,7 +134,7 @@ def run_job(client, job: dict[str, Any], voice, work_root: Path) -> None:
         # 3. Render.
         jobs.progress(client, job_id, "render", stages)
         starts, total = render.visual_starts(mixed["starts"]), mixed["total"]
-        render.prepare(work / "final", source=job["source"], subject=job["subject"], starts=starts, total=total, mix=work / "mix.wav", subtitles=checked.get("subtitles", False), lead=audio.LEAD)
+        render.prepare(work / "final", source=job["source"], subject=job["subject"], starts=starts, total=total, mix=work / "mix.wav", subtitles=checked.get("subtitles", False), lead=audio.LEAD, images=local_images)
         raw, out = work / "render.mp4", work / "lesson.mp4"
         started = time.monotonic()
         render.render(work / "final", raw)
