@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { resolve } from 'node:path'
 import { extractFiles } from './text.mjs'
 
@@ -30,7 +31,10 @@ export function validateHyperFrames(output, workDir) {
   mkdirSync(dir, { recursive: true })
   for (const [path, content] of Object.entries(files)) {
     if (path === 'default') continue
-    writeFileSync(resolve(dir, path), content)
+    const target = resolve(dir, path)
+    if (!target.startsWith(dir + '/')) continue // a model's path never leaves the scratch folder
+    mkdirSync(dirname(target), { recursive: true })
+    writeFileSync(target, content)
   }
   writeFileSync(resolve(dir, 'index.html'), index)
   const r = runCommand('npx', ['--yes', 'hyperframes@0.10.46', 'lint', dir])
@@ -88,6 +92,13 @@ export function validateRemotion(output, workDir) {
   const files = extractFiles(output)
   const root = files['Root.tsx'] ?? files.default ?? String(output)
   const dir = ensureRemotionScratch(workDir)
+  for (const [path, content] of Object.entries(files)) {
+    if (path === 'default' || path === 'Root.tsx') continue
+    const target = resolve(dir, 'src', path)
+    if (!target.startsWith(resolve(dir, 'src') + '/')) continue
+    mkdirSync(dirname(target), { recursive: true })
+    writeFileSync(target, content)
+  }
   writeFileSync(resolve(dir, 'src', 'Root.tsx'), root)
   const r = runCommand(resolve(dir, 'node_modules', '.bin', 'tsc'), ['--noEmit', '-p', resolve(dir, 'tsconfig.json')])
   const errors = errorLines(r.stdout, r.stderr, r.code).map((message) => ({ where: 'remotion', message }))
