@@ -180,9 +180,17 @@ const REGIONS = {
 }
 
 /** Which region each of a screen's pieces (by name, in order of first appearance) takes. */
-export function compose(hasCode, names) {
+export function compose(hasCode, names, kinds) {
   if (hasCode) return { regions: REGIONS.column, of: new Map(names.map((n) => [n, 0])) }
   if (names.length <= 1) return { regions: REGIONS.one, of: new Map(names.map((n) => [n, 0])) }
+  // Two pieces, one an image: the image takes the larger share, a wide picture beside a narrow list.
+  if (names.length === 2) {
+    const image = names.find((n) => kinds?.get(n) === 'Image')
+    if (image) {
+      const other = names.find((n) => n !== image)
+      return { regions: [{ x: 90, w: 1180 }, { x: 1330, w: 500 }], of: new Map([[image, 0], [other, 1]]) }
+    }
+  }
   const half = Math.ceil(names.length / 2)
   return { regions: REGIONS.two, of: new Map(names.map((n, i) => [n, names.length === 2 ? i : i < half ? 0 : 1])) }
 }
@@ -226,8 +234,10 @@ const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (reg
 
 function layoutScreen(screen, si, pieces, scale, out) {
   {
-    const names = [...new Set(screen.beats.flatMap((b) => b.show.map((p) => p.id)))]
-    const composed = compose(Boolean(screen.code), names)
+    const kinds = new Map()
+    for (const b of screen.beats) for (const p of b.show) if (!kinds.has(p.id)) kinds.set(p.id, p.kind)
+    const names = [...kinds.keys()]
+    const composed = compose(Boolean(screen.code), names, kinds)
     const { of } = composed
     // Without code, the pieces are scaled to fill the room (see layoutVideo); beside code they keep the reference's size.
     const regions = screen.code ? composed.regions : composed.regions.map((r) => ({ ...r, s: scale }))

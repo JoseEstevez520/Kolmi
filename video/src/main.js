@@ -5,12 +5,14 @@ import { pieceTable } from './catalog/subjects.js'
 import { toVideo } from './engine/model.js'
 import { layoutVideo, soundEvents } from './engine/layout.js'
 import { buildStage, measureOverflow } from './engine/stage.js'
+import { setAssets } from './engine/assets.js'
 
 // The page HyperFrames captures. `window.__VIDEO__` (video-data.js, written by the worker) holds the
 // plan in OpenUI Lang, its subject and when each beat starts; the plan is parsed by the real OpenUI
 // parser and drawn by the stage. The timeline is registered synchronously at load: HyperFrames waits
 // for `window.__timelines.main` and a later registration costs it a 45 s timeout.
 const data = window.__VIDEO__
+setAssets(data.images)
 const root = document.getElementById('video')
 window.__timelines = window.__timelines || {}
 

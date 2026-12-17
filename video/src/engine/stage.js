@@ -41,6 +41,27 @@ export function countUp(from, to) {
   return out
 }
 
+/**
+ * A prim with class `zoom` (an image) zooms once per run of consecutive beats that keep it, not per
+ * beat. Returns each run as `{ key, from, to }`, with `from` and `to` inclusive beat indexes.
+ */
+export function zoomRuns(beats) {
+  const runs = []
+  const open = new Map()
+  beats.forEach((beat, i) => {
+    const keys = new Set(beat.prims.filter((p) => /\bzoom\b/.test(p.c)).map((p) => p.k))
+    for (const [key, from] of open) {
+      if (!keys.has(key)) {
+        runs.push({ key, from, to: i - 1 })
+        open.delete(key)
+      }
+    }
+    for (const key of keys) if (!open.has(key)) open.set(key, i)
+  })
+  for (const [key, from] of open) runs.push({ key, from, to: beats.length - 1 })
+  return runs
+}
+
 function tokens() {
   const css = getComputedStyle(document.documentElement)
   const t = (name) => css.getPropertyValue(`--v-${name}`).trim()
@@ -49,7 +70,7 @@ function tokens() {
   )
 }
 
-/** What a prim looks like for its classes: background, text colour, opacity, text decoration. */
+/** What a prim looks like for its classes: background, text colour, opacity, text decoration, outline. */
 export function look(c, T) {
   const has = (w) => new RegExp(`(^| )${w}( |$)`).test(c)
   let bg = 'rgba(0,0,0,0)'
@@ -57,9 +78,11 @@ export function look(c, T) {
   if (has('pill')) bg = T.pill
   if (has('item')) bg = T.item
   if (has('win')) bg = T.window
+  if (has('image')) bg = T.box // an image's <img> covers the box; with no asset the grey shows through
   let fg = has('muted') ? T.muted : T.ink
   let op = 1
   let deco = 'none'
+  let shadow = 'none'
   if (has('hi')) bg = T.hi
   if (has('solid')) { bg = T.accent; fg = T['accent-ink'] }
   if (has('ok')) { bg = T.ok; fg = T['ok-ink'] }
@@ -68,7 +91,8 @@ export function look(c, T) {
   if (has('dim')) op = Math.min(op, 0.62) // still readable: focus guides the eye, it does not hide
   if (has('hide')) op = 0
   if (has('strike')) { deco = 'line-through'; fg = T.muted }
-  return { bg, fg, op, deco }
+  if (has('image') && has('solid')) shadow = `0 0 0 5px ${T.accent}` // the <img> covers the fill, so outline instead
+  return { bg, fg, op, deco, shadow }
 }
 
 export function buildStage(root, beats, starts, total, lead = 0) {
@@ -100,7 +124,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
   const boxProps = (p) => ({ left: p.x, top: p.y, width: p.w, height: p.h })
   const paint = (p) => {
     const s = look(p.c, T)
-    return p.l ? { stroke: /\bhi\b|\bsolid\b/.test(p.c) ? T.accent : T.line, opacity: s.op } : { backgroundColor: s.bg, color: s.fg, opacity: s.op, textDecoration: s.deco }
+    return p.l ? { stroke: /\bhi\b|\bsolid\b/.test(p.c) ? T.accent : T.line, opacity: s.op } : { backgroundColor: s.bg, color: s.fg, opacity: s.op, textDecoration: s.deco, boxShadow: s.shadow }
   }
   const content = (p) => p.html ?? p.t
 
@@ -110,6 +134,8 @@ export function buildStage(root, beats, starts, total, lead = 0) {
   const first = new Set()
   // Elements exist for every key that ever appears; all start hidden.
   for (const b of beats) for (const p of b.prims) { make(p); }
+  // An image's <img> exists from the start, so the Ken Burns zoom can target it when it is scheduled.
+  for (const b of beats) for (const p of b.prims) if (/\bzoom\b/.test(p.c) && p.html) els.get(p.k).innerHTML = p.html
   for (const [k, el] of els) gsap.set(el, { opacity: 0 })
 
   titleEl.textContent = beats[0].title
@@ -125,7 +151,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
       for (const p of b.prims) {
         const el = els.get(p.k)
         if (p.l) gsap.set(el, { attr: { x1: p.l[0], y1: p.l[1], x2: p.l[2], y2: p.l[3] }, ...paint(p) })
-        else { el.innerHTML = content(p); gsap.set(el, { ...boxProps(p), ...paint(p) }) }
+        else { if (!/\bzoom\b/.test(p.c)) el.innerHTML = content(p); gsap.set(el, { ...boxProps(p), ...paint(p) }) }
       }
       titleEl.textContent = b.title
       subEl.textContent = b.say
@@ -178,7 +204,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
           const written = /\bcod\b/.test(pn.c) || /\bout\b/.test(pn.c)
           const grows = /\bgrow\b/.test(pn.c)
           const counts = /\bcount\b/.test(pn.c) ? countUp(String(content(pn)).replace(NUMBER, '0'), String(content(pn))) : null
-          tl.set(el, { ...(/\bdraw\b/.test(pn.c) ? {} : { innerHTML: counts ? String(content(pn)).replace(NUMBER, '0') : content(pn) }), ...boxProps(pn), ...(grows ? { top: pn.y + pn.h * (pn.s || 1), height: 0 } : {}), top: grows ? pn.y + pn.h * (pn.s || 1) : written ? pn.y : pn.y + RISE, backgroundColor: look_.backgroundColor, color: look_.color, textDecoration: look_.textDecoration, ...(written ? { clipPath: 'inset(0 100% 0 0)', opacity: look_.opacity } : {}) }, t0 + delay)
+          tl.set(el, { ...(/\b(draw|zoom)\b/.test(pn.c) ? {} : { innerHTML: counts ? String(content(pn)).replace(NUMBER, '0') : content(pn) }), ...boxProps(pn), ...(grows ? { top: pn.y + pn.h * (pn.s || 1), height: 0 } : {}), top: grows ? pn.y + pn.h * (pn.s || 1) : written ? pn.y : pn.y + RISE, backgroundColor: look_.backgroundColor, color: look_.color, textDecoration: look_.textDecoration, ...(written ? { clipPath: 'inset(0 100% 0 0)', opacity: look_.opacity } : {}) }, t0 + delay)
           if (written) {
             tl.to(el, { clipPath: 'inset(0 0% 0 0)', duration: TRANSITION * 1.1, ease: 'none' }, t0 + delay)
           } else if (grows) {
@@ -201,6 +227,18 @@ export function buildStage(root, beats, starts, total, lead = 0) {
       }
     }
   })
+  // Ken Burns: an image's <img> scales from 1 to ~1.07 over the run of beats it stays on screen, once
+  // per run, so seeking the paused timeline always shows the right scale.
+  const enter = (i) => (i === 0 ? Math.max(0.12, lead - TRANSITION) : starts[i])
+  const leave = (i) => (i + 1 < beats.length ? starts[i + 1] : total)
+  for (const run of zoomRuns(beats)) {
+    const img = els.get(run.key)?.querySelector('img')
+    if (!img) continue
+    const a = enter(run.from)
+    const b = leave(run.to)
+    gsap.set(img, { scale: 1, transformOrigin: '50% 50%' })
+    if (b > a) tl.to(img, { scale: 1.07, duration: b - a, ease: 'none' }, a)
+  }
   tl.to({}, { duration: total }, 0) // the timeline lasts as long as the video
   return tl
 }
@@ -213,8 +251,11 @@ export function measureOverflow(root, tl, starts) {
     for (const el of root.querySelectorAll('.p, .cod')) {
       if (parseFloat(getComputedStyle(el).opacity) < 0.3) continue
       const r = el.getBoundingClientRect()
-      const wide = el.scrollWidth > el.clientWidth + 2
-      const high = el.scrollHeight > el.clientHeight + 6
+      // An image's <img> is scaled for the Ken Burns zoom and clipped by overflow:hidden, so its
+      // scrollable area grows on purpose; only its box must stay in the safe area.
+      const clip = el.classList.contains('image')
+      const wide = clip ? false : el.scrollWidth > el.clientWidth + 2
+      const high = clip ? false : el.scrollHeight > el.clientHeight + 6
       const out = r.right > FRAME.w - 20 || r.left < 0 || r.bottom > FRAME.h - 100
       if (wide || high || out) found.push({ beat: i + 1, text: (el.textContent || '').slice(0, 40), reason: wide ? 'its text is wider than its box' : high ? 'its text is taller than its box' : 'it leaves the safe area' })
     }

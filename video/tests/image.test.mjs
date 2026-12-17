@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createParser } from '@openuidev/lang-core'
+import { buildLibrary } from '../src/catalog/index.js'
+import { toVideo } from '../src/engine/model.js'
+import { layoutVideo } from '../src/engine/layout.js'
+import { pieceTable } from '../src/catalog/subjects.js'
+import { zoomRuns } from '../src/engine/stage.js'
+import { setAssets } from '../src/engine/assets.js'
+import { validatePlan } from '../src/validate.js'
+import image from '../src/pieces/image.js'
+
+// The Image piece: the model names a picture by an id it was given; the engine composes it, writes
+// its caption and credit, and gives it a slow Ken Burns zoom. The validator checks the id against
+// the images the worker sourced (ctx.images).
+
+const parse = (src) => toVideo(createParser(buildLibrary({}, 'educational').toJSONSchema(), 'Video').parse(src).root)
+const lay = (src) => layoutVideo(parse(src), pieceTable())
+const plan = (body) => `root = Video("t", [s])\ns = Screen("T", [b])\n${body}\nb = Beat("x.", [pic])`
+
+test('the validator checks an image id against the images it was given', () => {
+  const src = plan('pic = Image("commons:Foo.jpg")')
+  const denied = validatePlan(src, 'educational', { images: ['file:12', 'commons:Bar.png'] })
+  assert.equal(denied.ok, false)
+  assert.ok(
+    denied.errors.some((e) => e.message === 'Image: "commons:Foo.jpg" is not one of the images you were given (file:12, commons:Bar.png)'),
+    JSON.stringify(denied.errors),
+  )
+  assert.equal(validatePlan(src, 'educational', { images: ['commons:Foo.jpg'] }).ok, true, 'an allowed id passes')
+  assert.equal(validatePlan(src, 'educational').ok, true, 'without ctx.images any id passes')
+})
+
+test('the image id and caption are limited', () => {
+  const id = plan(`pic = Image("${'x'.repeat(151)}")`)
+  assert.ok(validatePlan(id, 'educational').errors.some((e) => e.message.includes('151 characters')))
+  const cap = plan(`pic = Image("a", "${'y'.repeat(61)}")`)
+  assert.ok(validatePlan(cap, 'educational').errors.some((e) => e.message.includes('caption is 61')))
+})
+
+test('the layout keeps the asset\'s aspect, falls back to 3:2 and writes caption and credit', () => {
+  setAssets({ 'file:1': { src: 'images/1.jpg', credit: 'Photo: Ada, CC BY-SA 4.0, Wikimedia Commons', width: 1600, height: 800 } })
+  const withAsset = image.layout('p', { id: 'file:1', caption: 'A map' }, 150, { x: 90, w: 1180 })
+  const img = withAsset.prims.find((p) => p.k === 'p')
+  assert.equal(img.h, 560, 'capped at 560 virtual px')
+  assert.ok(Math.abs(img.w / img.h - 2) < 0.01, 'keeps the 2:1 aspect of the asset')
+  assert.match(img.html, /src="images\/1\.jpg"/)
+  assert.match(img.html, /alt="A map"/)
+  assert.ok(img.c.includes('image') && img.c.includes('zoom'))
+  assert.ok(withAsset.prims.find((p) => p.k === 'p.caption'), 'the caption is a primitive')
+  assert.equal(withAsset.prims.find((p) => p.k === 'p.credit').t, 'Photo: Ada, CC BY-SA 4.0, Wikimedia Commons')
+
+  setAssets({})
+  const without = image.layout('p', { id: 'file:1' }, 150, { x: 90, w: 1180 })
+  const bare = without.prims.find((p) => p.k === 'p')
+  assert.ok(Math.abs(bare.w / bare.h - 1.5) < 0.01, 'without an asset the box is 3:2')
+  assert.equal(bare.html, '', 'no <img> without an asset')
+  assert.equal(without.prims.find((p) => p.k === 'p.credit').t, 'credit shown here')
+})
+
+test('alone, the image is scaled to fill the room; beside a Timeline it takes the wider column', () => {
+  const alone = lay(plan('pic = Image("file:1", "A map")'))[0].prims.find((p) => p.k === 'pic')
+  assert.ok(alone.s > 1, 'a lone image is scaled up beyond its column size')
+  assert.ok(alone.w * alone.s > 780, 'and grows wider than the standard column')
+
+  const two = lay('root = Video("t", [s])\ns = Screen("T", [b])\npic = Image("file:1", "A map")\ntl = Timeline([["a", "One"], ["b", "Two"]])\nb = Beat("x.", [pic, tl])')[0]
+  const img = two.prims.find((p) => p.k === 'pic')
+  const tl = two.prims.find((p) => p.k === 'tl.a.label')
+  const centre = (p) => p.x + (p.w * (p.s ?? 1)) / 2
+  assert.ok(centre(img) < 960 && centre(tl) > 960, 'the image takes one column and the Timeline the other')
+  assert.ok(centre(img) < centre(tl), 'the image is on the wider left column')
+})
+
+test('a mark solid on the image lights it and never dims a lone image', () => {
+  const beats = lay('root = Video("t", [s])\ns = Screen("T", [b1, b2])\npic = Image("file:1", "A map")\nb1 = Beat("x.", [pic])\nb2 = Beat("y.", [], 0, {"pic": "solid"})')
+  const lit = beats[1].prims.find((p) => p.k === 'pic')
+  assert.ok(/\bsolid\b/.test(lit.c), 'the image itself is outlined')
+  assert.ok(beats[1].prims.every((p) => !/\bdim\b/.test(p.c)), 'focus never dims a lone image or its caption')
+})
+
+test('zoomRuns groups consecutive beats that keep the image into one run each', () => {
+  const zoom = (on) => (on ? [{ k: 'photo', e: 'photo', c: 'image zoom', html: '<img>' }] : [])
+  const beats = [{ prims: zoom(false) }, { prims: zoom(true) }, { prims: zoom(true) }, { prims: zoom(true) }, { prims: zoom(false) }, { prims: zoom(true) }]
+  assert.deepEqual(zoomRuns(beats), [
+    { key: 'photo', from: 1, to: 3 },
+    { key: 'photo', from: 5, to: 5 },
+  ])
+})

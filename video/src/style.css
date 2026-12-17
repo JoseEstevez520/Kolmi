@@ -26,3 +26,6 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
 
 /* An svg drawn inside a primitive (an arrowhead, a plot) takes the whole box. */
 .arrowhead, .plot { padding: 0; }
+/* An image: the box clips its <img>, which the stage scales for the slow Ken Burns zoom. */
+.image { overflow: hidden; padding: 0; border-radius: var(--v-radius); }
+.image img { width: 100%; height: 100%; object-fit: cover; display: block; }

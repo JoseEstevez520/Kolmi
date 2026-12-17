@@ -1,0 +1,7 @@
+root = Video("Rome through the ages", [s])
+s = Screen("A growing city", [b1, b2, b3])
+map = Image("commons:Ancient Rome map.png", "The seven hills")
+era = Timeline([["kings", "Kings", "753 BC"], ["republic", "Republic", "509 BC"], ["empire", "Empire", "27 BC"]])
+b1 = Beat("Rome grew from a village on the hills into an empire.", [map, era])
+b2 = Beat("First the kings, then the republic.", [], 0, {"era.kings": "solid", "era.republic": "solid"})
+b3 = Beat("And in 27 BC the empire began.", [], 0, {"era.empire": "solid"})

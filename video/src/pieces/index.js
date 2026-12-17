@@ -10,13 +10,15 @@
 //   }
 //
 // Motion is the engine's, by the classes a primitive carries: `grow` (a bar rises from its base), `draw`
-// (the paths inside it are traced), `count` (its number counts up from zero), plus the construction every
-// piece gets (boxes rise and fade in order, text is written, lines are drawn), focus and identity.
-// Register a piece by importing it here; a domain loads the ones it lists in its `pieces`.
+// (the paths inside it are traced), `count` (its number counts up from zero), `zoom` (an image's <img>
+// pans slowly, Ken Burns), plus the construction every piece gets (boxes rise and fade in order, text is
+// written, lines are drawn), focus and identity. Register a piece by importing it here; a domain loads
+// the ones it lists in its `pieces`.
 
 import timeline from './timeline.js'
 import diagram from './diagram.js'
 import compare from './compare.js'
 import chart from './chart.js'
+import image from './image.js'
 
-export const ENGINE_PIECES = { Chart: chart, Timeline: timeline, Compare: compare, Diagram: diagram }
+export const ENGINE_PIECES = { Chart: chart, Timeline: timeline, Compare: compare, Diagram: diagram, Image: image }

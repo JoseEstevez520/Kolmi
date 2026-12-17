@@ -1,0 +1,7 @@
+root = Video("From notes to an outline", [s])
+s = Screen("Before and after", [b1, b2, b3])
+shot = Image("commons:Notes to outline.png", "Scattered notes, one outline")
+versus = Compare("Before", ["scattered notes", "no structure"], "After", ["one outline", "clear order"], "fix")
+b1 = Beat("Before, the notes are scattered.", [shot, versus])
+b2 = Beat("The left side shows the problem.", [], 0, {"versus.left": "solid"})
+b3 = Beat("After, one outline puts them in order.", [], 0, {"versus.right": "solid"})
