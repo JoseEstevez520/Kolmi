@@ -277,10 +277,27 @@ export function layoutVideo(video, pieces = PIECES) {
         for (const p of prims) if (p.e && (p.e === e || (!e.includes('.') && p.e.endsWith('.' + e)))) { p.c += ' ' + state; hit = true }
         if (!hit) problems.push(`mark ${JSON.stringify(e)} matches no element in this beat`)
       }
+      focus(prims)
       out.push({ say: beat.say, title: screen.title, screen: si, prims, problems, bottom })
     }
   })
   return out
+}
+
+const LIT = /\b(hi|solid|ok|bad)\b/
+
+/**
+ * Focus, for every piece alike: in a piece where the beat lights something, what is not lit is
+ * dimmed so the eye goes to it. A piece with nothing lit stays in full view, and so do windows,
+ * lines and other pieces. Nothing for the model to write.
+ */
+export function focus(prims) {
+  const piece = (p) => (p.e && p.e.includes('.') ? p.e.split('.')[0] : null)
+  const lit = new Set(prims.filter((p) => piece(p) && LIT.test(p.c)).map(piece))
+  for (const p of prims) {
+    const owner = piece(p)
+    if (owner && lit.has(owner) && !LIT.test(p.c) && !/\boff\b|\bhide\b/.test(p.c)) p.c += ' dim'
+  }
 }
 
 /** Which light sound belongs to each beat, from what changed (the reference's rule). */
@@ -290,7 +307,8 @@ export function soundEvents(beats) {
     const a = beats[i - 1]
     if (b.screen !== a.screen) return 'swap'
     const prev = new Map(a.prims.filter((p) => !p.l).map((p) => [p.k, p]))
-    const fresh = b.prims.filter((p) => !p.l && (!prev.has(p.k) || prev.get(p.k).c !== p.c || prev.get(p.k).t !== p.t))
+    const plain = (c) => c.replace(' dim', '') // focus is not an event
+    const fresh = b.prims.filter((p) => !p.l && (!prev.has(p.k) || plain(prev.get(p.k).c) !== plain(p.c) || prev.get(p.k).t !== p.t))
     const closes = i === beats.length - 1 || beats[i + 1].screen !== b.screen
     if (fresh.some((p) => /\bok\b/.test(p.c)) || (closes && fresh.some((p) => /\b(solid|hi)\b/.test(p.c)))) return 'ok'
     return fresh.length ? 'tick' : null

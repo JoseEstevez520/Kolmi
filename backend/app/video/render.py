@@ -44,7 +44,7 @@ def _env() -> dict[str, str]:
     return {**os.environ, "DO_NOT_TRACK": "1"}
 
 
-def prepare(work: Path, *, source: str, subject: str, starts: list[float], total: float, mix: Path | None = None, subtitles: bool = False) -> None:
+def prepare(work: Path, *, source: str, subject: str, starts: list[float], total: float, mix: Path | None = None, subtitles: bool = False, lead: float = 0.0) -> None:
     """Write the folder HyperFrames renders: the page, the plan, when each beat starts, and the audio
     track (one file, already mixed and levelled) when there is one."""
     dist = dist_dir()
@@ -54,7 +54,7 @@ def prepare(work: Path, *, source: str, subject: str, starts: list[float], total
         shutil.rmtree(work)
     shutil.copytree(dist, work)
     (work / "video-data.js").write_text(
-        "window.__VIDEO__ = " + json.dumps({"source": source, "subject": subject, "starts": starts, "total": total, "subtitles": subtitles}) + ";", encoding="utf-8"
+        "window.__VIDEO__ = " + json.dumps({"source": source, "subject": subject, "starts": starts, "total": total, "subtitles": subtitles, "lead": lead}) + ";", encoding="utf-8"
     )
     audio = ""
     if mix is not None:

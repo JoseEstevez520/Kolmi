@@ -65,6 +65,7 @@ export function look(c, T) {
   if (has('ok')) { bg = T.ok; fg = T['ok-ink'] }
   if (has('bad')) { bg = T.bad; fg = T['bad-ink'] }
   if (has('off')) op = 0.35
+  if (has('dim')) op = Math.min(op, 0.4)
   if (has('hide')) op = 0
   if (has('strike')) { deco = 'line-through'; fg = T.muted }
   return { bg, fg, op, deco }
@@ -102,6 +103,8 @@ export function buildStage(root, beats, starts, total, lead = 0) {
   }
   const content = (p) => p.html ?? p.t
 
+  // A plot's svg exists from the start so its path can be traced when it enters.
+  for (const b of beats) for (const p of b.prims) if (/\bplot\b/.test(p.c) && p.html) els.get(p.k).innerHTML = p.html
   const prev = (i) => new Map((i ? beats[i - 1].prims : []).map((p) => [p.k, p]))
   const first = new Set()
   // Elements exist for every key that ever appears; all start hidden.
@@ -129,6 +132,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
     const prevBeat = beats[i - 1]
     if (prevBeat && b.title !== prevBeat.title) tl.set(titleEl, { textContent: b.title }, t0)
     tl.set(subEl, { textContent: b.say }, t0)
+    const ranks = new Map() // how many of a piece's elements have entered so far, for the stagger
     for (const k of new Set([...a.keys(), ...n.keys()])) {
       const pa = a.get(k), pn = n.get(k)
       const el = els.get(k)
@@ -156,12 +160,34 @@ export function buildStage(root, beats, starts, total, lead = 0) {
           }
         }
       } else if (pn) {
+        const look_ = paint(pn)
         if (pn.l) {
-          tl.set(el, { attr: { x1: pn.l[0], y1: pn.l[1], x2: pn.l[2], y2: pn.l[3] } }, t0)
-          tl.fromTo(el, { opacity: 0 }, { ...paint(pn), duration: TRANSITION, ease: EASE }, t0)
+          // Lines and strokes are drawn: the dash runs from nothing to the whole length.
+          const len = Math.hypot(pn.l[2] - pn.l[0], pn.l[3] - pn.l[1])
+          tl.set(el, { attr: { x1: pn.l[0], y1: pn.l[1], x2: pn.l[2], y2: pn.l[3], 'stroke-dasharray': len, 'stroke-dashoffset': len }, opacity: look_.opacity }, t0)
+          tl.to(el, { attr: { 'stroke-dashoffset': 0 }, duration: TRANSITION, ease: 'power2.out' }, t0)
         } else {
-          tl.set(el, { innerHTML: content(pn), ...boxProps(pn), top: pn.y + RISE, backgroundColor: paint(pn).backgroundColor, color: paint(pn).color, textDecoration: paint(pn).textDecoration }, t0)
-          tl.to(el, { opacity: paint(pn).opacity, top: pn.y, duration: TRANSITION, ease: EASE }, t0)
+          // What enters is formed by its nature: code and text are written, a plot is traced, boxes rise
+          // and fade in, and the elements of one piece come in one after another.
+          const owner = (pn.e ?? pn.k).split('.')[0]
+          const order = ranks.get(owner) ?? 0
+          ranks.set(owner, order + 1)
+          const delay = Math.min(0.06 * order, 0.3)
+          const written = /\bcod\b/.test(pn.c) || /\bout\b/.test(pn.c)
+          tl.set(el, { ...(/\bplot\b/.test(pn.c) ? {} : { innerHTML: content(pn) }), ...boxProps(pn), top: written ? pn.y : pn.y + RISE, backgroundColor: look_.backgroundColor, color: look_.color, textDecoration: look_.textDecoration, ...(written ? { clipPath: 'inset(0 100% 0 0)', opacity: look_.opacity } : {}) }, t0 + delay)
+          if (written) {
+            tl.to(el, { clipPath: 'inset(0 0% 0 0)', duration: TRANSITION * 1.1, ease: 'none' }, t0 + delay)
+          } else {
+            tl.to(el, { opacity: look_.opacity, top: pn.y, duration: TRANSITION, ease: EASE }, t0 + delay)
+          }
+          if (/\bplot\b/.test(pn.c)) {
+            const path = el.querySelector('path')
+            if (path) {
+              const len = path.getTotalLength()
+              gsap.set(path, { strokeDasharray: len, strokeDashoffset: len })
+              tl.to(path, { strokeDashoffset: 0, duration: TRANSITION * 2, ease: 'power1.inOut' }, t0 + delay + 0.1)
+            }
+          }
         }
       } else if (pa) {
         tl.to(el, { opacity: 0, duration: TRANSITION, ease: EASE }, t0)

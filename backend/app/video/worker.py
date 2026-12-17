@@ -47,7 +47,7 @@ def run_job(client, job: dict[str, Any], voice, work_root: Path) -> None:
         for text in says:
             estimate.append(at)
             at += len(text) / CHARS_PER_SECOND + audio.PAUSE
-        render.prepare(work / "layout", source=job["source"], subject=job["subject"], starts=render.visual_starts(estimate), total=at, subtitles=checked.get("subtitles", False))
+        render.prepare(work / "layout", source=job["source"], subject=job["subject"], starts=render.visual_starts(estimate), total=at, subtitles=checked.get("subtitles", False), lead=audio.LEAD)
         report = render.layout(work / "layout")
         lines = render.overflow_lines(report)
         stages["layout"] = {"problems": report.get("problems", []), "overflow": report.get("overflow", []), "errors": report.get("errors", [])}
@@ -71,7 +71,7 @@ def run_job(client, job: dict[str, Any], voice, work_root: Path) -> None:
         # 3. Render.
         jobs.progress(client, job_id, "render", stages)
         starts, total = render.visual_starts(mixed["starts"]), mixed["total"]
-        render.prepare(work / "final", source=job["source"], subject=job["subject"], starts=starts, total=total, mix=work / "mix.wav", subtitles=checked.get("subtitles", False))
+        render.prepare(work / "final", source=job["source"], subject=job["subject"], starts=starts, total=total, mix=work / "mix.wav", subtitles=checked.get("subtitles", False), lead=audio.LEAD)
         raw, out = work / "render.mp4", work / "lesson.mp4"
         started = time.monotonic()
         render.render(work / "final", raw)

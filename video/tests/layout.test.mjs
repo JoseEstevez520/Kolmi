@@ -92,3 +92,19 @@ test('a piece that replaces one of the same kind is the same piece changing: cel
   assert.ok(at(c, 'x1#7').c.includes('solid'), 'a mark uses the name the plan gave the piece and a position')
   assert.equal(at(c, 'x1#7').e, 'x3.2')
 })
+
+test('focus: when a beat lights something in a piece, the rest of that piece dims; nothing else does', () => {
+  const lit = beats[2] // getElementById lights tree.ul
+  const dims = (b, prefix) => b.prims.filter((p) => p.e?.startsWith(prefix + '.') && /\bdim\b/.test(p.c)).map((p) => p.e)
+  assert.deepEqual(dims(lit, 'tree').sort(), ['tree.a', 'tree.b', 'tree.c', 'tree.s'])
+  assert.deepEqual(dims(lit, 'page'), [], 'a piece with nothing lit stays in full view')
+  assert.ok(!lit.prims.find((p) => p.k === 'page' && /dim/.test(p.c)), 'the window frame never dims')
+  assert.deepEqual(dims(beats[0], 'page'), [], 'with nothing lit, everything is in full view')
+  assert.ok(!lit.prims.some((p) => p.l && /dim/.test(p.c)), 'lines do not dim')
+})
+
+test('focus is not a sound event', () => {
+  const a = { screen: 0, prims: [{ k: 'x', e: 'p.a', t: '1', c: 'box' }] }
+  const b = { screen: 0, prims: [{ k: 'x', e: 'p.a', t: '1', c: 'box dim' }] }
+  assert.equal(soundEvents([a, b])[1], null)
+})
