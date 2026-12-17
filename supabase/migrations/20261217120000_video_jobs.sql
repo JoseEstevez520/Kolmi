@@ -33,5 +33,5 @@ alter table video_jobs enable row level security;
 
 -- Private bucket: the worker uploads, and the backend hands out short-lived signed links.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('videos', 'videos', false, 52428800, array['video/mp4'])
+values ('videos', 'videos', false, 52428800, array['video/mp4', 'image/jpeg'])
 on conflict (id) do nothing;

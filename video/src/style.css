@@ -4,6 +4,8 @@
 @import "@video-theme";
 
 /* A warm-neutral palette, in the dark theme: a video is a dark screen. */
+/* elastic-ui sizes its parts in rem for a page read at arm length; a video is read from further away, so the root is larger (one token, theme.css). */
+html { font-size: var(--video-root-size); }
 html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); }
 #video { position: relative; width: 1280px; height: 720px; overflow: hidden; font-size: 28px; }
 

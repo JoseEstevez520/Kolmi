@@ -136,4 +136,8 @@ def view(client, row: dict[str, Any], *, with_source: bool = False) -> dict[str,
     if row["status"] == "done" and row.get("video_path"):
         signed = client.storage.from_(BUCKET).create_signed_url(row["video_path"], VIDEO_URL_SECONDS)
         out["url"] = signed.get("signedURL") or signed.get("signedUrl")
+        sheet = (row.get("stages") or {}).get("contact_sheet")
+        if sheet:
+            signed = client.storage.from_(BUCKET).create_signed_url(sheet, VIDEO_URL_SECONDS)
+            out["contact_sheet_url"] = signed.get("signedURL") or signed.get("signedUrl")
     return out

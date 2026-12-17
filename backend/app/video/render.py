@@ -20,6 +20,7 @@ REPO = Path(__file__).resolve().parents[3]
 FPS = 24
 LAYOUT_TIMEOUT = 90
 RENDER_TIMEOUT = 20 * 60
+SNAPSHOT_TIMEOUT = 180
 
 
 class RenderError(RuntimeError):
@@ -102,3 +103,14 @@ def render(work: Path, out: Path) -> None:
     if done.returncode != 0 or not out.exists():
         tail = " ".join((done.stderr or done.stdout).strip().splitlines()[-3:])
         raise RenderError(f"HyperFrames failed: {tail[:400]}")
+
+
+def snapshot(work: Path, times: list[float], out_dir: Path) -> Path:
+    """A contact sheet of the given moments (the end of each scene, every part shown): what a
+    reviewer looks at before trusting the video. Returns the sheet's path."""
+    command = [*hyperframes_command(), "snapshot", str(work), "--at", ",".join(f"{t:.2f}" for t in times), "--no-end", "--out", str(out_dir)]
+    done = subprocess.run(command, capture_output=True, text=True, timeout=SNAPSHOT_TIMEOUT, env=_env())
+    sheet = out_dir / "contact-sheet.jpg"
+    if done.returncode != 0 or not sheet.exists():
+        raise RenderError("the contact sheet could not be made")
+    return sheet

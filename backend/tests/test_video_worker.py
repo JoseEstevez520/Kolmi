@@ -63,6 +63,14 @@ def stubs(monkeypatch):
         )
 
     monkeypatch.setattr(render, "render", fake_render)
+
+    def fake_snapshot(work, times, out_dir):
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "contact-sheet.jpg").write_bytes(b"jpeg")
+        seen["snapshot_times"] = times
+        return out_dir / "contact-sheet.jpg"
+
+    monkeypatch.setattr(render, "snapshot", fake_snapshot)
     return seen
 
 
@@ -74,6 +82,7 @@ def test_a_plan_becomes_a_checked_video_in_the_bucket(stubs, tmp_path):
     assert row["video_path"] == f"jobs/{job['id']}/lesson.mp4" and store.bucket.uploaded[row["video_path"]]
     gate = row["stages"]["gate"]
     assert abs(gate["integrated_lufs"] - audio.TARGET_LUFS) <= audio.LUFS_TOLERANCE and gate["true_peak_dbtp"] <= audio.MAX_TRUE_PEAK
+    assert row["stages"]["contact_sheet"] == f"jobs/{job['id']}/contact-sheet.jpg" and len(stubs["snapshot_times"]) == 2
     assert row["stages"]["voice"]["provider"] == "tone" and len(stubs["timing"]) == 2
     # Each scene starts when the one before it ends, and each sentence has a measured cue.
     assert stubs["timing"][1]["start"] == pytest.approx(stubs["timing"][0]["duration"], abs=1e-3)

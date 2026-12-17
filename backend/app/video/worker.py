@@ -84,7 +84,16 @@ def run_job(client, job: dict[str, Any], voice, work_root: Path) -> None:
         if gate["problems"]:
             raise JobFailed("The finished video failed its checks: " + "; ".join(gate["problems"]))
 
-        # 5. Upload.
+        # 5. A contact sheet to review it by (the end of each scene). Not worth failing a video over.
+        try:
+            sheet = render.snapshot(work / "final", [t["start"] + t["duration"] - 0.3 for t in timing], work / "sheet")
+            sheet_path = f"jobs/{job_id}/contact-sheet.jpg"
+            client.storage.from_(jobs.BUCKET).upload(sheet_path, sheet.read_bytes(), {"content-type": "image/jpeg", "upsert": "true"})
+            stages["contact_sheet"] = sheet_path
+        except Exception as exc:
+            log.warning("job %s: no contact sheet (%s)", job_id, exc)
+
+        # 6. Upload.
         jobs.progress(client, job_id, "upload", stages)
         path = f"jobs/{job_id}/lesson.mp4"
         data = out.read_bytes()
