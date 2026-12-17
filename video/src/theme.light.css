@@ -1,0 +1,33 @@
+/* The light theme: the same tokens as theme.css, with Kolmi's warm neutrals in their light
+   values (frontend/design.md). Restyle by building with VIDEO_THEME=src/theme.light.css. Only
+   the colours change; the --video-* layout tokens below are the same in every theme. */
+:root {
+  color-scheme: light;
+  --color-accent: #18181b;
+  --color-accent-hover: #3f3f46;
+  --color-accent-subtle: #e9e9eb;
+  --color-accent-fg: #ffffff;
+  --color-bg: #f8f7f4;
+  --color-bg-subtle: #f3f2ee;
+  --color-bg-muted: #efeee9;
+  --color-bg-inset: #e6e4dd;
+  --color-surface-sunk: #e1dfd7;
+  --color-surface-raised: #ffffff;
+  --color-fg: #1d1d1b;
+  --color-fg-secondary: #51554c;
+  --color-fg-muted: #686d62;
+  --color-fg-faint: #a5a79c;
+  --color-border: #dedcd4;
+  --color-border-strong: #cfccc2;
+  --code-bg: var(--color-bg-muted);
+}
+
+:root {
+  --video-safe-x: 96px;
+  --video-safe-y: 72px;
+  --video-gap: 28px;
+  --video-heading-size: 60px;
+  --video-text-size: 36px;
+  --video-code-size: 28px;
+  --video-cell-size: 34px;
+}
