@@ -97,6 +97,7 @@ const busyAction = ref('')
 const actionError = ref('')
 const lastFailedAction = ref(null)
 const setupSaving = ref(false)
+const setupError = ref('')
 const curio = ref(null)
 const scroller = ref(null)
 const readerRunner = computed(() => props.readerStream || streamReader)
@@ -340,20 +341,24 @@ function openProfile() {
   if (state.streaming) return
   pendingTopic.value = ''
   setupFirst.value = false
+  setupError.value = ''
   setupOpen.value = true
 }
 
 async function onSetupSave(prefs) {
   if (setupSaving.value) return
   setupSaving.value = true
+  setupError.value = ''
   try {
-    const saved = await store.updatePrefs(prefs).catch(() => prefs)
+    const saved = await store.updatePrefs(prefs)
     setupOpen.value = false
     if (pendingTopic.value) {
       const topic = pendingTopic.value
       pendingTopic.value = ''
       startTopic(topic, saved || prefs)
     }
+  } catch (error) {
+    setupError.value = error?.message || t('explore.error')
   } finally {
     setupSaving.value = false
   }
@@ -666,6 +671,22 @@ async function onComposerSend(text) {
 
 async function onAskAnswer(option) {
   if (state.streaming || busyPiece.value) return
+  const ask = store.currentAsk
+  const ref = ask?.piece
+  if (ref) {
+    const element = document.querySelector(`[data-explore-piece="${String(ref).replace(/["\\]/g, '\\$&')}"]`)
+    const piece = makePiece({
+      kind: 'block',
+      grain: 'block',
+      ref,
+      label: ask.prompt || ref,
+      text: ask.prompt || ref,
+      icon: 'layers',
+      element,
+    })
+    await runAction({ kind: 'ask', option, piece, anchor: element })
+    return
+  }
   clearSelection()
   await runAction({ kind: 'ask', option })
 }
@@ -1270,6 +1291,7 @@ onBeforeUnmount(() => {
       :prefs="state.prefs"
       :first="setupFirst"
       :saving="setupSaving"
+      :error="setupError"
       @save="onSetupSave"
       @skip="onSetupSkip"
     />

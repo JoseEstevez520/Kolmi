@@ -1,7 +1,7 @@
 <script setup>
 import { reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Button, TagsInput, ToggleGroup, ToggleGroupItem, Tooltip } from 'elastic-ui'
+import { Button, StatusText, TagsInput, ToggleGroup, ToggleGroupItem, Tooltip } from 'elastic-ui'
 import { Check, Lightbulb, X } from '@lucide/vue'
 import { DEFAULT_PREFS } from '../../lib/explore.js'
 import { askOptionIcon, axisIcon } from '../../lib/explore-icons.js'
@@ -14,6 +14,7 @@ const props = defineProps({
   prefs: { type: Object, default: () => ({}) },
   first: { type: Boolean, default: false },
   saving: { type: Boolean, default: false },
+  error: { type: String, default: '' },
 })
 const emit = defineEmits(['save', 'skip'])
 const { t } = useI18n()
@@ -174,6 +175,7 @@ function save() {
           </ToggleGroup>
         </div>
 
+        <StatusText v-if="error" :text="error" error class="text-label" />
         <div class="flex items-center gap-2 pt-2">
           <Button variant="solid" size="lg" :icon="Check" :loading="saving" :disabled="saving" @click="save">
             {{ first ? t('explore.setup.start') : t('explore.setup.save') }}
