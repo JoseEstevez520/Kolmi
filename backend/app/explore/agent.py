@@ -3039,6 +3039,19 @@ def _statement_complete(
     return "\n" in after or bool(after.strip())
 
 
+def _streaming_source(raw: str) -> str:
+    """`strip_fence` for an answer still arriving: a fence that hasn't closed yet would otherwise
+    hide every statement until the end."""
+    text = raw.lstrip()
+    if text.startswith("```"):
+        _, newline, body = text.partition("\n")
+        if not newline:
+            return ""
+        if "```" not in body:
+            return body.strip()
+    return openui.strip_fence(raw)
+
+
 def stream_full_source(
     llm: LLM, run: Run, plan: Plan, *, add_to_current: bool = False
 ) -> Iterator[str]:
@@ -3054,7 +3067,7 @@ def stream_full_source(
 
         def emit_ready(*, final: bool) -> Iterator[str]:
             nonlocal processed
-            text = openui.strip_fence(raw)
+            text = _streaming_source(raw)
             spans = _statement_spans(text)
             while processed < len(spans):
                 index = processed
@@ -3242,7 +3255,7 @@ def stream_statement(
 
         def emit_ready(*, final: bool) -> Iterator[str]:
             nonlocal processed, emitted
-            text = openui.strip_fence(raw)
+            text = _streaming_source(raw)
             spans = _statement_spans(text)
             while processed < len(spans):
                 index = processed
