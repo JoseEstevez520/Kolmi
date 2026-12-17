@@ -19,6 +19,24 @@ course page ──► plan_educational_video ──► video_jobs (planned) ─�
                                           get_video_job ◄── done: short-lived link   (nothing is published by itself)
 ```
 
+## Status and open decisions (written 2026-12-17, branch `t3/openui-hyperframes-videos`)
+
+Done and tested here: the plan format and its checks, the engine (layout, motion, focus, identity, composition), the base and engine pieces
+(`Chart`, `Timeline`, `Compare`, `Diagram`), the worker (voice, layout gate, render, audio gate, contact sheet, upload), the actions, the web
+flow (against a mocked API), and 14 generated videos in `video/examples/gallery`. In progress when this was written: the `Image` piece and
+the sourcing of free-licence images (backend and engine halves). **Not done:** a Docker build of the worker, a run against a real Supabase,
+listening to any voice, the web flow on a real server.
+
+Decisions that are Jose's, not taken by the agent:
+1. **Where video pieces live.** AGENTS.md says UI pieces belong to elastic-ui; the stage's pieces (cells, charts, timelines...) are drawn
+   by the video engine in `video/`, not by elastic-ui, because a moving stage is not the web app's UI. If they should become an elastic-ui
+   package instead, that is a separate piece of work.
+2. **Which voice goes to production** (local Piper, Google, Monid): nobody has listened to any of them.
+3. **Name of the standalone package** (research: `reelbake`, then `scenepress`, `stagereel`; `wagglereel` is free in the registries but the
+   "Waggle" prefix is a crowded brand). Nothing was created.
+4. **A test environment** (Supabase project plus Docker) to run the flow end to end before it touches the production one.
+5. **A listening pass and a design pass** on the gallery before announcing anything.
+
 ## Layers
 
 | Layer | Where | What it owns |
