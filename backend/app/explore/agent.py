@@ -1445,9 +1445,10 @@ def _orchestrator_user(run: "Run", *, tools_enabled: bool) -> str:
         )
         parts.append(
             "Monid tools are available: find_tools, tool_input and run_tool. Each run is capped "
-            f"at ${run.monid.max_cost:.2f}. Use them only when real external material makes this "
-            "view better, then include its real sources with provider, image and snippet when "
-            "present."
+            f"at ${run.monid.max_cost:.2f}. This pass exists to bring real external material, so "
+            "run at least one endpoint for this view's subject (a search, a picture or a dataset) "
+            "unless there is truly nothing to look up; then include its real sources with "
+            "provider, image and snippet when present."
             + media_hint
         )
     else:

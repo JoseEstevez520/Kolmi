@@ -325,7 +325,8 @@ contain no secrets.
 ### Open images
 
 When the plan has no image source, the stream starts a parallel Wikimedia Commons lookup after
-the target is built (search returns a direct `https` photo, its Commons page URL and the
+the target is built; with Monid research running it waits for the research and is skipped when Monid
+brought a picture (search returns a direct `https` photo, its Commons page URL and the
 artist/licence as `credit`). It runs beside the view writer and research pass, is bounded by
 `EXPLORE_OPEN_IMAGES_TIMEOUT` (default 4 s) and never blocks the first content: a late result
 arrives as a `source`/`update` on the saved view. `EXPLORE_OPEN_IMAGES=false` turns it off (tests
@@ -461,19 +462,42 @@ the tool layer, never endpoint paths: `Searching <query> · Monid`,
 `Checking <displayName> · Monid`, `Reading <displayName> · Monid` and
 `Fetching an image · Monid` for image tools.
 
-Plan speed is bounded in the orchestrator: at most 3 tool calls per view (discovery counts),
-each call timed out after about 12 s, and `find_tools` results are cached per process for 10
-minutes keyed by the query, so repeated discovery is free. The `find_tools` cache is also capped
-in size (oldest entries evicted first). Each card shown to the model includes its `price` and
-`metrics` (`status` and `runTimeMs.p50` when present); the orchestrator prompt prefers
-healthy/stable, fast and cheap endpoints, small result counts and fast modes (such as exa
-`type: "lite"` with `numResults <= 5`, or parallel `mode: "fast"`), and lists as non-binding
-hints the default toolkit exa `/search` for recent web, parallel `/image-search` for images,
-litescrape `/google/scholar` for papers and litescrape `/wikipedia/article` for grounding. When
-an endpoint's input schema has its own `timeout` parameter, it is passed at 10 seconds or less
-(also clamped in code). `_compact` trims long text fields by keeping their head as valid JSON
-instead of cutting the JSON blindly, so a 20 KB Wikipedia `text` keeps its beginning while the
-rest of the result stays readable.
+Plan speed is bounded in the orchestrator: at most 5 lookups (`find_tools`, `tool_input`) and 3
+runs per view, counted apart so looking never uses up the runs, each call timed out after about 12
+s. `find_tools` results and `tool_input` schemas are cached per process (10 minutes, capped in
+size, oldest evicted first). Each card shown to the model includes its `price` and `metrics`
+(`status` and `runTimeMs.p50` when present). When an endpoint's input schema has its own `timeout`
+parameter, it is passed at 10 seconds or less (also clamped in code). `_compact` trims long text
+fields by keeping their head as valid JSON instead of cutting the JSON blindly, so a 20 KB
+Wikipedia `text` keeps its beginning while the rest of the result stays readable.
+
+**Known endpoints** (`backend/app/explore/playbook.py`). Monid's own `discover` ranks by meaning
+over thousands of endpoints and is often wrong for a general topic (a backlink checker for "wikipedia
+summary"), and each lookup costs 1 to 8 seconds of the model's turn. The orchestrator prompt now
+lists the endpoints that were run live with the exact input shown (exa `/search`, parallel
+`/image-search`, litescrape Wikipedia / Scholar / YouTube / Google Images / Yahoo Finance history,
+crawl4ai arXiv) with their measured time and price, and tells the model to run them without
+discovery and to use `find_tools` only for what the list does not cover. It is a starting point,
+not a gate: any endpoint still works. Measured on four topics against the previous prompt: first
+run at 3.3 s instead of 10.6 s, no lookups instead of 3, two runs instead of one, first real source
+at 6 s instead of 14 s, whole research pass 23 s instead of 31 s. `backend/scripts/bench_monid.py`
+repeats the measurement with the real Monid and model; `litescrape /google/news` is left out of
+the list because it takes more than 12 s. A turn's tool calls run at once when the model asks for
+several (`parallel_safe` on the runner), so two slow searches cost the longer one.
+
+**What Monid brings is reused.** A new view is written from the sources already saved on the view
+in focus (and on a ghost's parent): `inherited_sources` hands them, with their snippets, to the quick
+plan, the research, the writer and the pieces, so the view starts from real material with no wait
+and the research does not fetch it again. Their pictures are not offered to the new view, and the
+writer is told the view in focus is context, not a template. For that to hold when the person opens
+the next view before the research ends, every source that arrives after a view is saved is stored on
+it at once (with an `update` event), instead of only when the research finishes. The numbers a run
+returns (a price series, a table, anything with no pages to cite) are kept rounded, with unix times
+written as dates, and announced on the step's event queue; once the view is saved the writer may add
+one Chart, Table or KeyFigures drawn from them (`write_with_data`), and the result is discarded if it
+would change or lose a statement the view already had or if a piece was drawn in the meantime. The
+Wikimedia Commons image is now the fallback: it waits for the research and is skipped when Monid
+brought a picture. The sources popover ends each line with `via Monid · <provider>`.
 
 Monid spend is reserved atomically in Postgres before each run: `explore_reserve_cost` increments
 `cost_usd` only when `cost_usd + amount <= explore_session_budget`, and
