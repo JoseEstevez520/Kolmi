@@ -241,6 +241,16 @@ function onCrumb(event) {
   travel(() => store.openView(id))
 }
 
+// The pictures the views before this one already showed, so a topic doesn't repeat its photo.
+const usedImages = computed(() => {
+  const trail = state.session?.trail ?? []
+  const at = trail.indexOf(state.viewId)
+  return trail
+    .slice(0, Math.max(0, at))
+    .flatMap((id) => (state.views[id]?.sources ?? []).map((source) => source.image))
+    .filter(Boolean)
+})
+
 const BUSY_KEYS = {
   deeper: 'deeper',
   beside: 'beside',
@@ -1216,7 +1226,12 @@ onBeforeUnmount(() => {
 
                       <!-- Images and related cards go below the text, once it is written: nothing on screen moves
                            while it arrives. -->
-                      <ExploreImages v-if="!view._streaming" :sources="store.currentSources" :source="source" />
+                      <ExploreImages
+                        v-if="!view._streaming"
+                        :sources="store.currentSources"
+                        :source="source"
+                        :used="usedImages"
+                      />
 
                       <ExploreRelated
                         v-if="!view._streaming"
@@ -1343,7 +1358,7 @@ onBeforeUnmount(() => {
             @seek="seekTrail"
           />
         </div>
-        <div class="explore-composer pointer-events-auto w-full max-w-[560px]">
+        <div class="explore-composer pointer-events-auto w-full max-w-[560px] rounded-[2rem] ring-[0.75rem] ring-bg">
           <ExploreComposer
             v-model="composerText"
             :piece="selectedPiece"

@@ -1146,8 +1146,8 @@ molecule, an anatomy, a mechanism, a curve or timeline), and Artifact only when 
 should touch or change something; the server draws those from a brief after the view is written. \
 Neither replaces a Figure or Chart that already shows the idea.
 - On gesture "start", give breadth: a short overview of the topic plus the session's regions as \
-doors with relation scent (part_of, leads_to, causes, example_of, contrasts, precedes, used_in, \
-related), so the person can pick a branch. Use Cards or a Figure grid for those doors; go \
+doors, so the person can pick a branch. Each door's text says in plain words, in the view's language, what is behind it and how \
+it connects; never prefix it with a relation label such as "Part of:" or "Leads to:". Use Cards or a Figure grid for those doors; go \
 depth-first only when the brief or preferences clearly ask for depth.
 - If there is one striking number or fact, give it one short standalone bold line (Text) near \
 the top, like a stat. Do not repeat it elsewhere.
@@ -1185,8 +1185,8 @@ steps = Steps([s1, s2])
 s1 = StepItem("The pulse arrives", "An electrical spike reaches the end of the axon.")
 s2 = StepItem("Molecules cross", "They travel the gap and bind the next cell.")
 doors = Cards([d1, d2])
-d1 = Card("Cells", "Part of the story: neurons and glia.")
-d2 = Card("Circuits", "Leads to: networks that compute.")
+d1 = Card("Cells", "Neurons do the signalling, glia keep them going.")
+d2 = Card("Circuits", "What neurons compute once they are wired together.")
 
 root = Page([intro, compare, more])
 intro = Text("A [base editor](concept:base-editor) changes one DNA letter without cutting both strands.")
@@ -1432,7 +1432,7 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
     elif run.gesture == "start":
         parts.append(
             "\nInstruction: Write the first view for this session. Give breadth: a short "
-            "overview and the session's regions as doors with relation words (Cards or a Figure "
+            "overview and the session's regions as doors (Cards or a Figure "
             "grid). Open with something readable at once and pick the shape that fits the "
             "subject."
         )

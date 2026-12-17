@@ -133,10 +133,9 @@ def _wants_open_image(run, plan) -> bool:
 def _open_image_queries(run, plan) -> list[str]:
     title = str(plan.title or "").strip()
     topic = str(run.session.get("topic") or run.topic or "").strip()
-    if run.gesture == "start":
-        queries = [topic, title]
-    else:
-        queries = [title, topic]
+    # A later view asks for its own subject only: the topic alone brings the same generic photo
+    # to every view, and no image is better than that.
+    queries = [topic, title] if run.gesture == "start" else [f"{topic} {title}" if title else topic]
     out: list[str] = []
     for query in queries:
         clean = " ".join(query.split())
@@ -490,10 +489,17 @@ def events(run) -> Iterator[str]:
         if _wants_open_image(run, plan):
             queries = _open_image_queries(run, plan)
             if queries:
+                shown = {
+                    str(source.get("image"))
+                    for view in run.views
+                    for source in view.get("sources") or []
+                    if source.get("image")
+                }
+
                 def image_in_worker() -> None:
                     try:
                         for query in queries:
-                            found = explore_images.search(query)
+                            found = explore_images.search(query, exclude=shown)
                             if found:
                                 image_out["source"] = found
                                 break

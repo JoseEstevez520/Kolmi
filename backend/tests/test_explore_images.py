@@ -119,7 +119,7 @@ def test_open_image_arrives_late_without_delaying_first_content(monkeypatch):
 
     finished: dict[str, float] = {}
 
-    def slow_image(query: str):
+    def slow_image(query: str, **_):
         time.sleep(0.35)
         finished["at"] = time.monotonic()
         return {
@@ -149,3 +149,22 @@ def test_open_image_arrives_late_without_delaying_first_content(monkeypatch):
     update = next(event for event in events if event["type"] == "update")["view"]
     assert any(source.get("image") == "https://upload.wikimedia.org/neuron.jpg" for source in update["sources"])
     assert update["sources"][-1]["credit"] == "Ada · CC BY-SA 4.0"
+
+
+def test_an_image_the_session_already_showed_is_passed_over(monkeypatch):
+    monkeypatch.setattr(images, "get_settings", lambda: _settings())
+    page = {
+        "index": 1,
+        "title": "File:Neuron.jpg",
+        "imageinfo": [
+            {
+                "thumburl": "https://upload.wikimedia.org/neuron.jpg",
+                "descriptionurl": "https://commons.wikimedia.org/wiki/File:Neuron.jpg",
+            }
+        ],
+    }
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"query": {"pages": [page]}}))
+    )
+    assert images.search("neuron", client=client)["image"] == "https://upload.wikimedia.org/neuron.jpg"
+    assert images.search("neuron", client=client, exclude={"https://upload.wikimedia.org/neuron.jpg"}) is None

@@ -33,8 +33,15 @@ def _is_photo(url: str) -> bool:
     return url.startswith("https://") and bool(PHOTO_EXT.search(url))
 
 
-def search(query: str, *, client: httpx.Client | None = None, limit: int = 6) -> dict[str, Any] | None:
-    """One openly licensed photo for `query` from Wikimedia Commons, with attribution."""
+def search(
+    query: str,
+    *,
+    client: httpx.Client | None = None,
+    limit: int = 10,
+    exclude: frozenset[str] | set[str] = frozenset(),
+) -> dict[str, Any] | None:
+    """One openly licensed photo for `query` from Wikimedia Commons, with attribution. Images in
+    `exclude` are passed over: the session has already shown them."""
     settings = get_settings()
     if not settings.explore_open_images:
         return None
@@ -85,7 +92,7 @@ def search(query: str, *, client: httpx.Client | None = None, limit: int = 6) ->
             continue
         thumb = str(info.get("thumburl") or "").strip()
         landing = str(info.get("descriptionurl") or "").strip()
-        if not _is_photo(thumb) or not landing.startswith("https://"):
+        if not _is_photo(thumb) or not landing.startswith("https://") or thumb in exclude:
             continue
         meta = info.get("extmetadata") if isinstance(info.get("extmetadata"), dict) else {}
         artist = _clean((meta.get("Artist") or {}).get("value") if isinstance(meta.get("Artist"), dict) else "", 90)

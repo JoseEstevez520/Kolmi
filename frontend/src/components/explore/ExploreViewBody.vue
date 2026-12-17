@@ -160,6 +160,12 @@ function onError(errors) {
   }
 }
 
+// The writer sometimes closes a concept link in the middle of a word ("[combat](…)ants"): the
+// rest of the word belongs inside it.
+const shown = computed(() =>
+  props.source.replace(/\[([^\]\n]+)\]\((concept:[a-z0-9-]+)\)(\p{L}+)/gu, '[$1$3]($2)'),
+)
+
 const canRender = computed(() => (openui.value ? openui.value.canRender(props.source) : true))
 const asMarkdown = computed(
   () => !props.streaming && Boolean(props.source.trim()) && (failed.value || parseFailed.value || !canRender.value),
@@ -259,7 +265,7 @@ function onKeydown(event) {
       <component
         :is="openui.Renderer"
         v-else-if="openui && source"
-        :response="source"
+        :response="shown"
         :library="openui.library"
         :is-streaming="streaming"
         :on-error="onError"
