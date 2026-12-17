@@ -186,6 +186,31 @@ export function pieceFromElement(target) {
   })
 }
 
+// The parts whose label is a name worth a Curio card (a cell, a chart mark, a diagram node). A
+// paragraph, a message or a whole block is not: there, only a word is.
+export const NAMED_GRAINS = new Set([
+  'cell',
+  'head',
+  'term',
+  'item',
+  'step',
+  'node',
+  'arrow',
+  'logo',
+  'bar',
+  'point',
+  'position',
+])
+
+// What a click on a piece asks Curio about: its own label, read in the text of its block.
+export function curioFromPiece(piece, element = piece?.element) {
+  if (!piece || !NAMED_GRAINS.has(piece.grain)) return null
+  const text = cleanText(piece.label || piece.text, 80)
+  const block = blockOf(element)
+  if (!text) return null
+  return { text, context: cleanText(block?.textContent || piece.text), anchor: element }
+}
+
 export function pieceFromRange(range, rawText = '') {
   const text = cleanText(rawText || range?.toString?.() || '')
   if (!text) return null

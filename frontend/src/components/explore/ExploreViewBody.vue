@@ -11,7 +11,12 @@ import {
   ALLOWED_IMAGES,
 } from '../../lib/openui/context.js'
 import ExploreAsk from './ExploreAsk.vue'
-import { conceptFromHref, conceptLinkFromTarget, conceptParagraph } from '../../lib/explore-concepts.js'
+import {
+  conceptFromHref,
+  conceptLinkFromTarget,
+  conceptParagraph,
+  wordAtPoint,
+} from '../../lib/explore-concepts.js'
 import { allowedSourceImages } from '../../lib/explore-sources.js'
 import { blockOf, makePiece, pieceFromElement, pieceFromRange } from '../../lib/explore-pieces.js'
 import { useI18n } from 'vue-i18n'
@@ -19,9 +24,10 @@ import { useI18n } from 'vue-i18n'
 // One view's OpenUI body. The renderer is loaded on demand, as on a page, and each top-level
 // block is wrapped by explore-openui so it can be selected as a piece. Inside it, catalogue parts
 // (table cells, list items, cards, diagram nodes, chart marks…) carry their own grain so a direct
-// click selects exactly what was clicked. A text selection is a span piece too; SelectionMenu
-// native gives us the range and is cleared at once so the gesture bar (owned by the screen) is the
-// only thing shown.
+// click lands exactly on what was clicked. A left click on a word (or, failing that, on a part
+// such as a cell or a chart mark) asks the screen for a Curio card about it; so does a text
+// selection, whose range SelectionMenu native gives us and which is cleared at once. Everything
+// else is the screen's right-click menu.
 const props = defineProps({
   source: { type: String, default: '' },
   streaming: { type: Boolean, default: false },
@@ -34,7 +40,7 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
   building: { type: Boolean, default: false },
 })
-const emit = defineEmits(['select-piece', 'select-span', 'concept', 'answer'])
+const emit = defineEmits(['select-piece', 'select-span', 'curio', 'answer'])
 const { t } = useI18n()
 
 const openui = shallowRef(null)
@@ -183,22 +189,27 @@ function onSpan(text, range) {
   emit('select-span', { text: text.trim(), range })
 }
 
+// A concept link: the word the person sees opens Curio; the slug only says which concept it is.
 function conceptPayload(event) {
   const link = conceptLinkFromTarget(event.target)
   if (!link) return null
   const concept = conceptFromHref(link.getAttribute?.('href') ?? link.href ?? '')
   if (!concept) return null
-  return { concept, context: conceptParagraph(link), element: link }
+  const text = (link.textContent || '').replace(/\s+/g, ' ').trim() || concept.replace(/-/g, ' ')
+  return { text, concept, context: conceptParagraph(link), anchor: link }
 }
+
+const MODIFIED = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
 
 function onClick(event) {
   const concept = conceptPayload(event)
   if (concept) {
     event.preventDefault()
-    emit('concept', concept)
+    emit('curio', concept)
     return
   }
-  if (window.getSelection()?.toString().trim()) return
+  // The second click of a double click selects the word; the first already opened its card.
+  if (event.detail > 1 || window.getSelection()?.toString().trim()) return
   const target = event.target
   if (!(target instanceof Element)) return
   const block = target.closest('[data-explore-piece]')
@@ -210,24 +221,30 @@ function onClick(event) {
   if (target.closest('[data-explore-chart]')) return
 
   const part = target.closest('[data-explore-part]')
-  if (part && block.contains(part)) {
-    // A card is a link when it has an href: a plain click selects it; modifier clicks still open
-    // the link in a new tab as usual.
-    if (part.tagName === 'A' && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) {
-      event.preventDefault()
-    }
+  const inPart = part && block.contains(part)
+  if (inPart && part.getAttribute('data-explore-part') === 'card') {
+    // A card with an outside link is a link: the browser opens it in its own tab. Any other card
+    // is a way in, which the screen opens as a new view.
+    if (part.tagName === 'A' && /^https?:/.test(part.getAttribute('href') || '')) return
+    if (part.tagName === 'A' && !MODIFIED(event)) event.preventDefault()
     const piece = pieceFromElement(part)
     if (piece) emit('select-piece', { ...piece, anchor: part })
     return
   }
-  if (target.closest('[data-terminal-entry]')) {
-    const piece = pieceFromElement(target)
-    if (piece) emit('select-piece', { ...piece, anchor: target.closest('[data-terminal-entry]') })
+  // Real controls and external links keep their own job.
+  if (!inPart && target.closest('button, a, input, textarea, select, summary, [role="button"]')) return
+  if (MODIFIED(event)) return
+
+  // Any word under the pointer opens Curio on that word.
+  const word = wordAtPoint(event.clientX, event.clientY)
+  if (word && block.contains(word.range.startContainer)) {
+    emit('curio', { text: word.text, context: conceptParagraph(target), anchor: word.range })
     return
   }
-  if (target.closest('button, a, input, textarea, select, summary, [role="button"]')) return
-  const piece = pieceFromElement(target)
-  if (piece) emit('select-piece', { ...piece, anchor: piece.element || block })
+  // No word there (a chart label, a diagram node, an icon): the part itself, when it has a name.
+  const entry = target.closest('[data-terminal-entry]')
+  const piece = pieceFromElement(inPart ? part : target)
+  if (piece) emit('select-piece', { ...piece, anchor: inPart ? part : entry || piece.element || block })
 }
 
 function onKeydown(event) {
@@ -237,7 +254,7 @@ function onKeydown(event) {
     const concept = conceptPayload(event)
     if (concept) {
       event.preventDefault()
-      emit('concept', concept)
+      emit('curio', concept)
       return
     }
     const block = target.closest('[data-explore-piece]')

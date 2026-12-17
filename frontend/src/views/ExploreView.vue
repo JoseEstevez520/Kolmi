@@ -53,6 +53,7 @@ import { exploreIcon } from '../lib/explore-icons.js'
 import {
   gesturesFor,
   makePiece,
+  curioFromPiece,
   pieceFromElement,
   pieceFromRange,
   pieceFromSelection,
@@ -109,9 +110,11 @@ const page = ref(null)
 // The latest action: an earlier one can finish late, while the server still searches for its
 // images, and must not clear what this one shows.
 let actionRun = 0
+// The slug behind a concept link's word, so its pre-warmed card (built per slug) is still found.
+const conceptSlugs = new Map()
 async function exploreReader(selection, context, options = {}) {
   if (!props.readerStream && !options.detail) {
-    const warmed = await store.card({ concept: selection, context })
+    const warmed = await store.card({ concept: conceptSlugs.get(selection) || selection, context })
     if (warmed?.text) {
       options.onText?.(warmed.text)
       options.onTextDone?.()
@@ -497,35 +500,30 @@ function selectPiece(payload) {
     return
   }
   const piece = makePiece(payload)
-  // A card is a way in: one click opens it. The other gestures stay on right-click.
+  clearSelection()
+  contextOpen.value = false
+  actionError.value = ''
+  // A card is a way in: one click opens it. Every other part asks Curio about its name; the
+  // other gestures stay on right-click.
   if (payload.grain === 'card' && payload.kind !== 'related' && !/^https?:/.test(payload.href || '')) {
-    clearSelection()
     runAction({ kind: 'gesture', gesture: 'deeper', piece, anchor: payload.anchor || payload.element })
     return
   }
-  selectedPiece.value = piece
-  selectedAnchor.value = payload.anchor || payload.element
-  contextOpen.value = false
-  actionError.value = ''
+  const curio = curioFromPiece(piece, payload.anchor || payload.element)
+  if (curio) onCurio(curio)
 }
 
+// A selected phrase opens Curio, like a clicked word.
 function selectSpan({ text, range }) {
   if (state.streaming || busyPiece.value || contextOpen.value) return
   const clean = String(text || '').trim()
-  if (!clean) return
-  const piece = pieceFromRange(range, clean) || {
-    kind: 'span',
-    grain: 'text',
-    ref: clean.slice(0, 240),
-    locator: '',
-    text: clean.slice(0, 1600),
-    label: clean.replace(/\s+/g, ' ').slice(0, 42),
-    icon: 'pencil',
-  }
-  selectedPiece.value = piece
-  selectedAnchor.value = range || piece.element || null
-  contextOpen.value = false
-  actionError.value = ''
+  if (!clean || !range) return
+  const piece = pieceFromRange(range, clean)
+  onCurio({
+    text: clean.replace(/\s+/g, ' ').slice(0, 200),
+    context: piece?.element?.textContent || clean,
+    anchor: range,
+  })
 }
 
 function conceptPiece(target) {
@@ -757,11 +755,23 @@ function onMenuCompare(view) {
   })
 }
 
-function onConcept({ concept, context: paragraph, element }) {
+// Left click: Curio on the word or place that was clicked. `concept` is the slug of an offered
+// concept link, for the prediction log only; the card is about the words the person saw.
+let lastCurio = { text: '', at: 0 }
+function onCurio({ text, concept = '', context: paragraph, anchor }) {
   if (state.streaming || state.mapOpen) return
+  const word = String(text || '').trim()
+  if (!word || !anchor) return
+  // A double click selects the word it just opened: one card, not two.
+  const now = Date.now()
+  if (word === lastCurio.text && now - lastCurio.at < 1500) return
+  lastCurio = { text: word, at: now }
   clearSelection()
-  store.click({ key: `concept:${String(concept || '').toLowerCase()}`, kind: 'concept', label: concept })
-  curio.value?.openAt({ text: concept, context: paragraph, anchor: element })
+  if (concept) {
+    conceptSlugs.set(word, concept)
+    store.click({ key: `concept:${concept.toLowerCase()}`, kind: 'concept', label: word })
+  }
+  curio.value?.openAt({ text: word, context: paragraph, anchor })
 }
 
 async function onConceptSeeMore({ concept, paragraph }) {
@@ -1183,6 +1193,7 @@ onBeforeUnmount(() => {
                         ref="curio"
                         :title="view.title"
                         :enabled="false"
+                        :expandable="false"
                         :stream="readerRunner"
                       >
                         <ExploreViewBody
@@ -1199,7 +1210,7 @@ onBeforeUnmount(() => {
                           :disabled="state.streaming || Boolean(busyPiece)"
                           @select-piece="selectPiece"
                           @select-span="selectSpan"
-                          @concept="onConcept"
+                          @curio="onCurio"
                           @answer="onAskAnswer"
                         />
                         <template #actions="{ selected, context }">

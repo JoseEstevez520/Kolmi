@@ -65,8 +65,8 @@ purpose only), a table of objects to combine, and side branches (linear).
 
 Text still matters. A reserved space at the bottom centre (like Monogram's) takes anything you
 type, at any time. It isn't a chat: there are no bubbles and no history, and the answer is
-always UI. It acts on what's in focus. With a piece or a span selected, it changes only that piece. With
-nothing selected, it adds to the current view, or opens a new view (an "asked" edge on the map)
+always UI. It acts on what's in focus: while a gesture is running on a piece it changes only that
+piece, and otherwise it adds to the current view, or opens a new view (an "asked" edge on the map)
 when it's a different topic. What you type is also a signal for personalisation.
 
 ## Interactions beyond the click
@@ -357,12 +357,18 @@ statement name (or related title / concept), `grain` says what was clicked (`blo
 `bar`, `point`, `position`, `diagram`, `paragraph`, `list-item`, `text` or `concept`) and
 `locator` is stable within the statement (`r0:c1`, `item:Synapse`, `bar:0:2`, `agent:step:1`).
 Both prompts receive the fields, and a single-statement rewrite is told to keep the statement's
-component and change only the selected grain. In the UI a direct left click selects the finest
-grain under the pointer and opens a gesture bar next to it; a right-click (or the keyboard
-context-menu key / Shift+F10) opens the same actions at the pointer, and a text selection is a
-`span` piece that can rewrite its containing statement. Gestures that make no sense are hidden:
-related cards offer only deeper/beside, concepts offer deeper/beside/compare (left click opens
-Curio, with See more as deeper), and compare is hidden while there is no other seen view.
+component and change only the selected grain. In the UI a left click is Curio and a right-click
+is everything else. A left click on any word opens a Curio card about that word, anchored to it;
+on a part with no word under the pointer (a chart bar or point, a diagram node, a table cell's
+padding) the card is about the part's label, read in its block. A selected phrase opens Curio the
+same way. The card is titled with the words the person clicked, never a concept link's slug, and
+has no Explore button: exploring is another page, which the card's `+` opens as a *deeper* view
+(and a related card or a view's own card opens its page with one click). A right-click (or the
+keyboard context-menu key / Shift+F10) opens the gesture menu at the pointer on the finest grain
+under it, or on the selected text as a `span` piece that can rewrite its containing statement.
+Gestures that make no sense are hidden: related cards offer only deeper/beside, concepts offer
+deeper/beside/compare, and compare is hidden while there is no other seen view. Buttons and
+outside links keep their own job.
 
 What each catalogue component exposes:
 - `Text`: paragraphs, Markdown list items, concepts, text selections.
@@ -370,14 +376,14 @@ What each catalogue component exposes:
 - `DescriptionList`: each item (term + definition).
 - `Steps`: each step item.
 - `Accordion`: each folded item (the trigger still opens it).
-- `Cards` / `Card`: each card (a plain click selects it; a modifier-click follows its link, and
-  the gesture bar keeps an open-link action).
+- `Cards` / `Card`: each card (a plain click opens it as a new view, or follows its outside link
+  in a new tab).
 - `ImageParts`, `ImageCards` and `KeyFigures`: the block as a whole (their parts are buttons and
   tiles of their own, not separately selectable).
 - `Logos`: each logo item.
 - `Figure`: each area, chip, label and arrow node; the figure background is the block.
 - `Chart`: each bar, point and line-chart x position (left click and keyboard Enter pick the
-  nearest mark; right-click hits the exact bar or point).
+  nearest mark and ask Curio about it; right-click hits the exact bar or point).
 - `TerminalReplay`: each command/output entry.
 - `AgentReplay`: each prompt, step and answer event.
 - `Chat`: each message.

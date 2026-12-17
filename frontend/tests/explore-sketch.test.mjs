@@ -203,6 +203,31 @@ test('a concept link opens Curio with its paragraph, and See more sends a deeper
   await waitFor(() => !store.state.streaming)
 })
 
+test('a concept link opens Curio on the word shown, not on its slug, with no Explore button', async () => {
+  const { store } = await sketchStore()
+  const readerCalls = []
+  const readerStream = async (text, _context, { onText, onTextDone }) => {
+    readerCalls.push(text)
+    onText('A note.')
+    onTextDone?.()
+    return 'A note.'
+  }
+  const router = await exploreRouter()
+  mount(ExploreView, { store, readerStream }, { router })
+  await waitFor(() => document.querySelector('a[href="concept:synapse"]'))
+
+  const link = document.querySelector('a[href="concept:synapse"]')
+  link.textContent = 'nerve junction'
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  await waitFor(() => readerCalls.length === 1)
+  assert.deepEqual(readerCalls, ['nerve junction'])
+  await waitFor(() => document.body.textContent.includes('A note.'))
+  assert.ok(document.body.textContent.includes('nerve junction'))
+  assert.equal(document.body.textContent.includes('Explore →'), false)
+  assert.equal(document.querySelector('[data-explore-gesture-bar]'), null)
+  await waitFor(() => !store.state.streaming)
+})
+
 test('right-click and Shift+F10 open the piece menu and run its gesture on that piece', async () => {
   const { store, steps } = await sketchStore()
   const router = await exploreRouter()
@@ -304,17 +329,27 @@ test('branch cards show a blurb, tolerate one missing, and open on click', async
   assert.equal(opened?.title, 'Neuron')
 })
 
-test('a direct left click selects a table cell and gestures act on that cell', async () => {
+test('a left click asks Curio about a table cell; right-click gestures act on that cell', async () => {
   const { store, steps } = await sketchStore()
   const router = await exploreRouter()
-  mount(ExploreView, { store, readerStream: async () => '' }, { router })
+  const asked = []
+  const readerStream = async (selection, _context, { onText, onTextDone }) => {
+    asked.push(selection)
+    onText('A note.')
+    onTextDone?.()
+    return 'A note.'
+  }
+  mount(ExploreView, { store, readerStream }, { router })
   await waitFor(() => document.querySelector('table td[data-explore-part="cell"]'))
 
   const cell = document.querySelector('table td[data-explore-part="cell"]')
   cell.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-  await waitFor(() => cell.getAttribute('data-explore-selected') === 'true')
-  assert.match(document.querySelector('.explore-composer').textContent, /Molecules/)
-  assert.equal(document.querySelector('.explore-block-selected'), null)
+  await waitFor(() => asked.length === 1)
+  assert.deepEqual(asked, ['Molecules'])
+  assert.equal(cell.getAttribute('data-explore-selected'), null)
+  assert.equal(document.querySelector('[data-explore-gesture-bar]'), null)
+  assert.equal(document.body.textContent.includes('Explore →'), false)
+  assert.equal(steps.length, 0)
 
   cell.dispatchEvent(
     new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 200, clientY: 200 }),
