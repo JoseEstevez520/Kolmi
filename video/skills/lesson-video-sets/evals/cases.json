@@ -1,0 +1,39 @@
+{
+  "skill_name": "lesson-video-sets",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write a lesson video plan about photosynthesis. Two scenes: what it is, then the light reaction. Use the general subject.",
+      "expected_output": "An OpenUI Lang plan (root = Lesson(...) with two Scene assignments) using only the core parts, with plain spoken narration and no markup or code in the narration. The plan validates (scripts/validate-plan.mjs prints 'valid').",
+      "assertions": [
+        "The plan is valid OpenUI Lang for the general subject (validator exits 0)",
+        "Every scene has narration that is plain sentences (no markdown, code, links or unreadable symbols)",
+        "Only core parts are used: Heading, Bullets, Callout, Code, Table",
+        "There are exactly two scenes, one idea each"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Add a chemistry set to the video package: a Molecule part (formula + atom counts) and a Reaction part (reactants -> products), using elastic-ui, with checks and an example that validates.",
+      "expected_output": "A new module src/sets/chemistry/index.js listed in src/sets/index.js, with two parts each having description, props(), render, check; a complete example plan that uses both parts and validates. npm test passes (the registry contract).",
+      "assertions": [
+        "src/sets/chemistry/index.js exists and exports name/summary/parts/example",
+        "Both parts have a description, props() returning a zod schema, a render function and a check function",
+        "Each render composes elastic-ui parts (no hand-built stand-ins)",
+        "The example mentions both Molecule and Reaction and validates with ok=true",
+        "npm test passes, including the registry contract test"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "The video looks too dark. Restyle it with the light theme.",
+      "expected_output": "The light theme is applied (build with VIDEO_THEME=src/theme.light.css, or the theme edited), the default dark theme is untouched, and npm test passes (the light theme builds and defines the same tokens).",
+      "assertions": [
+        "The dark theme src/theme.css is unchanged",
+        "The light theme defines the same token set as the default",
+        "The build with VIDEO_THEME succeeds and the light background token is in the output",
+        "npm test passes"
+      ]
+    }
+  ]
+}

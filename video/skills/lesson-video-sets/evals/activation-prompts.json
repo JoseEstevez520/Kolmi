@@ -1,0 +1,27 @@
+{
+  "skill_name": "lesson-video-sets",
+  "note": "Trigger eval for the description field: each prompt is a realistic user message. Run each against the agent with the skill installed and record whether the skill was consulted. A prompt passes when should_trigger matches whether it triggered. Half should NOT trigger — the negatives are near-misses, not obviously unrelated requests.",
+  "queries": [
+    { "query": "make a lesson video plan about how Array.map works", "should_trigger": true },
+    { "query": "add a chemistry subject to the video package, with a Molecule part", "should_trigger": true },
+    { "query": "the video looks too dark, switch it to a light theme", "should_trigger": true },
+    { "query": "validate this lesson plan for me", "should_trigger": true },
+    { "query": "write an OpenUI Lang plan for a maths lesson on completing the square", "should_trigger": true },
+    { "query": "what parts can a programming lesson video use?", "should_trigger": true },
+    { "query": "generate the lesson-plan prompt for the maths subject", "should_trigger": true },
+    { "query": "add a new part that draws a chemical reaction", "should_trigger": true },
+    { "query": "the heading in my video plan is too long, fix the plan", "should_trigger": true },
+    { "query": "restyle the video components with the brand's colours", "should_trigger": true },
+
+    { "query": "write a python function to sort a list of numbers", "should_trigger": false },
+    { "query": "add a button to the login page", "should_trigger": false },
+    { "query": "fix the daily pass migration in the backend", "should_trigger": false },
+    { "query": "render this Remotion video project", "should_trigger": false },
+    { "query": "write a CSV parser in JavaScript", "should_trigger": false },
+    { "query": "translate the README into Spanish", "should_trigger": false },
+    { "query": "add a chart component to the elastic-ui library", "should_trigger": false },
+    { "query": "commit these changes with a message", "should_trigger": false },
+    { "query": "explain how the class chat RAG works", "should_trigger": false },
+    { "query": "make an interactive quiz for the frontend page catalogue", "should_trigger": false }
+  ]
+}
