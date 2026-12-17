@@ -1,0 +1,128 @@
+{
+  "label": "deepseek-v4.1-flash-1017-nebius",
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "reviewer": "single reviewer (agent), one pass over all 30 outputs on 2026-12-17",
+  "criteria": "Judgment sections of rubric.md; code checks are separate in results JSONL",
+  "cases": {
+    "note-ask-git-amend": {
+      "judgment_good": true,
+      "reason": "Accurate amend explanation, matching code piece and pushed-history warning."
+    },
+    "note-ask-spring-component-bean": {
+      "judgment_good": true,
+      "reason": "Clear Table contrast: class scanning vs @Configuration method, with the third-party/setup nuance."
+    },
+    "note-ask-sql-left-join": {
+      "judgment_good": true,
+      "reason": "Spanish, accurate LEFT vs INNER contrast with NULL row and Table that shows the relationship."
+    },
+    "note-ask-vue-computed-watch": {
+      "judgment_good": false,
+      "reason": "Invents a `lazy` watch option ('unless immediate/lazy'); Vue 3 watch options are immediate, deep, once and flush."
+    },
+    "note-ask-merge-sort": {
+      "judgment_good": true,
+      "reason": "Spanish explanation of log n levels and n work per level, with a fitting Figure and worked n=8 note."
+    },
+    "note-ask-python-yield": {
+      "judgment_good": true,
+      "reason": "Explains generator, lazy next() values and saved state against the count(n) example; accurate."
+    },
+    "note-ask-binary-search-simulator": {
+      "judgment_good": true,
+      "reason": "Artifact brief in Spanish names size/case controls, step state and the lesson; no static substitute."
+    },
+    "note-ask-git-rebase-merge": {
+      "judgment_good": true,
+      "reason": "Spanish practical rule (local rebase, shared merge), comparison Table and warning not to rewrite shared history."
+    },
+    "note-complete-singleton-prototype": {
+      "judgment_good": true,
+      "reason": "Keeps the note idea and adds a Table with the two scopes and real traps (prototype destruction, injection into singleton)."
+    },
+    "note-complete-http-cache-status": {
+      "judgment_good": true,
+      "reason": "Spanish completion adds a 200/304 conditional-request Figure and explains that 304 carries no body; metadata language corrected to es before rerun."
+    },
+    "note-complete-vue-ref-reactive": {
+      "judgment_good": false,
+      "reason": "False Vue claim: reactive objects do unwrap in templates and nested refs inside reactive are auto-unwrapped, so the callout's `.value`-always rule is wrong."
+    },
+    "note-complete-tcp-handshake": {
+      "judgment_good": true,
+      "reason": "Shows the three messages, ISNs and SYN-ACK+1 numbering in a Figure; faithful to the student's arrows."
+    },
+    "note-complete-css-box-model": {
+      "judgment_good": true,
+      "reason": "Inside-out Figure of content/padding/border/margin plus a box-sizing warning; adds to the note without rewriting it."
+    },
+    "note-complete-normalization": {
+      "judgment_good": true,
+      "reason": "Spanish Table of 1FN/2FN/3FN with rules and accurate caveats on composite keys and non-prime attributes."
+    },
+    "note-complete-async-await": {
+      "judgment_good": true,
+      "reason": "Figure shows await suspends load() while the caller continues; explains Promise adoption accurately."
+    },
+    "reader-glance-spring-singleton": {
+      "judgment_good": true,
+      "reason": "One shared container instance in plain text, tied to injection; concise and contextual."
+    },
+    "reader-glance-git-rebase": {
+      "judgment_good": true,
+      "reason": "Replay on new base, new hashes, linear history, warning about shared history; two plain sentences."
+    },
+    "reader-glance-sql-index": {
+      "judgment_good": true,
+      "reason": "Spanish: ordered balanced structure for equality/range searches, with write and disk cost."
+    },
+    "reader-glance-vue-vmodel": {
+      "judgment_good": true,
+      "reason": "Two-way binding, state-to-input and input-event-to-state, modelValue/update:modelValue on components."
+    },
+    "reader-glance-http-idempotent": {
+      "judgment_good": true,
+      "reason": "Defines idempotency as same final server state on repeats, with PUT and the counter-increment counterexample."
+    },
+    "reader-glance-tcp-congestion": {
+      "judgment_good": true,
+      "reason": "Spanish: in-flight limit that grows with ACKs, drops on loss, distinct from receive window."
+    },
+    "reader-glance-java-hashcode": {
+      "judgment_good": true,
+      "reason": "Bucket selection and consistency with equals, plus the constant-hash degradation; accurate and brief."
+    },
+    "reader-glance-css-flex-grow": {
+      "judgment_good": true,
+      "reason": "Spanish: factor distributing leftover free space (1:2), not a fixed size, and zero/no free space means no growth."
+    },
+    "reader-detail-spring-di": {
+      "judgment_good": true,
+      "reason": "Builds on the glance with container wiring, constructor injection, test substitution and cycles; fails code only because Area color is passed 'column'."
+    },
+    "reader-detail-tcp-handshake": {
+      "judgment_good": true,
+      "reason": "Figure, Table and prose cover the three messages, both ISNs, ordering and timeout retransmission without repeating the glance."
+    },
+    "reader-detail-jvm-memory": {
+      "judgment_good": true,
+      "reason": "Spanish Figure and Table contrast shared heap/GC with per-thread stack; adds object lifetime and overflow errors."
+    },
+    "reader-detail-git-staging": {
+      "judgment_good": true,
+      "reason": "Three-area flow Figure, diff Table and partial-stage explanation using the passage's facts; concise."
+    },
+    "reader-detail-http-etag": {
+      "judgment_good": true,
+      "reason": "Spanish Figure and Table cover max-age freshness then ETag revalidation with 304/200; adds beyond the glance."
+    },
+    "reader-detail-big-o": {
+      "judgment_good": true,
+      "reason": "Table uses only the supplied counts and Figure places n log n between n and n^2; explains the log levels clearly."
+    },
+    "reader-detail-binary-search-interactive": {
+      "judgment_good": true,
+      "reason": "Spanish Figure/Table use the supplied 16/1000/1M counts and state the ordered precondition; fails code only on invalid Area color 'column'."
+    }
+  }
+}

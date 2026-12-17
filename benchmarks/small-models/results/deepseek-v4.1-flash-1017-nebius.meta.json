@@ -1,0 +1,21 @@
+{
+  "label": "deepseek-v4.1-flash-1017-nebius",
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "base_url": "https://api.tokenfactory.nebius.com/v1",
+  "endpoint": "https://api.tokenfactory.nebius.com/v1/chat/completions",
+  "created_at": "2026-12-17T18:02:26.041528+00:00",
+  "prices_in_per_m": 0.3,
+  "prices_out_per_m": 1.2,
+  "extra": {
+    "reasoning_effort": "none"
+  },
+  "temperature": 0.2,
+  "max_tokens": 2048,
+  "stream": true,
+  "tools": null,
+  "timeout_s": 90.0,
+  "cases": "cases.json",
+  "case_count": 30,
+  "prompt_today": "Thursday, 2026-12-17 / Jueves, 2026-12-17",
+  "notes": "Prompt text comes from backend/app/agents/prompts.py; user message mirrors actions/chat.py."
+}

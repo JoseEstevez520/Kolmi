@@ -1,0 +1,23 @@
+{
+  "label": "qwen38-27b-nebius",
+  "model": "Qwen/Qwen3.8-27B",
+  "base_url": "https://api.tokenfactory.nebius.com/v1",
+  "endpoint": "https://api.tokenfactory.nebius.com/v1/chat/completions",
+  "created_at": "2026-12-17T18:04:07.921221+00:00",
+  "prices_in_per_m": 0.45,
+  "prices_out_per_m": 3.0,
+  "extra": {
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    }
+  },
+  "temperature": 0.2,
+  "max_tokens": 2048,
+  "stream": true,
+  "tools": null,
+  "timeout_s": 120.0,
+  "cases": "cases.json",
+  "case_count": 30,
+  "prompt_today": "Thursday, 2026-12-17 / Jueves, 2026-12-17",
+  "notes": "Prompt text comes from backend/app/agents/prompts.py; user message mirrors actions/chat.py."
+}

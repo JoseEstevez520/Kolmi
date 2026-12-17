@@ -1,0 +1,301 @@
+{
+  "runs": [
+    {
+      "label": "deepseek-v4.1-flash-1017-nebius",
+      "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "base_url": "https://api.tokenfactory.nebius.com/v1",
+      "endpoint": "https://api.tokenfactory.nebius.com/v1/chat/completions",
+      "extra": {
+        "reasoning_effort": "none"
+      },
+      "prices_in_per_m": 0.3,
+      "prices_out_per_m": 1.2,
+      "cases": 30,
+      "request_errors": 0,
+      "code_passed": 28,
+      "code_pass_pct": 93.3,
+      "judgment_good": 28,
+      "judgment_good_pct": 93.3,
+      "combined_good": 26,
+      "combined_good_pct": 86.7,
+      "code_failed_ids": [
+        "reader-detail-spring-di",
+        "reader-detail-binary-search-interactive"
+      ],
+      "judgment_failed_ids": [
+        "note-ask-vue-computed-watch",
+        "note-complete-vue-ref-reactive"
+      ],
+      "combined_failed_ids": [
+        "note-ask-vue-computed-watch",
+        "note-complete-vue-ref-reactive",
+        "reader-detail-spring-di",
+        "reader-detail-binary-search-interactive"
+      ],
+      "tokens": {
+        "prompt": 58363,
+        "completion": 7038,
+        "reasoning_reported": null,
+        "usage_source": [
+          "provider"
+        ]
+      },
+      "latency": {
+        "ttft_s": {
+          "mean": 0.3842,
+          "median": 0.335,
+          "p95": 0.5678,
+          "max": 0.9432
+        },
+        "decode_tps": {
+          "mean": 89.3087,
+          "median": 85.5,
+          "p95": 131.17,
+          "max": 157.99
+        },
+        "total_s": {
+          "mean": 3.2745,
+          "median": 3.2964,
+          "p95": 6.6374,
+          "max": 8.4387
+        }
+      },
+      "cost": {
+        "batch_list_price_usd": 0.025955,
+        "per_1000_responses_usd": 0.8652,
+        "per_1000_good_responses_usd": 0.9983,
+        "formula": "batch cost = sum(prompt_tokens * price_in/1e6 + completion_tokens * price_out/1e6); per 1000 responses = batch cost * 1000 / 30; per 1000 good responses = batch cost * 1000 / combined_good",
+        "note": "API list-price equivalent of measured tokens; no GPU rental or provider overage included."
+      },
+      "per_mode": {
+        "note": {
+          "cases": 15,
+          "code_pass": 15,
+          "good": 13,
+          "prompt_tokens": 41840,
+          "completion_tokens": 3649,
+          "ttft_s": {
+            "mean": 0.3887,
+            "median": 0.3535,
+            "p95": 0.5155,
+            "max": 0.5678
+          },
+          "decode_tps": {
+            "mean": 83.594,
+            "median": 80.12,
+            "p95": 101.24,
+            "max": 112.02
+          },
+          "code_pass_pct": 100.0,
+          "good_pct": 86.7,
+          "completion_tokens_mean": 243.3
+        },
+        "reader": {
+          "cases": 8,
+          "code_pass": 8,
+          "good": 8,
+          "prompt_tokens": 2205,
+          "completion_tokens": 467,
+          "ttft_s": {
+            "mean": 0.3634,
+            "median": 0.3765,
+            "p95": 0.4505,
+            "max": 0.4505
+          },
+          "decode_tps": {
+            "mean": 108.515,
+            "median": 107.53,
+            "p95": 157.99,
+            "max": 157.99
+          },
+          "code_pass_pct": 100.0,
+          "good_pct": 100.0,
+          "completion_tokens_mean": 58.4
+        },
+        "reader_detail": {
+          "cases": 7,
+          "code_pass": 5,
+          "good": 5,
+          "prompt_tokens": 14318,
+          "completion_tokens": 2922,
+          "ttft_s": {
+            "mean": 0.3982,
+            "median": 0.3127,
+            "p95": 0.9432,
+            "max": 0.9432
+          },
+          "decode_tps": {
+            "mean": 79.6043,
+            "median": 82.12,
+            "p95": 96.58,
+            "max": 96.58
+          },
+          "code_pass_pct": 71.4,
+          "good_pct": 71.4,
+          "completion_tokens_mean": 417.4
+        }
+      },
+      "reviewer": "single reviewer (agent), one pass over all 30 outputs on 2026-12-17",
+      "judgment_criteria": "Judgment sections of rubric.md; code checks are separate in results JSONL"
+    },
+    {
+      "label": "qwen38-27b-nebius",
+      "model": "Qwen/Qwen3.8-27B",
+      "base_url": "https://api.tokenfactory.nebius.com/v1",
+      "endpoint": "https://api.tokenfactory.nebius.com/v1/chat/completions",
+      "extra": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      },
+      "prices_in_per_m": 0.45,
+      "prices_out_per_m": 3.0,
+      "cases": 30,
+      "request_errors": 0,
+      "code_passed": 22,
+      "code_pass_pct": 73.3,
+      "judgment_good": 23,
+      "judgment_good_pct": 76.7,
+      "combined_good": 18,
+      "combined_good_pct": 60.0,
+      "code_failed_ids": [
+        "note-ask-spring-component-bean",
+        "note-complete-vue-ref-reactive",
+        "note-complete-async-await",
+        "reader-glance-java-hashcode",
+        "reader-detail-spring-di",
+        "reader-detail-tcp-handshake",
+        "reader-detail-big-o",
+        "reader-detail-binary-search-interactive"
+      ],
+      "judgment_failed_ids": [
+        "note-ask-git-amend",
+        "note-ask-git-rebase-merge",
+        "note-complete-vue-ref-reactive",
+        "note-complete-async-await",
+        "reader-detail-git-staging",
+        "reader-detail-http-etag",
+        "reader-detail-big-o"
+      ],
+      "combined_failed_ids": [
+        "note-ask-git-amend",
+        "note-ask-spring-component-bean",
+        "note-ask-git-rebase-merge",
+        "note-complete-vue-ref-reactive",
+        "note-complete-async-await",
+        "reader-glance-java-hashcode",
+        "reader-detail-spring-di",
+        "reader-detail-tcp-handshake",
+        "reader-detail-git-staging",
+        "reader-detail-http-etag",
+        "reader-detail-big-o",
+        "reader-detail-binary-search-interactive"
+      ],
+      "tokens": {
+        "prompt": 59307,
+        "completion": 7613,
+        "reasoning_reported": null,
+        "usage_source": [
+          "provider"
+        ]
+      },
+      "latency": {
+        "ttft_s": {
+          "mean": 0.3524,
+          "median": 0.2847,
+          "p95": 0.5188,
+          "max": 0.5498
+        },
+        "decode_tps": {
+          "mean": 613.9353,
+          "median": 608.78,
+          "p95": 861.32,
+          "max": 896.02
+        },
+        "total_s": {
+          "mean": 0.7729,
+          "median": 0.8209,
+          "p95": 1.2724,
+          "max": 1.3627
+        }
+      },
+      "cost": {
+        "batch_list_price_usd": 0.049527,
+        "per_1000_responses_usd": 1.6509,
+        "per_1000_good_responses_usd": 2.7515,
+        "formula": "batch cost = sum(prompt_tokens * price_in/1e6 + completion_tokens * price_out/1e6); per 1000 responses = batch cost * 1000 / 30; per 1000 good responses = batch cost * 1000 / combined_good",
+        "note": "API list-price equivalent of measured tokens; no GPU rental or provider overage included."
+      },
+      "per_mode": {
+        "note": {
+          "cases": 15,
+          "code_pass": 12,
+          "good": 10,
+          "prompt_tokens": 42510,
+          "completion_tokens": 4729,
+          "ttft_s": {
+            "mean": 0.3602,
+            "median": 0.2952,
+            "p95": 0.4936,
+            "max": 0.5498
+          },
+          "decode_tps": {
+            "mean": 584.6367,
+            "median": 584.04,
+            "p95": 690.72,
+            "max": 778.67
+          },
+          "code_pass_pct": 80.0,
+          "good_pct": 66.7,
+          "completion_tokens_mean": 315.3
+        },
+        "reader": {
+          "cases": 8,
+          "code_pass": 7,
+          "good": 7,
+          "prompt_tokens": 2316,
+          "completion_tokens": 393,
+          "ttft_s": {
+            "mean": 0.3061,
+            "median": 0.2618,
+            "p95": 0.4817,
+            "max": 0.4817
+          },
+          "decode_tps": {
+            "mean": 593.8913,
+            "median": 570.86,
+            "p95": 896.02,
+            "max": 896.02
+          },
+          "code_pass_pct": 87.5,
+          "good_pct": 87.5,
+          "completion_tokens_mean": 49.1
+        },
+        "reader_detail": {
+          "cases": 7,
+          "code_pass": 3,
+          "good": 1,
+          "prompt_tokens": 14481,
+          "completion_tokens": 2491,
+          "ttft_s": {
+            "mean": 0.3888,
+            "median": 0.4758,
+            "p95": 0.5188,
+            "max": 0.5188
+          },
+          "decode_tps": {
+            "mean": 699.6257,
+            "median": 670.09,
+            "p95": 804.8,
+            "max": 804.8
+          },
+          "code_pass_pct": 42.9,
+          "good_pct": 14.3,
+          "completion_tokens_mean": 355.9
+        }
+      },
+      "reviewer": "single reviewer (agent), one pass over all 30 outputs on 2026-12-17",
+      "judgment_criteria": "Judgment sections of rubric.md; code checks are separate in results JSONL"
+    }
+  ]
+}

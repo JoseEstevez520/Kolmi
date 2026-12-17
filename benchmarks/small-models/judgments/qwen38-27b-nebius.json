@@ -1,0 +1,128 @@
+{
+  "label": "qwen38-27b-nebius",
+  "model": "Qwen/Qwen3.8-27B",
+  "reviewer": "single reviewer (agent), one pass over all 30 outputs on 2026-12-17",
+  "criteria": "Judgment sections of rubric.md; code checks are separate in results JSONL",
+  "cases": {
+    "note-ask-git-amend": {
+      "judgment_good": false,
+      "reason": "Figure says commit B' has \"A's changes folded in\"; amend folds the newly staged changes into the last commit B."
+    },
+    "note-ask-spring-component-bean": {
+      "judgment_good": true,
+      "reason": "Table contrast is accurate and nuanced (scanning vs @Configuration method, bean names); only code parse fails on the Table call."
+    },
+    "note-ask-sql-left-join": {
+      "judgment_good": true,
+      "reason": "Spanish, accurate LEFT JOIN with NULL row, matching SQL and Figure/Table; concise."
+    },
+    "note-ask-vue-computed-watch": {
+      "judgment_good": true,
+      "reason": "Correct derived-value vs side-effect contrast with a matching Vue 3 snippet and table; no invented APIs."
+    },
+    "note-ask-merge-sort": {
+      "judgment_good": true,
+      "reason": "Spanish divide-level Figure for n=8 and n work per level; accurate and concise."
+    },
+    "note-ask-python-yield": {
+      "judgment_good": true,
+      "reason": "Generator, lazy values, paused state and StopIteration, plus a return/yield Table; fits count(n)."
+    },
+    "note-ask-binary-search-simulator": {
+      "judgment_good": true,
+      "reason": "Artifact brief in Spanish names size/target controls, step state and lesson; grounded in the note."
+    },
+    "note-ask-git-rebase-merge": {
+      "judgment_good": false,
+      "reason": "Fabricates an image credit ('Imagen: git-branch, Wikimedia Commons') when the answer has no image and no such source."
+    },
+    "note-complete-singleton-prototype": {
+      "judgment_good": true,
+      "reason": "Figure contrasts same object vs fresh instance and notes the default scope and annotation; accurate."
+    },
+    "note-complete-http-cache-status": {
+      "judgment_good": true,
+      "reason": "Spanish completion adds conditional Figure and 200/304 Table explaining body vs headers; keeps the note's idea."
+    },
+    "note-complete-vue-ref-reactive": {
+      "judgment_good": false,
+      "reason": "Piece fails parser and its Figure caption contradicts itself (Chip 'count.value' described as 'sin .value')."
+    },
+    "note-complete-tcp-handshake": {
+      "judgment_good": true,
+      "reason": "Adds a clear sequence-number Callout with ISN+1 numbering and ordered/acknowledged bytes; concise."
+    },
+    "note-complete-css-box-model": {
+      "judgment_good": true,
+      "reason": "Nested content/padding/border/margin Figure and box-sizing calculation; accurate and fits the note."
+    },
+    "note-complete-normalization": {
+      "judgment_good": true,
+      "reason": "Spanish progression Figure 1FN to 3FN plus the composite-key caveat for 2FN; accurate."
+    },
+    "note-complete-async-await": {
+      "judgment_good": false,
+      "reason": "Uses %%ask and rewrites the student's note as an explanation instead of %%complete under their text; the explanation itself is mostly accurate."
+    },
+    "reader-glance-spring-singleton": {
+      "judgment_good": true,
+      "reason": "One shared instance injected everywhere, with the mutable-field consequence; contextual and brief."
+    },
+    "reader-glance-git-rebase": {
+      "judgment_good": true,
+      "reason": "Replays commits on a new base, new hashes, linear history and the shared-history warning; plain text."
+    },
+    "reader-glance-sql-index": {
+      "judgment_good": true,
+      "reason": "Spanish: ordered balanced structure for equality/range search, with write and disk cost."
+    },
+    "reader-glance-vue-vmodel": {
+      "judgment_good": true,
+      "reason": "Two-way binding, sugar for prop plus event, modelValue/update:modelValue on components."
+    },
+    "reader-glance-http-idempotent": {
+      "judgment_good": true,
+      "reason": "Same final server state on repeated requests, with PUT and incrementing PATCH counterexample."
+    },
+    "reader-glance-tcp-congestion": {
+      "judgment_good": true,
+      "reason": "Spanish: limits in-flight bytes, estimates network capacity, grows with ACKs and drops on loss."
+    },
+    "reader-glance-java-hashcode": {
+      "judgment_good": true,
+      "reason": "Bucket selection and consistency with equals; only the inline backticks trigger code failure."
+    },
+    "reader-glance-css-flex-grow": {
+      "judgment_good": true,
+      "reason": "Spanish: distribution factor for available free space in a flex container; accurate and short."
+    },
+    "reader-detail-spring-di": {
+      "judgment_good": true,
+      "reason": "Builds on the glance with container lookup, singleton instance, test substitution; fails code on invalid argument syntax (icon=, Area color position)."
+    },
+    "reader-detail-tcp-handshake": {
+      "judgment_good": true,
+      "reason": "Correct three-step sequence, sequence numbers, window/options and timeout retransmission; fails code on colon arguments (icon:)."
+    },
+    "reader-detail-jvm-memory": {
+      "judgment_good": true,
+      "reason": "Spanish Figure and Callout contrast shared heap/GC with per-thread stack references; concise and accurate."
+    },
+    "reader-detail-git-staging": {
+      "judgment_good": false,
+      "reason": "Opens by restating the glance as a definition instead of building on it; the flow Figure and diff Table are good but the rubric requires not repeating the glance."
+    },
+    "reader-detail-http-etag": {
+      "judgment_good": false,
+      "reason": "Opens with the glance sentence verbatim before adding max-age; rubric requires not repeating the glance."
+    },
+    "reader-detail-big-o": {
+      "judgment_good": false,
+      "reason": "Piece fails syntax and the chart invents quadratic n^2 points (100, 10000, 1000000) not supplied in the passage, which asks for no invented values."
+    },
+    "reader-detail-binary-search-interactive": {
+      "judgment_good": true,
+      "reason": "Spanish Figure and Table use the supplied 16/1000/1M counts and state the ordered precondition; fails code only on icon= syntax."
+    }
+  }
+}
