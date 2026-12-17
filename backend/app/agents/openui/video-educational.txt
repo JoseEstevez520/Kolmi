@@ -27,10 +27,10 @@ Browser(title: string, items: string[][]) — A browser window with an address a
 List(items: string[][]) — A plain list of items [id, text]. Element ids are "name.<id>". Up to 5 items of at most 34 characters.
 Console(lines: string[]) — Console output, one string per line. Element ids are "name.0", "name.1"... Up to 4 lines of 38 characters.
 Note(text: string) — One big line of text (a result, a rule). At most 28 characters.
-Chart(kind: "bars" | "line", data: string[][], title?: string, unit?: string) — Bars or a line from data: Chart(kind, data, title?, unit?), kind "bars" or "line", data [label, number] pairs (2 to 8; label at most 10 characters, not negative), unit such as "%". Ids "name.<label>" light a bar or point.
+Chart(kind: "bars" | "line", data: (string | number)[][], title?: string, unit?: string) — Bars or a line from data: Chart(kind, data, title?, unit?), kind "bars" or "line", data [label, number] pairs (2 to 8; label at most 10 characters, not negative), a short unit such as "%" or "kg". Ids "name.<label>" light a bar or point.
 Timeline(items: string[][]) — Milestones in order: [id, label, detail?] items (2 to 6; label at most 18 characters, detail at most 28). Element ids "name.<id>" light a whole milestone.
-Compare(leftTitle: string, left: string[], rightTitle: string, right: string[], tone?: "versus" | "fix") — Two sides compared: Compare(leftTitle, left, rightTitle, right, tone?), each side 1 to 5 short lines of at most 22 characters, titles at most 16; tone "fix" tints left as wrong and right as right. Ids "name.l0", "name.r0" for lines, "name.left", "name.right" for titles.
-Diagram(nodes: string[][], links: string[][]) — Boxes and arrows, placed by the engine: nodes [id, label] (2 to 8; label at most 14 characters) and links [from, to, label?] (at most 10, no cycles). Element ids "name.<id>" light a node.
+Compare(leftTitle: string, left: string[], rightTitle: string, right: string[], tone?: "versus" | "fix") — Two sides compared: Compare(leftTitle, left, rightTitle, right, tone?), each side 1 to 5 short lines of at most 19 characters, titles at most 14; tone "fix" tints left as wrong and right as right. Ids "name.l0", "name.r0" for lines, "name.left", "name.right" for titles.
+Diagram(nodes: string[][], links: string[][]) — Boxes and arrows, placed by the engine: nodes [id, label] (2 to 8; label at most 14 characters) and links [from, to, label?] (at most 10, loops allowed). Element ids "name.<id>" light a node.
 
 ## Hoisting & Streaming (CRITICAL)
 

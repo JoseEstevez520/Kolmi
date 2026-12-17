@@ -11,7 +11,7 @@ course page ──► plan_educational_video ──► video_jobs (planned) ─�
                   (errors go back to the model)              video worker (own container)
                                                              1. plan re-checked
                                                              2. layout in headless Chrome   ← fails before any voice is paid for
-                                                             3. voice, sentence by sentence (provider by config)
+                                                             3. voice, beat by beat (provider by config), one mixed track with light effects
                                                              4. render with HyperFrames
                                                              5. mix mastered to -16 LUFS, file gate
                                                              6. MP4 into the private `videos` bucket
@@ -23,15 +23,14 @@ course page ──► plan_educational_video ──► video_jobs (planned) ─�
 
 | Layer | Where | What it owns |
 |---|---|---|
-| Plan | `video/src/catalog`, `backend/app/agents/video.py` | The OpenUI Lang catalogue (a `Video` of `Scene`s; base parts and per-subject sets), its limits, the prompt generated from it, the retry loop |
+| Plan | `video/src/catalog`, `backend/app/agents/video.py` | The OpenUI Lang catalogue (a `Video` of screens of beats; base pieces, engine pieces and per-subject sets), its limits, the prompt generated from it, the retry loop |
 | Check | `video/src/validate.js` → `backend/app/video/validator.js` | OpenUI's own parser plus the limits, run in the API with MiniRacer (no Node there) |
 | Voice | `backend/app/video/voice.py` and providers | One interface, chosen by `video_voice_provider`: `piper` (local), `google`, `monid`, `fake`. See [video-voice.md](video-voice.md) |
-| Draw | `video/` (Vue + elastic-ui + the OpenUI renderer) | The page HyperFrames captures; theme tokens in `video/src/theme.css` |
+| Draw | `video/src/engine` (plain DOM + GSAP, no UI framework) | Lays out and animates the plan's pieces on the page HyperFrames captures; theme tokens in `video/src/theme.css`. Video pieces are not elastic-ui parts: a moving stage is not the web app's UI (decided by the owner) |
 | Render | `backend/app/video/render.py`, `worker.py` | Layout check, HyperFrames (pinned 0.10.46), audio mastering and gate, upload |
 | Kolmi | `backend/app/actions/video.py`, `video_jobs`, `video/material.py` | Four actions, the job table, the private bucket |
 
-Subjects add parts without touching the core (`programming`: Array, Transform; `maths`:
-Equation, Plot). Nothing in the video is required: a scene may be a single heading.
+Subjects add pieces without touching the engine (`programming`: Transform; `maths`: Equation, Plot). Nothing in a video is required.
 
 ## Actions
 
@@ -54,34 +53,49 @@ first build is the test**). Apply `supabase/migrations/20261217130000_video_jobs
 Outside Docker: `npm ci && npm run build` in `video/`, then `python -m app.video.worker` with FFmpeg,
 Node and Chrome (`hyperframes browser ensure`) on the machine.
 
+## What the engine does by itself
+
+The plan says what is told, shown and lit; the engine decides how it looks and moves. Rules every piece inherits, including those of
+future sets (`video/src/engine`): a **stable identity** (a piece keeps its place by its statement name; inside a piece its elements are
+compared by identity, so cells swap and hop, an inserted one enters, a removed one leaves and numbers count to the new value); a
+**composition** per screen (code on the left and pieces beside it; otherwise one piece centred and scaled up, or two pieces in two columns);
+**construction by nature** (code and console text are written, lines and strokes are drawn, bars grow, elements of a piece enter one after
+another); **focus** (when a beat lights something in a piece, the rest of that piece dims); the first sentence's pieces enter when its
+voice starts, not at frame 0. Pieces: `Cells`, `Vars`, `Table`, `Tree`, `Browser`, `List`, `Console`, `Note` and `Code` (base) and, for the
+educational domain, `Chart`, `Timeline`, `Compare`, `Diagram`, plus the `programming` and `maths` sets. **Not built: an `Image` piece** (a
+screenshot or photo with zones that light and zoom): a model cannot name a zone without guessing coordinates, and an image needs an asset
+path from the course's files into the worker; only whole-image highlighting would be reliable.
+
 ## What was verified, and how
 
-Run on the author's VM (no GPU, shared CPU, Piper voice, Nebius-hosted DeepSeek for the plan):
+Run on the author's VM (no GPU, shared CPU, Piper voice, Nebius-hosted DeepSeek for the plans). Not run against any Supabase project or server.
 
-- A page → plan → job → worker → MP4 with the real model, the real parser, Piper and HyperFrames:
-  a 62.5 s video from a ~250-word page, plan in one attempt (1,546 input / 2,359 output tokens
-  billed by the API), render 181 s (3x real time, while another job was running), 0 silences,
-  A/V lengths within 7 ms, loudness −16.05 LUFS, true peak −3.5 dBTP, file decodes cleanly.
-- Two renders of the same composition produce identical frames (`ffmpeg -f framemd5`).
-- The layout check caught a real bug (every plan reported an overflow because the renderer's
-  wrapper had no height) and rejects plans that do not fit before voice is paid for.
-- The renderer's own mix measured −13.7 LUFS from clips at −16: the level is set last, on the
-  real file.
-- Tests: `backend` 855+ (FFmpeg-backed worker and gate tests included), `video` `npm test`.
+- A page, then a plan from the model, a job, the worker and an MP4, with the real parser, Piper and HyperFrames: 14 videos of 27 to 90 s in
+  `video/examples/gallery` (open `index.html`). Each passes the gates (level -16 LUFS, no silence over 1 s, audio and video within 20 ms).
+  Render time is about 3 to 4 times the video's length at 1080p.
+- A reference study video recreated from OpenUI Lang and compared beat by beat with the original (mean SSIM 0.965): `video/examples/dom-leer`.
+- Two renders of the same composition give identical frames. The layout is validated twice: the engine's own layout without a browser (inside
+  the validator, so the model can correct it) and the page measured in headless Chrome before any voice is paid for.
+- **Plans from a cheap model, no hand edits** (DeepSeek V4.1 Flash on Nebius; `backend/scripts/gen_check.py`): over 20 course and general
+  pages x 2 repetitions, **33 of 40 (82%) passed the validator on the first attempt and all 40 passed within three**; the browser layout was
+  clean in every first-attempt pass. After the engine and prompt fixes of that session, on pages not used to tune them, 9 of 10 passed the
+  first time. With Gemini (the app's production model, 5 pages, 1 repetition each) 4 of 5 passed the first time, with a third of the tokens.
+  Adding the four generic pieces lowered first-attempt success (about 40 to 60% on 5 pages x 2 over four rounds) while the model learned
+  to use them (it used a new piece in every video); the failures are mostly text limits that the next prompt/limits round tunes.
+- Tests: `backend` 871, `video` 63, bench 25; the web flow was run only against a mocked API (screenshots in `docs/video-ui`).
 
-**Not verified:** nobody has listened to the narration or judged the Piper voice's quality; the
-Google and Monid voice providers were never called live; Docker image; the worker under load or
-with several renders; subtitles; videos longer than ~2 minutes; `hyperframes lint` reports
-library-internal `Date.now`/`requestAnimationFrame` findings in the bundled page (the render
-ignores them; determinism is shown by the frame comparison above, not by lint).
+**Not verified:** nobody has listened to a voice (levels and silences are measured, quality is not judged); the Google and Monid voices
+were never called; the worker image (`deploy/video.Dockerfile`) was never built (no Docker here); no run against a real Supabase (buckets,
+`files` and `video_jobs` rows, signed links); mobile legibility was designed (type scaled up for a lone piece) but not measured on a
+phone; the web flow's Spanish strings were not screenshotted.
 
-## Known gaps
+## To switch it on (nothing of this has been done)
 
-- elastic-ui has no static code block (its copy button and caption are web chrome) and no
-  math typesetting; the video theme hides the button. They belong in elastic-ui.
-- Plans can repeat their narration as bullets (the redundancy principle); the planner prompt
-  and the educational criteria discourage it, nothing enforces it.
-- Language: the voice speaks the class language; a page in another language is read in it.
+1. Review and merge the branch (`t3/openui-hyperframes-videos`); it does not touch `main` until you do.
+2. Apply `supabase/migrations/20261217130000_video_jobs.sql` (creates `video_jobs` and the private `videos` bucket).
+3. Set the voice in `backend/.env` (`VIDEO_VOICE_PROVIDER=piper`, `PIPER_VOICE_DIR`, after `python backend/scripts/fetch_voice.py`), or Google/Monid keys.
+4. `docker compose --profile video build video-worker && docker compose --profile video up -d video-worker` (first build untested).
+5. In Admin → Content, open a course's videos dialog: make, confirm the render, then place the video on the node.
 
 ## Model cost, measured with the API's own `usage`
 

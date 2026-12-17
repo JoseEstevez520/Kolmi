@@ -87,7 +87,7 @@ test('Timeline and Diagram lay out inside their box in both orientations and kee
 test('Diagram rejects a loop, an unknown node and an overlong label; Timeline rejects repeated ids', async () => {
   const { ENGINE_PIECES } = await import('../src/pieces/index.js')
   const run = (piece, props) => { const m = []; ENGINE_PIECES[piece].check(props, 'w', (_, x) => m.push(x)); return m.join(' | ') }
-  assert.match(run('Diagram', { nodes: [['a', 'A'], ['b', 'B']], links: [['a', 'b'], ['b', 'a']] }), /loop/)
+  assert.equal(run('Diagram', { nodes: [['a', 'A'], ['b', 'B']], links: [['a', 'b'], ['b', 'a']] }), '', 'a loop is drawn, not refused')
   assert.match(run('Diagram', { nodes: [['a', 'A'], ['b', 'B']], links: [['a', 'zz']] }), /not a node/)
   assert.match(run('Diagram', { nodes: [['a', 'x'.repeat(15)], ['b', 'B']], links: [] }), /15 characters/)
   assert.match(run('Timeline', { items: [['a', 'A'], ['a', 'B']] }), /used twice/)

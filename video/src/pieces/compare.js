@@ -3,7 +3,7 @@ import { z } from 'zod'
 // Two sides set against each other: before and after, wrong and right, option A and option B.
 // Written from scratch (Table is two columns but not a comparison; elastic-ui has no stage-drawable
 // equivalent). Side by side in a wide region, stacked in the narrow column beside code.
-const LIMITS = { rows: [1, 5], row: 22, title: 16 }
+const LIMITS = { rows: [1, 5], row: 19, title: 14 }
 const ROW = 76
 
 export default {
@@ -39,7 +39,7 @@ export default {
     }
     panel('l', B.x, y, leftTitle, left, bad)
     panel('r', B.x, y + panelH + 40, rightTitle, right, ok)
-    prims.push({ k: `${name}.badge`, e: null, x: B.x + B.w / 2 - 35, y: y + panelH - 4, w: 70, h: 44, t: tone === 'fix' ? '↓' : 'vs', c: 'text center eq muted' })
+    prims.push({ k: `${name}.badge`, e: null, x: B.x + B.w / 2 - 35, y: y + panelH - 8, w: 70, h: 60, t: tone === 'fix' ? '↓' : 'vs', c: 'text center eq muted' })
     return { prims, height: panelH * 2 + 40 }
   },
   check(props, where, add) {

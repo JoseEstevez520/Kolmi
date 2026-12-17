@@ -5,26 +5,37 @@ import { z } from 'zod'
 // narrow one, and joins them with arrows. Written from scratch: a layered layout is short, and a
 // library such as dagre or elkjs would add far more code than a video of eight boxes needs; elastic-ui's
 // Diagram is a Vue web component and cannot be drawn on this stage.
-const LIMITS = { nodes: [2, 8], links: 10, id: 12, label: 14, link: 12 }
+const LIMITS = { nodes: [2, 8], links: 10, id: 12, label: 14, link: 14 }
 const MONO = 18.6
 const GAP = 78
 const H = 72
 
+// Layers by longest path from the first node on. A link that closes a loop (found walking the links in the
+// order they were written) is set aside for layering and drawn as a way back.
 function layers(nodes, links) {
   const ids = nodes.map((n) => n[0])
-  const incoming = new Map(ids.map((id) => [id, []]))
-  for (const [a, b] of links) if (incoming.has(b) && ids.includes(a)) incoming.get(b).push(a)
-  const layer = new Map()
-  const visit = (id, trail) => {
-    if (layer.has(id)) return layer.get(id)
-    if (trail.has(id)) return 0 // a cycle: check() reports it
-    trail.add(id)
-    const d = incoming.get(id).length ? 1 + Math.max(...incoming.get(id).map((p) => visit(p, trail))) : 0
-    trail.delete(id)
-    layer.set(id, d)
-    return d
+  const out = new Map(ids.map((id) => [id, []]))
+  for (const [a, b] of links) if (out.has(a) && out.has(b)) out.get(a).push(b)
+  const state = new Map()
+  const back = new Set()
+  const walk = (id) => {
+    state.set(id, 1)
+    for (const t of out.get(id)) {
+      if (state.get(t) === 1) back.add(`${id}>${t}`)
+      else if (!state.get(t)) walk(t)
+    }
+    state.set(id, 2)
   }
-  ids.forEach((id) => visit(id, new Set()))
+  ids.forEach((id) => { if (!state.get(id)) walk(id) })
+  const incoming = new Map(ids.map((id) => [id, []]))
+  for (const [a, b] of links) if (incoming.has(b) && incoming.has(a) && !back.has(`${a}>${b}`)) incoming.get(b).push(a)
+  const layer = new Map()
+  const depth = (id) => {
+    if (!layer.has(id)) layer.set(id, incoming.get(id).length ? 1 + Math.max(...incoming.get(id).map(depth)) : 0)
+    return layer.get(id)
+  }
+  ids.forEach(depth)
+  layer.back = back
   return layer
 }
 
@@ -35,7 +46,7 @@ function arrowhead(name, from, to, x, y) {
 }
 
 export default {
-  description: `Boxes and arrows, placed by the engine: nodes [id, label] (2 to ${LIMITS.nodes[1]}; label at most ${LIMITS.label} characters) and links [from, to, label?] (at most ${LIMITS.links}, no cycles). Element ids "name.<id>" light a node.`,
+  description: `Boxes and arrows, placed by the engine: nodes [id, label] (2 to ${LIMITS.nodes[1]}; label at most ${LIMITS.label} characters) and links [from, to, label?] (at most ${LIMITS.links}, loops allowed). Element ids "name.<id>" light a node.`,
   props: () => z.object({ nodes: z.array(z.array(z.string())), links: z.array(z.array(z.string())) }),
   layout(name, { nodes = [], links = [] }, y, B = { x: 1085, w: 780 }) {
     const layer = layers(nodes, links)
@@ -51,7 +62,10 @@ export default {
       // layers are columns: each as wide as its widest node, centred vertically against the tallest column
       const colW = rows.map((r) => Math.max(0, ...r.map(width)))
       const used = colW.reduce((a, b) => a + b, 0)
-      const gap = Math.min(220, Math.max(GAP, ((B.w - used) / Math.max(1, count - 1)) * 0.7))
+      // The gap holds the arrow's label above the line, so it grows with the longest label.
+      const longest = Math.max(0, ...links.map((l) => (l[2] ?? '').length))
+      const need = Math.max(GAP, Math.round(longest * 14.4 + 24))
+      const gap = Math.min(260, Math.max(need, ((B.w - used) / Math.max(1, count - 1)) * 0.7))
       total = used + gap * (count - 1)
       const tallest = Math.max(...rows.map((r) => r.length))
       height = tallest * H + (tallest - 1) * 36
@@ -78,17 +92,32 @@ export default {
       const p = pos.get(n[0])
       prims.push({ k: `${name}.${n[0]}`, e: `${name}.${n[0]}`, x: p.x, y: p.y, w: p.w, h: H, t: n[1], c: 'pill mono center' })
     }
+    let back = false
     for (const [a, b, label] of links) {
       const pa = pos.get(a), pb = pos.get(b)
       if (!pa || !pb) continue
-      const from = horizontal ? [pa.x + pa.w, pa.y + H / 2] : [pa.x + pa.w / 2, pa.y + H]
-      const to = horizontal ? [pb.x, pb.y + H / 2] : [pb.x + pb.w / 2, pb.y]
-      const dx = to[0] - from[0], dy = to[1] - from[1], len = Math.hypot(dx, dy) || 1
-      const end = [to[0] - (dx / len) * 6, to[1] - (dy / len) * 6]
-      prims.push({ k: `${name}.l.${a}-${b}`, e: null, l: [from[0], from[1], end[0], end[1]], c: '' })
-      prims.push({ ...arrowhead(name, [a, b], [dx, dy], ...end), k: `${name}.head.${a}-${b}` })
-      if (label) prims.push({ k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 - 60, y: (from[1] + to[1]) / 2 - (horizontal ? 44 : 18), w: 120, h: 36, t: label, c: 'text center small muted' })
+      const forward = !layer.back.has(`${a}>${b}`) && layer.get(b) > layer.get(a)
+      if (forward) {
+        const from = horizontal ? [pa.x + pa.w, pa.y + H / 2] : [pa.x + pa.w / 2, pa.y + H]
+        const to = horizontal ? [pb.x, pb.y + H / 2] : [pb.x + pb.w / 2, pb.y]
+        const dx = to[0] - from[0], dy = to[1] - from[1], len = Math.hypot(dx, dy) || 1
+        const end = [to[0] - (dx / len) * 6, to[1] - (dy / len) * 6]
+        prims.push({ k: `${name}.l.${a}-${b}`, e: null, l: [from[0], from[1], end[0], end[1]], c: '' })
+        prims.push({ ...arrowhead(name, [a, b], [dx, dy], ...end), k: `${name}.head.${a}-${b}` })
+        if (label) prims.push({ k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 - 105, y: (from[1] + to[1]) / 2 - (horizontal ? 44 : 18), w: 210, h: 36, t: label, c: 'text center small muted' })
+        continue
+      }
+      // A link that goes back (or sideways) loops round the boxes in three straight segments, so a cycle is drawn, not refused.
+      back = true
+      const drop = 48
+      const P = horizontal
+        ? [[pa.x + pa.w / 2, pa.y + H], [pa.x + pa.w / 2, pa.y + H + drop], [pb.x + pb.w / 2, pb.y + H + drop], [pb.x + pb.w / 2, pb.y + H + 6]]
+        : [[pa.x + pa.w, pa.y + H / 2], [Math.max(pa.x + pa.w, pb.x + pb.w) + 70, pa.y + H / 2], [Math.max(pa.x + pa.w, pb.x + pb.w) + 70, pb.y + H / 2], [pb.x + pb.w + 6, pb.y + H / 2]]
+      for (let i = 0; i < 3; i++) prims.push({ k: `${name}.l.${a}-${b}.${i}`, e: null, l: [...P[i], ...P[i + 1]], c: '' })
+      prims.push({ ...arrowhead(name, [a, b], [P[3][0] - P[2][0], P[3][1] - P[2][1]], ...P[3]), k: `${name}.head.${a}-${b}` })
+      if (label) prims.push({ k: `${name}.t.${a}-${b}`, e: null, x: (P[1][0] + P[2][0]) / 2 - 95, y: horizontal ? P[1][1] + 6 : (P[1][1] + P[2][1]) / 2 - 18, w: 190, h: 36, t: label, c: 'text center small muted' })
     }
+    if (back && horizontal) height += 100
     return { prims, height, width: total }
   },
   check(props, where, add) {
@@ -107,19 +136,7 @@ export default {
       for (const end of l.slice(0, 2)) if (!ids.has(end)) add(where, `Diagram: a link names "${end}", which is not a node`)
       if (l[2] && l[2].length > LIMITS.link) add(where, `Diagram: a link label is ${l[2].length} characters; at most ${LIMITS.link}`)
     }
-    // a cycle: a node reachable from itself
-    const next = new Map([...ids].map((id) => [id, []]))
-    for (const [a, b] of links) if (next.has(a) && next.has(b)) next.get(a).push(b)
-    const state = new Map()
-    const dfs = (id, path) => {
-      if (state.get(id) === 1) { add(where, `Diagram: a loop (${[...path, id].slice(path.indexOf(id)).join(' → ')}); draw a loop as separate nodes`); return true }
-      if (state.get(id) === 2) return false
-      state.set(id, 1)
-      for (const m of next.get(id)) if (dfs(m, [...path, id])) return true
-      state.set(id, 2)
-      return false
-    }
-    for (const id of ids) if (dfs(id, [])) break
+    // (a loop is drawn: a link that goes back runs under or beside the boxes)
   },
   example: `root = Video("De la petición a la respuesta", [s])
 s = Screen("Cómo viaja una petición", [b1, b2, b3])

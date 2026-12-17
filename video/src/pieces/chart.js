@@ -4,7 +4,7 @@ import { z } from 'zod'
 // be drawn on this stage; the maths Plot piece is the pattern for a traced line. Bars carry `grow` (they
 // rise from their base), value labels carry `count` (they count up from zero), a line is an svg traced by
 // the engine (`draw`). A chart that changes values between beats moves its bars and counts its numbers.
-const LIMITS = { points: [2, 8], label: 10, title: 40, unit: 4 }
+const LIMITS = { points: [2, 8], label: 10, title: 40, unit: 8 }
 const AREA = 330 // px between the baseline and the top of the tallest bar
 const MONO_SMALL = 14.4
 
@@ -16,15 +16,16 @@ function niceMax(value) {
 }
 
 export default {
-  description: `Bars or a line from data: Chart(kind, data, title?, unit?), kind "bars" or "line", data [label, number] pairs (${LIMITS.points[0]} to ${LIMITS.points[1]}; label at most ${LIMITS.label} characters, not negative), unit such as "%". Ids "name.<label>" light a bar or point.`,
+  description: `Bars or a line from data: Chart(kind, data, title?, unit?), kind "bars" or "line", data [label, number] pairs (${LIMITS.points[0]} to ${LIMITS.points[1]}; label at most ${LIMITS.label} characters, not negative), a short unit such as "%" or "kg". Ids "name.<label>" light a bar or point.`,
   props: () =>
     z.object({
       kind: z.enum(['bars', 'line']),
-      data: z.array(z.array(z.string())),
+      data: z.array(z.array(z.union([z.string(), z.number()]))),
       title: z.string().optional(),
       unit: z.string().optional(),
     }),
-  layout(name, { kind = 'bars', data = [], title = '', unit = '' }, y, B = { x: 1085, w: 780 }) {
+  layout(name, { kind = 'bars', data: raw = [], title = '', unit = '' }, y, B = { x: 1085, w: 780 }) {
+    const data = raw.map(([l, v]) => [String(l), v])
     const n = data.length
     const values = data.map((d) => Number(d[1]))
     const max = niceMax(Math.max(0, ...values.filter(Number.isFinite)))
@@ -67,7 +68,7 @@ export default {
     return { prims, height: base + 56 - y }
   },
   check(props, where, add) {
-    const data = props.data ?? []
+    const data = (props.data ?? []).map((d) => (Array.isArray(d) ? d.map(String) : d))
     if (data.length < LIMITS.points[0] || data.length > LIMITS.points[1]) add(where, `Chart: ${data.length} points; between ${LIMITS.points[0]} and ${LIMITS.points[1]}`)
     const seen = new Set()
     data.forEach((d, i) => {
