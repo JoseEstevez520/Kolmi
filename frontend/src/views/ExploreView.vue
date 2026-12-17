@@ -857,7 +857,7 @@ onBeforeUnmount(() => {
           {{ t('explore.startTitle') }}
         </h1>
         <form
-          class="flex w-full items-center gap-2 rounded-full bg-bg-muted py-2 pr-2 pl-5 text-left outline-2 outline-offset-2 outline-transparent transition-[outline-color] focus-within:outline-accent motion-reduce:transition-none"
+          class="mx-auto flex w-full max-w-md items-center gap-1 rounded-full bg-bg-muted py-1 pr-1 pl-5 text-left outline-1 outline-transparent transition-[outline-color] focus-within:outline-border-strong motion-reduce:transition-none"
           @submit.prevent="submitTopic"
         >
           <Input
@@ -874,7 +874,7 @@ onBeforeUnmount(() => {
             type="submit"
             variant="ghost"
             size="icon"
-            class="size-10 shrink-0 rounded-full bg-bg-inset text-fg hover:bg-surface-sunk"
+            class="size-9 shrink-0 rounded-full text-fg hover:bg-bg-inset"
             :icon="ArrowRight"
             :disabled="!topicInput.trim()"
             :aria-label="t('explore.startAction')"
