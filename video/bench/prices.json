@@ -1,0 +1,93 @@
+{
+  "checked": "2026-12-17",
+  "note": "USD per 1M tokens (input / output / cached-input) for token models, and USD per second for generative-video models. Every entry carries the source URL and the date it was checked. A null price means it could not be verified against the vendor's own page; the report prints n/a for it and never guesses.",
+  "models": {
+    "deepseek-flash": {
+      "provider": "DeepSeek",
+      "model": "deepseek-flash (DeepSeek-V4.1-Flash-1214)",
+      "source": "https://api-docs.deepseek.com/quick_start/pricing",
+      "input": 0.3,
+      "output": 1.2,
+      "cached_input": 0.006,
+      "note": "Peak rates. Off-peak is half: input $0.15, output $0.60, cached $0.003. Peak hours 01:00-04:00 and 06:00-10:00 UTC, Mon-Fri. Use peak for the headline number."
+    },
+    "deepseek-v4-pro": {
+      "provider": "DeepSeek",
+      "model": "deepseek-v4-pro (DeepSeek-V4-Pro-0813)",
+      "source": "https://api-docs.deepseek.com/quick_start/pricing",
+      "input": 1.32,
+      "output": 3.96,
+      "cached_input": 0.044,
+      "note": "Peak rates. Off-peak is half: input $0.66, output $1.98, cached $0.022."
+    },
+    "gpt-5.4": {
+      "provider": "OpenAI",
+      "model": "gpt-5.4 (Standard tier)",
+      "source": "https://platform.openai.com/docs/pricing",
+      "input": 2.5,
+      "output": 15.0,
+      "cached_input": 0.25,
+      "note": "Frontier model, chosen as the reference. Standard tier, short context (<272K input)."
+    },
+    "nebius": {
+      "provider": "Nebius AI Studio",
+      "model": "n/a",
+      "source": "https://nebius.com/token-factory/prices",
+      "input": null,
+      "output": null,
+      "cached_input": null,
+      "note": "The official per-model price table is served by a JS-rendered page (nebius.com/token-factory/prices) that could not be read statically; per-model prices are left null rather than guessed. The API itself reports a pricing field per model (docs.tokenfactory.nebius.com)."
+    }
+  },
+  "gen_video_per_second": [
+    {
+      "model": "Google Veo 3",
+      "usd_per_second": 0.4,
+      "source": "https://developers.googleblog.com/en/veo-3-and-veo-3-fast-new-pricing-new-configurations-and-better-resolution/",
+      "checked": "2026-12-17",
+      "note": "With audio, 720p/1080p in the Gemini API. Published 2025-09-08."
+    },
+    {
+      "model": "Google Veo 3 Fast",
+      "usd_per_second": 0.15,
+      "source": "https://developers.googleblog.com/en/veo-3-and-veo-3-fast-new-pricing-new-configurations-and-better-resolution/",
+      "checked": "2026-12-17",
+      "note": "With audio, 720p/1080p."
+    },
+    {
+      "model": "OpenAI Sora 2",
+      "usd_per_second": 0.1,
+      "source": "https://developers.openai.com/api/docs/models/sora-2",
+      "checked": "2026-12-17",
+      "note": "720p (1280x720 / 720x1280). The Sora API was shut down in September 2026; listed for reference only."
+    },
+    {
+      "model": "Runway Gen-4.5",
+      "usd_per_second": 0.12,
+      "source": "https://docs.dev.runwayml.com/guides/pricing",
+      "checked": "2026-12-17",
+      "note": "12 credits/second at $0.01 per credit."
+    },
+    {
+      "model": "Runway Gen-4 Turbo",
+      "usd_per_second": 0.05,
+      "source": "https://docs.dev.runwayml.com/guides/pricing",
+      "checked": "2026-12-17",
+      "note": "5 credits/second at $0.01 per credit."
+    },
+    {
+      "model": "Kling 4.0 (720p)",
+      "usd_per_second": 0.157,
+      "source": "https://docs.dev.runwayml.com/guides/pricing",
+      "checked": "2026-12-17",
+      "note": "List price 15.7 credits/second at $0.01 per credit, from Runway's official pricing table (which lists Kling models). Kling's own page (kling.ai/dev/pricing) is JS-rendered; the number cross-checks with it."
+    },
+    {
+      "model": "Kling 4.0 (1080p)",
+      "usd_per_second": 0.235,
+      "source": "https://docs.dev.runwayml.com/guides/pricing",
+      "checked": "2026-12-17",
+      "note": "List price 23.5 credits/second at $0.01 per credit, from Runway's official pricing table. Kling's own page is JS-rendered."
+    }
+  ]
+}
