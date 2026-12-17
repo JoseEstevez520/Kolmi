@@ -13,6 +13,7 @@ editor or with `python -m app.migrate`):
 4. `supabase/migrations/20261216130000_explore_embeddings.sql`
 5. `supabase/migrations/20261216140000_explore_budget.sql`
 6. `supabase/migrations/20261216150000_route_videos.sql`
+7. `supabase/migrations/20261217120000_explore_clicks.sql`
 
 ## Done
 
@@ -117,13 +118,29 @@ editor or with `python -m app.migrate`):
 
 A space to wander through any topic: one generated OpenUI view at a time, gestures around
 pieces, a semantic map with ghosts and a trail, real material from Monid tools, saved privately
-for each person and never written into notes or pages. Concept and backend contract:
+for each person and never written into notes or pages. Concept, backend contract and vision:
 [docs/explore.md](docs/explore.md). Apply
 `supabase/migrations/20261216120000_explore.sql`,
 `supabase/migrations/20261216130000_explore_embeddings.sql` (view embeddings, elicitive asks,
-session revisit links, ask counters and behaviour signals) and
+session revisit links, ask counters and behaviour signals),
 `supabase/migrations/20261216140000_explore_budget.sql` (atomic per-session Monid budget
-reservation) in the Supabase SQL editor before deploying.
+reservation) and `supabase/migrations/20261217120000_explore_clicks.sql` (prediction offers,
+clicks and hit rate; optional at runtime, deleted with the session/person) in the Supabase SQL
+editor before deploying.
+
+- **Round 2 (this PR)** — fixed Explore's loading/scroll/header gaps and the full-screen header
+  band shared with courses and note writing; the map opens only by explicit action, is flat with
+  no blurs/shadows and keeps every node named; real Wikimedia Commons images arrive in parallel
+  with attribution and never delay first content; each Explore client (quick plan/predictor and
+  view writer) can use its own endpoint, key, model and extra request body without sending a key
+  to another host, with a benchmark script and Nebius results in `docs/explore.md`; a next-click
+  predictor warms concept cards and top branches without Monid spend before a click, logs offers
+  and clicks with a hit-rate report, and leaves the writer to write. Three map and three richer
+  view design options are in [docs/explore-ux/options](docs/explore-ux/options/README.md).
+- **Next** — choose the map/view direction and build the chosen parts in elastic-ui; run the
+  remaining speed experiment (one call that plans and writes, or a writer that starts before the
+  plan) and compare before/after with the benchmark script; replace the LLM predictor with a
+  per-person model when it beats the LLM on hit rate without adding latency.
 
 ## Next: actions as tools, users and the MCP
 

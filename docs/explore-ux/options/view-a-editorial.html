@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>View option A · Editorial spread</title>
+<style>
+  :root {
+    --bg: #f8f7f4; --subtle: #f3f2ee; --muted: #efeee9; --inset: #e6e4dd;
+    --fg: #1d1d1b; --secondary: #51554c; --faint: #686d62; --border: #dedcd4;
+    --amber: #efa220; --amber-soft: #f7e8cb;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body { font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .shell { min-height: 100vh; display: grid; grid-template-rows: 56px 1fr; }
+  header { display: flex; align-items: center; gap: 14px; padding: 0 28px; border-bottom: 1px solid var(--border); }
+  .crumb { color: var(--faint); font-size: 13px; } .top-title { font-weight: 600; }
+  .controls { margin-left: auto; display: flex; gap: 8px; }
+  .icon { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--subtle); color: var(--secondary); }
+  main { width: min(1120px, calc(100% - 96px)); margin: 0 auto; padding: 40px 0 56px; }
+  .hero { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 42px; align-items: end; padding-bottom: 34px; border-bottom: 1px solid var(--border); }
+  .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); margin-bottom: 16px; }
+  .kicker i { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+  h1 { margin: 0; font: 600 clamp(42px, 5vw, 68px)/0.98 Georgia, "Times New Roman", serif; letter-spacing: -0.035em; }
+  .dek { margin: 18px 0 0; max-width: 30rem; font-size: 18px; line-height: 1.45; color: var(--secondary); }
+  .hero-fig { margin: 0; }
+  .hero-fig img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: 16px; display: block; }
+  figcaption { margin-top: 8px; font-size: 11px; color: var(--faint); display: flex; justify-content: space-between; gap: 12px; }
+  figcaption a { color: inherit; }
+  .spread { display: grid; grid-template-columns: 1fr 0.78fr; gap: 54px; padding-top: 32px; }
+  .prose p { margin: 0 0 18px; max-width: 39rem; }
+  .prose p.lead { font-size: 18px; line-height: 1.5; }
+  .concept { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px 1px 10px; margin: 0 1px; border: 1px solid var(--border); border-radius: 999px; background: var(--subtle); color: var(--fg); text-decoration: none; font-weight: 550; font-size: 0.94em; line-height: 1.5; cursor: pointer; vertical-align: baseline; }
+  .concept:hover, .concept:focus-visible { border-color: var(--amber); background: var(--amber-soft); outline: none; }
+  .concept b { font-weight: 700; color: var(--faint); font-size: 0.9em; }
+  .fact { border-left: 3px solid var(--amber); padding: 4px 0 4px 18px; margin: 26px 0 28px; }
+  .fact strong { display: block; font: 600 26px/1.2 Georgia, serif; letter-spacing: -0.02em; }
+  .fact span { color: var(--faint); font-size: 12px; }
+  .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 26px; }
+  .figures figure { margin: 0; }
+  .figures img { width: 100%; aspect-ratio: 16 / 11; object-fit: cover; border: 1px solid var(--border); border-radius: 14px; background: #fff; display: block; }
+  .figures .wide { grid-column: 1 / -1; }
+  .figures .wide img { aspect-ratio: 21 / 8; object-fit: contain; }
+  .side { padding-top: 4px; }
+  .side h2 { margin: 0 0 14px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  .next { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+  .next a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); color: var(--fg); text-decoration: none; }
+  .next a:hover { color: var(--amber); }
+  .next a span { font-weight: 550; }
+  .next a small { color: var(--faint); display: block; font-weight: 400; font-size: 12px; margin-top: 2px; }
+  .next a b { color: var(--faint); font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <span class="crumb">Explore</span><span class="top-title">Neuroscience</span>
+    <div class="controls" aria-hidden="true"><span class="icon">⌘</span><span class="icon">←</span><span class="icon">→</span><span class="icon">⌕</span></div>
+  </header>
+  <main>
+    <section class="hero">
+      <div>
+        <div class="kicker"><i></i>Cells</div>
+        <h1>How neurons talk</h1>
+        <p class="dek">A neuron gathers signals across its dendrites, sums them in the cell body and sends one impulse down its axon.</p>
+      </div>
+      <figure class="hero-fig">
+        <img src="assets/neuron.png" alt="Diagram of a multipolar neuron with dendrites, cell body and axon">
+        <figcaption>
+          <span>Multipolar neuron · Blausen Medical · CC BY 3.0</span>
+          <a href="https://commons.wikimedia.org/wiki/File:Blausen_0657_MultipolarNeuron.png">Commons</a>
+        </figcaption>
+      </figure>
+    </section>
+
+    <div class="spread">
+      <div class="prose">
+        <p class="lead">At the <a class="concept" href="#"><b>↗</b>synapse</a>, an electrical impulse becomes a chemical message. Vesicles fuse with the membrane and release <a class="concept" href="#"><b>↗</b>neurotransmitters</a> into a gap about 20 nanometres wide.</p>
+        <p>The signal crosses that gap in less than a millisecond and binds receptors on the next cell. Whether that cell fires depends on the sum of every <a class="concept" href="#"><b>↗</b>excitatory</a> and <a class="concept" href="#"><b>↗</b>inhibitory</a> input arriving at its <a class="concept" href="#"><b>↗</b>axon hillock</a>.</p>
+        <div class="fact">
+          <strong>A synapse is 20 nanometres wide.</strong>
+          <span>Yet it turns an electrical pulse into a chemical signal without losing the timing.</span>
+        </div>
+        <p>Glial cells surround the connection and keep it working: <a class="concept" href="#"><b>↗</b>astrocytes</a> buffer ions and glutamate, while <a class="concept" href="#"><b>↗</b>oligodendrocytes</a> wrap axons in myelin so impulses travel faster.</p>
+        <div class="figures">
+          <figure class="wide">
+            <img src="assets/synapse.jpg" alt="Illustration of chemical synaptic transmission">
+            <figcaption>
+              <span>Chemical synapse · Christy Krames for NIH · Public domain</span>
+              <a href="https://commons.wikimedia.org/wiki/File:Chemical_synapse_schema.jpg">Commons</a>
+            </figcaption>
+          </figure>
+          <figure>
+            <img src="assets/glia.png" alt="Diagram of four types of glial cells">
+            <figcaption>
+              <span>Glial cell types · Holly Fischer · CC BY 3.0</span>
+              <a href="https://commons.wikimedia.org/wiki/File:Glial_Cell_Types.png">Commons</a>
+            </figcaption>
+          </figure>
+          <figure>
+            <img src="assets/brain.jpg" alt="Lateral view of a human brain">
+            <figcaption>
+              <span>Brain, lateral view · Jensflorian · CC BY-SA 4.0</span>
+              <a href="https://commons.wikimedia.org/wiki/File:Brain_autopsy_lateral_view.jpg">Commons</a>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <aside class="side">
+        <h2>Next</h2>
+        <div class="next">
+          <a href="#"><span>Action potential<small>How one impulse travels down the axon.</small></span><b>→</b></a>
+          <a href="#"><span>Glia<small>Support cells that shape the synapse.</small></span><b>→</b></a>
+          <a href="#"><span>Neural circuits<small>Networks that turn signals into behaviour.</small></span><b>→</b></a>
+          <a href="#"><span>Dopamine<small>Reward, movement and prediction.</small></span><b>→</b></a>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

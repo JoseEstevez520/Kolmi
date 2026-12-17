@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map option B · Regional atlas</title>
+<style>
+  :root {
+    --bg: #f8f7f4; --subtle: #f3f2ee; --muted: #efeee9; --inset: #e6e4dd;
+    --fg: #1d1d1b; --secondary: #51554c; --faint: #686d62; --border: #dedcd4;
+    --amber: #efa220; --amber-soft: #f7e8cb; --sage: #e6eadf; --clay: #f0e5dc; --sky: #e4ebef;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--fg); font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .shell { display: grid; grid-template-rows: 56px 1fr; height: 100vh; }
+  header { display: flex; align-items: center; gap: 14px; padding: 0 28px; border-bottom: 1px solid var(--border); }
+  .crumb { color: var(--faint); font-size: 13px; } .title { font-weight: 600; }
+  .controls { margin-left: auto; display: flex; gap: 8px; }
+  .icon { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--subtle); color: var(--secondary); }
+  .icon.active { background: var(--inset); color: var(--fg); }
+  main { padding: 28px 40px 32px; display: flex; flex-direction: column; min-height: 0; }
+  .board { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; min-height: 0; }
+  .lane { border: 1px solid var(--border); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; position: relative; }
+  .lane.molecules { background: var(--subtle); }
+  .lane.cells { background: var(--sage); }
+  .lane.circuits { background: var(--sky); }
+  .lane.behaviour { background: var(--clay); }
+  .lane h2 { margin: 0 0 4px; font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: var(--secondary); display: flex; align-items: center; justify-content: space-between; }
+  .lane h2 span { font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--faint); font-size: 11px; }
+  .card { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .card strong { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .card small { color: var(--faint); font-size: 12px; line-height: 1.35; }
+  .card.current { border-color: var(--amber); background: var(--amber-soft); }
+  .card.ghost { border-style: dashed; background: transparent; color: var(--faint); }
+  .num { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--amber); color: #fff; flex: none; }
+  .mark { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--inset); color: var(--secondary); flex: none; }
+  .link { color: var(--faint); font-size: 11px; display: flex; align-items: center; gap: 6px; margin: -2px 0 -2px 8px; }
+  .link:before { content: ""; width: 1px; height: 14px; background: var(--border); }
+  .trail { display: flex; align-items: center; gap: 8px; padding-top: 16px; color: var(--faint); font-size: 12px; }
+  .trail b { font-weight: 600; color: var(--secondary); }
+  .trail i { width: 22px; height: 2px; background: var(--border); display: inline-block; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <span class="crumb">Explore</span><span class="title">Neuroscience</span>
+    <div class="controls" aria-hidden="true"><span class="icon active">▦</span><span class="icon">←</span><span class="icon">→</span><span class="icon">⌕</span></div>
+  </header>
+  <main>
+    <div class="board">
+      <section class="lane molecules">
+        <h2>Molecules <span>3 topics</span></h2>
+        <div class="card"><strong><span class="mark">M</span>Neurotransmitters</strong><small>Chemical signals released at the synapse.</small></div>
+        <div class="link">releases</div>
+        <div class="card"><strong><span class="mark">M</span>Dopamine</strong><small>Reward and movement signalling.</small></div>
+        <div class="link">binds to</div>
+        <div class="card"><strong><span class="mark">M</span>Glutamate</strong><small>Main excitatory transmitter.</small></div>
+      </section>
+      <section class="lane cells">
+        <h2>Cells <span>4 topics</span></h2>
+        <div class="card current"><strong><span class="num">1</span>Neuron</strong><small>Dendrites receive, axon sends.</small></div>
+        <div class="link">connects at</div>
+        <div class="card"><strong><span class="mark">C</span>Synapse</strong><small>A 20 nm gap between cells.</small></div>
+        <div class="link">supported by</div>
+        <div class="card ghost"><strong><span class="mark">C</span>Glia</strong><small>Support and insulation.</small></div>
+        <div class="link">fires</div>
+        <div class="card"><strong><span class="num">2</span>Action potential</strong><small>An all-or-nothing impulse.</small></div>
+      </section>
+      <section class="lane circuits">
+        <h2>Circuits <span>3 topics</span></h2>
+        <div class="card"><strong><span class="mark">N</span>Neural circuits</strong><small>Networks that compute together.</small></div>
+        <div class="link">organises</div>
+        <div class="card"><strong><span class="num">3</span>Reflex arc</strong><small>A fast loop through the spinal cord.</small></div>
+        <div class="link">remodels</div>
+        <div class="card ghost"><strong><span class="mark">N</span>Plasticity</strong><small>Connections that change with use.</small></div>
+      </section>
+      <section class="lane behaviour">
+        <h2>Behaviour <span>2 topics</span></h2>
+        <div class="card"><strong><span class="mark">B</span>Learning</strong><small>Lasting change from experience.</small></div>
+        <div class="link">stores</div>
+        <div class="card ghost"><strong><span class="mark">B</span>Memory</strong><small>Traces reactivated later.</small></div>
+      </section>
+    </div>
+    <div class="trail"><b>Trail</b><span>Neuron</span><i></i><span>Action potential</span><i></i><span>Reflex arc</span></div>
+  </main>
+</div>
+</body>
+</html>

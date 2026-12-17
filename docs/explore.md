@@ -39,7 +39,9 @@ where you can go next.
   with…* (another view you've seen), *what if…* (a control appears that changes one variable and
   regenerates only that piece) and *I know this* (dims that branch).
 - **Map** — zooming out shrinks the focus into its place among everything you've seen. Jump to
-  any view (cached, instant) or pick two to compare.
+  any view (cached, instant) or pick two to compare. It opens only by an explicit action (the map
+  button, or Escape); scrolling never opens it. The map is flat and readable: no blurred regions
+  or shadows, and every node keeps its name visible.
 - **Ghosts** — at the map's edges, faint half-made nodes for what's near but unseen. Opening one
   generates it.
 
@@ -84,6 +86,55 @@ others wide. So the space adapts to the person.
 - **What you do** — what you open, skip, mark as known or compare tells the agent how you
   explore, without asking.
 
+## Vision: faster, richer, more personal
+
+Explore is exploration rather than tutoring: no tests, scores, objectives or set path. The
+destination is a space that feels quick, looks like real material and adapts to the person
+using it. Keep what is built today apart from what is still planned.
+
+**What is built today**
+
+- One generated OpenUI view at a time, a map with regions, ghosts and a trail, real sources and
+  openly licensed images, and private saved sessions.
+- A fast first plan and a streamed writer so the view starts appearing while the research pass
+  keeps working in the background.
+- A small next-click predictor behind one interface, `predict(view, history, prefs)`. Today an
+  LLM (Explore's fast model when configured; a deterministic order otherwise) ranks the
+  concepts, related cards and ghosts a view offers. While the view streams, every offered concept
+  gets a pre-warmed Curio card, and the top one or two related/ghost branches warm a tool-free
+  plan. No Monid spend happens before a real click.
+- A prediction log (`explore_clicks`) from day one: what each view offered and what the person
+  clicked, per person, with a hit rate report. It is deleted with its session or person and the
+  app keeps working if the migration is not applied yet.
+- Explore's own endpoint/key/model/extra-body settings for the quick plan/predictor and the view
+  writer, so a fast Nebius model can write while a stronger Gemini model plans and researches.
+  A key is never sent to a different host.
+
+**What is planned or being explored**
+
+- **Richer, more visual views.** Less text-first walls, more editorial layouts, real images with
+  attribution, and clickable concepts that are recognisable without a legend. The owner is
+  choosing between the three map and three richer-view options in
+  [docs/explore-ux/options](explore-ux/options/README.md); the chosen direction becomes an
+  elastic-ui part and a catalogue piece.
+- **Speed as part of the experience.** The view header and first content should arrive as soon
+  as possible; research, cards and drawings land afterwards without moving the page. One open
+  experiment is removing the sequential quick-plan → writer wait (a single call that plans and
+  writes, or a writer that starts from a provisional plan while the planner finishes) and
+  measuring before/after with the benchmark script.
+- **Writer/predictor split.** The view writer only writes the view. A second, small fast model
+  reads the view as it streams, ranks what the person is likely to click next, and starts those
+  cards or branches. It may later decide which words are underlined, with the underlines
+  appearing just after the text.
+- **A personal model that learns from use.** The predictor interface stays the same while its
+  implementation changes from an LLM ranking to a per-person model. Data it would need: the
+  offered/clicked log (`explore_clicks`), session preferences and profile, dwell/skip/back
+  signals, and session outcomes. A first version would be a small ranking model over features
+  such as candidate kind, position, concept overlap with the topic, past clicks on the same
+  concept, time on view, depth/visual preferences and recent trail. To tell it beats the LLM,
+  compare hit rate (clicked/offered) and rank of the first click on the same held-out sessions,
+  along with latency and cost; ship it only when it wins without making Explore slower.
+
 ## What exists
 
 From a survey in December 2026:
@@ -126,7 +177,7 @@ contract are shared with the web through the action registry and one SSE route.
 
 ### Data and privacy
 
-Two tables, private to the person who made them:
+The Explore tables are private to the person who made them:
 
 - `explore_sessions` holds the topic, the topic's regions (4 to 7 on start), the person's
   preferences, the trail of visited view ids, revisit links `{from, to, kind}`, ask counters,
@@ -136,8 +187,14 @@ Two tables, private to the person who made them:
   record the gesture that first opened it; a revisit adds a session link and never rewrites
   them.
 
-A small `explore_prefs` table keeps each person's default preferences for new sessions. Every
-read and write filters by the caller's `user_id`; sessions are never written into notes or pages.
+A small `explore_prefs` table keeps each person's default preferences for new sessions. A small
+`explore_clicks` table logs the prediction offers and clicks: one row per offered key per view
+(`offered_key`, `offered_kind`, `offered_label`, `rank`, `score`, `reason`, `source`, `clicked`,
+`clicked_at`), cascading with the view, session and person; a click on an unoffered key adds its
+own row. The app treats the table as optional: recording/history catch a missing table and the
+hit-rate report returns zeros until `supabase/migrations/20261217120000_explore_clicks.sql` is
+applied. Every read and write filters by the caller's `user_id`; sessions are never written into
+notes or pages.
 Every view id an incoming request names (`from_view_id`, `compare_with`, `ghost.from`) must belong
 to the caller's session: `from_view_id` and `compare_with` answer 404 when they don't, and an
 outside `ghost.from` is ignored (the parent falls back to the current view). Ghosts stored on a
@@ -202,6 +259,62 @@ kept as given. A failed or cancelled `start` deletes its session when no view wa
 Both prompts treat Explore as exploration, not tutoring: no quizzes, objectives or progress.
 They ask for a visual-first view when the plan or preferences call for one, a short text view
 otherwise, one striking bold line for a key fact, cited sources and no invented URLs.
+
+### Model configuration and speed
+
+Each Explore client can have its own OpenAI-compatible endpoint, key, model and extra request
+body: the quick plan/predictor (`EXPLORE_FAST_BASE_URL`, `EXPLORE_FAST_API_KEY`,
+`EXPLORE_FAST_MODEL`, `EXPLORE_FAST_EXTRA_BODY`) and the view writer
+(`EXPLORE_WEB_BASE_URL`, `EXPLORE_WEB_API_KEY`, `EXPLORE_WEB_MODEL`,
+`EXPLORE_WEB_EXTRA_BODY`). `*_EXTRA_BODY` is a JSON object merged into every request (for
+example Nebius's `{"chat_template_kwargs":{"enable_thinking":false}}`). Without these, the
+planner/writer fall back to the existing `LLM_*` and `WEB_*` settings, so Gemini/DeepSeek stay
+the default. Keys are resolved per host: a fallback key is used only when its configured base
+URL shares the target's host, and an endpoint with no matching key falls back to the planner
+instead of sending a key to another host or passing an empty key to the SDK.
+
+Real benchmark on the owner's PC with the captured quick-plan and view requests (Nebius Token
+Factory, `https://api.tokenfactory.nebius.com/v1`):
+
+- `Qwen/Qwen3.8-27B` with `extra_body={"chat_template_kwargs":{"enable_thinking":false}}` is the
+  best pair: quick plan 1.9–2.2 s, view 1.5–1.9 s (first token 0.8 s), valid OpenUI root and
+  good Spanish. Without that flag it thinks first and takes 4–7 s.
+- Also valid but slower: `nvidia/Nemotron-3_5-Lightning` (no think; the plan is thin),
+  `openai/gpt-oss-120b` (`reasoning_effort: "low"`), and
+  `deepseek-ai/DeepSeek-V4.1-Flash-1017-fast` (no think; uneven, 5–11 s).
+- In the app with Qwen for the quick plan and writer (planner and research tool loop still
+  Gemini): first content 4.3–5.6 s (was 6.0–6.8 s) and view done 7.6–11.3 s.
+- Remaining cost per call: about 1.1 s before anything (session in the database), then quick plan
+  about 2 s and only then the writer (about 1 s to first token). The next experiment is one call
+  that plans and writes, or a writer that starts without waiting for the plan, reporting
+  before/after.
+
+`backend/scripts/bench_explore.py` replays the quick-plan and view requests against one or more
+provider/model pairs and reports quick-plan time, first-token time, total time and whether the
+finished source parses to an OpenUI `Page` root:
+
+```bash
+cd backend
+NEBIUS_API_KEY=... .venv/bin/python scripts/bench_explore.py --provider nebius
+NEBIUS_API_KEY=... .venv/bin/python scripts/bench_explore.py --provider nebius \
+  --model Qwen/Qwen3.8-27B \
+  --extra-body '{"chat_template_kwargs":{"enable_thinking":false}}'
+.venv/bin/python scripts/bench_explore.py --config targets.json --topic neuroscience
+```
+
+The benchmark needs real keys and therefore runs on the owner's machine; tests and this repo
+contain no secrets.
+
+### Open images
+
+When the plan has no image source, the stream starts a parallel Wikimedia Commons lookup after
+the target is built (search returns a direct `https` photo, its Commons page URL and the
+artist/licence as `credit`). It runs beside the view writer and research pass, is bounded by
+`EXPLORE_OPEN_IMAGES_TIMEOUT` (default 4 s) and never blocks the first content: a late result
+arrives as a `source`/`update` on the saved view. `EXPLORE_OPEN_IMAGES=false` turns it off (tests
+turn it off by default). The UI shows these and Monid image sources in an image gallery under
+the view header, with the credit and a link to the source page; the sources popover also shows
+`credit`. Sources normalize `credit` from Monid fields and keep it in the prompt.
 
 ### Branches and concepts
 
@@ -346,34 +459,50 @@ past its budget. A failure without billing adjusts back to zero; a client-side o
 keeps the reservation (Monid may have billed it), and failure statuses carry any reported billing
 so the reservation is reconciled to it when present.
 
-### Prefetch and its cost checkpoint
+### Prediction, prefetch and its cost checkpoint
 
-Hovering or keyboard-focusing a related item or a ghost for 500 ms calls `explore_prefetch`
-with the session, view, gesture, piece or ghost. The web debounces it, cancels it when the pointer
-leaves first and never fires it on touch; on the map, ghost hover comes from `SpatialMap`'s
-`hover` event. The action returns `{ok, key}` quickly and runs the orchestrator (plan plus Monid
-tools) in a background thread. The resulting plan, statuses and sources are kept in a process
-cache keyed by `(user, session, from view, gesture, normalized title)` for 2 minutes. `deeper`
-and `beside` on the same target title share one key, so hovering a related item warms the plan
-for a `deeper` click too while the saved view keeps the edge of the actual click. A matching
-stream still checks revisit dedupe first, then reuses the cached plan (waiting for an in-flight
-one instead of starting another), replays its statuses and sources, and goes straight to the UI
-agent with no second orchestrator call; the prefetched plan still passes the ask guard before it
-is saved. Hits and misses are logged per session as structured `explore prefetch` lines.
+Explore predicts the next click in the background without ever blocking the view writer.
 
-This is the cost checkpoint for prefetch: at most 2 prefetches in flight per session and at most
-6 per view; a prefetch's Monid spend is charged to the session's `cost_usd` budget whether or
-not the target is clicked. The prefetch cache and per-view counters are bounded by size and TTL
-(oldest evicted), and deleting a session purges its cached entries and counters. A stream waits
-at most about 10 seconds for an in-flight prefetch and then falls back to a normal orchestrator
-run. `explore_prefetch` (env `EXPLORE_PREFETCH`, default true) turns the whole path off without
-changing the normal Explore flow.
+- **Predictor interface** (`backend/app/explore/predict.py`): `predict(view, history, prefs)`
+  returns ranked candidates drawn only from what the view actually offers: concept links in its
+  OpenUI source, related cards and ghosts. `LLMPredictor` asks Explore's fast model (when
+  `EXPLORE_FAST_MODEL` is set) to rank them using the person's recent offered/clicked history and
+  preferences; without a fast model, or on any model error, a deterministic fallback orders them
+  and never invents a key. A per-person model can replace it without touching the stream,
+  prefetch cache or logging.
+- **While the view streams**: as soon as the first concept link appears, `start_predictions`
+  starts a background pass (never on the stream's critical path). Every offered concept gets a
+  short pre-warmed Curio card (`start_card` / `take_card`, bounded cache and limits), so clicking
+  a concept can show its card at once via `explore_card`; a miss returns null quickly and the
+  normal Curio stream answers. When the view is saved, any concepts/pieces that arrived later
+  are carded too, all offered keys are logged, and the top one or two related/ghost candidates
+  warm a tool-free plan.
+- **Hover/focus prefetch**: hovering or keyboard-focusing a related item or ghost for 500 ms
+  calls `explore_prefetch`, which runs the orchestrator plan in a background thread. Prefetch is
+  now tool-free: `run.monid` is cleared for the prefetch plan, so there is **no Monid spend
+  before a real click**, even when Monid is configured. The cached plan, statuses and sources
+  are keyed by `(user, session, from view, gesture, normalized title)` for 2 minutes; `deeper`
+  and `beside` on the same title share a key. A matching stream still checks revisit dedupe
+  first, then reuses the cached plan (waiting for an in-flight one instead of starting another)
+  and goes straight to the UI agent with no second orchestrator call; the prefetched plan still
+  passes the ask guard before it is saved.
+- **Limits and cancellation**: at most 2 plan prefetches in flight per session and 6 per view,
+  at most 4 concept cards in flight and 8 per view, bounded caches with TTL (oldest evicted),
+  and deleting a session purges its plan cache, cards, counters and prediction log. All
+  background work is a small daemon task with a cache key, not an agent loop. `EXPLORE_PREFETCH`
+  (default true) turns the whole path off without changing the normal Explore flow.
+- **Logging and hit rate**: `explore_clicks` records what was offered and what was clicked per
+  person; `explore_click` marks a click (or adds an unoffered click) and returns the hit rate,
+  `explore_predict_stats` reports `{offered, clicked, hit_rate}`, and structured
+  `explore predict session_id=... offered=... clicked=... hit_rate=...` lines are logged. If the
+  migration is not applied, these calls degrade to zero/empty and Explore still works.
 
 ### Streaming and cost control
 
 Actions are registered in `backend/app/actions/explore.py` (`min_role="student"`, not chat or MCP
 tools): `explore_sessions`, `explore_session`, `explore_start`, `explore_step`, `explore_prefetch`,
-`explore_known`, `explore_prefs`, `explore_profile` and `explore_delete`. `explore_profile` returns
+`explore_card`, `explore_click`, `explore_predict_stats`, `explore_known`, `explore_prefs`,
+`explore_profile` and `explore_delete`. `explore_profile` returns
 `{prefs, has_prefs}` so the first-time setup follows the person. `POST /explore/stream` runs
 through the same checks and emits one JSON object per `data:` line, in this order:
 

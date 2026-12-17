@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>View option B · Annotated plate</title>
+<style>
+  :root {
+    --bg: #f8f7f4; --subtle: #f3f2ee; --muted: #efeee9; --inset: #e6e4dd;
+    --fg: #1d1d1b; --secondary: #51554c; --faint: #686d62; --border: #dedcd4;
+    --amber: #efa220; --amber-soft: #f7e8cb;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body { font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .shell { min-height: 100vh; display: grid; grid-template-rows: 56px 1fr; }
+  header { display: flex; align-items: center; gap: 14px; padding: 0 28px; border-bottom: 1px solid var(--border); }
+  .crumb { color: var(--faint); font-size: 13px; } .top-title { font-weight: 600; }
+  .controls { margin-left: auto; display: flex; gap: 8px; }
+  .icon { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--subtle); color: var(--secondary); }
+  main { width: min(1180px, calc(100% - 88px)); margin: 0 auto; padding: 28px 0 48px; }
+  .title-row { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
+  .title-row h1 { margin: 0; font-size: 32px; letter-spacing: -0.025em; }
+  .title-row p { margin: 0; color: var(--faint); font-size: 13px; max-width: 24rem; text-align: right; }
+  .plate { display: grid; grid-template-columns: 1.15fr 0.85fr; border: 1px solid var(--border); border-radius: 20px; overflow: hidden; background: var(--bg); }
+  .figure { position: relative; padding: 22px; background: #fff; border-right: 1px solid var(--border); min-height: 440px; display: flex; align-items: center; justify-content: center; }
+  .figure img { max-width: 100%; max-height: 430px; object-fit: contain; display: block; }
+  .figure .credit { position: absolute; left: 22px; bottom: 14px; color: var(--faint); font-size: 11px; }
+  .figure .credit a { color: inherit; }
+  .callouts { padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }
+  .callout { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); text-decoration: none; color: var(--fg); }
+  .callout:hover, .callout:focus-visible { border-color: var(--amber); background: var(--amber-soft); outline: none; }
+  .callout .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--amber-soft); color: var(--secondary); font-size: 11px; font-weight: 700; }
+  .callout strong { display: block; font-weight: 600; font-size: 13px; }
+  .callout small { display: block; color: var(--faint); font-size: 11px; margin-top: 1px; }
+  .callout .go { color: var(--faint); font-size: 12px; }
+  .lower { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 18px; margin-top: 18px; }
+  .note { border: 1px solid var(--border); border-radius: 18px; padding: 20px 22px; background: var(--subtle); }
+  .note h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+  .note p { margin: 0 0 10px; font-size: 15px; line-height: 1.55; max-width: 42rem; }
+  .concept { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px 0 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); color: var(--fg); text-decoration: none; font-weight: 550; font-size: 0.93em; line-height: 1.55; cursor: pointer; }
+  .concept:hover, .concept:focus-visible { border-color: var(--amber); background: var(--amber-soft); outline: none; }
+  .concept b { font-weight: 700; color: var(--faint); font-size: 0.9em; }
+  .strip { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .strip figure { margin: 0; }
+  .strip img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--border); border-radius: 14px; display: block; background: #fff; }
+  .strip figcaption { margin-top: 6px; font-size: 11px; color: var(--faint); }
+  .strip figcaption a { color: inherit; }
+  .facts { display: flex; flex-direction: column; gap: 8px; }
+  .fact { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .fact:last-child { border-bottom: 0; }
+  .fact span { color: var(--faint); font-size: 12px; } .fact b { font-weight: 600; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <span class="crumb">Explore</span><span class="top-title">Neuroscience</span>
+    <div class="controls" aria-hidden="true"><span class="icon">▤</span><span class="icon">←</span><span class="icon">→</span><span class="icon">⌕</span></div>
+  </header>
+  <main>
+    <div class="title-row">
+      <h1>How neurons talk</h1>
+      <p>A labelled plate of the cell and the junction where it passes a signal on.</p>
+    </div>
+
+    <section class="plate">
+      <figure class="figure" style="margin:0">
+        <img src="assets/neuron.png" alt="Diagram of a multipolar neuron">
+        <div class="credit">Multipolar neuron · Blausen Medical · CC BY 3.0 · <a href="https://commons.wikimedia.org/wiki/File:Blausen_0657_MultipolarNeuron.png">Commons</a></div>
+      </figure>
+      <div class="callouts">
+        <a class="callout" href="#"><span class="n">1</span><span><strong>Dendrites</strong><small>Receive input from other neurons.</small></span><span class="go">↗</span></a>
+        <a class="callout" href="#"><span class="n">2</span><span><strong>Cell body</strong><small>Integrates the signals in the nucleus and organelles.</small></span><span class="go">↗</span></a>
+        <a class="callout" href="#"><span class="n">3</span><span><strong>Axon hillock</strong><small>Where the impulse is triggered.</small></span><span class="go">↗</span></a>
+        <a class="callout" href="#"><span class="n">4</span><span><strong>Axon</strong><small>Carries the action potential away.</small></span><span class="go">↗</span></a>
+        <a class="callout" href="#"><span class="n">5</span><span><strong>Synaptic terminals</strong><small>Release neurotransmitter onto the next cell.</small></span><span class="go">↗</span></a>
+      </div>
+    </section>
+
+    <div class="lower">
+      <section class="note">
+        <h2>Signal across the gap</h2>
+        <p>An impulse reaching the terminal opens calcium channels. Vesicles fuse and release <a class="concept" href="#"><b>↗</b>neurotransmitters</a> into the <a class="concept" href="#"><b>↗</b>synapse</a>, where they bind receptors on the next <a class="concept" href="#"><b>↗</b>neuron</a> or muscle cell.</p>
+        <p>Most neurons in the brain receive both <a class="concept" href="#"><b>↗</b>excitatory</a> and <a class="concept" href="#"><b>↗</b>inhibitory</a> inputs. The axon hillock adds them up; if the threshold is crossed, an <a class="concept" href="#"><b>↗</b>action potential</a> fires.</p>
+        <div class="strip">
+          <figure>
+            <img src="assets/synapse.jpg" alt="Chemical synapse illustration">
+            <figcaption>Christy Krames for NIH · Public domain · <a href="https://commons.wikimedia.org/wiki/File:Chemical_synapse_schema.jpg">Commons</a></figcaption>
+          </figure>
+          <figure>
+            <img src="assets/mri.jpg" alt="MRI scan of a human brain">
+            <figcaption>MRI brain · Public domain · <a href="https://commons.wikimedia.org/wiki/File:MRI_brain.jpg">Commons</a></figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <aside class="note">
+        <h2>At a glance</h2>
+        <div class="facts">
+          <div class="fact"><span>Synaptic cleft</span><b>~20 nm</b></div>
+          <div class="fact"><span>Impulse speed, myelinated</span><b>up to 120 m/s</b></div>
+          <div class="fact"><span>Neurons in the brain</span><b>~86 billion</b></div>
+          <div class="fact"><span>Glial cell types</span><b>astrocytes, oligodendrocytes, microglia, ependymal</b></div>
+        </div>
+        <figure style="margin:14px 0 0">
+          <img src="assets/glia.png" alt="Four types of glial cells" style="width:100%;aspect-ratio:16/10;object-fit:contain;border:1px solid var(--border);border-radius:14px;background:#fff;display:block">
+          <figcaption style="margin-top:6px;font-size:11px;color:var(--faint)">Glial cell types · Holly Fischer · CC BY 3.0 · <a href="https://commons.wikimedia.org/wiki/File:Glial_Cell_Types.png" style="color:inherit">Commons</a></figcaption>
+        </figure>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>
