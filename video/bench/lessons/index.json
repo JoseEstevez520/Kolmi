@@ -18,5 +18,65 @@
   "history-industrial-revolution": {
     "subject": "educational",
     "title": "La Revolución Industrial"
+  },
+  "course-spring-t1": {
+    "subject": "programming",
+    "title": "course-spring-t1"
+  },
+  "course-spring-t2": {
+    "subject": "programming",
+    "title": "course-spring-t2"
+  },
+  "course-spring-t8": {
+    "subject": "programming",
+    "title": "course-spring-t8"
+  },
+  "course-spring-t17": {
+    "subject": "programming",
+    "title": "course-spring-t17"
+  },
+  "course-spring-t38": {
+    "subject": "programming",
+    "title": "course-spring-t38"
+  },
+  "maths-pythagoras": {
+    "subject": "maths",
+    "title": "Pitágoras"
+  },
+  "maths-fractions": {
+    "subject": "maths",
+    "title": "Sumar fracciones"
+  },
+  "physics-newton-second-law": {
+    "subject": "educational",
+    "title": "Segunda ley de Newton"
+  },
+  "biology-cell-parts": {
+    "subject": "educational",
+    "title": "La célula"
+  },
+  "chemistry-states-of-matter": {
+    "subject": "educational",
+    "title": "Estados de la materia"
+  },
+  "geography-seasons": {
+    "subject": "educational",
+    "title": "Las estaciones"
+  },
+  "language-spanish-verb-tenses": {
+    "subject": "educational",
+    "title": "Tiempos verbales"
+  },
+  "economics-supply-demand": {
+    "subject": "educational",
+    "title": "Oferta y demanda"
+  },
+  "history-rome-republic-empire": {
+    "subject": "educational",
+    "title": "República e Imperio"
+  },
+  "health-food-groups": {
+    "subject": "educational",
+    "title": "Grupos de alimentos"
   }
 }

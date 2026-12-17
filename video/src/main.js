@@ -22,13 +22,13 @@ const starts = data.starts?.length === beats.length ? data.starts : beats.map((_
 const total = data.total ?? starts[starts.length - 1] + 3
 
 if (!data.subtitles) root.querySelector('#sub').style.display = 'none'
-const tl = buildStage(root, beats, starts, total)
+const tl = buildStage(root, beats, starts, total, data.lead ?? 0)
 root.setAttribute('data-duration', total.toFixed(6))
 window.__timelines.main = tl
 window.__VIDEO_REPORT__ = {
   errors: (parsed.meta?.errors ?? []).map((e) => e.message ?? String(e)),
   problems: beats.flatMap((b, i) => b.problems.map((p) => `Beat ${i + 1}: ${p}`)),
-  overflow: measureOverflow(root, tl, starts),
+  overflow: measureOverflow(root, tl, starts.map((t, i) => (i === 0 ? data.lead ?? 0 : t))),
   sounds: soundEvents(beats),
   beats: beats.length,
   duration: total,

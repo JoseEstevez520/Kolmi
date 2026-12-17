@@ -14,14 +14,14 @@ const Transform = {
       operation: z.string().describe('Such as "x => x * 2"'),
       output: z.array(z.string()),
     }),
-  layout(name, { input = [], operation = '', output = [] }, y) {
-    const a = PIECES.Cells(`${name}.in`, { items: input, index: false }, y)
+  layout(name, { input = [], operation = '', output = [] }, y, B = { x: 1085, w: 780 }) {
+    const a = PIECES.Cells(`${name}.in`, { items: input, index: false }, y, B)
     const opY = y + a.height + 14
     const op = [
-      { k: `${name}.arrow`, e: `${name}.op`, x: 1085, y: opY, w: 90, h: 50, t: '↓', c: 'text mono center muted' },
-      { k: `${name}.op`, e: `${name}.op`, x: 1180, y: opY, w: 600, h: 50, t: operation, c: 'text mono muted' },
+      { k: `${name}.arrow`, e: `${name}.op`, x: B.x, y: opY, w: 90, h: 50, t: '↓', c: 'text mono center muted' },
+      { k: `${name}.op`, e: `${name}.op`, x: B.x + 95, y: opY, w: B.w - 180, h: 50, t: operation, c: 'text mono muted' },
     ]
-    const b = PIECES.Cells(`${name}.out`, { items: output, index: false }, opY + 64)
+    const b = PIECES.Cells(`${name}.out`, { items: output, index: false }, opY + 64, B)
     return { prims: [...a.prims, ...op, ...b.prims], height: opY + 64 + b.height - y, width: Math.max(a.width, b.width) }
   },
   check(props, where, add) {

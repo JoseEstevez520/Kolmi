@@ -39,7 +39,7 @@ export function look(c, T) {
   return { bg, fg, op, deco }
 }
 
-export function buildStage(root, beats, starts, total) {
+export function buildStage(root, beats, starts, total, lead = 0) {
   const T = tokens()
   const titleEl = root.querySelector('#title')
   const layerEl = root.querySelector('#layer')
@@ -77,11 +77,14 @@ export function buildStage(root, beats, starts, total) {
   for (const b of beats) for (const p of b.prims) { make(p); }
   for (const [k, el] of els) gsap.set(el, { opacity: 0 })
 
+  titleEl.textContent = beats[0].title
   beats.forEach((b, i) => {
-    const t0 = starts[i]
+    // With a lead-in (the voice starts later than the video), the first beat enters like any other,
+    // at the moment its voice starts: frame 0 shows the title and nothing else.
+    const t0 = i === 0 ? lead : starts[i]
     const a = prev(i)
     const n = new Map(b.prims.map((p) => [p.k, p]))
-    if (i === 0) {
+    if (i === 0 && !lead) {
       // The first beat is fully drawn from the first frame.
       for (const p of b.prims) {
         const el = els.get(p.k)
@@ -93,7 +96,7 @@ export function buildStage(root, beats, starts, total) {
       return
     }
     const prevBeat = beats[i - 1]
-    if (b.title !== prevBeat.title) tl.set(titleEl, { textContent: b.title }, t0)
+    if (prevBeat && b.title !== prevBeat.title) tl.set(titleEl, { textContent: b.title }, t0)
     tl.set(subEl, { textContent: b.say }, t0)
     for (const k of new Set([...a.keys(), ...n.keys()])) {
       const pa = a.get(k), pn = n.get(k)

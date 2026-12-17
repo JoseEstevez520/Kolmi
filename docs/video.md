@@ -81,24 +81,36 @@ ignores them; determinism is shown by the frame comparison above, not by lint).
   and the educational criteria discourage it, nothing enforces it.
 - Language: the voice speaks the class language; a page in another language is read in it.
 
-## Model cost: the same video four ways (baseline, old catalogue)
+## Model cost, measured with the API's own `usage`
 
-Measured with the API's own `usage` (Nebius Token Factory, `deepseek-ai/DeepSeek-V4.1-Flash-1017`, temperature 0, 2
-repetitions per cell, `video/bench`). Money at DeepSeek's list price for its flash model ($0.30 / $1.20 per 1M tokens, cached
-input $0.006; Nebius' own price could not be read, so it is not used). Retries are billed. **The OpenUI arm was measured with the
-earlier scenes-and-parts catalogue, which has since been replaced by beats and stable pieces: repeat arm (a) before quoting it.**
+Nebius Token Factory, `deepseek-ai/DeepSeek-V4.1-Flash-1017` (a reasoning model: output tokens include its thinking), temperature 0,
+3 lessons x 3 repetitions per cell, validated by the real parser (OpenUI and JSON arms) or by the spec's own shape checks. Money at
+DeepSeek's list price for its flash model ($0.30 / $1.20 per 1M tokens): Nebius' price could not be read. Retries are billed.
+Source: `video/bench` (`node bench/report.mjs`).
 
-| Lesson | (a) OpenUI Lang | (b) same plan as JSON | (c) HyperFrames HTML by hand | (d) Remotion TSX |
-|---|--:|--:|--:|--:|
-| programming-map, total tokens | 4,665 | 5,847 (1.25x) | 144,223 (31x), 0% valid | 36,592 (7.8x) |
-| programming-map, money | $0.0027 | $0.0026 (0.99x) | $0.113 (42x) | $0.040 (15x) |
-| maths, total tokens | 3,074 | 3,847 (1.25x) | 135,095 (44x), 0% valid | 26,641 (8.7x) |
-| maths, money | $0.0019 | $0.0022 (1.17x) | $0.109 (57x) | $0.027 (14x) |
+**With the current catalogue (beats and stable pieces), repeated 2026-12-17:**
 
-What it says, and does not: against writing HyperFrames HTML or Remotion code by hand the compact plan is 8x to 44x cheaper in model
-tokens, and the hand-written HyperFrames arm never produced a file that passed `hyperframes lint` in 3 tries. Against the same plan as
-JSON the advantage is small (1.25x in tokens, about 1x in money, because the JSON arm needed fewer retries): the gain over JSON is
-not the headline. The headline "about 1/5" holds against hand-written code, not against JSON. Caveats: one model, a reasoning model
-(output tokens include its reasoning, 40-55%), temperature 0 so repetitions barely vary, two lessons, two repetitions. Voice and render
-costs are separate (Piper is free; the render is CPU time, about 4x real time on a small VM). Generative-video models bill per second
-and are priced apart in the report (`node bench/report.mjs`), with cited prices.
+| | (a) OpenUI Lang plan | (b) the same plan as JSON | (e) the reference series' `.mjs` spec |
+|---|--:|--:|--:|
+| mean tokens per video (3 lessons) | 7,627 | 10,980 (1.4x) | 26,718 (3.5x) |
+| passed the gate on the first attempt | 8 / 9 | 6 / 9 | 5 / 9 |
+| mean money per video | $0.0064 | $0.0073 (1.1x) | $0.0247 (3.9x) |
+
+Static size of the same finished video (`dom-leer`, counted by the API as input): the series' own `05-dom-leer.mjs` 1,602 tokens (4,404
+characters), this repo's first `.oui` 1,725 (4,913), and after compaction 1,419 (4,002): inherited pieces (a beat that lists none keeps the
+previous beat's), a lit line as a plain number and bare element ids that light the same element in every piece (`"a"` instead of
+`"tree.a"` and `"page.a"`). So the finished artifact is about as long as the series' format, 11% shorter once compacted. What costs
+tokens is not the artifact but the writing of it: with the series' format the model must also invent coordinates, sizes and helper calls
+(3.5x the tokens in the same conditions), which the plan leaves to the engine. Caveats: one model, one provider, 9 runs per arm,
+temperature 0; arm (e)'s gate only checks shape and bounds (weaker than ours); (e) and (a) were asked for a video of about a minute and a half.
+
+**With the earlier scenes-and-parts catalogue (replaced since), against writing the video as code by hand (2 repetitions, 2 lessons):**
+
+| | (a) OpenUI Lang | (c) HyperFrames HTML by hand | (d) Remotion TSX |
+|---|--:|--:|--:|
+| programming-map, tokens | 4,665 | 144,223 (31x), never passed `hyperframes lint` in 3 tries | 36,592 (7.8x) |
+| maths, tokens | 3,074 | 135,095 (44x), same | 26,641 (8.7x) |
+
+Those hand-written arms asked for a simpler deliverable (3 to 5 static scenes), so they understate what an animated video of beats would
+cost them. Not repeated with the new catalogue. Voice and render costs are separate (Piper is free; the render is CPU time, about 4x real
+time on a small VM). Generative-video models bill per second and are priced apart in the report, with cited prices.

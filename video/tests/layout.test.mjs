@@ -49,7 +49,7 @@ test('marks light the element they name, in every piece that carries it', () => 
 test('a mark on nothing, a piece too tall and a wide row are reported with the beat', () => {
   const bad = parse('root = Video("t", [s])\ns = Screen("T", [b])\nr = Cells(["a"])\nb = Beat("x.", [r], [], {"r.9": "solid"})')
   assert.match(layoutVideo(bad)[0].problems[0], /matches no element/)
-  const tall = parse(`root = Video("t", [s])\ns = Screen("T", [b])\nb1 = Browser("a", [["a","x"],["b","x"],["c","x"],["d","x"],["e","x"]])\nt = Tree([["a","a"],["b","b","a"],["c","c","b"],["d","d","c"]])\nb = Beat("x.", [b1, t])`)
+  const tall = parse(`root = Video("t", [s])\ns = Screen("T", [b], k)\nk = Code(["x"])\nb1 = Browser("a", [["a","x"],["b","x"],["c","x"],["d","x"],["e","x"]])\nt = Tree([["a","a"],["b","b","a"],["c","c","b"],["d","d","c"]])\nb = Beat("x.", [b1, t])`)
   assert.match(layoutVideo(tall)[0].problems.join(' '), /need \d+px of the \d+px/)
   const wide = parse('root = Video("t", [s])\ns = Screen("T", [b])\nc = Cells(["aaaaaaaaaaaa","b","c","d","e","f","g","h"])\nb = Beat("x.", [c])')
   assert.match(layoutVideo(wide)[0].problems.join(' '), /wide/)
@@ -69,4 +69,15 @@ test('a screen without code centres its pieces instead of leaving the left half 
   const [beat] = layoutVideo(v)
   const item = beat.prims.find((p) => p.k === 'l.a')
   assert.equal(item.x + item.w / 2, 960 - 40 + 40, 'the item is centred on the frame')
+})
+
+test('without code the engine composes by the pieces a screen shows, once per screen', () => {
+  const one = layoutVideo(parse('root = Video("t", [s])\ns = Screen("T", [a])\nt = Table("x", [["a", "b"]])\na = Beat("x.", [t])'))[0]
+  const cell = one.prims.find((p) => p.k === 't.a')
+  assert.ok(cell.x >= 340 && cell.x + 250 + 8 + 522 <= 1580 + 300, 'one piece takes the wide centred region')
+  const two = layoutVideo(parse('root = Video("t", [s])\ns = Screen("T", [a, b])\nl = List([["a", "x"]])\nt = Table("x", [["a", "b"]])\na = Beat("x.", [l])\nb = Beat("y.", [l, t])'))
+  const first = two[0].prims.find((p) => p.k === 'l.a')
+  const later = two[1].prims.find((p) => p.k === 'l.a')
+  assert.deepEqual([first.x, first.y], [later.x, later.y], 'a piece does not move when another appears')
+  assert.ok(two[1].prims.find((p) => p.k === 't.a').x > later.x + later.w - 1, 'the second piece takes the other column')
 })

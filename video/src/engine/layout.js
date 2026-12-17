@@ -15,46 +15,51 @@ export const SIDE = { x: 60, w: 1000, top: 200, pitch: 66, lineH: 58, maxColumns
 const MONO = 19 // px per character of the 31 px monospace
 const box = (k, e, x, y, w, h, t = '', c = 'box') => ({ k, e, x, y, w, h, t, c })
 const text = (k, e, x, y, t, c = '', w = COLUMN.w) => ({ k, e, x, y, w, h: 56, t, c: 'text ' + c })
+// Where a piece may draw: a region of the frame. Pieces take it as their last argument; the default is
+// the right-hand column that sits beside a code listing.
+const COL = { x: COLUMN.x, w: COLUMN.w }
 // Lines are not elements a mark can light: only the boxes they join are.
 const line = (k, e, x1, y1, x2, y2, c = '') => ({ k, e: null, l: [x1, y1, x2, y2], c })
 const rowWidth = (n, w, gap) => n * w + (n - 1) * gap
 
-/** The pieces: each takes (name, props, top) and returns { prims, height }. */
+/** The pieces: each takes (name, props, top, box) and returns { prims, height }. */
 export const PIECES = {
-  Cells(name, { items = [], label = '', index = true }, y) {
+  Cells(name, { items = [], label = '', index = true }, y, B = COL) {
     const w = Math.max(90, MONO * Math.max(1, ...items.map((s) => String(s).length)) + 36)
     const prims = []
     let top = y
     if (label) {
-      prims.push(text(`${name}.label`, `${name}.label`, COLUMN.x, top, label, 'muted small'))
+      prims.push(text(`${name}.label`, `${name}.label`, B.x, top, label, 'muted small', B.w))
       top += 44
     }
+    // A wide region centres its row; the column beside code keeps it left-aligned.
+    const x0 = B.w > COLUMN.w ? B.x + (B.w - rowWidth(items.length, w, 8)) / 2 : B.x
     items.forEach((v, i) => {
-      const x = COLUMN.x + i * (w + 8)
+      const x = x0 + i * (w + 8)
       prims.push(box(`${name}.${i}`, `${name}.${i}`, x, top, w, 90, String(v), 'box mono center'))
       if (index) prims.push(box(`${name}.${i}i`, `${name}.${i}`, x, top + 94, w, 40, String(i), 'text muted center small'))
     })
     return { prims, height: top - y + 90 + (index ? 44 : 0), width: rowWidth(items.length, w, 8) }
   },
 
-  Vars(name, { entries = [] }, y) {
+  Vars(name, { entries = [] }, y, B = COL) {
     const prims = entries.flatMap(([n, v], i) => [
-      box(`${name}.${n}n`, `${name}.${n}`, COLUMN.x, y + i * 92, 240, 68, n, 'text mono right muted'),
-      box(`${name}.${n}`, `${name}.${n}`, COLUMN.x + 256, y + i * 92, 524, 68, v, 'box mono'),
+      box(`${name}.${n}n`, `${name}.${n}`, B.x, y + i * 92, 240, 68, n, 'text mono right muted'),
+      box(`${name}.${n}`, `${name}.${n}`, B.x + 256, y + i * 92, B.w - 256, 68, v, 'box mono'),
     ])
     return { prims, height: entries.length * 92 - 24 }
   },
 
-  Table(name, { title = '', rows = [] }, y) {
-    const prims = [text(`${name}.title`, `${name}.title`, COLUMN.x, y, title, 'muted', COLUMN.w)]
+  Table(name, { title = '', rows = [] }, y, B = COL) {
+    const prims = [text(`${name}.title`, `${name}.title`, B.x, y, title, 'muted', B.w)]
     rows.forEach(([a, b], i) => {
-      prims.push(box(`${name}.${a}k`, `${name}.${a}`, COLUMN.x, y + 66 + i * 76, 250, 66, a, 'box mono'))
-      prims.push(box(`${name}.${a}`, `${name}.${a}`, COLUMN.x + 258, y + 66 + i * 76, 522, 66, b, 'box mono'))
+      prims.push(box(`${name}.${a}k`, `${name}.${a}`, B.x, y + 66 + i * 76, 250, 66, a, 'box mono'))
+      prims.push(box(`${name}.${a}`, `${name}.${a}`, B.x + 258, y + 66 + i * 76, B.w - 258, 66, b, 'box mono'))
     })
     return { prims, height: 66 + rows.length * 76 - 10 }
   },
 
-  Tree(name, { nodes = [] }, y) {
+  Tree(name, { nodes = [] }, y, B = COL) {
     const by = new Map(nodes.map(([id, label, parent]) => [id, { id, label, parent: parent || null, kids: [] }]))
     for (const n of by.values()) if (n.parent && by.has(n.parent)) by.get(n.parent).kids.push(n)
     const roots = [...by.values()].filter((n) => !n.parent || !by.has(n.parent))
@@ -66,9 +71,9 @@ export const PIECES = {
     }
     roots.forEach((r) => walk(r, 0))
     const w = 200
-    const spacing = Math.min(260, leaves.length > 1 ? (COLUMN.w - w) / (leaves.length - 1) : 260)
+    const spacing = Math.min(B.w > COLUMN.w ? 340 : 260, leaves.length > 1 ? (B.w - w) / (leaves.length - 1) : 260)
     const span = (leaves.length - 1) * spacing
-    const x0 = COLUMN.x + COLUMN.w / 2 - span / 2
+    const x0 = B.x + B.w / 2 - span / 2
     leaves.forEach((n, i) => (n.cx = x0 + i * spacing))
     const place = (n) => {
       n.kids.forEach(place)
@@ -87,31 +92,31 @@ export const PIECES = {
     return { prims, height: depth * 140 + 72, leaves: leaves.length }
   },
 
-  Browser(name, { title = '', items = [] }, y) {
+  Browser(name, { title = '', items = [] }, y, B = COL) {
     const h = 172 + Math.max(0, items.length - 1) * 74
     const prims = [
-      box(name, name, COLUMN.x, y, COLUMN.w, h, '', 'win'),
-      box(`${name}.dots`, name, COLUMN.x + 22, y + 18, 90, 16, '<i></i><i></i><i></i>', 'dots'),
-      box(`${name}.url`, name, COLUMN.x + 130, y + 8, COLUMN.w - 150, 40, title, 'text mono small muted'),
+      box(name, name, B.x, y, B.w, h, '', 'win'),
+      box(`${name}.dots`, name, B.x + 22, y + 18, 90, 16, '<i></i><i></i><i></i>', 'dots'),
+      box(`${name}.url`, name, B.x + 130, y + 8, B.w - 150, 40, title, 'text mono small muted'),
     ]
     items.forEach(([id, t], i) =>
-      prims.push(box(`${name}.${id}`, `${name}.${id}`, COLUMN.x + 40, y + 85 + i * 74, 700, 62, item(t), 'item')),
+      prims.push(box(`${name}.${id}`, `${name}.${id}`, B.x + 40, y + 85 + i * 74, B.w - 80, 62, item(t), 'item')),
     )
     return { prims, height: h }
   },
 
-  List(name, { items = [] }, y) {
-    const prims = items.map(([id, t], i) => box(`${name}.${id}`, `${name}.${id}`, COLUMN.x + 40, y + i * 76, 700, 62, item(t), 'item'))
+  List(name, { items = [] }, y, B = COL) {
+    const prims = items.map(([id, t], i) => box(`${name}.${id}`, `${name}.${id}`, B.x + 40, y + i * 76, B.w - 80, 62, item(t), 'item'))
     return { prims, height: items.length * 76 - 14 }
   },
 
-  Console(name, { lines = [] }, y) {
-    const prims = lines.map((l, i) => box(`${name}.${i}`, `${name}.${i}`, COLUMN.x, y + i * 70, COLUMN.w, 60, esc(l), 'text mono out'))
+  Console(name, { lines = [] }, y, B = COL) {
+    const prims = lines.map((l, i) => box(`${name}.${i}`, `${name}.${i}`, B.x, y + i * 70, B.w, 60, esc(l), 'text mono out'))
     return { prims, height: lines.length * 70 - 10 }
   },
 
-  Note(name, { text: t = '' }, y) {
-    return { prims: [box(name, name, COLUMN.x, y, COLUMN.w, 90, esc(t), 'text eq')], height: 90 }
+  Note(name, { text: t = '' }, y, B = COL) {
+    return { prims: [box(name, name, B.x, y, B.w, 90, esc(t), 'text eq')], height: 90 }
   },
 }
 
@@ -155,29 +160,66 @@ export function codePrims(lines, screen, hl) {
   }))
 }
 
+// Regions of the frame a piece may take. With code on the left, everything goes in the column beside it.
+// Without code the engine composes from the pieces a screen shows: one piece gets a wide centred region,
+// two or more are split over two columns. The choice is made once per screen, from every piece its beats
+// show, so a piece never jumps between layouts when another one appears.
+const REGIONS = {
+  column: [{ x: COLUMN.x, w: COLUMN.w }],
+  one: [{ x: 340, w: 1240 }],
+  two: [{ x: 90, w: 840 }, { x: 990, w: 840 }],
+}
+
+/** Which region each of a screen's pieces (by name, in order of first appearance) takes. */
+export function compose(hasCode, names) {
+  if (hasCode) return { regions: REGIONS.column, of: new Map(names.map((n) => [n, 0])) }
+  if (names.length <= 1) return { regions: REGIONS.one, of: new Map(names.map((n) => [n, 0])) }
+  const half = Math.ceil(names.length / 2)
+  return { regions: REGIONS.two, of: new Map(names.map((n, i) => [n, names.length === 2 ? i : i < half ? 0 : 1])) }
+}
+
 /**
  * The model's beats as primitive lists.
  * video = { screens: [{ title, code: string[]|null, beats: [{ say, show: [{ name, kind, props }], hl, mark }] }] }
- * -> [{ say, title, screen, prims: [...], fit: { bottom, columns } }]
+ * -> [{ say, title, screen, prims: [...], problems, bottom }]
  */
 export function layoutVideo(video, pieces = PIECES) {
   const out = []
   video.screens.forEach((screen, si) => {
+    const names = [...new Set(screen.beats.flatMap((b) => b.show.map((p) => p.name)))]
+    const { regions, of } = compose(Boolean(screen.code), names)
+    // First pass: how tall is the tallest stack in each region over the screen's beats?
+    const tallest = regions.map(() => 0)
+    if (!screen.code) {
+      for (const beat of screen.beats) {
+        const used = regions.map(() => 0)
+        for (const piece of beat.show) {
+          const make = pieces[piece.kind]
+          if (!make) continue
+          const r = of.get(piece.name)
+          used[r] += make(piece.name, piece.props ?? {}, 0, regions[r]).height + COLUMN.gap
+        }
+        used.forEach((h, r) => (tallest[r] = Math.max(tallest[r], h - COLUMN.gap)))
+      }
+    }
+    const room = COLUMN.bottom - COLUMN.top
+    const offset = tallest.map((h) => (screen.code ? 0 : Math.max(0, Math.floor((room - h) / 2))))
     for (const beat of screen.beats) {
       const prims = screen.code ? codePrims(screen.code, si, beat.hl ?? []) : []
-      let y = COLUMN.top
+      const ys = regions.map((_, r) => COLUMN.top + offset[r])
       const problems = []
-      beat.show.forEach((piece, n) => {
+      beat.show.forEach((piece) => {
         const make = pieces[piece.kind]
         if (!make) {
           problems.push(`unknown piece ${piece.kind}`)
           return
         }
-        const r = make(piece.name, piece.props ?? {}, y)
-        for (const p of r.prims) prims.push(p)
-        y += r.height + COLUMN.gap
-        if (r.width && r.width > COLUMN.w) problems.push(`${piece.name}: ${piece.kind} is ${r.width}px wide; the column has ${COLUMN.w}`)
-        if (piece.kind === 'Tree' && r.leaves > 4) problems.push(`${piece.name}: Tree has ${r.leaves} leaves; at most 4`)
+        const r = of.get(piece.name)
+        const res = make(piece.name, piece.props ?? {}, ys[r], regions[r])
+        for (const p of res.prims) prims.push(p)
+        ys[r] += res.height + COLUMN.gap
+        if (res.width && res.width > regions[r].w) problems.push(`${piece.name}: ${piece.kind} is ${res.width}px wide; its space has ${regions[r].w}`)
+        if (piece.kind === 'Tree' && res.leaves > 4) problems.push(`${piece.name}: Tree has ${res.leaves} leaves; at most 4`)
       })
       for (const p of prims) {
         if (p.l || p.html || !p.t) continue
@@ -185,19 +227,15 @@ export function layoutVideo(video, pieces = PIECES) {
         const plain = String(p.t).replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, ' ')
         if (plain.length > max) problems.push(`"${plain.slice(0, 24)}" is ${plain.length} characters and its box holds ${max}: shorten it (${p.k})`)
       }
-      const bottom = y - COLUMN.gap
-      if (bottom > COLUMN.bottom) problems.push(`the pieces need ${bottom - COLUMN.top}px of the ${COLUMN.bottom - COLUMN.top}px available`)
+      const bottom = Math.max(...ys) - COLUMN.gap
+      regions.forEach((_, r) => {
+        const used = ys[r] - COLUMN.gap - (COLUMN.top + offset[r])
+        if (used > room) problems.push(`the pieces need ${used}px of the ${room}px available`)
+      })
       for (const [e, state] of Object.entries(beat.mark ?? {})) {
         let hit = false
         for (const p of prims) if (p.e && (p.e === e || (!e.includes('.') && p.e.endsWith('.' + e)))) { p.c += ' ' + state; hit = true }
         if (!hit) problems.push(`mark ${JSON.stringify(e)} matches no element in this beat`)
-      }
-      // Without code on the left the pieces would hug the right half of an empty frame: centre them.
-      if (!screen.code) {
-        const dx = (FRAME.w - COLUMN.w) / 2 - COLUMN.x
-        for (const p of prims) {
-          if (p.l) { p.l[0] += dx; p.l[2] += dx } else p.x += dx
-        }
       }
       out.push({ say: beat.say, title: screen.title, screen: si, prims, problems, bottom })
     }
