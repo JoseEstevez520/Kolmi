@@ -1,11 +1,12 @@
 <script setup>
 import { onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { SidebarLayout } from 'elastic-ui'
+import { SidebarLayout, SidebarLayoutHeader } from 'elastic-ui'
 import AppSidebar from '../components/AppSidebar.vue'
 import ExploreView from './ExploreView.vue'
 import { createExploreStore } from '../lib/explore.js'
 import { createFixtureTransport } from '../lib/explore-fixtures.js'
+import { zen } from '../lib/zen.js'
 
 // Development only (/dev/explore): the real Explore screen against a fixture session, with the
 // stream simulated and no backend, inside the app's sidebar (with its past sessions). With no
@@ -36,10 +37,26 @@ onMounted(async () => {
 </script>
 
 <template>
-  <SidebarLayout>
+  <SidebarLayout :bare="zen">
     <AppSidebar :store="store" />
-    <main class="min-w-0 flex-1">
-      <ExploreView :store="store" :reader-stream="fakeReader" />
-    </main>
+    <div class="@container min-w-0 flex-1">
+      <SidebarLayoutHeader keep-room class="shadow-none">
+        <template #end>
+          <div id="header-actions" class="header-actions flex items-center gap-2 empty:hidden" />
+        </template>
+      </SidebarLayoutHeader>
+      <div class="pointer-events-none fixed inset-x-0 top-0 z-30 flex h-14 items-center">
+        <div id="zen-actions" class="article pointer-events-auto flex justify-end bg-bg empty:hidden" />
+      </div>
+      <main class="pt-4 pb-24">
+        <ExploreView :store="store" :reader-stream="fakeReader" />
+      </main>
+    </div>
   </SidebarLayout>
 </template>
+
+<style scoped>
+.header-actions {
+  margin-right: max(0px, (100cqw - min(var(--article-width, 46rem), 100cqw - 2.5rem)) / 2 - 3.25rem);
+}
+</style>

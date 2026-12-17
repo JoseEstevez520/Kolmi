@@ -28,6 +28,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Map as MapIcon,
+  Maximize2,
+  Minimize2,
   Pencil,
   Plus,
   SlidersHorizontal,
@@ -46,8 +48,10 @@ import {
   isIntentEvent,
   normalizeTitle,
 } from '../lib/explore-prefetch.js'
+import { useIdleChrome } from '../lib/idleChrome.js'
 import { motionOn } from '../lib/motion.js'
 import { streamReader } from '../lib/reader.js'
+import { exitZen, toggleZen, zen } from '../lib/zen.js'
 
 // Explore: a topic starts from one blank field, a light setup the first time, and then one
 // generated view at a time replaced in place. Every block, related item and text span is a piece
@@ -76,6 +80,20 @@ const contextPiece = ref(null)
 const curio = ref(null)
 const scroller = ref(null)
 const readerRunner = computed(() => props.readerStream || streamReader)
+const headerBar = ref(null)
+const { hidden: headerHidden } = useIdleChrome(zen, headerBar, zen)
+const headerFade = computed(() => [
+  'transition-opacity motion-reduce:transition-none',
+  headerHidden.value ? 'opacity-0 duration-100' : 'duration-200',
+])
+
+// As with a note's controls and the reader's bar: in the header only where there is room beside
+// the breadcrumbs; narrower screens keep the controls atop the page. In zen mode they move to
+// the app's full-screen row over the faded header.
+const roomyQuery = matchMedia('(min-width: 1024px)')
+const roomy = ref(roomyQuery.matches)
+const onRoomy = () => (roomy.value = roomyQuery.matches)
+roomyQuery.addEventListener('change', onRoomy)
 
 // A failed or cancelled start can leave a saved session with no views: that is the start
 // screen, not an empty session waiting on a skeleton.
@@ -532,6 +550,11 @@ function onTouchEnd() {
 
 function onKeydown(event) {
   if (event.key === 'Escape') {
+    if (zen.value && !event.defaultPrevented && !setupOpen.value) {
+      event.preventDefault()
+      exitZen()
+      return
+    }
     if (state.streaming) {
       event.preventDefault()
       stopStream()
@@ -607,6 +630,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  roomyQuery.removeEventListener('change', onRoomy)
+  exitZen()
   prefetchScheduler.cancel()
   window.removeEventListener('wheel', onWheel)
   window.removeEventListener('touchstart', onTouchStart)
@@ -662,67 +687,92 @@ onBeforeUnmount(() => {
     </div>
 
     <template v-else>
-      <div
-        class="sticky top-[var(--page-header-height,0px)] z-30 flex items-center gap-1.5 bg-bg px-3 py-2 sm:px-4"
-      >
-        <Tooltip :content="state.mapOpen ? t('explore.backToView') : t('explore.map.open')">
-          <Button
-            variant="ghost"
-            size="icon"
-            class="size-9 rounded-xl bg-bg-muted hover:bg-bg-inset"
-            :class="state.mapOpen && 'bg-bg-inset text-fg'"
-            :icon="MapIcon"
-            :disabled="state.streaming || !state.session"
-            :aria-label="state.mapOpen ? t('explore.backToView') : t('explore.map.open')"
-            :title="state.mapOpen ? t('explore.backToView') : t('explore.map.open')"
-            @click="toggleMap"
-          />
-        </Tooltip>
-        <Tooltip :content="t('explore.back')">
-          <Button
-            variant="ghost"
-            size="icon"
-            class="size-9 rounded-xl bg-bg-muted hover:bg-bg-inset"
-            :icon="ChevronLeft"
-            :disabled="!store.canBack || state.streaming || state.mapOpen"
-            :aria-label="t('explore.back')"
-            :title="t('explore.back')"
-            @click="goBack"
-          />
-        </Tooltip>
-        <Tooltip :content="t('explore.forward')">
-          <Button
-            variant="ghost"
-            size="icon"
-            class="size-9 rounded-xl bg-bg-muted hover:bg-bg-inset"
-            :icon="ChevronRight"
-            :disabled="!store.canForward || state.streaming || state.mapOpen"
-            :aria-label="t('explore.forward')"
-            :title="t('explore.forward')"
-            @click="goForward"
-          />
-        </Tooltip>
-        <Tooltip :content="t('explore.profile')">
-          <Button
-            variant="ghost"
-            size="icon"
-            class="size-9 rounded-xl bg-bg-muted hover:bg-bg-inset"
-            :icon="SlidersHorizontal"
-            :disabled="state.streaming"
-            :aria-label="t('explore.profile')"
-            :title="t('explore.profile')"
-            @click="openProfile"
-          />
-        </Tooltip>
-        <Badge
-          v-if="state.session?.topic"
-          variant="soft"
-          size="md"
-          :icon="exploreIcon('brain')"
-          class="ml-1 max-w-[45vw]"
-        >
-          <span class="truncate">{{ state.session.topic }}</span>
-        </Badge>
+      <!-- The same row as the reader and writing a note: in the app's header, or over the faded
+           header in full screen. Narrow screens keep it atop the page. -->
+      <div :class="!zen && !roomy ? 'sticky top-14 z-20 bg-bg px-4 py-2' : 'contents'">
+        <Teleport defer :to="zen ? '#zen-actions' : '#header-actions'" :disabled="!zen && !roomy">
+          <div
+            ref="headerBar"
+            :class="[
+              'flex min-w-0 items-center gap-1.5',
+              zen || !roomy ? 'w-full' : undefined,
+              headerFade,
+            ]"
+            :inert="headerHidden"
+          >
+            <Tooltip :content="state.mapOpen ? t('explore.backToView') : t('explore.map.open')">
+              <Button
+                variant="ghost"
+                size="icon"
+                class="size-9 rounded-xl bg-bg-muted hover:bg-bg-inset"
+                :class="state.mapOpen && 'bg-bg-inset text-fg'"
+                :icon="MapIcon"
+                :disabled="state.streaming || !state.session"
+                :aria-label="state.mapOpen ? t('explore.backToView') : t('explore.map.open')"
+                :title="state.mapOpen ? t('explore.backToView') : t('explore.map.open')"
+                @click="toggleMap"
+              />
+            </Tooltip>
+            <Tooltip :content="t('explore.back')">
+              <Button
+                variant="ghost"
+                size="icon"
+                class="size-9 rounded-xl bg-bg-muted hover:bg-bg-inset"
+                :icon="ChevronLeft"
+                :disabled="!store.canBack || state.streaming || state.mapOpen"
+                :aria-label="t('explore.back')"
+                :title="t('explore.back')"
+                @click="goBack"
+              />
+            </Tooltip>
+            <Tooltip :content="t('explore.forward')">
+              <Button
+                variant="ghost"
+                size="icon"
+                class="size-9 rounded-xl bg-bg-muted hover:bg-bg-inset"
+                :icon="ChevronRight"
+                :disabled="!store.canForward || state.streaming || state.mapOpen"
+                :aria-label="t('explore.forward')"
+                :title="t('explore.forward')"
+                @click="goForward"
+              />
+            </Tooltip>
+            <Tooltip :content="t('explore.profile')">
+              <Button
+                variant="ghost"
+                size="icon"
+                class="size-9 rounded-xl bg-bg-muted hover:bg-bg-inset"
+                :icon="SlidersHorizontal"
+                :disabled="state.streaming"
+                :aria-label="t('explore.profile')"
+                :title="t('explore.profile')"
+                @click="openProfile"
+              />
+            </Tooltip>
+            <Badge
+              v-if="state.session?.topic"
+              variant="soft"
+              size="md"
+              :icon="exploreIcon('brain')"
+              class="ml-1 max-w-[45vw]"
+            >
+              <span class="truncate">{{ state.session.topic }}</span>
+            </Badge>
+            <Tooltip :content="zen ? t('notes.write.zenExit') : t('notes.write.zen')">
+              <Button
+                variant="ghost"
+                size="icon"
+                class="ml-auto size-9 shrink-0 rounded-xl bg-bg-muted hover:bg-bg-inset"
+                :icon="zen ? Minimize2 : Maximize2"
+                :disabled="setupOpen"
+                :aria-label="zen ? t('notes.write.zenExit') : t('notes.write.zen')"
+                :title="zen ? t('notes.write.zenExit') : t('notes.write.zen')"
+                :aria-pressed="zen"
+                @click="toggleZen"
+              />
+            </Tooltip>
+          </div>
+        </Teleport>
       </div>
 
       <div v-if="state.loading" class="article pt-8" aria-busy="true">
