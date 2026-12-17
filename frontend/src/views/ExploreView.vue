@@ -499,6 +499,11 @@ function pieceFromTarget(target) {
 }
 
 function onContextMenu(event) {
+  // Images keep the browser's own menu.
+  if (event.target instanceof Element && event.target.closest('.explore-images')) {
+    event.stopPropagation()
+    return
+  }
   const selection = window.getSelection()
   const selectedInView =
     selection && !selection.isCollapsed && targetInView(event.target)
@@ -1065,8 +1070,6 @@ onBeforeUnmount(() => {
                 <ExploreSources v-if="store.currentSources.length" :sources="store.currentSources" />
               </header>
 
-              <ExploreImages :sources="store.currentSources" :source="source" />
-
               <div class="mt-6">
                 <Menu context v-model:open="contextOpen" :modal="false">
                   <MenuTrigger as="div" class="flex flex-col">
@@ -1126,6 +1129,9 @@ onBeforeUnmount(() => {
                           </Tooltip>
                         </template>
                       </ReaderSelection>
+
+                      <!-- Below the text: an image that arrives late must not push what is being read. -->
+                      <ExploreImages :sources="store.currentSources" :source="source" />
 
                       <ExploreRelated
                         :related="store.currentRelated"
