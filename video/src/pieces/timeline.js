@@ -14,12 +14,13 @@ export default {
     const horizontal = B.w > 900 && n <= 4
     const prims = []
     if (horizontal) {
-      const step = n > 1 ? (B.w - 160) / (n - 1) : 0
+      const pad = 130 // room for the first and last labels to sit inside the box
+      const step = n > 1 ? (B.w - 2 * pad) / (n - 1) : 0
       const axis = y + 30
-      prims.push({ k: `${name}.axis`, e: null, l: [B.x + 80, axis, B.x + 80 + step * (n - 1), axis], c: '' })
+      prims.push({ k: `${name}.axis`, e: null, l: [B.x + pad, axis, B.x + pad + step * (n - 1), axis], c: '' })
       items.forEach(([id, label, detail], i) => {
-        const cx = B.x + 80 + step * i
-        const slot = Math.max(120, step - 24)
+        const cx = B.x + pad + step * i
+        const slot = Math.min(2 * pad, Math.max(120, step - 24))
         prims.push({ k: `${name}.${id}.dot`, e: `${name}.${id}`, x: cx - 16, y: axis - 16, w: 32, h: 32, t: '', c: 'pill' })
         prims.push({ k: `${name}.${id}.label`, e: `${name}.${id}`, x: cx - slot / 2, y: axis + 34, w: slot, h: 56, t: label, c: 'text center' })
         if (detail) prims.push({ k: `${name}.${id}.detail`, e: `${name}.${id}`, x: cx - slot / 2, y: axis + 92, w: slot, h: 44, t: detail, c: 'text center small muted' })
