@@ -433,6 +433,8 @@ _SNIPPET_KEYS = (
     "content",
 )
 _SNIPPET_LIMIT = 200
+_CREDIT_KEYS = ("credit", "attribution", "author", "photographer", "creator", "artist")
+_CREDIT_LIMIT = 200
 
 
 def _norm_key(key: Any) -> str:
@@ -563,6 +565,17 @@ def _provider_from(item: dict[str, Any]) -> str:
     return ""
 
 
+def _credit_of(item: dict[str, Any]) -> str:
+    normalized = _normalized_item(item)
+    for key in _CREDIT_KEYS:
+        value = normalized.get(_norm_key(key))
+        if isinstance(value, dict):
+            value = value.get("name") or value.get("text") or value.get("value")
+        if isinstance(value, str) and value.strip():
+            return " ".join(strip_html(value).split())[:_CREDIT_LIMIT]
+    return ""
+
+
 def _source_dict(
     *,
     title: str,
@@ -572,6 +585,7 @@ def _source_dict(
     provider: str,
     image: str = "",
     snippet: str = "",
+    credit: str = "",
 ) -> dict[str, Any]:
     source: dict[str, Any] = {
         "title": strip_html(title).strip(),
@@ -584,6 +598,8 @@ def _source_dict(
         source["image"] = image
     if snippet:
         source["snippet"] = strip_html(snippet).strip()[:_SNIPPET_LIMIT]
+    if credit:
+        source["credit"] = strip_html(credit).strip()[:_CREDIT_LIMIT]
     return source
 
 
@@ -625,6 +641,7 @@ def _sources_from_output(
                             provider=provider.strip(),
                             image=_image_of(value, url=url, kind=kind),
                             snippet=_snippet_of(value),
+                            credit=_credit_of(value),
                         )
                     )
             for child in value.values():
@@ -1046,13 +1063,13 @@ they fit (hints, not rules): exa /search for recent web, parallel /image-search 
 litescrape /google/scholar for papers, and litescrape /wikipedia/article for grounding. When an \
 endpoint's input schema has its own timeout parameter, pass 10 seconds or less.
 
-Cite real sources only: each source is {title, url, kind, via, provider, image?, snippet?}, \
+Cite real sources only: each source is {title, url, kind, via, provider, image?, snippet?, credit?}, \
 with kind one of paper, web, news, image, data, video, via like \
 "monid/<provider>/<endpoint>", provider the Monid provider slug (for example "exa"), snippet \
-at most 200 characters, and image a direct https image URL only when the item is an image or \
-has one. When a fetched item has an image URL, include it in the source's "image" field so the \
-UI can place it. Never invent a URL, a number or a fact. If no source was found, return an \
-empty sources list.
+at most 200 characters, credit the author/licence when the item carries one, and image a direct \
+https image URL only when the item is an image or has one. When a fetched item has an image URL, \
+include it in the source's "image" field so the UI can place it. Never invent a URL, a number or \
+a fact. If no source was found, return an empty sources list.
 
 Allowed values: icon must be one name from the app icon set listed in the user message; \
 relation must be one of part_of, leads_to, causes, example_of, contrasts, precedes, used_in, \
@@ -1354,7 +1371,8 @@ def _sources_text(sources: list[dict[str, Any]]) -> str:
     for source in sources:
         via = f" (via {source['via']})" if source.get("via") else ""
         snippet = f" — {source['snippet']}" if source.get("snippet") else ""
-        lines.append(f"- [{source.get('kind', 'web')}] {source.get('title')} — {source.get('url')}{via}{snippet}")
+        credit = f" — {source['credit']}" if source.get("credit") else ""
+        lines.append(f"- [{source.get('kind', 'web')}] {source.get('title')} — {source.get('url')}{via}{credit}{snippet}")
         if source.get("image"):
             lines.append(f"  image: {source['image']}")
     return "\n".join(lines)
@@ -1608,6 +1626,11 @@ def _normalize_sources(raw: Any) -> list[dict[str, Any]]:
         snippet = ""
         if isinstance(item.get("snippet"), str):
             snippet = " ".join(strip_html(item["snippet"]).split())[:_SNIPPET_LIMIT]
+        credit = ""
+        for key in ("credit", "attribution"):
+            if isinstance(item.get(key), str) and item[key].strip():
+                credit = " ".join(strip_html(item[key]).split())[:_CREDIT_LIMIT]
+                break
         out.append(
             _source_dict(
                 title=title or url,
@@ -1617,6 +1640,7 @@ def _normalize_sources(raw: Any) -> list[dict[str, Any]]:
                 provider=_provider_from(item),
                 image=image,
                 snippet=snippet,
+                credit=credit,
             )
         )
     return out

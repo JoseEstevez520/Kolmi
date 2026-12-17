@@ -4,6 +4,7 @@ import json
 import logging
 from functools import lru_cache
 from typing import Any, Callable, Iterator, Protocol
+from urllib.parse import urlparse
 
 from ..config import get_settings
 
@@ -90,16 +91,20 @@ class OpenAILLM:
         gateway: bool = False,
         thinking: bool = True,
         reasoning_effort: str | None = None,
+        extra_body: dict[str, Any] | None = None,
     ) -> None:
         from openai import OpenAI
 
         self.model = model
         self.gateway = gateway
-        self._no_thinking = (
+        body = (
             {"thinking": {"type": "disabled"}} if not thinking and "deepseek" in base_url else None
         )
         if reasoning_effort is not None:
-            self._no_thinking = {"reasoning_effort": reasoning_effort}
+            body = {"reasoning_effort": reasoning_effort}
+        if extra_body:
+            body = {**(body or {}), **extra_body}
+        self._no_thinking = body
         self._client = OpenAI(api_key=api_key, base_url=base_url)
 
     def complete_json(self, system: str, user: str) -> dict[str, Any]:
@@ -379,6 +384,51 @@ def _explore_effort(base_url: str) -> str | None:
     return "low"
 
 
+def _host(url: str) -> str:
+    return (urlparse((url or "").strip()).hostname or "").lower()
+
+
+def _same_host(left: str, right: str) -> bool:
+    host = _host(left)
+    return bool(host) and host == _host(right)
+
+
+def _key_for_host(base_url: str, settings: Any, own_key: str = "") -> str:
+    """A key for `base_url`'s host: its own, else a configured key whose base is the same host.
+    A key is never sent to a host other than the one it was configured for."""
+    if own_key:
+        return own_key
+    host = _host(base_url)
+    if not host:
+        return ""
+    pairs = (
+        (settings.explore_web_api_key, settings.explore_web_base_url),
+        (settings.explore_fast_api_key, settings.explore_fast_base_url),
+        (settings.web_api_key, settings.web_base_url or settings.llm_base_url),
+        (settings.llm_api_key, settings.llm_base_url),
+    )
+    for key, key_base in pairs:
+        if key and _host(key_base) == host:
+            return key
+    return ""
+
+
+def _extra_body(raw: str, label: str) -> dict[str, Any] | None:
+    """A JSON object from an env var, ignored with a warning when it is malformed."""
+    text = (raw or "").strip()
+    if not text:
+        return None
+    try:
+        value = json.loads(text)
+    except ValueError:
+        log.warning("%s is not valid JSON; ignoring it", label)
+        return None
+    if not isinstance(value, dict):
+        log.warning("%s must be a JSON object; ignoring it", label)
+        return None
+    return value
+
+
 @lru_cache
 def get_explore_llm() -> LLM:
     """Explore's planner: `explore_model`, else the chat's fast model, else the main one."""
@@ -392,43 +442,85 @@ def get_explore_llm() -> LLM:
     )
 
 
-@lru_cache
-def _fast_explore_llm(model: str) -> LLM:
-    settings = get_settings()
-    return OpenAILLM(
-        api_key=settings.llm_api_key,
-        base_url=settings.llm_base_url,
-        model=model,
-        thinking=settings.explore_thinking,
-        reasoning_effort=_explore_effort(settings.llm_base_url),
-    )
-
-
 def get_explore_fast_llm() -> LLM:
-    """Explore's fast first pass: `explore_fast_model` when set, else the planner's model."""
+    """Explore's fast first pass: `explore_fast_model` when set, else the planner's model.
+    With `explore_fast_base_url`/`explore_fast_api_key` it can use its own endpoint and extra
+    request body; if that endpoint has no key for its host, the planner's model is used instead."""
     settings = get_settings()
     if not settings.explore_fast_model:
         return get_explore_llm()
-    return _fast_explore_llm(settings.explore_fast_model)
+    base_url = settings.explore_fast_base_url.strip()
+    own_key = settings.explore_fast_api_key.strip()
+    if base_url:
+        api_key = _key_for_host(base_url, settings, own_key)
+        if not api_key:
+            log.warning(
+                "Explore fast endpoint %s has no API key for its host; using the planner model",
+                base_url,
+            )
+            return get_explore_llm()
+    else:
+        base_url = settings.llm_base_url
+        api_key = own_key or settings.llm_api_key
+    return OpenAILLM(
+        api_key=api_key,
+        base_url=base_url,
+        model=settings.explore_fast_model,
+        thinking=settings.explore_thinking,
+        reasoning_effort=_explore_effort(base_url),
+        extra_body=_extra_body(settings.explore_fast_extra_body, "EXPLORE_FAST_EXTRA_BODY"),
+    )
 
 
 @lru_cache
 def get_explore_web_llm() -> LLM:
     """Explore's view writer: `explore_web_model`, else the project's web model, else the main
-    model, on the web endpoint when there is one. Never reasoning first unless `explore_thinking`
-    says so: the person watches the view appear piece by piece."""
+    model, on the web endpoint when there is one. It may use its own endpoint, key and extra
+    request body. Never reasoning first unless `explore_thinking` says so: the person watches the
+    view appear piece by piece."""
     settings = get_settings()
-    web_model = settings.explore_web_model or (
-        settings.web_model if settings.web_api_key and settings.web_model else ""
-    )
-    if web_model:
+    project_base = settings.web_base_url.strip()
+    project_key = settings.web_api_key.strip()
+    model = settings.explore_web_model.strip()
+    own_base = settings.explore_web_base_url.strip()
+    own_key = settings.explore_web_api_key.strip()
+    extra_body = _extra_body(settings.explore_web_extra_body, "EXPLORE_WEB_EXTRA_BODY")
+    if not model and settings.web_model:
+        candidate = project_base or settings.llm_base_url
+        key = _key_for_host(candidate, settings, project_key)
+        if key:
+            model = settings.web_model
+            own_base = project_base
+            own_key = key
+            extra_body = None
+    if model:
+        base_url = own_base
+        if not base_url:
+            # A project web base is only used when a key exists for its host; otherwise the
+            # project's web base is ignored (never send the LLM key to another host).
+            if project_base and _key_for_host(project_base, settings, own_key or project_key):
+                base_url = project_base
+            else:
+                base_url = settings.llm_base_url
+        api_key = _key_for_host(
+            base_url,
+            settings,
+            own_key or (project_key if _same_host(base_url, project_base) else ""),
+        )
+        if not api_key:
+            log.warning(
+                "Explore web endpoint %s has no API key for its host; using the planner model",
+                base_url,
+            )
+            return get_explore_llm()
         return OpenAILLM(
-            api_key=settings.web_api_key or settings.llm_api_key,
-            base_url=settings.web_base_url or settings.llm_base_url,
-            model=web_model,
-            gateway=settings.web_prompt == "gateway",
+            api_key=api_key,
+            base_url=base_url,
+            model=model,
+            gateway=settings.web_prompt == "gateway" and _same_host(base_url, project_base),
             thinking=settings.explore_thinking,
-            reasoning_effort=_explore_effort(settings.web_base_url or settings.llm_base_url),
+            reasoning_effort=_explore_effort(base_url),
+            extra_body=extra_body,
         )
     return OpenAILLM(
         api_key=settings.llm_api_key,

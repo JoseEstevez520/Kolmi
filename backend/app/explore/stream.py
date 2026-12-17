@@ -10,6 +10,7 @@ import time
 from typing import Any, Iterator
 
 from . import agent as explore_agent
+from . import images as explore_images
 from . import ml
 from . import prefetch
 from .agent import (
@@ -29,6 +30,7 @@ from .agent import (
     stream_full_source,
     stream_statement,
 )
+from ..config import get_settings
 from .store import ExploreStore, session_to_web, view_to_web
 
 log = logging.getLogger(__name__)
@@ -114,6 +116,52 @@ def _update_saved_view(run, target, view: dict[str, Any], plan, received: list[d
     return row
 
 
+def _wants_open_image(run, plan) -> bool:
+    if not get_settings().explore_open_images:
+        return False
+    if any(source.get("image") for source in (plan.sources or [])):
+        return False
+    if run.gesture in ("what_if", "rewrite"):
+        return False
+    if run.gesture == "asked" and run.piece:
+        return False
+    if (run.prefs or {}).get("visual") is False:
+        return False
+    return bool(plan.title or run.topic or run.session.get("topic"))
+
+
+def _open_image_queries(run, plan) -> list[str]:
+    title = str(plan.title or "").strip()
+    topic = str(run.session.get("topic") or run.topic or "").strip()
+    if run.gesture == "start":
+        queries = [topic, title]
+    else:
+        queries = [title, topic]
+    out: list[str] = []
+    for query in queries:
+        clean = " ".join(query.split())
+        if clean and clean.lower() not in (item.lower() for item in out):
+            out.append(clean)
+    return out
+
+
+def _add_source_to_saved_view(run, target, view: dict[str, Any], source: dict[str, Any]) -> dict[str, Any] | None:
+    if target.one_statement or not source:
+        return None
+    sources = list(view.get("sources") or [])
+    existing = {source_key(item) for item in sources}
+    key = source_key(source)
+    if key in existing:
+        return None
+    sources.append(source)
+    try:
+        row = run.store.update_view(str(view["id"]), {"sources": sources})
+    except Exception as exc:
+        log.warning("couldn't save the Explore image source: %s", exc)
+        return None
+    return row
+
+
 def _start_ui_stream(stream, out: queue.Queue) -> threading.Thread:
     def run_ui() -> None:
         try:
@@ -145,6 +193,10 @@ def events(run) -> Iterator[str]:
     old_trail = list(run.session.get("trail") or [])
     seen_sources: set[str] = set()
     received_sources: list[dict[str, Any]] = []
+    prediction_saved = threading.Event()
+    prediction_started = False
+    live_source = ""
+    token_count = 0
     try:
         preview = provisional_target(run)
         revisit = ml.find_revisit(run, preview)
@@ -181,6 +233,10 @@ def events(run) -> Iterator[str]:
         research_finished = False
         research_out: dict[str, Any] = {}
         RESEARCH_DONE = object()
+        image_pending = False
+        image_finished = False
+        image_out: dict[str, Any] = {}
+        IMAGE_DONE = object()
 
         def note_source(source: dict[str, Any]) -> dict[str, Any] | None:
             key = source_key(source)
@@ -333,6 +389,26 @@ def events(run) -> Iterator[str]:
             for source in target.sources:
                 if note_source(source) is not None:
                     yield line({"type": "source", "source": source})
+        if _wants_open_image(run, plan):
+            queries = _open_image_queries(run, plan)
+            if queries:
+                def image_in_worker() -> None:
+                    try:
+                        for query in queries:
+                            found = explore_images.search(query)
+                            if found:
+                                image_out["source"] = found
+                                break
+                    except BaseException as exc:
+                        image_out["error"] = exc
+                    finally:
+                        work_queue.put(IMAGE_DONE)
+
+                threading.Thread(
+                    target=image_in_worker, daemon=True, name="explore-open-image"
+                ).start()
+                image_pending = True
+                yield line({"type": "status", "text": "Finding an image · Wikimedia Commons"})
         ui = explore_agent.get_explore_web_llm()
         if target.one_statement:
             assert target.existing_view is not None
@@ -345,11 +421,36 @@ def events(run) -> Iterator[str]:
         ui_queue: queue.Queue = queue.Queue()
         _start_ui_stream(stream, ui_queue)
         source = None
+
+        def maybe_predict() -> None:
+            nonlocal prediction_started
+            if prediction_started or not live_source.strip():
+                return
+            # Wait for the first concept link: a view without one has nothing to card yet.
+            if "concept:" not in live_source:
+                return
+            prediction_started = True
+            if target.one_statement and target.existing_view is not None:
+                snapshot = {**target.existing_view, "source": live_source}
+            else:
+                snapshot = {
+                    "id": target.view_id,
+                    "title": target.title,
+                    "summary": target.summary,
+                    "source": live_source,
+                    "related": list(target.related or []),
+                    "ghosts": list(target.ghosts or []),
+                }
+            try:
+                prefetch.start_predictions(run, snapshot, save_event=prediction_saved)
+            except Exception as exc:  # prediction never disturbs the stream
+                log.info("explore prediction could not start: %s", exc)
+
         while True:
             if run.cancel.is_set():
                 return
-            # Tool statuses, sources and (once) the research plan arrive while the view streams.
-            if research_pending:
+            # Tool statuses, sources, research and the open image arrive while the view streams.
+            if research_pending or image_pending:
                 while True:
                     try:
                         item = work_queue.get_nowait()
@@ -374,6 +475,23 @@ def events(run) -> Iterator[str]:
                                 research_out.get("error"),
                             )
                         continue
+                    if item is IMAGE_DONE:
+                        image_finished = True
+                        image_pending = False
+                        found = image_out.get("source")
+                        if found and target is not None and not target.one_statement:
+                            if not any(source.get("image") for source in target.sources):
+                                _merge_sources_into(target, [found])
+                                if not any(source.get("image") for source in (plan.sources or [])):
+                                    plan.sources = [*(plan.sources or []), found]
+                                if note_source(found) is not None:
+                                    yield line({"type": "source", "source": found})
+                        elif image_out.get("error") is not None:
+                            log.info(
+                                "explore open image failed; continuing without it: %s",
+                                image_out.get("error"),
+                            )
+                        continue
                     if item is QUICK_DONE:
                         continue
                     if isinstance(item, dict) and "type" in item:
@@ -386,7 +504,10 @@ def events(run) -> Iterator[str]:
             except queue.Empty:
                 continue
             if kind == "token":
+                live_source += value or ""
+                token_count += 1
                 yield line({"type": "token", "text": value})
+                maybe_predict()
             elif kind == "reset":
                 yield line({"type": "reset"})
             elif kind == "done":
@@ -401,16 +522,18 @@ def events(run) -> Iterator[str]:
             view, _ = save_full_view(run, target, source)
         saved = True
         appended = False
+        prediction_saved.set()
         yield line({"type": "meta", **target.meta()})
         yield line({"type": "done", "view": view_to_web(view)})
         if run.cancel.is_set():
             return
 
-        # A still-running research pass may add real sources/related after the view is already
-        # usable. Keep the connection open only for a bounded time and send the update then.
-        if research_pending:
+        # A still-running research pass or open image lookup may add real sources/related after
+        # the view is already usable. Keep the connection open only for a bounded time and send
+        # the update then.
+        if research_pending or image_pending:
             deadline = time.monotonic() + RESEARCH_AFTER_DONE_TIMEOUT
-            while research_pending and time.monotonic() < deadline:
+            while (research_pending or image_pending) and time.monotonic() < deadline:
                 if run.cancel.is_set():
                     return
                 try:
@@ -432,12 +555,27 @@ def events(run) -> Iterator[str]:
                             "explore research pass failed after save: %s",
                             research_out.get("error"),
                         )
-                    break
+                    continue
+                if item is IMAGE_DONE:
+                    image_finished = True
+                    image_pending = False
+                    found = image_out.get("source")
+                    if found and target is not None:
+                        updated = _add_source_to_saved_view(run, target, view, found)
+                        if updated is not None:
+                            view = updated
+                            yield line({"type": "update", "view": view_to_web(view)})
+                    elif image_out.get("error") is not None:
+                        log.info(
+                            "explore open image failed after save: %s",
+                            image_out.get("error"),
+                        )
+                    continue
                 if isinstance(item, dict) and item.get("type") == "source":
                     note_source(item.get("source") or {})
-            if research_pending:
+            if research_pending or image_pending:
                 log.warning(
-                    "explore research still running after the saved view; continuing without it"
+                    "explore research or image still running after the saved view; continuing without it"
                 )
                 run.cancel.set()
 
@@ -452,6 +590,7 @@ def events(run) -> Iterator[str]:
         log.warning("explore stream failed: %s", exc)
         yield line({"type": "error", "message": "Explore couldn't build this view. Try again."})
     finally:
+        prediction_saved.set()
         run.cancel.set()
         if appended and not saved:
             _revert_trail(run.store, run.session["id"], old_trail)
