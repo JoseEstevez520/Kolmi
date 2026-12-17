@@ -1001,7 +1001,7 @@ onBeforeUnmount(() => {
         <div
           v-if="state.session"
           v-show="state.mapOpen"
-          class="relative h-[calc(100dvh-var(--page-header-height,0px)-9.5rem)] min-h-[26rem] w-full"
+          class="relative h-[calc(100dvh-var(--page-header-height,0px)-12.5rem)] min-h-[22rem] sm:h-[calc(100dvh-var(--page-header-height,0px)-9.5rem)] sm:min-h-[26rem] w-full"
         >
           <ExploreMap
             :topic="state.session?.topic || ''"

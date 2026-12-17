@@ -38,10 +38,15 @@ where you can go next.
   a few gestures: *deeper* (the view grows out of that piece), *beside* (a related topic), *compare
   with…* (another view you've seen), *what if…* (a control appears that changes one variable and
   regenerates only that piece) and *I know this* (dims that branch).
-- **Map** — zooming out shrinks the focus into its place among everything you've seen. Jump to
-  any view (cached, instant) or pick two to compare. It opens only by an explicit action (the map
-  button, or Escape); scrolling never opens it. The map is flat and readable: no blurred regions
-  or shadows, and every node keeps its name visible.
+- **Map** — zooming out shows the session as a mind map (elastic-ui's `MindMap`): the topic in
+  the centre, its areas on both sides joined to it by curves, and each area's views and ghosts as
+  leaves. Click an area to fold it. Relations stay hidden until you select a leaf that has them;
+  then only that leaf's relations are drawn, behind the cards so they never cross text. Open the
+  selected leaf from the bar below (or double-click it) or Shift-click two leaves to compare. It
+  opens only by an explicit action (the map button, or Escape); scrolling never opens it. The map
+  is flat and readable: no blurred regions, shadows or coloured side stripes, every node keeps its
+  name visible, long names wrap, many nodes scroll, and narrow screens become a tree where a
+  related leaf names its relation instead of drawing a line.
 - **Ghosts** — at the map's edges, faint half-made nodes for what's near but unseen. Opening one
   generates it.
 
@@ -225,9 +230,14 @@ kept as given. A failed or cancelled `start` deletes its session when no view wa
   real picture such as a molecule, an anatomy or a mechanism. It marks 3 to 6 key concepts in
   the view's Text/Markdown as `[word](concept:slug)` (lowercase letters, digits and hyphens),
   one link per concept, never in headings or Card titles. When a source carries an image URL
-  it is told to place it once as `Card(title, text?, href?, image?)` with `image` set to that
-  source's image URL (the catalogue's only image prop today; there is no hero image component),
-  or in the hero when the catalogue supports an image there. After the UI agent writes, the
+  it is told to use it as the main image in `ImageParts(image, alt, parts, caption?, credit?)`
+  with `ImagePart(title, text)` parts, which the UI lists as buttons under the picture (markers
+  are never placed on an image because positions are not known for an arbitrary picture), for
+  other real images in `ImageCards([ImageCard(image, title, text?, credit?)])`, or as a single
+  `Card(title, text?, href?, image?)`. Its reading column leads with the image, then 2 to 4
+  `KeyFigures([KeyFigure(value, label, note?)])` with real numbers from the brief or sources,
+  then short text and image cards. The pieces are elastic-ui's `ImageParts`, `ImageCards` and
+  `KeyFigures`; images load lazily over a tray so they never delay the first content. After the UI agent writes, the
   source goes through the OpenUI parser: statements that fail to parse or use components outside
   the catalogue are dropped while the rest and a valid root stay, and a broken root gets one
   retry of the whole view. Then the strict catalogue check (`openui.problems`) runs: a full view
@@ -285,13 +295,20 @@ Factory, `https://api.tokenfactory.nebius.com/v1`):
 - In the app with Qwen for the quick plan and writer (planner and research tool loop still
   Gemini): first content 4.3–5.6 s (was 6.0–6.8 s) and view done 7.6–11.3 s.
 - Remaining cost per call: about 1.1 s before anything (session in the database), then quick plan
-  about 2 s and only then the writer (about 1 s to first token). The next experiment is one call
-  that plans and writes, or a writer that starts without waiting for the plan, reporting
-  before/after.
+  about 2 s and only then the writer (about 1 s to first token). The experiment for that is
+  `EXPLORE_WRITER_NO_WAIT=true` (off by default): the writer starts at once from a provisional
+  plan (the topic and the preferences, told to plan and write in one go) while the quick plan keeps
+  running, and the plan's header, related topics and ghosts are merged in when it arrives. The
+  trade-off is a view written without the plan's brief and without its sources, so the first view
+  can be less on target and has no source image at first. Not measured
+  here: compare both with `bench_explore.py --pipeline both` and keep the setting only if first
+  content improves without a visible quality loss.
 
 `backend/scripts/bench_explore.py` replays the quick-plan and view requests against one or more
 provider/model pairs and reports quick-plan time, first-token time, total time and whether the
-finished source parses to an OpenUI `Page` root:
+finished source parses to an OpenUI `Page` root. `--pipeline sequential|no-wait|both` runs the
+current path, the writer that does not wait for the plan, or both side by side (default
+`both`), and `--dry-run` prints the targets without calling any model:
 
 ```bash
 cd backend
@@ -355,6 +372,8 @@ What each catalogue component exposes:
 - `Accordion`: each folded item (the trigger still opens it).
 - `Cards` / `Card`: each card (a plain click selects it; a modifier-click follows its link, and
   the gesture bar keeps an open-link action).
+- `ImageParts`, `ImageCards` and `KeyFigures`: the block as a whole (their parts are buttons and
+  tiles of their own, not separately selectable).
 - `Logos`: each logo item.
 - `Figure`: each area, chip, label and arrow node; the figure background is the block.
 - `Chart`: each bar, point and line-chart x position (left click and keyboard Enter pick the
