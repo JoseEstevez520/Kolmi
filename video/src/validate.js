@@ -21,7 +21,7 @@ function parserFor(subject) {
 
 const pairs = (list) => arrayOf(list).filter(Array.isArray)
 
-function checkPiece(piece, where, add) {
+function checkPiece(piece, where, add, ctx) {
   const p = piece.props ?? {}
   const name = piece.kind
   const { long, count } = checks(name, where, add)
@@ -58,11 +58,11 @@ function checkPiece(piece, where, add) {
     long(p.text, L.note, 'the text')
   }
   const extra = allSetParts()[name]
-  if (extra) extra.check(p, where, add)
+  if (extra) extra.check(p, where, add, ctx)
 }
 
 /** @returns {{ok: boolean, errors: {where: string, message: string}[], beats: number, seconds: number, title: string, says: string[]}} */
-export function validatePlan(source, subject = 'general') {
+export function validatePlan(source, subject = 'general', ctx = {}) {
   const errors = []
   const add = (where, message) => errors.push({ where, message })
   let result
@@ -105,7 +105,7 @@ export function validatePlan(source, subject = 'general') {
       if (beat.show.length > 4) add(where, `${beat.show.length} pieces at once; at most 4`)
       beat.show.forEach((piece) => {
         if (!piece.named) add(where, `A ${piece.kind} written inline has no name, so it cannot keep its place between beats; write it as name = ${piece.kind}(...) and use the name`)
-        checkPiece(piece, `${where}, ${piece.name} (${piece.kind})`, add)
+        checkPiece(piece, `${where}, ${piece.name} (${piece.kind})`, add, ctx)
       })
       beat.hl.forEach((n) => {
         // Lit lines on a screen without code light nothing: harmless, so it is not an error.

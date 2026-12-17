@@ -1,0 +1,6 @@
+root = Video("The Roman Forum", [s])
+s = Screen("The Forum", [b1, b2, b3])
+photo = Image("commons:Roman Forum.jpg", "The Forum at dusk")
+b1 = Beat("The Roman Forum was the heart of the city.", [photo])
+b2 = Beat("Its ruins stand between the Palatine and the Capitol.", [], 0, {"photo": "solid"})
+b3 = Beat("Today it is the city's most visited ruin.", [photo])
