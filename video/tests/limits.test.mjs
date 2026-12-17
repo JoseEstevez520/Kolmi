@@ -41,9 +41,16 @@ for (const c of cases) {
 }
 
 test('the reference lesson is valid and says what its beats say', () => {
-  const r = validatePlan(readFileSync(new URL('../examples/dom-leer.oui', import.meta.url), 'utf8'), 'general')
+  const r = validatePlan(readFileSync(new URL('../examples/dom-leer/dom-leer.oui', import.meta.url), 'utf8'), 'general')
   assert.deepEqual(r.errors, [])
   assert.equal(r.beats, 22)
   assert.equal(r.says[0], 'El navegador convierte el HTML en un árbol de objetos.')
   assert.ok(r.seconds > 60 && r.seconds < 110)
+})
+
+test('subtitles are on in the educational domain and off for the engine alone', () => {
+  const plan = 'root = Video("T", [s])\ns = Screen("T", [b])\nb = Beat("Hola.")'
+  assert.equal(validatePlan(plan, 'general').subtitles, false)
+  assert.equal(validatePlan(plan, 'educational').subtitles, true)
+  assert.equal(validatePlan(plan, 'programming').subtitles, true)
 })

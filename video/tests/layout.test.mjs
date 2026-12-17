@@ -9,7 +9,7 @@ import { COLUMN, layoutVideo, soundEvents } from '../src/engine/layout.js'
 // The layout is the engine's contract with the model: no coordinates in the plan, stable keys between
 // beats, marks that land on elements, and a frame everything fits in.
 
-const source = readFileSync(new URL('../examples/dom-leer.oui', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../examples/dom-leer/dom-leer.oui', import.meta.url), 'utf8')
 const parse = (src, subject = 'general') => toVideo(createParser(buildLibrary({}, subject).toJSONSchema(), 'Video').parse(src).root)
 const beats = layoutVideo(parse(source))
 const at = (i, k) => beats[i].prims.find((p) => p.k === k)

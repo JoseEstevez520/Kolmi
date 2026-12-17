@@ -11,21 +11,27 @@ own later. Paths stay relative to `video/`; app-specific steps live only in pack
 
 ## The layers
 
-1. **Engine and base parts** — a `Video` has `Scene`s in order; each scene is the narration a narrator
-   reads (plain sentences) and the parts drawn while it is said. Base parts (`src/catalog/core.js`):
-   `Heading`, `Bullets`, `Callout`, `Code`, `Table`. The validator, the timeline, the theme and the
+1. **Engine and base pieces** — a plan is **screens of beats**. A `Beat` is one sentence the narrator says, the
+   named pieces shown while it is said, the code lines lit and the elements lit (`mark`). The model gives no
+   coordinates, times or effects: the engine (`src/engine/`) lays the pieces out on a fixed 1920x1080 grid and
+   animates the change between beats (a piece with the same statement name moves and changes, a new one fades in
+   rising 18 px, one that is gone fades out; 500 ms, ease in-out). Base pieces: `Cells`, `Vars`, `Table`, `Tree`,
+   `Browser`, `List`, `Console`, `Note`, and the `Code` of a screen. The validator, the stage, the theme and the
    layout gate live here. The engine knows nothing about any kind of video.
-2. **Domains** (`src/domains/<name>/`) — one per kind of video: its brief, its own skill, its quality
-   criteria and optionally content sets. `educational` is done; `exercise-review` and
-   `product-showcase` are documented stubs ([src/domains/README.md](src/domains/README.md)). Adding
-   one changes no engine file (`tests/domains.test.mjs` proves it).
-3. **Content sets** (`src/domains/<domain>/sets/<name>/`) — parts for one subject matter:
-   `educational/programming` (`Array`, `Transform`), `educational/maths` (`Equation`, `Plot`). A set
-   is one self-contained module: descriptions, schemas, renderers, checks and an example plan.
-4. **The page** (`src/main.js`) — draws the plan, registers `window.__timelines.main` synchronously at
-   load (HyperFrames waits for it), and reports overflows and duration.
+2. **Domains** (`src/domains/<name>/`) — one per kind of video: its brief, its own skill, its quality criteria,
+   whether it shows subtitles, and optionally content sets. `educational` is done; `exercise-review` and
+   `product-showcase` are documented stubs ([src/domains/README.md](src/domains/README.md)). Adding one changes no engine
+   file (`tests/domains.test.mjs` proves it).
+3. **Content sets** (`src/domains/<domain>/sets/<name>/`) — pieces for one subject matter: `educational/programming`
+   (`Transform`), `educational/maths` (`Equation`, `Plot`). One self-contained module: description, schema, layout,
+   check and an example plan.
+4. **The page** (`src/main.js`) — parses the plan with OpenUI's real parser, lays it out, builds one paused GSAP
+   timeline and registers `window.__timelines.main` synchronously at load (HyperFrames waits for it).
 
 Subjects: `general` (engine only), `<domain>`, `<domain>/<set>`, or a set's bare name when unique.
+
+`examples/dom-leer/dom-leer.oui` is a full video (22 beats) recreated from a reference series of study videos; see
+[examples/dom-leer/README.md](examples/dom-leer/README.md) for how it compares with the original.
 
 ## Build
 
@@ -55,7 +61,7 @@ The layout stays the same, so a restyle never breaks the frame.
 ## Validate a plan
 
 ```bash
-echo '{"source":"root = Video(\"T\", [s])\ns = Scene(\"A test fails early.\", [Heading(\"Why we test\")])","subject":"general"}' | npm run validate
+node scripts/validate.mjs < request.json   # {"source": "...", "subject": "educational"}
 ```
 
 `validate.mjs` reads JSON `{source, subject}` on stdin and writes JSON on stdout:
@@ -113,11 +119,8 @@ this package replaces that with the typed plan and the real parser.
 
 ## Layout of `src/`
 
-- `catalog/` — `core.js` (base parts, `Video`/`Scene`), `limits.js` (what fits on a 1280×720 frame and
-  in a video), `subjects.js` (subject resolution), `index.js` (`buildLibrary`, `promptOptions`).
-- `domains/` — the registry (`index.js`) and one folder per domain; `educational/sets/` holds the
-  `programming` and `maths` sets (and `maths/expression.js`, the `Plot` evaluator).
-- `check.js` — shared check helpers for part limits.
-- `render/` — `core.js` (base renderers) and `index.js` (wraps each set part's `render`).
-- `validate.js` — the plan check; `main.js`, `timeline.js`, `overflow.js` — the page HyperFrames captures.
-- `theme.css` / `theme.light.css` — the looks, tokens only; `style.css` — the layout.
+- `catalog/` — `core.js` (the plan's components), `limits.js` (what fits and in a video), `subjects.js`, `index.js` (`buildLibrary`, `promptOptions`).
+- `engine/` — `layout.js` (pure: pieces to primitives with stable keys; also the light sounds per beat), `model.js` (parsed plan to video), `stage.js` (DOM + GSAP timeline).
+- `domains/` — the registry (`index.js`) and one folder per domain; `educational/sets/` holds `programming` and `maths`.
+- `validate.js` — the plan check (parser, limits, layout run without a browser); `main.js` — the page HyperFrames captures.
+- `theme.css` / `theme.dark.css` — the looks, tokens only; `style.css` — the fixed layout and fonts; `fonts/` — Inter and JetBrains Mono (SIL OFL).

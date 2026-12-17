@@ -6,6 +6,8 @@ import sets from './sets/index.js'
 export default {
   name: 'educational',
   summary: 'a short video that teaches one idea from supplied material',
+  // Subtitles are on in this domain: a learner reads what they hear, and the screen can be followed with the sound off.
+  subtitles: true,
   preamble: 'You write the plan of a short educational video as OpenUI Lang, from the course material you are given. A narrator says each beat while the picture takes its state, so the plan is the whole script and the whole picture; nothing else is made by hand. You never give coordinates, durations or effects: the engine lays pieces out, animates the change between beats and syncs it to the voice.',
   rules: [
     'Use only the supplied course material, in its language. Do not invent facts.',

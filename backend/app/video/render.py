@@ -20,7 +20,7 @@ REPO = Path(__file__).resolve().parents[3]
 FPS = 24
 LAYOUT_TIMEOUT = 90
 RENDER_TIMEOUT = 40 * 60
-SNAPSHOT_TIMEOUT = 180
+SNAPSHOT_TIMEOUT = 900
 
 
 class RenderError(RuntimeError):
@@ -44,7 +44,7 @@ def _env() -> dict[str, str]:
     return {**os.environ, "DO_NOT_TRACK": "1"}
 
 
-def prepare(work: Path, *, source: str, subject: str, starts: list[float], total: float, mix: Path | None = None) -> None:
+def prepare(work: Path, *, source: str, subject: str, starts: list[float], total: float, mix: Path | None = None, subtitles: bool = False) -> None:
     """Write the folder HyperFrames renders: the page, the plan, when each beat starts, and the audio
     track (one file, already mixed and levelled) when there is one."""
     dist = dist_dir()
@@ -54,7 +54,7 @@ def prepare(work: Path, *, source: str, subject: str, starts: list[float], total
         shutil.rmtree(work)
     shutil.copytree(dist, work)
     (work / "video-data.js").write_text(
-        "window.__VIDEO__ = " + json.dumps({"source": source, "subject": subject, "starts": starts, "total": total}) + ";", encoding="utf-8"
+        "window.__VIDEO__ = " + json.dumps({"source": source, "subject": subject, "starts": starts, "total": total, "subtitles": subtitles}) + ";", encoding="utf-8"
     )
     audio = ""
     if mix is not None:
@@ -106,8 +106,11 @@ def snapshot(work: Path, times: list[float], out_dir: Path) -> Path:
     """A contact sheet of the given moments (the end of each scene, every part shown): what a
     reviewer looks at before trusting the video. Returns the sheet's path."""
     command = [*hyperframes_command(), "snapshot", str(work), "--at", ",".join(f"{t:.2f}" for t in times), "--no-end", "--out", str(out_dir)]
-    done = subprocess.run(command, capture_output=True, text=True, timeout=SNAPSHOT_TIMEOUT, env=_env())
-    sheet = out_dir / "contact-sheet.jpg"
-    if done.returncode != 0 or not sheet.exists():
-        raise RenderError("the contact sheet could not be made")
-    return sheet
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=SNAPSHOT_TIMEOUT, env=_env())
+    except subprocess.TimeoutExpired as exc:
+        raise RenderError(f"the contact sheet took more than {SNAPSHOT_TIMEOUT}s") from exc
+    sheets = sorted(out_dir.glob("contact-sheet*.jpg"))
+    if done.returncode != 0 or not sheets:
+        raise RenderError("the contact sheet could not be made: " + " ".join((done.stderr or done.stdout).strip().splitlines()[-2:])[:300])
+    return sheets[0]

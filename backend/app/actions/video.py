@@ -25,9 +25,9 @@ MAX_PAGE_CHARS = 50000
 class PlanVideoParams(BaseModel):
     node_id: int = Field(..., description="ID of the page whose material the video should explain.")
     instruction: str = Field("", max_length=1000, description="Optional teaching goal or emphasis for the video.")
-    subject: Literal["general", "programming", "maths"] = Field(
+    subject: Literal["general", "educational", "programming", "maths"] = Field(
         "general",
-        description="The page's subject: `programming` adds code, arrays and transforms; `maths` adds equations and plots; `general` has only text, lists, code and tables.",
+        description="The page's subject: `programming` adds array transforms; `maths` adds equations and plots; `educational` and `general` use the base pieces.",
     )
 
 

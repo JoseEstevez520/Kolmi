@@ -1,7 +1,7 @@
 import { createParser } from '@openuidev/lang-core'
 import { LIMITS as L, STATES } from './catalog/limits.js'
 import { ROOT, buildLibrary } from './catalog/index.js'
-import { allSetParts, pieceTable } from './catalog/subjects.js'
+import { allSetParts, pieceTable, resolveSubject } from './catalog/subjects.js'
 import { arrayOf, checks } from './check.js'
 import { layoutVideo } from './engine/layout.js'
 import { toVideo } from './engine/model.js'
@@ -124,5 +124,5 @@ export function validatePlan(source, subject = 'general') {
   if (!errors.length) {
     layoutVideo(video, pieceTable()).forEach((b, i) => b.problems.forEach((m) => add(`Beat ${i + 1}`, m)))
   }
-  return { ok: errors.length === 0, errors, beats: total, seconds, title: video.title, says }
+  return { ok: errors.length === 0, errors, beats: total, seconds, title: video.title, says, subtitles: Boolean(resolveSubject(subject).domain?.subtitles) }
 }

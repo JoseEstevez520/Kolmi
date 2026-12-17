@@ -3,25 +3,26 @@ name: video-engine
 description: Write, validate and restyle narrated videos described as OpenUI Lang programs in this package (video/), and extend it with new component sets or new domains. Use when making or editing a video plan, adding parts or a whole domain (such as educational, exercise review or product showcase), or changing a video's look (its theme). Covers the plan format, the validator loop, theme tokens and the domain/set contracts.
 ---
 
-This package — the folder that holds this skill, `video/` — turns a plan written in OpenUI Lang into a
-page that HyperFrames films. Voice and render happen outside it. The plan is the whole script and the
-whole picture: a `Video` has `Scene`s; each scene is the narration a narrator reads (plain sentences)
-and the parts drawn while it is said, in order. Parts come from a fixed catalogue: the base parts
-(`Heading`, `Bullets`, `Callout`, `Code`, `Table`) plus those of one subject's set.
+This package — the folder that holds this skill, `video/` — turns a plan written in OpenUI Lang into a page
+that HyperFrames films. Voice and render happen outside it. A plan is **screens of beats**: a `Screen` has an
+optional `Code` shown on the left and `Beat`s; a `Beat` is one sentence the narrator says, the named pieces shown
+on the right while it is said, the code lines lit (`hl`) and the elements lit (`mark`). You never write coordinates,
+durations, transitions or effects: the engine lays pieces out and animates the change between beats. A piece keeps its
+identity by its **statement name**: show the same name in the next beat and it stays, moves or changes; leave it out and
+it leaves; use a new name for a new thing.
 
-A **domain** (`src/domains/<name>/`) adapts this to one kind of video: its brief, its sets and its
-quality criteria. If one exists for what you are making, read its skill too (for teaching:
-`../educational-video/SKILL.md`). Subjects are `general` (base parts only), `<domain>`,
-`<domain>/<set>`, or a set's bare name when unique.
+Pieces (base): `Cells`, `Vars`, `Table`, `Tree`, `Browser`, `List`, `Console`, `Note`, plus the `Code` of a screen.
+A domain's sets add more. A **domain** (`src/domains/<name>/`) adapts the engine to one kind of video: its brief, sets and
+quality criteria; if one exists for what you are making, read its skill too (teaching: `../educational-video/SKILL.md`).
+Subjects: `general` (engine only), `<domain>`, `<domain>/<set>`, or a set's bare name when unique.
 
 ## Workflow 1 · Make a video
 
-1. Write `root = Video("title", [scenes])` and one `scene = Scene("narration", [parts])` per idea.
-   A part you invent fails.
-2. Validate, and repeat until it prints `valid`:
-   `node scripts/validate-plan.mjs plan.lang --subject <subject>` (from `skills/video-engine/`).
-   Each error names the scene or part and what to change. Do not guess a limit: the validator knows it.
-3. Read the domain's quality criteria before you finish, and apply them by looking at frames.
+1. Write `root = Video("title", [screens])`, one `screen = Screen("Title", [beats], code)` per topic, named pieces, and one
+   `beat = Beat("what is said", [pieces], [lit lines], {"piece.id": "solid"})` per sentence. States: hi, solid, ok, bad, off, strike, hide.
+2. Validate until it prints `valid`: `node scripts/validate-plan.mjs plan.lang --subject <subject>` (from `skills/video-engine/`).
+   Each error names the beat or piece and what to change; the layout runs inside it, so a beat that does not fit says by how much.
+3. Read the domain's quality criteria before you finish and apply them to the contact sheet.
 
 ## Workflow 2 · Change the theme
 
@@ -50,11 +51,12 @@ throwaway domain and by checking the engine's sources name no domain.
 
 ## Pitfalls
 
-- The plan is OpenUI Lang, not HTML or React: only `root = Video(...)` and `name = Scene(...)` lines.
+- The plan is OpenUI Lang, not HTML or React: only `name = Component(...)` lines.
 - Narration is spoken words: no markdown, code, links or symbols that cannot be read aloud (the
   validator rejects `# * _ < > { } [ ] \` and `http://`).
-- A scene's parts are a flat list with commas; wrapping the list again fails ("expects Heading but got array").
-- Multiline code uses `\n` escapes inside the string, not real newlines.
+- A piece written inline in a beat has no name and cannot keep its place: name it (`page = Browser(...)`).
+- A `mark` key is `piece.id` (`tree.ul`, `page.a`, `cells.2`); one that matches nothing in that beat fails.
+- Code is one string per line: `Code(["line one", "line two"])`.
 - A part's `check` writes through `checks(name, where, add)` so wording matches the base parts; a set's
   `example` must use every one of its parts or the contract test fails.
 - Do not touch `src/main.js` or `src/timeline.js`: they hold HyperFrames' contract

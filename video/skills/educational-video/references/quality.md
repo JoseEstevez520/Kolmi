@@ -1,96 +1,62 @@
-# Quality criteria
+# Quality criteria for an educational video
 
-What "good" means for a lesson video. Read this before you finish a plan. It separates what a
-check can enforce from what you must judge by looking at the frames, and what is the theme's job
-from what is the content's.
+What "good" means here comes from a reference series of narrated JavaScript study videos (1:00 to
+1:30 each, code on the left, a step-by-step picture on the right, a Spanish voice with subtitles),
+read from its sources and its rendered videos, then checked against Mayer's multimedia principles and
+HyperFrames' own guidance (see Sources). Each line says who enforces it today.
 
-## Who enforces what, today
+- `validator` — `src/validate.js` (the plan fails with a message the model can fix).
+- `layout` — the browser measure (`stage.js` `measureOverflow`) and the engine's layout run inside the validator.
+- `audio gate` — the worker (`backend/app/video/audio.py`): level, peak, silences, lengths.
+- `rubric` — a person's or an agent's judgement on the frames; nothing checks it.
 
-Each line below is marked with who enforces it in this package right now:
+Nothing here is checked by listening. Say so in your report when nobody has listened.
 
-- `validator` — `src/validate.js`, run through `scripts/validate-plan.mjs`. It fails with a
-  message the model can correct, so it is the first and only gate you run automatically.
-- `layout check` — the overflow measure (`src/overflow.js`) and HyperFrames' own check, run in
-  the browser once the page is drawn.
-- `audio gate` — the worker that mixes and normalises the voice. Not built yet: treat every item
-  marked `audio gate` as a requirement you write down for that worker, not as something that is
-  already checked.
-- `rubric` — your judgment (or a person's) by looking at frames or reading the plan. These have
-  no automatic check.
+## What the reference does (the source of these criteria)
 
-Do not claim a check that does not exist. "The sound was normalised" is false today unless the
-worker did it.
-
-## Theme vs content
-
-- **Theme-level** (changed by the "change the theme" workflow, lives in `src/theme.css`):
-  colours, the ink-and-accent pairing, type scale, and the corner radius. They are not rules you
-  apply per part; they are the look, swappable as a whole.
-- **Content-level** (the plan): what appears on screen, when it appears, what is said, and how it
-  is structured. This is what the plan and your judgment control.
+1. **The video is a list of beats.** One sentence, one state of the picture. 22 beats in 77 s: a
+   change every 3 to 4 seconds. `validator`: at most 160 characters a beat, about 15 characters of speech per second.
+2. **A fixed layout that fills the frame.** Title top-left, code on the left with the current line lit,
+   the picture on the right, the subtitle at the bottom. Large type (title 52, code 32, subtitle 44 px at
+   1920x1080). White, one blue accent. No shadows, gradients or ornaments. The model never places anything:
+   `layout` + the stage do. Theme tokens (`src/theme.css`) carry the look.
+3. **The same thing moves; the new thing enters; the old thing leaves.** Between beats a piece with the
+   same name glides to its new place and changes colour (500 ms, ease in-out); a new piece fades in rising
+   18 px; a piece that is gone fades out. Nothing appears from nowhere, nothing flies off to a corner.
+   Done by the stage from the plan's statement names; `validator` rejects a piece written inline (no name, no identity).
+4. **The lit code line and the picture are the same idea.** `hl` lights the line, `mark` lights the element
+   it talks about, in the window and in the tree at once. `validator`: a mark that lands on nothing fails.
+5. **One concrete, sensible example for the whole video** (a restaurant menu: soup, octopus, flan), never
+   an abstract `foo`/`bar`. `rubric`.
+6. **Pieces that name what they are**: cells for an array or a string, variables, a table, a tree, a browser
+   window, a list, console output. Few props each. A result that closes a screen is shown (a console line), not only said.
+7. **The sentence is the subtitle** and is what is spoken: what is on screen adds (the example, the structure,
+   the result) and never repeats it word for word. Subtitles are on in this domain; the sound can be off.
+8. **Terms are pronounced, not spelled**: an API name goes through the language's pronunciation list
+   (`backend/app/video/pronunciation.py`) while the subtitle keeps the real term. `rubric` (transcribe each take
+   and grow the list).
+9. **Sound**: the voice at -16 LUFS / peak below -1.5 dBFS, three light synthesised effects about 20 dB under the voice
+   (a tick for a new piece or line, a swell at a code change, two soft notes when a result closes a screen), pushed
+   down while the voice speaks, never covering it. `audio gate` measures the level, peak, silences over 1 s and the audio/video lengths.
+10. **The code is real and says what the video says.** The reference runs every snippet and compares it with the
+    narration. Not built here yet: when the topic has code, run it and check the numbers you state. `rubric` for now.
 
 ## Script
 
-- One idea per video, and one idea per scene. `rubric`
-- One idea lasts 10–30 s, about 145 words per 60 s of narration. `rubric` (the `validator` caps
-  narration to 380 characters a scene and the whole lesson to 120 s, but the 10–30 s beat is yours)
-- Open with a question, then a concrete example before the definition. `rubric`
-- Natural narration with a thread: no announcer tone, no unexplained jargon. `rubric` (the
-  `validator` only rejects symbols that cannot be read aloud, not tone)
-- A pause on the key idea. `rubric`
-- On-screen text is labels and short phrases, never the narration read back verbatim. `rubric`
-
-## Image
-
-- Clean background; one ink and one accent; a single radius. `theme` for the values; `rubric` for
-  not adding shadows, gradients or ornaments.
-- A lone element is centred. `rubric` (the `layout check` catches overflow, not composition)
-- Nothing appears from nowhere: a part transforms into view, and what leaves disappears in place,
-  not off to a corner. `rubric` (the reveal is fixed by `src/timeline.js`; you control the order)
-- Each change enters with the sentence that explains it, and nothing shows before its time. `rubric`
-  (the `validator` only says the first part goes with the first sentence)
-- No blur or decorative transitions; only real content on screen; credits outside the video. `rubric`
-
-## Sound
-
-- The voice is never covered. `audio gate`
-- −16 LUFS integrated, true peak ≤ −1.5 dBFS (linear two-pass loudnorm). `audio gate`
-- Soft effects only over something visible; almost no whooshes. `audio gate` + `rubric`
-- Optional music ~18–24 dB under the voice, ducked before each sentence and recovering slowly;
-  no pumping compressor. `audio gate`
-- A per-language pronunciation list (in Spanish "IA" is written "ía"); every take checked against
-  a transcription. `rubric`
+One idea per video; open with the situation, show a concrete example before the rule; then the rule in one
+sentence; close with the common mistake (the reference ends on "it looks like an array but it is not"). 3 to 6 screens, a screen
+is one topic with its own code. No announcer tone, no unexplained jargon. `rubric`.
 
 ## Review
 
-- A contact sheet of every scene and change, looked at once. `rubric`
-- No overflows. `layout check`
-- No unintended silence over 1 s. `audio gate`
-- Audio and video exactly the same length. `audio gate`
-- The file decodes entirely. `audio gate`
-- A person listens to it. `rubric` — and if nobody did, say so plainly.
-- Label anything synthetic or unlistened: a dry run, a simulated timing, a "not heard" review.
-  Never present it as a real rendered or listened output. `rubric`
+Look at the contact sheet of every beat (`scripts` and the worker produce one): no overflow, one change per beat, nothing
+shown before its sentence, the lit line matches the lit element. `layout` catches overflow; the rest is `rubric`.
+Audio and video the same length, no silence over 1 s, the file decodes: `audio gate`. A person listens to it.
 
-## Subtitles
+## Theme vs content
 
-- Optional and configurable; the default is undecided — do not pick one for the person. `rubric`
-- If present: no box, and broken by meaning, not by width. `rubric`
-
-## How to apply it
-
-Split the work into what a machine can check and what only a look can.
-
-**(a) What code can check** — a validator or gate that fails with a message the model can
-correct. Today this is the `validator` for text limits (narration, title, cells, code lines) and
-the `layout check` for overflows. The contrast, minimum text size, audio-video sync, loudness and
-duration checks belong to the same family and are expected in the `audio gate` (and a later
-`layout check`) — write the plan so they would pass, but do not claim they ran.
-
-**(b) What needs judgment** — a short rubric you apply by looking at frames: one idea, a concrete
-example first, natural narration, nothing before its time, no decoration. These are `rubric`
-items above. Score each one pass/fail with a quoted observation, not an opinion: name the frame
-or line and what you saw. A "looks good" is not a check.
+Colours, type scale and radius are the theme (`src/theme.css`, `src/theme.dark.css`): restyle there, never per piece.
+What is shown, in what order, and what is said is content.
 
 ## Sources and what we took
 
@@ -102,7 +68,7 @@ or line and what you saw. A "looks good" is not a check.
   question and the key idea are cued), **spatial and temporal contiguity** (a change enters with
   the sentence that explains it, the example sits with the definition), **segmenting** (one idea
   per scene), and **redundancy** (narration and a caption never repeat the same words; subtitles
-  are optional and off by default). The "pause on the key idea" and "concrete example first" are
+  repeat the sentence, which is why a screen never repeats it a third time). The "pause on the key idea" and "concrete example first" are
   segmenting and signaling applied to a spoken lesson.
 - **HyperFrames' official skills** (`hyperframes@0.10.46`, `dist/skills/hyperframes/references/`):
   `story.md` (one idea; the hook; copy and voice; "show, don't list"; no announcer tone),

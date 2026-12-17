@@ -21,6 +21,7 @@ const beats = layoutVideo(video, pieceTable())
 const starts = data.starts?.length === beats.length ? data.starts : beats.map((_, i) => i * 3)
 const total = data.total ?? starts[starts.length - 1] + 3
 
+if (!data.subtitles) root.querySelector('#sub').style.display = 'none'
 const tl = buildStage(root, beats, starts, total)
 root.setAttribute('data-duration', total.toFixed(6))
 window.__timelines.main = tl
