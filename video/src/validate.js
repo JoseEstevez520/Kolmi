@@ -1,6 +1,7 @@
 import { createParser } from '@openuidev/lang-core'
 import { LIMITS as L, ROOT, buildLibrary } from './catalog/index.js'
-import { parseExpression } from './render/sets/expression.js'
+import { SETS } from './sets/index.js'
+import { checks } from './sets/check.js'
 
 // The plan check that stands before any voice or render is paid for. Three layers, each with
 // messages written for the model that wrote the plan, so it can fix them on a retry:
@@ -22,15 +23,17 @@ function parserFor(subject) {
 const arrayOf = (v) => (Array.isArray(v) ? v : [])
 const nodes = (v) => arrayOf(v).filter((n) => n && typeof n === 'object' && n.typeName)
 
+// A set part's check, keyed by part name, read once from the registry. The core parts' checks are
+// the `if (name === ...)` blocks below; a set's parts are checked by the set's own code.
+const SET_CHECKS = new Map()
+for (const set of Object.values(SETS)) {
+  for (const [name, part] of Object.entries(set.parts)) SET_CHECKS.set(name, part.check)
+}
+
 function checkPart(part, where, add) {
   const p = part.props ?? {}
   const name = part.typeName
-  const long = (value, max, what) => {
-    if (typeof value === 'string' && value.length > max) add(where, `${name}: ${what} is ${value.length} characters; keep it to ${max}`)
-  }
-  const count = (list, max, what) => {
-    if (arrayOf(list).length > max) add(where, `${name}: ${arrayOf(list).length} ${what}; at most ${max}`)
-  }
+  const { long, count } = checks(name, where, add)
   if (name === 'Heading') long(p.text, L.title, 'the text')
   if (name === 'Bullets') {
     count(p.items, L.bullets, 'points')
@@ -52,34 +55,8 @@ function checkPart(part, where, add) {
     })
     arrayOf(p.headers).forEach((c) => long(c, L.cell, 'a header'))
   }
-  if (name === 'Array') {
-    count(p.items, L.arrayItems, 'cells')
-    arrayOf(p.items).forEach((x) => long(x, L.arrayItem, 'a cell'))
-    long(p.label, L.label, 'the label')
-    if (p.mark != null && !(Number.isInteger(p.mark) && p.mark >= 0 && p.mark < arrayOf(p.items).length)) {
-      add(where, `Array: mark ${p.mark} is not a cell index (0 to ${arrayOf(p.items).length - 1})`)
-    }
-  }
-  if (name === 'Transform') {
-    for (const key of ['input', 'output']) {
-      count(p[key], L.arrayItems, `${key} cells`)
-      arrayOf(p[key]).forEach((x) => long(x, L.arrayItem, `an ${key} cell`))
-    }
-    long(p.operation, L.label, 'the operation')
-  }
-  if (name === 'Equation') {
-    count(p.lines, L.equationLines, 'lines')
-    arrayOf(p.lines).forEach((x) => long(x, L.equationColumns, 'a line'))
-  }
-  if (name === 'Plot') {
-    long(p.label, L.label, 'the label')
-    if (!(typeof p.from === 'number' && typeof p.to === 'number' && p.from < p.to)) add(where, 'Plot: from must be less than to')
-    try {
-      parseExpression(p.expression)
-    } catch (error) {
-      add(where, `Plot: ${error.message}`)
-    }
-  }
+  const check = SET_CHECKS.get(name)
+  if (check) check(p, where, add)
 }
 
 /** @returns {{ok: boolean, errors: {where: string, message: string}[], scenes: number, seconds: number}} */

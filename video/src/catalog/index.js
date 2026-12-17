@@ -2,15 +2,17 @@ import { createLibrary, defineComponent } from '@openuidev/vue-lang'
 import { z } from 'zod'
 import { DESCRIPTIONS, ROOT, defineCore, defineStructure } from './core.js'
 import { LIMITS as L } from './limits.js'
-import { SETS, SET_NAMES } from './sets.js'
+import { SETS, SET_NAMES } from '../sets/index.js'
 
 export { LIMITS } from './limits.js'
-export { ROOT, SETS, SET_NAMES }
+export { ROOT } from './core.js'
+export { SETS, SET_NAMES } from '../sets/index.js'
 export const SUBJECTS = ['general', ...SET_NAMES]
 
 /**
  * The library for a lesson of `subject`: the core parts plus that subject's set. `renderers` maps
- * a part's name to its renderer (the headless prompt and validator pass stubs).
+ * a part's name to its renderer (the headless prompt and validator pass stubs). The parts come
+ * from the registry (sets/index.js); core.js is untouched by a new subject.
  */
 export function buildLibrary(renderers, subject = 'general') {
   if (!SUBJECTS.includes(subject)) throw new Error(`Unknown subject "${subject}"`)
@@ -38,14 +40,10 @@ Subject: ${subject}${subject === 'general' ? '' : ` (${SETS[subject].summary})`}
   examples: [EXAMPLES[subject] ?? EXAMPLES.general],
 })
 
+// The general example is the catalog's own; each set carries its example beside its parts.
 const EXAMPLES = {
   general: `root = Lesson("Why we test", [intro, why])
 intro = Scene("Before shipping, we check that the code does what we expect.", [Heading("Why we test")])
 why = Scene("A test fails early, when fixing it is cheap. It also documents the expected behaviour.", [Bullets(["Fails early", "Documents behaviour"]), Callout("tip", "Write the test first.")])`,
-  programming: `root = Lesson("Transform an array with map", [intro, demo])
-intro = Scene("The map method builds a new array by applying a function to every element.", [Heading("Array.map")])
-demo = Scene("Here each number is doubled. The original array does not change.", [Code("[1, 2, 3].map(x => x * 2)", "js"), Transform(["1", "2", "3"], "x => x * 2", ["2", "4", "6"])])`,
-  maths: `root = Lesson("Completing the square", [intro, steps])
-intro = Scene("We rewrite a quadratic so that its minimum can be read at once.", [Heading("Completing the square")])
-steps = Scene("Half of the middle coefficient, squared, is added and subtracted. Then the first three terms form a perfect square.", [Equation(["x² + 6x + 5", "x² + 6x + 9 − 9 + 5", "(x + 3)² − 4"]), Plot("(x+3)^2-4", -7, 1, "y = (x + 3)² − 4")])`,
+  ...Object.fromEntries(Object.values(SETS).map((set) => [set.name, set.example])),
 }
