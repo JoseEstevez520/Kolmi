@@ -30,6 +30,7 @@ function parseArgs(argv) {
     else if (a === '--temperature') args.temperature = Number(take(i))
     else if (a === '--max-retries') args.maxRetries = Number(take(i))
     else if (a === '--out') args.out = take(i)
+    else if (a === '--resume') args.resume = take(i)
     else if (a === '--help' || a === '-h') { printHelp(); process.exit(0) }
   }
   if (!args.model) args.model = process.env.BENCH_MODEL ?? 'deepseek-flash'
@@ -47,6 +48,8 @@ function printHelp() {
   --max-retries n      retries after a failed validation (default: 2)
   --dry-run            run with a deterministic in-process client; no key, no network
   --out dir            results directory (default: bench/results)
+  --resume file        continue a results file: runs and calibrations already in it are kept, only the
+                       missing ones are made and appended (the provider's quota is small)
 
 env: BENCH_BASE_URL, BENCH_API_KEY, BENCH_MODEL`)
 }
@@ -90,16 +93,26 @@ async function main() {
   const stamp = ts.replace(/[:.]/g, '-')
   const modelLabel = args.dryRun ? 'fake-model' : args.model
   mkdirSync(args.out, { recursive: true })
-  const outPath = resolve(args.out, `${stamp}.jsonl`)
+  const outPath = args.resume ? resolve(args.resume) : resolve(args.out, `${stamp}.jsonl`)
+  // A resumed file keeps what it has: finished runs (by arm/lesson/rep) and measured system prompts.
+  const done = new Set()
+  const knownTokens = new Map()
+  if (args.resume) {
+    for (const raw of readFileSync(outPath, 'utf8').split('\n').filter(Boolean)) {
+      const r = JSON.parse(raw)
+      if (r.kind === 'run' && r.attempts?.length) done.add(`${r.arm}/${r.lesson}/${r.rep}`)
+      if (r.kind === 'calibration') knownTokens.set(`${r.arm}/${r.subject}`, r.system_tokens)
+    }
+  }
   const stream = createWriteStream(outPath, { flags: 'a' })
   const line = (obj) => stream.write(JSON.stringify(obj) + '\n')
 
-  line({ kind: 'meta', ts, model: modelLabel, dry_run: args.dryRun, flags: { arms: args.arms, lessons: args.lessons ?? Object.keys(Object.fromEntries(lessons.map((l) => [l.id, true]))), reps: args.reps, temperature: args.temperature, max_retries: args.maxRetries } })
+  if (!args.resume) line({ kind: 'meta', ts, model: modelLabel, dry_run: args.dryRun, flags: { arms: args.arms, lessons: args.lessons ?? Object.keys(Object.fromEntries(lessons.map((l) => [l.id, true]))), reps: args.reps, temperature: args.temperature, max_retries: args.maxRetries } })
 
   // Measure the system prompt's token count once per (arm, subject) with a calibration call, so
   // "system-prompt token share" is an API-reported count, not a tokenizer estimate. Calibration
   // calls are recorded separately and excluded from the arm token/money totals.
-  const systemTokens = new Map()
+  const systemTokens = new Map(knownTokens)
   for (const lesson of lessons) {
     for (const arm of args.arms) {
       const key = `${arm}/${lesson.subject}`
@@ -120,6 +133,10 @@ async function main() {
         : createClient({ baseUrl, apiKey, model: args.model, temperature: args.temperature })
       const sysTokens = systemTokens.get(`${arm}/${lesson.subject}`)
       for (let rep = 1; rep <= args.reps; rep++) {
+        if (done.has(`${arm}/${lesson.id}/${rep}`)) {
+          process.stdout.write(`# ${arm} ${lesson.id} rep ${rep}: already in the file, skipped\n`)
+          continue
+        }
         const record = await runOne({
           arm,
           subject: lesson.subject,
