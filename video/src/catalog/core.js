@@ -12,14 +12,14 @@ export const ROOT = 'Video'
 export const DESCRIPTIONS = {
   Video: 'The whole video: its title and its screens, in order. Always the root.',
   Screen: `One topic: its on-screen title, its beats, and optionally the code shown on the left the whole time. One to ${L.screens[1]} screens per video.`,
-  Beat: `One step: what the narrator says (one or two plain sentences, at most ${L.say} characters, also shown as the subtitle), the named pieces shown on the right during it, the code lines lit (0-based numbers), and the state of elements: a map of "piece.id" to one of ${STATES.join(', ')}. Everything a beat does not list leaves. A beat that only changes the lit line or a state keeps the same pieces.`,
+  Beat: `One step: what the narrator says (one or two plain sentences, at most ${L.say} characters, also shown as the subtitle), the named pieces shown on the right during it (left out or []: the same as the previous beat, so write them only when they change), the code line lit (0-based; only when its screen has Code), and the state of elements: a map of an element id to one of ${STATES.join(', ')}. An id with a dot ("tree.ul") names one piece's element; a bare id ("ul") lights every element called that in every piece, such as a page item and its node in a tree.`,
   Code: `The code on the left of a screen, one string per line (at most ${L.codeLines} lines of ${L.codeColumns} characters). Comments after // are drawn quiet.`,
   Cells: `A row of cells with their indexes: an array or a string split into characters. Element ids are "name.0", "name.1"... Up to ${L.cells} cells of ${L.cell} characters.`,
-  Vars: `Variables: name and value pairs, one row each. Element ids are "name.<variable>". Up to ${L.vars} rows.`,
-  Table: `A two-column key and value table with a title. Element ids are "name.<key>". Up to ${L.tableRows} rows.`,
-  Tree: `A tree of labelled nodes, each [id, label, parent id]; the parent is left out for the root. The engine lays it out with connecting lines. Element ids are "name.<id>". Up to ${L.treeNodes} nodes and ${L.treeLeaves} leaves.`,
-  Browser: `A browser window with an address and a list of items [id, text]. Element ids are "name.<id>". Up to ${L.browserItems} items.`,
-  List: `A plain list of items [id, text]. Element ids are "name.<id>". Up to ${L.browserItems} items.`,
+  Vars: `Variables: name and value pairs, one row each. Element ids are "name.<variable>". Up to ${L.vars} rows; a name at most ${L.varName} characters, a value at most ${L.varValue}.`,
+  Table: `A two-column key and value table with a title. Element ids are "name.<key>". Up to ${L.tableRows} rows; a key at most ${L.tableKey} characters, a value at most ${L.tableValue}: keep cells to a word or two.`,
+  Tree: `A tree of labelled nodes, each [id, label, parent id]; the parent is left out for the root. The engine lays it out with connecting lines. Element ids are "name.<id>". Up to ${L.treeNodes} nodes, ${L.treeLeaves} leaves, a label at most ${L.treeLabel} characters.`,
+  Browser: `A browser window with an address and a list of items [id, text]. Element ids are "name.<id>". Up to ${L.browserItems} items of at most ${L.itemText} characters; text after " | " is drawn quiet.`,
+  List: `A plain list of items [id, text]. Element ids are "name.<id>". Up to ${L.browserItems} items of at most ${L.itemText} characters.`,
   Console: `Console output, one string per line. Element ids are "name.0", "name.1"... Up to ${L.consoleLines} lines of ${L.consoleLine} characters.`,
   Note: `One big line of text (a result, a rule). At most ${L.note} characters.`,
 }
@@ -51,8 +51,8 @@ export function defineStructure(component, core, extra) {
     z.object({
       say: z.string(),
       show: z.array(z.union(pieces.map((p) => p.ref))).optional(),
-      hl: z.array(z.number()).optional().describe('0-based numbers of the code lines lit'),
-      mark: z.record(z.string(), z.string()).optional().describe(`"piece.id": ${STATES.join(' | ')}`),
+      hl: z.union([z.number(), z.array(z.number())]).optional().describe('The code line lit (0-based), or several'),
+      mark: z.record(z.string(), z.string()).optional().describe(`"id" or "piece.id": ${STATES.join(' | ')}`),
     }),
   )
   const Screen = component('Screen', z.object({ title: z.string(), beats: z.array(Beat.ref), code: core.Code.ref.optional() }))

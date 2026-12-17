@@ -18,16 +18,16 @@ Arguments marked with ? are optional. Sub-components can be inline or referenced
 
 Video(title: string, screens: Screen[]) — The whole video: its title and its screens, in order. Always the root.
 Screen(title: string, beats: Beat[], code?: Code) — One topic: its on-screen title, its beats, and optionally the code shown on the left the whole time. One to 6 screens per video.
-Beat(say: string, show?: (Cells | Vars | Table | Tree | Browser | List | Console | Note | Transform)[], hl?: number[], mark?: Record<string, string>) — One step: what the narrator says (one or two plain sentences, at most 160 characters, also shown as the subtitle), the named pieces shown on the right during it, the code lines lit (0-based numbers), and the state of elements: a map of "piece.id" to one of hi, solid, ok, bad, off, strike, hide. Everything a beat does not list leaves. A beat that only changes the lit line or a state keeps the same pieces.
+Beat(say: string, show?: (Cells | Vars | Table | Tree | Browser | List | Console | Note | Transform)[], hl?: number | number[], mark?: Record<string, string>) — One step: what the narrator says (one or two plain sentences, at most 160 characters, also shown as the subtitle), the named pieces shown on the right during it (left out or []: the same as the previous beat, so write them only when they change), the code line lit (0-based; only when its screen has Code), and the state of elements: a map of an element id to one of hi, solid, ok, bad, off, strike, hide. An id with a dot ("tree.ul") names one piece's element; a bare id ("ul") lights every element called that in every piece, such as a page item and its node in a tree.
 Code(lines: string[]) — The code on the left of a screen, one string per line (at most 10 lines of 50 characters). Comments after // are drawn quiet.
 Cells(items: string[], label?: string, index?: boolean) — A row of cells with their indexes: an array or a string split into characters. Element ids are "name.0", "name.1"... Up to 8 cells of 12 characters.
-Vars(entries: string[][]) — Variables: name and value pairs, one row each. Element ids are "name.<variable>". Up to 6 rows.
-Table(title: string, rows: string[][]) — A two-column key and value table with a title. Element ids are "name.<key>". Up to 6 rows.
-Tree(nodes: string[][]) — A tree of labelled nodes, each [id, label, parent id]; the parent is left out for the root. The engine lays it out with connecting lines. Element ids are "name.<id>". Up to 9 nodes and 4 leaves.
-Browser(title: string, items: string[][]) — A browser window with an address and a list of items [id, text]. Element ids are "name.<id>". Up to 5 items.
-List(items: string[][]) — A plain list of items [id, text]. Element ids are "name.<id>". Up to 5 items.
+Vars(entries: string[][]) — Variables: name and value pairs, one row each. Element ids are "name.<variable>". Up to 6 rows; a name at most 12 characters, a value at most 24.
+Table(title: string, rows: string[][]) — A two-column key and value table with a title. Element ids are "name.<key>". Up to 6 rows; a key at most 12 characters, a value at most 24: keep cells to a word or two.
+Tree(nodes: string[][]) — A tree of labelled nodes, each [id, label, parent id]; the parent is left out for the root. The engine lays it out with connecting lines. Element ids are "name.<id>". Up to 9 nodes, 4 leaves, a label at most 9 characters.
+Browser(title: string, items: string[][]) — A browser window with an address and a list of items [id, text]. Element ids are "name.<id>". Up to 5 items of at most 34 characters; text after " | " is drawn quiet.
+List(items: string[][]) — A plain list of items [id, text]. Element ids are "name.<id>". Up to 5 items of at most 34 characters.
 Console(lines: string[]) — Console output, one string per line. Element ids are "name.0", "name.1"... Up to 4 lines of 38 characters.
-Note(text: string) — One big line of text (a result, a rule). At most 40 characters.
+Note(text: string) — One big line of text (a result, a rule). At most 28 characters.
 Transform(input: string[], operation: string, output: string[]) — An operation turning one array into another (map, filter, reduce): the input cells, the operation as code, the output cells. Element ids are "name.in.0", "name.out.0"... Up to 8 cells each.
 
 ## Hoisting & Streaming (CRITICAL)

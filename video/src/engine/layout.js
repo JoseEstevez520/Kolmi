@@ -111,13 +111,24 @@ export const PIECES = {
   },
 
   Note(name, { text: t = '' }, y) {
-    return { prims: [box(name, name, COLUMN.x, y, COLUMN.w, 90, esc(t), 'text big')], height: 90 }
+    return { prims: [box(name, name, COLUMN.x, y, COLUMN.w, 90, esc(t), 'text eq')], height: 90 }
   },
 }
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 // An item's text after " | " is drawn quiet (a tag beside the name).
 const item = (s) => { const [a, ...b] = String(s).split(' | '); return esc(a) + (b.length ? `<span class="q">&nbsp;&nbsp;${esc(b.join(' | '))}</span>` : '') }
+
+// How many characters fit on one line of a primitive, from its class: font size and advance (JetBrains
+// Mono is 0.6 em wide, Inter about 0.56 em on average) against the box's width minus its padding.
+// An estimate the validator can run without a browser; the stage measures the real thing before rendering.
+export function capacity(p) {
+  const has = (w) => new RegExp(`(^| )${w}( |$)`).test(p.c)
+  const mono = has('mono') || has('cod')
+  const size = has('big') ? 60 : has('eq') ? 44 : has('small') ? 24 : has('cod') ? 32 : has('mono') ? 31 : 32
+  const pad = has('cod') ? 18 : has('center') || has('text') || has('out') ? 12 : 40
+  return Math.floor((p.w - pad) / (size * (mono ? 0.6 : 0.56)))
+}
 
 /** A set may add pieces: they are merged here by the registry (domains/index.js). */
 export function registerPiece(kind, fn) {
@@ -168,11 +179,17 @@ export function layoutVideo(video, pieces = PIECES) {
         if (r.width && r.width > COLUMN.w) problems.push(`${piece.name}: ${piece.kind} is ${r.width}px wide; the column has ${COLUMN.w}`)
         if (piece.kind === 'Tree' && r.leaves > 4) problems.push(`${piece.name}: Tree has ${r.leaves} leaves; at most 4`)
       })
+      for (const p of prims) {
+        if (p.l || p.html || !p.t) continue
+        const max = capacity(p)
+        const plain = String(p.t).replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, ' ')
+        if (plain.length > max) problems.push(`"${plain.slice(0, 24)}" is ${plain.length} characters and its box holds ${max}: shorten it (${p.k})`)
+      }
       const bottom = y - COLUMN.gap
       if (bottom > COLUMN.bottom) problems.push(`the pieces need ${bottom - COLUMN.top}px of the ${COLUMN.bottom - COLUMN.top}px available`)
       for (const [e, state] of Object.entries(beat.mark ?? {})) {
         let hit = false
-        for (const p of prims) if (p.e === e) { p.c += ' ' + state; hit = true }
+        for (const p of prims) if (p.e && (p.e === e || (!e.includes('.') && p.e.endsWith('.' + e)))) { p.c += ' ' + state; hit = true }
         if (!hit) problems.push(`mark ${JSON.stringify(e)} matches no element in this beat`)
       }
       out.push({ say: beat.say, title: screen.title, screen: si, prims, problems, bottom })

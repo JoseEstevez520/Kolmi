@@ -1,18 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { validate } from '../lib/arms.mjs'
-import { jsonToOpenUI, jsonSchema, JSON_EXAMPLES } from '../lib/json-plan.mjs'
+import { validate, extractOpenUI } from '../lib/arms.mjs'
+import { jsonToOpenUI, jsonSchema, exampleJson } from '../lib/json-plan.mjs'
+import { promptOptions } from '../lib/openui.mjs'
 
-const goodGeneral = `root = Video("Why we test", [intro, why])
-intro = Scene("Before shipping, we check that the code does what we expect.", [Heading("Why we test")])
-why = Scene("A test fails early, when fixing it is cheap. It also documents the expected behaviour.", [Bullets(["Fails early", "Documents behaviour"]), Callout("tip", "Write the test first.")])`
+const good = `root = Video("Why we test", [s])
+s = Screen("Why we test", [a, b])
+why = List([["early", "Fails early"], ["docs", "Documents behaviour"]])
+a = Beat("Why do we write tests? We want to know the code does what we expect.", [why])
+b = Beat("A test fails early, when fixing it is cheap.", [why], [], {"why.early": "solid"})`
+const orphaned = good + '\nunused = Note("x")'
 
-const orphaned = `root = Video("Why we test", [intro])
-intro = Scene("Before shipping, we check that the code does what we expect.", [Heading("Why we test")])
-unused = Scene("This one is dropped", [Heading("Dropped")])`
-
-test('arm (a) accepts a valid plan and reports scenes/seconds', () => {
-  const v = validate('a', goodGeneral, { subject: 'general' })
+test('arm (a) accepts a valid plan and reports beats/seconds', () => {
+  const v = validate('a', good, { subject: 'general' })
   assert.equal(v.ok, true)
   assert.equal(v.scenes, 2)
   assert.ok(v.seconds > 0)
@@ -24,43 +24,38 @@ test('arm (a) rejects an orphaned variable', () => {
   assert.ok(v.errors.some((e) => /unused/.test(e.message)), JSON.stringify(v.errors))
 })
 
-test('arm (b) accepts the JSON example (programming)', () => {
-  const v = validate('b', JSON.stringify(JSON_EXAMPLES.programming), { subject: 'programming' })
-  assert.equal(v.ok, true)
-  assert.equal(v.scenes, 2)
+test('arm (b): the JSON derived from each subject\'s example passes', () => {
+  for (const subject of ['general', 'educational', 'programming', 'maths']) {
+    const v = validate('b', JSON.stringify(exampleJson(subject)), { subject })
+    assert.equal(v.ok, true, `${subject}: ${JSON.stringify(v.errors)}`)
+  }
 })
 
-test('arm (b) rejects missing scenes', () => {
-  const v = validate('b', JSON.stringify({ title: 'x' }), { subject: 'programming' })
+test('arm (b) rejects missing screens and an unknown piece type', () => {
+  assert.equal(validate('b', JSON.stringify({ title: 'x' }), { subject: 'general' }).ok, false)
+  const bad = { title: 'T', pieces: { x: { type: 'Nope' } }, screens: [{ title: 's', beats: [{ say: 'a.', show: ['x'] }] }] }
+  const v = validate('b', JSON.stringify(bad), { subject: 'general' })
   assert.equal(v.ok, false)
-  assert.ok(v.errors.length > 0)
+  assert.match(v.errors[0].message, /unknown type/)
 })
 
-test('arm (b) rejects an unknown part type', () => {
-  const bad = { title: 'T', scenes: [{ narration: 'n', parts: [{ type: 'Nope', x: 1 }] }] }
-  const v = validate('b', JSON.stringify(bad), { subject: 'programming' })
-  assert.equal(v.ok, false)
-  assert.match(v.errors[0].message, /unknown part type/)
-})
-
-test('arm (b) equals arm (a): the JSON example converts to the same plan', () => {
-  const a = validate('a', goodGeneral, { subject: 'general' })
-  const source = jsonToOpenUI(JSON_EXAMPLES.general, 'general')
-  const b = validate('a', source, { subject: 'general' })
+test('arm (b) equals arm (a): the JSON example converts to a plan with the same beats and seconds', () => {
+  const source = promptOptions('educational').examples[0]
+  const a = validate('a', source, { subject: 'educational' })
+  const b = validate('a', jsonToOpenUI(exampleJson('educational'), 'educational'), { subject: 'educational' })
   assert.equal(b.ok, true)
   assert.equal(b.scenes, a.scenes)
   assert.equal(b.seconds, a.seconds)
 })
 
-test('jsonSchema is derived from the same catalogue (subject parts present)', () => {
+test('jsonSchema is derived from the same catalogue (subject pieces present)', () => {
   const programming = jsonSchema('programming')
-  assert.ok(programming.$defs.Transform)
-  assert.ok(programming.$defs.Array)
-  assert.ok(programming.$defs.Scene)
-  assert.ok(!programming.$defs.Plot) // maths-only part
-  const maths = jsonSchema('maths')
-  assert.ok(maths.$defs.Plot)
-  assert.ok(maths.$defs.Equation)
-  const general = jsonSchema('general')
-  assert.ok(!general.$defs.Transform && !general.$defs.Plot)
+  assert.ok(programming.$defs.Transform && programming.$defs.Cells && programming.$defs.Tree)
+  assert.ok(!programming.$defs.Plot)
+  assert.ok(jsonSchema('maths').$defs.Plot)
+  assert.ok(!jsonSchema('general').$defs.Transform)
+})
+
+test('extractOpenUI drops a fence and prose before root', () => {
+  assert.ok(extractOpenUI('Here:\n```\n' + good + '\n```').startsWith('root = Video'))
 })

@@ -6,23 +6,23 @@ import { evaluate, parseExpression } from './expression.js'
 // light lines: "hide" keeps a line out until its beat, "solid" lights the one being talked about.
 
 const Equation = {
-  description: `A derivation: one equation per line in plain Unicode (x², √, ÷), each the result of the one before. Element ids are "name.0", "name.1"... Mark the lines not yet said "hide" and light the current one "solid". Up to 5 lines of 40 characters.`,
+  description: `A derivation: one equation per line in plain Unicode (x², √, ÷), each the result of the one before. Element ids are "name.0", "name.1"... Mark the lines not yet said "hide" and light the current one "solid". Up to 5 lines of 28 characters.`,
   props: () => z.object({ lines: z.array(z.string()) }),
   layout: (name, { lines = [] }, y) => ({
-    prims: lines.map((l, i) => ({ k: `${name}.${i}`, e: `${name}.${i}`, x: 1085, y: y + i * 92, w: 780, h: 80, t: l, c: 'box mono center big' })),
+    prims: lines.map((l, i) => ({ k: `${name}.${i}`, e: `${name}.${i}`, x: 1085, y: y + i * 92, w: 780, h: 80, t: l, c: 'box mono center eq' })),
     height: lines.length * 92 - 12,
   }),
   check(props, where, add) {
     const lines = props.lines ?? []
     if (lines.length > 5) add(where, `Equation: ${lines.length} lines; at most 5`)
-    lines.forEach((x) => { if (String(x).length > 40) add(where, `Equation: a line is ${String(x).length} characters; at most 40`) })
+    lines.forEach((x) => { if (String(x).length > 28) add(where, `Equation: a line is ${String(x).length} characters; at most 28`) })
   },
 }
 
 const PLOT = { w: 780, h: 380, pad: 40 }
 
 const Plot = {
-  description: 'The graph of a function of x with its axes. The expression uses x, numbers, + - * / ^, parentheses and sin, cos, tan, sqrt, abs, exp, ln, pi. The app computes the points.',
+  description: 'The graph of a function of x with its axes. The expression uses x, numbers, + - * / ^, parentheses and sin, cos, tan, sqrt, abs, exp, ln, pi. Write every multiplication with * (2*x, not 2x). The app computes the points.',
   props: () =>
     z.object({ expression: z.string(), from: z.number(), to: z.number(), label: z.string().describe('What it shows, such as "y = x²"') }),
   layout(name, { expression = '', from = -5, to = 5, label = '' }, y) {

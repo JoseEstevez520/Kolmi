@@ -3,13 +3,15 @@ import assert from 'node:assert/strict'
 import { runOne } from '../lib/runner.mjs'
 import { scriptedClient } from './helpers.mjs'
 
-const validOpenUI = `root = Video("Why we test", [intro, why])
-intro = Scene("Before shipping, we check that the code does what we expect.", [Heading("Why we test")])
-why = Scene("A test fails early, when fixing it is cheap. It also documents the expected behaviour.", [Bullets(["Fails early", "Documents behaviour"]), Callout("tip", "Write the test first.")])`
+const validOpenUI = `root = Video("Why we test", [s])
+s = Screen("Why we test", [a, b])
+why = List([["early", "Fails early"], ["docs", "Documents behaviour"]])
+a = Beat("Why do we write tests? We want to know the code does what we expect.", [why])
+b = Beat("A test fails early, when fixing it is cheap.", [why], [], {"why.early": "solid"})`
 
-const invalidOpenUI = `root = Video("Why we test", [intro])
-intro = Scene("Before shipping, we check that the code does what we expect.", [Heading("Why we test")])
-unused = Scene("This one is dropped", [Heading("Dropped")])`
+const invalidOpenUI = `root = Video("Why we test", [s])
+s = Screen("Why we test", [a])
+a = Beat("Why do we write tests?", [Image("x")])`
 
 test('retry loop retries once and succeeds, recording each attempt', async () => {
   const client = scriptedClient([invalidOpenUI, validOpenUI])

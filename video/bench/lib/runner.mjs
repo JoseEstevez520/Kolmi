@@ -4,7 +4,7 @@ import { systemPrompt, userPrompt, validate, retryMessage } from './arms.mjs'
 // getting the validation errors fed back. Returns the per-attempt usage and the final verdict.
 export async function runOne({ arm, subject, client, lesson, source, workDir, dryRun, maxRetries, systemTokens }) {
   const system = systemPrompt(arm, { subject })
-  const user = userPrompt(source)
+  const user = userPrompt(source, arm)
   let messages = [
     { role: 'system', content: system },
     { role: 'user', content: user },

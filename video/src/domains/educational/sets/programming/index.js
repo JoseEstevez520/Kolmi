@@ -18,8 +18,8 @@ const Transform = {
     const a = PIECES.Cells(`${name}.in`, { items: input, index: false }, y)
     const opY = y + a.height + 14
     const op = [
-      { k: `${name}.arrow`, e: `${name}.op`, x: 1085, y: opY, w: 60, h: 50, t: '↓', c: 'text big muted' },
-      { k: `${name}.op`, e: `${name}.op`, x: 1150, y: opY, w: 630, h: 50, t: operation, c: 'text mono muted' },
+      { k: `${name}.arrow`, e: `${name}.op`, x: 1085, y: opY, w: 90, h: 50, t: '↓', c: 'text mono center muted' },
+      { k: `${name}.op`, e: `${name}.op`, x: 1180, y: opY, w: 600, h: 50, t: operation, c: 'text mono muted' },
     ]
     const b = PIECES.Cells(`${name}.out`, { items: output, index: false }, opY + 64)
     return { prims: [...a.prims, ...op, ...b.prims], height: opY + 64 + b.height - y, width: Math.max(a.width, b.width) }

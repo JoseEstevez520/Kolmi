@@ -27,6 +27,8 @@ class Plan(BaseModel):
     seconds: int
     attempts: int
     usage: dict[str, int]
+    # what each failed attempt was told, in order: how the model gets it wrong before it gets it right
+    corrections: list[list[str]] = []
 
 
 def _program(text: str) -> str:
@@ -48,7 +50,7 @@ def plan_video(llm, *, title: str, content: str, instruction: str, subject: str 
         raise ValueError(f"Unknown subject {subject!r}")
     system = prompt_for(subject)
     brief = f"Page title: {title}\nRequest: {instruction or 'Explain this page as a short lesson.'}\nCourse material:\n{content}"
-    user, errors = brief, []
+    user, errors, corrections = brief, [], []
     for attempt in range(1, MAX_ATTEMPTS + 1):
         source = _program(llm.complete_text(system, user))
         result = validate_plan(source, subject)
@@ -62,8 +64,10 @@ def plan_video(llm, *, title: str, content: str, instruction: str, subject: str 
                 seconds=result["seconds"],
                 attempts=attempt,
                 usage={"input": usage.get("input", 0), "output": usage.get("output", 0)},
+                corrections=corrections,
             )
         errors = result["errors"]
+        corrections.append([f"{e['where']}: {e['message']}" for e in errors])
         listing = "\n".join(f"- {e['where']}: {e['message']}" for e in errors[:12])
         user = f"{brief}\n\nYour previous plan:\n{source}\n\nIt has these problems; write the whole plan again with them fixed:\n{listing}"
     raise PlanFailed(errors, MAX_ATTEMPTS)

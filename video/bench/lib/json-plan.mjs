@@ -1,150 +1,125 @@
-import { buildLibrary } from './openui.mjs'
+import { createParser } from '@openuidev/lang-core'
+import { ROOT, buildLibrary, promptOptions } from './openui.mjs'
+import { toVideo } from '../../src/engine/model.js'
 
-const stub = { render: () => null }
-const libraryFor = (subject) => buildLibrary(new Proxy({}, { get: () => stub }), subject)
+// Arm (b) hands the model the same plan as JSON. The shape mirrors the OpenUI program one to one:
+// `pieces` is an object whose keys are the piece names (their identity between beats), `screens`
+// hold beats that list piece names in `show`. The piece schemas come from the library's own
+// serialised zod schemas, so the limits are the same ones the OpenUI arm is told.
+const libraryFor = (subject) => buildLibrary({}, subject)
+const STRUCTURE = new Set(['Video', 'Screen', 'Beat', 'Code'])
 
-// Arm (b) hands the model a JSON schema derived from the same zod schemas the catalogue uses.
-// The JSON shape mirrors the OpenUI components 1:1: a `type` discriminator plus the component's
-// own props (in positional order). The schema is built from `library.toSpec().schema.$defs`, which
-// is the zod schema serialised by the library itself, so the limits (maxLength etc.) are the same.
 export function jsonSchema(subject) {
   const defs = libraryFor(subject).toSpec().schema.$defs
-  const partTypes = Object.keys(defs).filter((n) => n !== 'Video' && n !== 'Scene')
-  const partDefs = {}
-  for (const name of partTypes) {
-    const d = defs[name]
-    partDefs[name] = {
-      type: 'object',
-      properties: { type: { const: name }, ...d.properties },
-      required: ['type', ...(d.required ?? [])],
-      additionalProperties: false,
-      ...(d.description ? { description: d.description } : {}),
-    }
-  }
+  const pieceDefs = Object.fromEntries(
+    Object.entries(defs)
+      .filter(([n]) => !STRUCTURE.has(n))
+      .map(([n, d]) => [
+        n,
+        { type: 'object', properties: { type: { const: n }, ...d.properties }, required: ['type', ...(d.required ?? [])], additionalProperties: false, ...(d.description ? { description: d.description } : {}) },
+      ]),
+  )
+  const beat = defs.Beat.properties
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     type: 'object',
     properties: {
       title: defs.Video.properties.title,
-      scenes: { type: 'array', items: { $ref: '#/$defs/Scene' } },
-    },
-    required: ['title', 'scenes'],
-    additionalProperties: false,
-    $defs: {
-      Scene: {
-        type: 'object',
-        properties: {
-          narration: defs.Scene.properties.narration,
-          parts: { type: 'array', items: { anyOf: partTypes.map((n) => ({ $ref: `#/$defs/${n}` })) } },
+      pieces: { type: 'object', description: 'Every piece, by name. A name keeps a piece\'s identity between beats.', additionalProperties: { anyOf: Object.keys(pieceDefs).map((n) => ({ $ref: `#/$defs/${n}` })) } },
+      screens: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            title: defs.Screen.properties.title,
+            code: { type: 'array', items: { type: 'string' }, description: defs.Code.description },
+            beats: { type: 'array', items: { type: 'object', properties: { say: beat.say, show: { type: 'array', items: { type: 'string' }, description: 'Names of pieces in `pieces`' }, hl: beat.hl, mark: beat.mark }, required: ['say'], additionalProperties: false, description: defs.Beat.description } },
+          },
+          required: ['title', 'beats'],
+          additionalProperties: false,
+          description: defs.Screen.description,
         },
-        required: ['narration', 'parts'],
-        additionalProperties: false,
       },
-      ...partDefs,
     },
+    required: ['title', 'screens'],
+    additionalProperties: false,
+    $defs: pieceDefs,
   }
 }
 
-// Serialise a JS value as an OpenUI Lang expression (strings quoted, arrays/objects inlined).
 function expr(value) {
   if (value === null || value === undefined) return 'null'
   if (typeof value === 'string') return JSON.stringify(value)
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
   if (Array.isArray(value)) return `[${value.map(expr).join(', ')}]`
-  if (typeof value === 'object') return `{${Object.entries(value).map(([k, v]) => `${k}: ${expr(v)}`).join(', ')}}`
+  if (typeof value === 'object') return `{${Object.entries(value).map(([k, v]) => `${JSON.stringify(k)}: ${expr(v)}`).join(', ')}}`
   return String(value)
 }
 
-// Convert the arm-(b) JSON to OpenUI source. Unknown keys and missing required props are errors,
-// so the conversion is at least as strict about structure as arm (a)'s parser (additionalProperties:
-// false, positional args). The result is fed to `validatePlan`, so the limits checks are identical.
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
+
+/** The JSON plan as OpenUI source, so arm (b) is judged by exactly the same `validatePlan`. */
 export function jsonToOpenUI(json, subject) {
   const defs = libraryFor(subject).toSpec().schema.$defs
-  if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error('the plan must be a JSON object')
-  if (typeof json.title !== 'string') throw new Error('Video: missing "title" string')
-  if (!Array.isArray(json.scenes)) throw new Error('Video: missing "scenes" array')
-
-  const known = new Set(Object.keys(defs))
+  if (!isObj(json)) throw new Error('the plan must be a JSON object')
+  if (typeof json.title !== 'string') throw new Error('missing "title" string')
+  if (!Array.isArray(json.screens)) throw new Error('missing "screens" array')
+  const pieces = json.pieces ?? {}
+  if (!isObj(pieces)) throw new Error('"pieces" must be an object of named pieces')
   const lines = []
-  const sceneNames = json.scenes.map((_, i) => `scene${i + 1}`)
-  lines.push(`root = Video(${expr(json.title)}, [${sceneNames.join(', ')}])`)
-
-  json.scenes.forEach((scene, i) => {
-    const name = sceneNames[i]
-    if (!scene || typeof scene !== 'object' || Array.isArray(scene)) throw new Error(`Scene ${i + 1}: must be an object`)
-    if (typeof scene.narration !== 'string') throw new Error(`Scene ${i + 1}: missing "narration" string`)
-    if (!Array.isArray(scene.parts)) throw new Error(`Scene ${i + 1}: missing "parts" array`)
-    const refs = scene.parts.map((part, j) => {
-      if (!part || typeof part !== 'object' || Array.isArray(part)) throw new Error(`Scene ${i + 1} part ${j + 1}: must be an object`)
-      const type = part.type
-      const def = defs[type]
-      if (!def || type === 'Video' || type === 'Scene') {
-        throw new Error(`Scene ${i + 1} part ${j + 1}: unknown part type "${type}"`)
+  const screenNames = json.screens.map((_, i) => `s${i + 1}`)
+  lines.push(`root = Video(${expr(json.title)}, [${screenNames.join(', ')}])`)
+  for (const [name, piece] of Object.entries(pieces)) {
+    if (!isObj(piece)) throw new Error(`piece "${name}" must be an object`)
+    const def = defs[piece.type]
+    if (!def || STRUCTURE.has(piece.type)) throw new Error(`piece "${name}": unknown type "${piece.type}"`)
+    const keys = Object.keys(def.properties ?? {})
+    for (const key of Object.keys(piece)) if (key !== 'type' && !keys.includes(key)) throw new Error(`${piece.type} "${name}": unknown field "${key}"`)
+    const args = []
+    for (const key of keys) {
+      const required = (def.required ?? []).includes(key)
+      if (!(key in piece) || piece[key] == null) {
+        if (required) throw new Error(`${piece.type} "${name}": missing required "${key}"`)
+        break
       }
-      const keys = Object.keys(def.properties ?? {})
-      for (const key of Object.keys(part)) {
-        if (key === 'type') continue
-        if (!keys.includes(key)) throw new Error(`${type}: unknown field "${key}"`)
-      }
-      const args = []
-      for (const key of keys) {
-        const required = (def.required ?? []).includes(key)
-        const has = key in part && part[key] !== undefined && part[key] !== null
-        if (!has) {
-          if (required) throw new Error(`${type}: missing required "${key}"`)
-          break // optional trailing args are omitted from the end
-        }
-        args.push(expr(part[key]))
-      }
-      const pname = `${name}_p${j + 1}`
-      lines.push(`${pname} = ${type}(${args.join(', ')})`)
-      return pname
+      args.push(expr(piece[key]))
+    }
+    lines.push(`${name} = ${piece.type}(${args.join(', ')})`)
+  }
+  let beatNo = 0
+  json.screens.forEach((screen, i) => {
+    if (!isObj(screen) || !Array.isArray(screen.beats)) throw new Error(`screen ${i + 1}: needs "title" and a "beats" array`)
+    const refs = screen.beats.map((b) => {
+      beatNo += 1
+      if (!isObj(b) || typeof b.say !== 'string') throw new Error(`beat ${beatNo}: needs a "say" string`)
+      for (const n of b.show ?? []) if (!(n in pieces)) throw new Error(`beat ${beatNo}: shows "${n}", which is not in "pieces"`)
+      const args = [expr(b.say), `[${(b.show ?? []).join(', ')}]`]
+      if (b.hl != null || b.mark) args.push(b.hl == null ? '[]' : expr(b.hl))
+      if (b.mark) args.push(expr(b.mark))
+      lines.push(`b${beatNo} = Beat(${args.join(', ')})`)
+      return `b${beatNo}`
     })
-    lines.push(`${name} = Scene(${expr(scene.narration)}, [${refs.join(', ')}])`)
+    const code = Array.isArray(screen.code) ? `, c${i + 1}` : ''
+    if (code) lines.push(`c${i + 1} = Code(${expr(screen.code)})`)
+    lines.push(`${screenNames[i]} = Screen(${expr(screen.title ?? '')}, [${refs.join(', ')}]${code})`)
   })
   return lines.join('\n')
 }
 
-// The arm-(b) example is the same lesson as arm (a)'s example, written as JSON. Kept in sync by
-// hand with `video/src/catalog/index.js` EXAMPLES; they are one-to-one equivalent.
-export const JSON_EXAMPLES = {
-  general: {
-    title: 'Why we test',
-    scenes: [
-      { narration: 'Before shipping, we check that the code does what we expect.', parts: [{ type: 'Heading', text: 'Why we test' }] },
-      {
-        narration: 'A test fails early, when fixing it is cheap. It also documents the expected behaviour.',
-        parts: [
-          { type: 'Bullets', items: ['Fails early', 'Documents behaviour'] },
-          { type: 'Callout', kind: 'tip', text: 'Write the test first.' },
-        ],
-      },
-    ],
-  },
-  programming: {
-    title: 'Transform an array with map',
-    scenes: [
-      { narration: 'The map method builds a new array by applying a function to every element.', parts: [{ type: 'Heading', text: 'Array.map' }] },
-      {
-        narration: 'Here each number is doubled. The original array does not change.',
-        parts: [
-          { type: 'Code', code: '[1, 2, 3].map(x => x * 2)', language: 'js' },
-          { type: 'Transform', input: ['1', '2', '3'], operation: 'x => x * 2', output: ['2', '4', '6'] },
-        ],
-      },
-    ],
-  },
-  maths: {
-    title: 'Completing the square',
-    scenes: [
-      { narration: 'We rewrite a quadratic so that its minimum can be read at once.', parts: [{ type: 'Heading', text: 'Completing the square' }] },
-      {
-        narration: 'Half of the middle coefficient, squared, is added and subtracted. Then the first three terms form a perfect square.',
-        parts: [
-          { type: 'Equation', lines: ['x² + 6x + 5', 'x² + 6x + 9 − 9 + 5', '(x + 3)² − 4'] },
-          { type: 'Plot', expression: '(x+3)^2-4', from: -7, to: 1, label: 'y = (x + 3)² − 4' },
-        ],
-      },
-    ],
-  },
+/** The OpenUI example as JSON, derived by parsing it: the two examples cannot drift apart. */
+export function videoToJson(source, subject) {
+  const parsed = createParser(libraryFor(subject).toJSONSchema(), ROOT).parse(source)
+  const video = toVideo(parsed.root)
+  const pieces = {}
+  const screens = video.screens.map((s) => ({
+    title: s.title,
+    ...(s.code ? { code: s.code } : {}),
+    beats: s.beats.map((b) => {
+      for (const p of b.show) pieces[p.name] = { type: p.kind, ...p.props }
+      return { say: b.say, show: b.show.map((p) => p.name), ...(b.hl.length ? { hl: b.hl.length === 1 ? b.hl[0] : b.hl } : {}), ...(Object.keys(b.mark).length ? { mark: b.mark } : {}) }
+    }),
+  }))
+  return { title: video.title, pieces, screens }
 }
+
+export const exampleJson = (subject) => videoToJson(promptOptions(subject).examples[0], subject)

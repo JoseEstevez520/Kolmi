@@ -108,12 +108,12 @@ export function validatePlan(source, subject = 'general') {
         checkPiece(piece, `${where}, ${piece.name} (${piece.kind})`, add)
       })
       beat.hl.forEach((n) => {
-        if (!screen.code) add(where, 'It lights code lines but its screen has no Code')
-        else if (n < 0 || n >= screen.code.length) add(where, `Line ${n} does not exist: the code has lines 0 to ${screen.code.length - 1}`)
+        // Lit lines on a screen without code light nothing: harmless, so it is not an error.
+        if (screen.code && (n < 0 || n >= screen.code.length)) add(where, `Line ${n} does not exist: the code has lines 0 to ${screen.code.length - 1}`)
       })
       for (const [key, state] of Object.entries(beat.mark)) {
         if (!STATES.includes(state)) add(where, `Mark ${JSON.stringify(key)}: "${state}" is not a state; use ${STATES.join(', ')}`)
-        if (!/^[A-Za-z_][\w]*(\.[\w]+)+$/.test(key)) add(where, `Mark ${JSON.stringify(key)}: write it as "piece.id", such as "tree.ul"`)
+        if (!key.trim() || key !== key.trim() || /["'`]/.test(key)) add(where, `Mark ${JSON.stringify(key)}: write an element id ("ul") or a piece's element ("tree.ul"), with no quotes or edge spaces`)
       }
     })
   })
