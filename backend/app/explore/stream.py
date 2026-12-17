@@ -6,17 +6,22 @@ import json
 import logging
 import queue
 import threading
+import time
 from typing import Any, Iterator
 
 from . import agent as explore_agent
 from . import ml
 from . import prefetch
 from .agent import (
+    _anchor_ghosts,
+    _record_regions,
     build_target,
+    merge_plan,
     prepare_start,
     prepare_step,
     provisional_target,
     run_plan,
+    run_quick_plan,
     save_full_view,
     save_statement_view,
     source_key,
@@ -27,6 +32,10 @@ from .agent import (
 from .store import ExploreStore, session_to_web, view_to_web
 
 log = logging.getLogger(__name__)
+
+# After the saved view is done, wait at most this long for the tool-backed research pass so its
+# sources and related topics can land as an `update`; the view itself is already usable.
+RESEARCH_AFTER_DONE_TIMEOUT = 20.0
 
 
 def line(data: dict[str, Any]) -> str:
@@ -41,12 +50,101 @@ def _revert_trail(store: ExploreStore, session_id: str, trail: list[str]) -> Non
         log.warning("couldn't restore the Explore trail after an error: %s", exc)
 
 
+def _merge_sources_into(target, sources: list[dict[str, Any]]) -> None:
+    if target.one_statement:
+        return
+    if not sources:
+        return
+    existing = {source_key(source) for source in target.sources}
+    for source in sources:
+        key = source_key(source)
+        if key in existing:
+            continue
+        existing.add(key)
+        target.sources.append(source)
+
+
+def _apply_plan_to_target(target, plan) -> None:
+    """Merge the research pass into a target that is already drawing (keep its header)."""
+    if target.one_statement:
+        return
+    if plan.summary:
+        target.summary = plan.summary
+    if plan.related:
+        target.related = list(plan.related)
+    if plan.ghosts:
+        target.ghosts = _anchor_ghosts(list(plan.ghosts), target.view_id)
+    if plan.ask is not None:
+        target.ask = plan.ask
+    _merge_sources_into(target, list(plan.sources or []))
+
+
+def _update_saved_view(run, target, view: dict[str, Any], plan, received: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Persist late research results onto an already saved view."""
+    if target.one_statement:
+        return None
+    patch: dict[str, Any] = {}
+    if plan.summary:
+        patch["summary"] = plan.summary
+    if plan.related:
+        patch["related"] = list(plan.related)
+    if plan.ghosts:
+        patch["ghosts"] = _anchor_ghosts(list(plan.ghosts), target.view_id)
+    sources: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for source in [*(view.get("sources") or []), *(plan.sources or []), *received]:
+        key = source_key(source)
+        if key in seen:
+            continue
+        seen.add(key)
+        sources.append(source)
+    if sources:
+        patch["sources"] = sources
+    if not patch:
+        return None
+    try:
+        row = run.store.update_view(str(view["id"]), patch)
+    except Exception as exc:
+        log.warning("couldn't save late Explore research results: %s", exc)
+        return None
+    if row is None:
+        return None
+    if patch.get("summary"):
+        row = ml.enrich_view(run.store, row)
+    return row
+
+
+def _start_ui_stream(stream, out: queue.Queue) -> threading.Thread:
+    def run_ui() -> None:
+        try:
+            while True:
+                try:
+                    token = next(stream)
+                except StopIteration as stop:
+                    out.put(("done", stop.value))
+                    return
+                except BaseException as exc:
+                    out.put(("error", exc))
+                    return
+                if token == STREAM_RESET:
+                    out.put(("reset", None))
+                else:
+                    out.put(("token", token))
+        except BaseException as exc:  # pragma: no cover - defensive
+            out.put(("error", exc))
+
+    thread = threading.Thread(target=run_ui, daemon=True, name="explore-ui")
+    thread.start()
+    return thread
+
+
 def events(run) -> Iterator[str]:
     target = None
     appended = False
     saved = False
     old_trail = list(run.session.get("trail") or [])
     seen_sources: set[str] = set()
+    received_sources: list[dict[str, Any]] = []
     try:
         preview = provisional_target(run)
         revisit = ml.find_revisit(run, preview)
@@ -75,50 +173,145 @@ def events(run) -> Iterator[str]:
         prefetched = prefetch.take(run)
         if run.cancel.is_set():
             return
+        work_queue: queue.Queue = run.events if run.events is not None else queue.Queue()
+        run.events = work_queue
+        if run.monid is not None:
+            run.monid.events = work_queue
+        research_pending = False
+        research_finished = False
+        research_out: dict[str, Any] = {}
+        RESEARCH_DONE = object()
+
+        def note_source(source: dict[str, Any]) -> dict[str, Any] | None:
+            key = source_key(source)
+            if not source or key in seen_sources:
+                return None
+            seen_sources.add(key)
+            received_sources.append(source)
+            return source
+
         if prefetched is not None:
             plan, transcript = prefetched
             for item in transcript:
                 if item.get("type") == "source":
-                    key = source_key(item.get("source") or {})
-                    if key in seen_sources:
-                        continue
-                    seen_sources.add(key)
+                    note_source(item.get("source") or {})
                 yield line(item)
             run.plan = plan
         else:
-            # Plan in a worker thread so the live status/source events reach the screen as they happen.
-            work_queue: queue.Queue = run.events if run.events is not None else queue.Queue()
-            run.events = work_queue
-            if run.monid is not None:
-                run.monid.events = work_queue
-            done = object()
-            outcome: dict[str, Any] = {}
+            tools = run.monid.schemas() if run.monid is not None else []
+            if tools and run.monid is not None:
+                # Two plans at once. The quick, tool-free one gives the first view its header and
+                # brief at once; the tool-backed research runs in parallel and adds real sources,
+                # related topics and ghosts as they arrive.
+                quick_out: dict[str, Any] = {}
+                QUICK_DONE = object()
 
-            def plan_in_worker() -> None:
-                try:
-                    outcome["plan"] = run_plan(run)
-                except Exception as exc:
-                    outcome["error"] = exc
-                finally:
-                    work_queue.put(done)
+                def research_in_worker() -> None:
+                    try:
+                        research_out["plan"] = run_plan(run, update_regions=False)
+                    except BaseException as exc:
+                        research_out["error"] = exc
+                    finally:
+                        work_queue.put(RESEARCH_DONE)
 
-            threading.Thread(target=plan_in_worker, daemon=True, name="explore-plan").start()
-            while True:
-                if run.cancel.is_set():
-                    return
-                try:
-                    item = work_queue.get(timeout=0.1)
-                except queue.Empty:
-                    continue
-                if item is done:
-                    break
-                if isinstance(item, dict) and "type" in item:
-                    if item.get("type") == "source":
-                        seen_sources.add(source_key(item.get("source") or {}))
-                    yield line(item)
-            if "error" in outcome:
-                raise outcome["error"]
-            plan = outcome["plan"]
+                def quick_in_worker() -> None:
+                    try:
+                        quick_out["plan"] = run_quick_plan(run)
+                    except BaseException as exc:
+                        quick_out["error"] = exc
+                    finally:
+                        work_queue.put(QUICK_DONE)
+
+                threading.Thread(
+                    target=research_in_worker, daemon=True, name="explore-research"
+                ).start()
+                threading.Thread(
+                    target=quick_in_worker, daemon=True, name="explore-quick-plan"
+                ).start()
+                research_pending = True
+                while True:
+                    if run.cancel.is_set():
+                        return
+                    try:
+                        item = work_queue.get(timeout=0.05)
+                    except queue.Empty:
+                        continue
+                    if item is QUICK_DONE:
+                        break
+                    if item is RESEARCH_DONE:
+                        research_finished = True
+                        research_pending = False
+                        continue
+                    if isinstance(item, dict) and "type" in item:
+                        if item.get("type") == "source":
+                            if note_source(item.get("source") or {}) is None:
+                                continue
+                        yield line(item)
+                if quick_out.get("plan") is None:
+                    # The fast pass failed: wait for the tool-backed one instead of failing now.
+                    while not research_finished:
+                        if run.cancel.is_set():
+                            return
+                        try:
+                            item = work_queue.get(timeout=0.05)
+                        except queue.Empty:
+                            continue
+                        if item is RESEARCH_DONE:
+                            research_finished = True
+                            research_pending = False
+                            continue
+                        if item is QUICK_DONE:
+                            continue
+                        if isinstance(item, dict) and "type" in item:
+                            if item.get("type") == "source":
+                                if note_source(item.get("source") or {}) is None:
+                                    continue
+                            yield line(item)
+                    if research_out.get("plan") is None:
+                        raise research_out.get("error") or quick_out.get("error") or ValueError(
+                            "the Explore planner answered nothing"
+                        )
+                    plan = research_out["plan"]
+                    _record_regions(run, plan)
+                    run.plan = plan
+                else:
+                    plan = quick_out["plan"]
+                    if research_finished and research_out.get("plan") is not None:
+                        plan = merge_plan(plan, research_out["plan"])
+                        run.plan = plan
+                    else:
+                        run.plan = plan
+            else:
+                # Without a Monid key (or over budget) the single plan is already tool-free.
+                done = object()
+                outcome: dict[str, Any] = {}
+
+                def plan_in_worker() -> None:
+                    try:
+                        outcome["plan"] = run_plan(run)
+                    except BaseException as exc:
+                        outcome["error"] = exc
+                    finally:
+                        work_queue.put(done)
+
+                threading.Thread(target=plan_in_worker, daemon=True, name="explore-plan").start()
+                while True:
+                    if run.cancel.is_set():
+                        return
+                    try:
+                        item = work_queue.get(timeout=0.1)
+                    except queue.Empty:
+                        continue
+                    if item is done:
+                        break
+                    if isinstance(item, dict) and "type" in item:
+                        if item.get("type") == "source":
+                            if note_source(item.get("source") or {}) is None:
+                                continue
+                        yield line(item)
+                if "error" in outcome:
+                    raise outcome["error"]
+                plan = outcome["plan"]
         target = build_target(run, plan)
         # The orchestrator may have chosen the current view for an in-place "asked"; keep the
         # trail true to the target that will actually be saved.
@@ -138,11 +331,8 @@ def events(run) -> Iterator[str]:
             yield line({"type": "session", "session": session_to_web(run.session)})
         if not target.one_statement:
             for source in target.sources:
-                key = source_key(source)
-                if key in seen_sources:
-                    continue
-                seen_sources.add(key)
-                yield line({"type": "source", "source": source})
+                if note_source(source) is not None:
+                    yield line({"type": "source", "source": source})
         ui = explore_agent.get_explore_web_llm()
         if target.one_statement:
             assert target.existing_view is not None
@@ -150,29 +340,64 @@ def events(run) -> Iterator[str]:
                 target.existing_view.get("sources") or target.sources or []
             )
             stream = stream_statement(ui, run, plan, target.one_statement, statement_sources)
-            while True:
-                try:
-                    token = next(stream)
-                except StopIteration as stop:
-                    source = stop.value
-                    break
-                if token == STREAM_RESET:
-                    yield line({"type": "reset"})
-                else:
-                    yield line({"type": "token", "text": token})
-            view = save_statement_view(run, target, source)
         else:
             stream = stream_full_source(ui, run, plan, add_to_current=target.in_place)
-            while True:
-                try:
-                    token = next(stream)
-                except StopIteration as stop:
-                    source = stop.value
-                    break
-                if token == STREAM_RESET:
-                    yield line({"type": "reset"})
-                else:
-                    yield line({"type": "token", "text": token})
+        ui_queue: queue.Queue = queue.Queue()
+        _start_ui_stream(stream, ui_queue)
+        source = None
+        while True:
+            if run.cancel.is_set():
+                return
+            # Tool statuses, sources and (once) the research plan arrive while the view streams.
+            if research_pending:
+                while True:
+                    try:
+                        item = work_queue.get_nowait()
+                    except queue.Empty:
+                        break
+                    if item is RESEARCH_DONE:
+                        research_finished = True
+                        research_pending = False
+                        research_plan = research_out.get("plan")
+                        if research_plan is not None:
+                            plan = merge_plan(plan, research_plan)
+                            run.plan = plan
+                            if target is not None:
+                                _apply_plan_to_target(target, plan)
+                                if not target.one_statement:
+                                    for found in plan.sources:
+                                        if note_source(found) is not None:
+                                            yield line({"type": "source", "source": found})
+                        elif research_out.get("error") is not None:
+                            log.warning(
+                                "explore research pass failed; keeping the fast plan: %s",
+                                research_out.get("error"),
+                            )
+                        continue
+                    if item is QUICK_DONE:
+                        continue
+                    if isinstance(item, dict) and "type" in item:
+                        if item.get("type") == "source":
+                            if note_source(item.get("source") or {}) is None:
+                                continue
+                        yield line(item)
+            try:
+                kind, value = ui_queue.get(timeout=0.05)
+            except queue.Empty:
+                continue
+            if kind == "token":
+                yield line({"type": "token", "text": value})
+            elif kind == "reset":
+                yield line({"type": "reset"})
+            elif kind == "done":
+                source = value
+                break
+            else:
+                raise value
+        if target.one_statement:
+            view = save_statement_view(run, target, source)
+        else:
+            _merge_sources_into(target, received_sources)
             view, _ = save_full_view(run, target, source)
         saved = True
         appended = False
@@ -180,6 +405,42 @@ def events(run) -> Iterator[str]:
         yield line({"type": "done", "view": view_to_web(view)})
         if run.cancel.is_set():
             return
+
+        # A still-running research pass may add real sources/related after the view is already
+        # usable. Keep the connection open only for a bounded time and send the update then.
+        if research_pending:
+            deadline = time.monotonic() + RESEARCH_AFTER_DONE_TIMEOUT
+            while research_pending and time.monotonic() < deadline:
+                if run.cancel.is_set():
+                    return
+                try:
+                    item = work_queue.get(timeout=0.05)
+                except queue.Empty:
+                    continue
+                if item is RESEARCH_DONE:
+                    research_finished = True
+                    research_pending = False
+                    research_plan = research_out.get("plan")
+                    if research_plan is not None and target is not None:
+                        updated = _update_saved_view(run, target, view, research_plan, received_sources)
+                        if updated is not None:
+                            view = updated
+                            run.plan = merge_plan(plan, research_plan)
+                            yield line({"type": "update", "view": view_to_web(view)})
+                    elif research_out.get("error") is not None:
+                        log.warning(
+                            "explore research pass failed after save: %s",
+                            research_out.get("error"),
+                        )
+                    break
+                if isinstance(item, dict) and item.get("type") == "source":
+                    note_source(item.get("source") or {})
+            if research_pending:
+                log.warning(
+                    "explore research still running after the saved view; continuing without it"
+                )
+                run.cancel.set()
+
         try:
             drawn = explore_agent.draw_view_visuals(run, view)
         except Exception as exc:  # a drawing pass never turns a saved view into an error

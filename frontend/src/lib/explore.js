@@ -517,8 +517,39 @@ export function createExploreStore(transport = liveTransport, options = {}) {
       slowTimer?.unref?.()
     }
 
+    // A saved view can still receive late updates (the tool-backed research pass, a drawing)
+    // after `done`; they only add to a view that is already in the cache, never disturb a newer
+    // stream that is editing the same view.
+    function applyLateView(answer) {
+      if (!answer?.id) return
+      const current = state.views[answer.id]
+      if (!current) return
+      if (state.streaming && state.live?.viewId === answer.id) {
+        const merged = [...(current.sources ?? [])]
+        for (const source of answer.sources ?? []) {
+          if (!merged.some((one) => one.url === source.url && one.title === source.title)) merged.push(source)
+        }
+        current.sources = merged
+        return
+      }
+      state.views[answer.id] = {
+        ...current,
+        ...answer,
+        sources: Array.isArray(answer.sources) ? answer.sources : current.sources ?? [],
+        related: Array.isArray(answer.related) ? answer.related : current.related ?? [],
+        ghosts: Array.isArray(answer.ghosts) ? answer.ghosts : current.ghosts ?? [],
+        _streaming: false,
+      }
+      rememberCurrentSession()
+    }
+
     const onEvent = (type, data) => {
-      if (controller.signal.aborted || activeRun !== runToken) return
+      if (controller.signal.aborted) return
+      if (type === 'update' || type === 'visual') {
+        applyLateView(data.view)
+        return
+      }
+      if (activeRun !== runToken) return
       if (type === 'session') {
         const session = data.session
         if (!session) return
@@ -655,24 +686,14 @@ export function createExploreStore(transport = liveTransport, options = {}) {
           }
           live.viewId = null
         }
+        // The view is saved and usable now; the HTTP stream may stay open for late research
+        // results or a drawing, and those arrive as `update` / `visual` above without locking
+        // the screen.
+        state.streaming = false
         state.status = ''
+        state.live = null
+        state._controller = null
         clearSlow()
-        return
-      }
-      if (type === 'visual') {
-        const answer = data.view
-        if (answer?.id) {
-          const previous = state.views[answer.id] ?? emptyView(answer.id)
-          state.views[answer.id] = {
-            ...previous,
-            ...answer,
-            sources: Array.isArray(answer.sources) ? answer.sources : previous.sources ?? [],
-            related: Array.isArray(answer.related) ? answer.related : previous.related ?? [],
-            ghosts: Array.isArray(answer.ghosts) ? answer.ghosts : previous.ghosts ?? [],
-            _streaming: false,
-          }
-          if (live.viewId === answer.id) live.viewId = null
-        }
         return
       }
       if (type === 'error') {

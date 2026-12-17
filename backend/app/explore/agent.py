@@ -16,7 +16,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from ..agents import openui
-from ..agents.client import LLM, get_explore_llm, get_explore_web_llm
+from ..agents.client import LLM, get_explore_fast_llm, get_explore_llm, get_explore_web_llm
 from ..class_settings import FALLBACK_LANGUAGE, language_name
 from ..config import get_settings
 from . import ml, monid
@@ -2025,7 +2025,40 @@ def _no_tools(name: str, args: dict[str, Any]) -> str:
     return "There is no tool available in this session. Answer with the JSON plan."
 
 
-def run_plan(run: Run) -> Plan:
+def _record_regions(run: Run, plan: Plan) -> None:
+    if run.gesture != "start" or not plan.regions:
+        return
+    updated = run.store.update_session(run.session["id"], {"regions": plan.regions})
+    run.session = updated or {**run.session, "regions": plan.regions}
+
+
+def run_quick_plan(run: Run) -> Plan:
+    """The fast, tool-free first plan: enough to start drawing the view right away.
+
+    The tool-backed research pass runs at the same time and adds real sources, related topics and
+    ghosts when it answers. Sources are left empty here: a tool-free answer must never invent
+    URLs, and real sources arrive as live `source` events.
+    """
+    # When no faster model is configured, use the same planner the tests and callers swap in;
+    # the client's own fallback would bypass a patched get_explore_llm.
+    llm = get_explore_fast_llm() if get_settings().explore_fast_model else get_explore_llm()
+    user = _orchestrator_user(run, tools_enabled=False)
+    raw = llm.complete_json(ORCHESTRATOR_SYSTEM, user)
+    plan = normalize_plan(
+        raw,
+        gesture=run.gesture,
+        session=run.session,
+        current_view=run.current_view,
+        ghost=run.ghost,
+        topic=run.topic,
+        text=run.text,
+    )
+    plan.sources = []
+    _record_regions(run, plan)
+    return plan
+
+
+def run_plan(run: Run, *, update_regions: bool = True) -> Plan:
     llm = get_explore_llm()
     tools = run.monid.schemas() if run.monid is not None else []
     user = _orchestrator_user(run, tools_enabled=bool(tools))
@@ -2048,11 +2081,35 @@ def run_plan(run: Run) -> Plan:
         text=run.text,
     )
     plan = ml.rank_plan(run, plan)
-    if run.gesture == "start":
-        updated = run.store.update_session(run.session["id"], {"regions": plan.regions})
-        run.session = updated or {**run.session, "regions": plan.regions}
+    if update_regions:
+        _record_regions(run, plan)
     run.plan = plan
     return plan
+
+
+def merge_plan(base: Plan, extra: Plan) -> Plan:
+    """The fast plan's shape, with whatever real material the research pass added."""
+    sources: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for source in [*(base.sources or []), *(extra.sources or [])]:
+        key = source_key(source)
+        if key in seen:
+            continue
+        seen.add(key)
+        sources.append(source)
+    return Plan(
+        title=base.title,
+        icon=base.icon,
+        region=base.region,
+        summary=extra.summary or base.summary,
+        brief=extra.brief or base.brief,
+        sources=sources,
+        related=list(extra.related or base.related or []),
+        ghosts=list(extra.ghosts or base.ghosts or []),
+        regions=list(base.regions or extra.regions or []),
+        in_place=base.in_place,
+        ask=base.ask if base.ask is not None else extra.ask,
+    )
 
 
 def _anchor_ghosts(ghosts: list[dict[str, Any]], view_id: str) -> list[dict[str, Any]]:

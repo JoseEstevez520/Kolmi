@@ -384,6 +384,25 @@ def get_explore_llm() -> LLM:
 
 
 @lru_cache
+def _fast_explore_llm(model: str) -> LLM:
+    settings = get_settings()
+    return OpenAILLM(
+        api_key=settings.llm_api_key,
+        base_url=settings.llm_base_url,
+        model=model,
+        thinking=settings.explore_thinking,
+    )
+
+
+def get_explore_fast_llm() -> LLM:
+    """Explore's fast first pass: `explore_fast_model` when set, else the planner's model."""
+    settings = get_settings()
+    if not settings.explore_fast_model:
+        return get_explore_llm()
+    return _fast_explore_llm(settings.explore_fast_model)
+
+
+@lru_cache
 def get_explore_web_llm() -> LLM:
     """Explore's view writer: `explore_web_model`, else the project's web model, else the main
     model, on the web endpoint when there is one. Never reasoning first unless `explore_thinking`

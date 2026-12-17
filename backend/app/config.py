@@ -68,8 +68,10 @@ class Settings(BaseSettings):
     web_prompt: Literal["full", "gateway"] = "full"
 
     # Explore mode (app/explore). Its planner falls back to chat_model, then llm_model; its view
-    # writer falls back to the project's current web model, then llm_model.
+    # writer falls back to the project's current web model, then llm_model. The fast first pass
+    # plans the view without tools so it can start streaming at once; empty uses explore_model.
     explore_model: str = ""
+    explore_fast_model: str = ""
     explore_web_model: str = ""
     # Whether Explore's models reason before they answer (DeepSeek's `thinking`). Off: someone is
     # watching the view appear, and reasoning first held the first piece back 10-25 s.
