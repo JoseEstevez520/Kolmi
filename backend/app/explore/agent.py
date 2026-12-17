@@ -1147,7 +1147,8 @@ should touch or change something; the server draws those from a brief after the 
 Neither replaces a Figure or Chart that already shows the idea.
 - On gesture "start", give breadth: a short overview of the topic plus the session's regions as \
 doors, so the person can pick a branch. Each door's text says in plain words, in the view's language, what is behind it and how \
-it connects; never prefix it with a relation label such as "Part of:" or "Leads to:". Use Cards or a Figure grid for those doors; go \
+it connects; never prefix it with a relation label such as "Part of:" or "Leads to:". Write no sentence that introduces or explains the cards, \
+and never call them doors on screen. Use Cards or a Figure grid for those doors; go \
 depth-first only when the brief or preferences clearly ask for depth.
 - If there is one striking number or fact, give it one short standalone bold line (Text) near \
 the top, like a stat. Do not repeat it elsewhere.
