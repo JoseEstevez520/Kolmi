@@ -109,7 +109,7 @@ def test_errors_go_back_to_the_model_and_a_fixed_plan_is_accepted(monkeypatch):
     result = run("plan_educational_video", ctx(), {"node_id": 1, "subject": "programming"})
     assert result["usage"]["attempts"] == 2
     second_user = model.prompts[1][1]
-    assert 'Unknown component "Image"' in second_user and BAD in second_user
+    assert "cannot keep its place between beats" in second_user and BAD in second_user
 
 
 def test_a_plan_that_never_passes_is_a_502_naming_the_problem(monkeypatch):

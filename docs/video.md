@@ -23,8 +23,8 @@ course page ──► plan_educational_video ──► video_jobs (planned) ─�
 
 Done and tested here: the plan format and its checks, the engine (layout, motion, focus, identity, composition), the base and engine pieces
 (`Chart`, `Timeline`, `Compare`, `Diagram`), the worker (voice, layout gate, render, audio gate, contact sheet, upload), the actions, the web
-flow (against a mocked API), and 14 generated videos in `video/examples/gallery`. In progress when this was written: the `Image` piece and
-the sourcing of free-licence images (backend and engine halves). **Not done:** a Docker build of the worker, a run against a real Supabase,
+flow (against a mocked API), the `Image` piece with its sourcing of free-licence images, and 15 generated videos in `video/examples/gallery`.
+The image path was run end to end twice (a Rome page and a cell page, below). **Not done:** a Docker build of the worker, a run against a real Supabase,
 listening to any voice, the web flow on a real server.
 
 Decisions that are Jose's, not taken by the agent:
@@ -125,7 +125,18 @@ Run on the author's VM (no GPU, shared CPU, Piper voice, Nebius-hosted DeepSeek 
   first time. With Gemini (the app's production model, 5 pages, 1 repetition each) 4 of 5 passed the first time, with a third of the tokens.
   Adding the four generic pieces lowered first-attempt success (about 40 to 60% on 5 pages x 2 over four rounds) while the model learned
   to use them (it used a new piece in every video); the failures are mostly text limits that the next prompt/limits round tunes.
-- Tests: `backend` 871, `video` 63, bench 25; the web flow was run only against a mocked API (screenshots in `docs/video-ui`).
+- **Images, end to end** (`backend/scripts/render_page.py`; DeepSeek V4.1 Flash plans, Gemini 3.8 Flash as the vision check, Wikimedia
+  Commons): the model chose queries, Commons returned candidates, Gemini looked at each image (it rejected a Holy Roman Empire map for the
+  Roman Empire and a plant-cell diagram for an animal-cell lesson), the plan used the kept images, the worker stored the credit with the
+  job and the video shows the photo, a short caption and "Photo: author, licence, Wikimedia Commons". Rome used a public-domain statue of
+  Augustus; the cell video a public-domain diagram. Things the run exposed and fixed: the validator got the image list as an object instead
+  of JSON text (every plan with images failed, and the unit test used a fake that hid it); the provider could not fetch Commons URLs, so the
+  judge sends the bytes inline; Commons' author field can be a paragraph, now cut to one line. Known rough edges: Openverse answered 429
+  (rate limit) during the runs, so Commons carried both; a diagram's credit still reads "Photo:"; the cell diagram's labels are English in a
+  Spanish video; a screen whose first beats show only the image keeps the space of the pieces added later, leaving the right half empty at
+  first; sourcing is a model-chosen query, so a page may end with no image (the cell run once found none) and the video is then made
+  without one, as designed.
+- Tests: `backend` 910, `video` 71, bench 25; the web flow was run only against a mocked API (screenshots in `docs/video-ui`).
 
 **Not verified:** nobody has listened to a voice (levels and silences are measured, quality is not judged); the Google and Monid voices
 were never called; the worker image (`deploy/video.Dockerfile`) was never built (no Docker here); no run against a real Supabase (buckets,
