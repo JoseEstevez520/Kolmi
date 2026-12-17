@@ -175,7 +175,7 @@ const REGIONS = {
   column: [{ x: COLUMN.x, w: COLUMN.w }],
   // A piece alone on a screen without code gets the room: it is laid out in a box 1/s as wide and then scaled by s
   // (type, boxes and all), so nothing in the model's plan or in a piece's code has to know.
-  one: [{ x: 340, w: 1240, s: 1.3 }],
+  one: [{ x: 340, w: 1240 }],
   two: [{ x: 90, w: 840 }, { x: 990, w: 840 }],
 }
 
@@ -224,12 +224,13 @@ export function resolveIdentity(video) {
 
 const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (region.s ?? 1) })
 
-export function layoutVideo(video, pieces = PIECES) {
-  const out = []
-  resolveIdentity(video)
-  video.screens.forEach((screen, si) => {
+function layoutScreen(screen, si, pieces, scale, out) {
+  {
     const names = [...new Set(screen.beats.flatMap((b) => b.show.map((p) => p.id)))]
-    const { regions, of } = compose(Boolean(screen.code), names)
+    const composed = compose(Boolean(screen.code), names)
+    const { of } = composed
+    // Without code, the pieces are scaled to fill the room (see layoutVideo); beside code they keep the reference's size.
+    const regions = screen.code ? composed.regions : composed.regions.map((r) => ({ ...r, s: scale }))
     // First pass: how tall is the tallest stack in each region over the screen's beats?
     const tallest = regions.map(() => 0)
     if (!screen.code) {
@@ -285,7 +286,7 @@ export function layoutVideo(video, pieces = PIECES) {
       const bottom = Math.max(...ys) - COLUMN.gap
       regions.forEach((_, r) => {
         const used = ys[r] - COLUMN.gap - (COLUMN.top + offset[r])
-        if (used > room) problems.push(`the pieces need ${used}px of the ${room}px available`)
+        if (used > room) problems.push(`the pieces need ${Math.round(used)}px of the ${room}px available`)
       })
       for (const [e, state] of Object.entries(beat.mark ?? {})) {
         let hit = false
@@ -295,9 +296,36 @@ export function layoutVideo(video, pieces = PIECES) {
       focus(prims)
       out.push({ say: beat.say, title: screen.title, screen: si, prims, problems, bottom })
     }
+  }
+}
+
+// What a scale can break: text that no longer fits its box, a piece that grows wider or taller than its space.
+const SCALE_PROBLEM = /characters and its box holds|px wide|need [\d.]+px/
+
+/**
+ * The model's beats as primitive lists, screen by screen. A screen without code is scaled to fill the
+ * frame: the largest scale (up to 2x for a lone piece, 1.6x for two) at which every beat still fits, so
+ * a short list is large and a dense table is as large as it can be; the plan never says.
+ */
+export function layoutVideo(video, pieces = PIECES) {
+  resolveIdentity(video)
+  const out = []
+  video.screens.forEach((screen, si) => {
+    if (screen.code) return layoutScreen(screen, si, pieces, 1, out)
+    const names = new Set(screen.beats.flatMap((b) => b.show.map((p) => p.id)))
+    const top = names.size <= 1 ? 2 : 1.6
+    for (let s = top; s >= 1; s = Math.round((s - 0.1) * 10) / 10) {
+      const tried = []
+      layoutScreen(screen, si, pieces, s, tried)
+      if (s === 1 || !tried.some((b) => b.problems.some((m) => SCALE_PROBLEM.test(m)))) {
+        out.push(...tried)
+        return
+      }
+    }
   })
   return out
 }
+
 
 const LIT = /\b(hi|solid|ok|bad)\b/
 

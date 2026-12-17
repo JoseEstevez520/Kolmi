@@ -92,3 +92,11 @@ test('Diagram rejects a loop, an unknown node and an overlong label; Timeline re
   assert.match(run('Diagram', { nodes: [['a', 'x'.repeat(15)], ['b', 'B']], links: [] }), /15 characters/)
   assert.match(run('Timeline', { items: [['a', 'A'], ['a', 'B']] }), /used twice/)
 })
+
+test('Chart sets a unit that is a word apart from the figure and keeps a symbol attached', async () => {
+  const { ENGINE_PIECES } = await import('../src/pieces/index.js')
+  const text = (unit) => ENGINE_PIECES.Chart.layout('c', { kind: 'bars', data: [['a', 8], ['b', 4]], unit }, 0).prims.find((p) => p.k === 'c#a.v').t
+  assert.equal(text('helados'), '8 helados')
+  assert.equal(text('%'), '8%')
+  assert.equal(text('k'), '8 k')
+})

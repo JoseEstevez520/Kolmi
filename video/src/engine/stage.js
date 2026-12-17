@@ -65,7 +65,7 @@ export function look(c, T) {
   if (has('ok')) { bg = T.ok; fg = T['ok-ink'] }
   if (has('bad')) { bg = T.bad; fg = T['bad-ink'] }
   if (has('off')) op = 0.35
-  if (has('dim')) op = Math.min(op, 0.4)
+  if (has('dim')) op = Math.min(op, 0.62) // still readable: focus guides the eye, it does not hide
   if (has('hide')) op = 0
   if (has('strike')) { deco = 'line-through'; fg = T.muted }
   return { bg, fg, op, deco }
@@ -116,7 +116,8 @@ export function buildStage(root, beats, starts, total, lead = 0) {
   beats.forEach((b, i) => {
     // With a lead-in (the voice starts later than the video), the first beat enters like any other,
     // at the moment its voice starts: frame 0 shows the title and nothing else.
-    const t0 = i === 0 ? lead : starts[i]
+    // The first beat's pieces are already coming in as the voice starts (they finish entering with its first word).
+    const t0 = i === 0 ? Math.max(0.12, lead - TRANSITION) : starts[i]
     const a = prev(i)
     const n = new Map(b.prims.map((p) => [p.k, p]))
     if (i === 0 && !lead) {
@@ -132,7 +133,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
     }
     const prevBeat = beats[i - 1]
     if (prevBeat && b.title !== prevBeat.title) tl.set(titleEl, { textContent: b.title }, t0)
-    tl.set(subEl, { textContent: b.say }, t0)
+    tl.set(subEl, { textContent: b.say }, i === 0 ? lead : t0)
     const ranks = new Map() // how many of a piece's elements have entered so far, for the stagger
     for (const k of new Set([...a.keys(), ...n.keys()])) {
       const pa = a.get(k), pn = n.get(k)

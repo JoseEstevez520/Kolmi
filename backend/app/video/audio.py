@@ -66,7 +66,11 @@ def master(src: Path, dst: Path) -> dict[str, Any]:
     that were -16 each, so the level the person hears is set here, last, on the real mix."""
     filt = f"loudnorm=I={TARGET_LUFS}:TP={TARGET_TP}:LRA=11"
     first = _run([ffmpeg(), "-hide_banner", "-nostats", "-i", str(src), "-vn", "-af", f"{filt}:print_format=json", "-f", "null", "-"])
-    m = _json_block(first.stderr)
+    try:
+        m = _json_block(first.stderr)
+    except ValueError as exc:
+        tail = " ".join(first.stderr.strip().splitlines()[-3:])[:300]
+        raise ValueError(f"the rendered file's sound could not be measured ({tail})") from exc
     second = (
         f"{filt}:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
         f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true"

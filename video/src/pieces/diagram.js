@@ -93,6 +93,7 @@ export default {
       prims.push({ k: `${name}.${n[0]}`, e: `${name}.${n[0]}`, x: p.x, y: p.y, w: p.w, h: H, t: n[1], c: 'pill mono center' })
     }
     let back = false
+    const labelled = new Set() // two links into one node with the same label would print it twice on top of each other
     for (const [a, b, label] of links) {
       const pa = pos.get(a), pb = pos.get(b)
       if (!pa || !pb) continue
@@ -104,7 +105,7 @@ export default {
         const end = [to[0] - (dx / len) * 6, to[1] - (dy / len) * 6]
         prims.push({ k: `${name}.l.${a}-${b}`, e: null, l: [from[0], from[1], end[0], end[1]], c: '' })
         prims.push({ ...arrowhead(name, [a, b], [dx, dy], ...end), k: `${name}.head.${a}-${b}` })
-        if (label) prims.push({ k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 - 105, y: (from[1] + to[1]) / 2 - (horizontal ? 44 : 18), w: 210, h: 36, t: label, c: 'text center small muted' })
+        if (label && !labelled.has(`${b}:${label}`) && labelled.add(`${b}:${label}`)) prims.push({ k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 - 105, y: (from[1] + to[1]) / 2 - (horizontal ? 44 : 18), w: 210, h: 36, t: label, c: 'text center small muted' })
         continue
       }
       // A link that goes back (or sideways) loops round the boxes in three straight segments, so a cycle is drawn, not refused.

@@ -41,7 +41,8 @@ export default {
     // a light grid: the baseline and half of the maximum
     prims.push({ k: `${name}.base`, e: null, l: [B.x, base, B.x + B.w, base], c: '' })
     prims.push({ k: `${name}.half`, e: null, l: [B.x, base - AREA / 2, B.x + B.w, base - AREA / 2], c: '' })
-    const label = (v) => `${Number.isInteger(v) ? v : v.toFixed(1)}${unit}`
+    const sep = /^[A-Za-zÀ-ÿ]/.test(unit) ? ' ' : '' // a word is set apart from the figure ("8 helados"), a symbol is not ("8%")
+    const label = (v) => `${Number.isInteger(v) ? v : v.toFixed(1)}${sep}${unit}`
     if (kind === 'bars') {
       const bw = Math.min(120, slot - 24)
       data.forEach(([l], i) => {
