@@ -1,0 +1,13 @@
+{
+  "name": "kolmi-video-bench",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Reproducible, measured comparison of what the model costs (tokens and money) to produce the same lesson video four ways.",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "openai": "^4.104.0"
+  }
+}
