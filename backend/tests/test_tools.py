@@ -44,10 +44,10 @@ def test_what_a_student_is_offered():
 
 def test_what_an_admin_is_offered():
     every_tool = {a.name for a in get_registry().values() if a.tool}
-    assert len(every_tool) == 40
+    assert len(every_tool) == 41
     assert _names("admin", "chat") == every_tool - CHAT_LEFT_OUT
     assert _names("admin", "mcp") == every_tool - {"get_settings"} - PEOPLE - BUGS_MEMBER - BUGS_ADMIN
-    assert len(_names("admin", "mcp")) == 29
+    assert len(_names("admin", "mcp")) == 30
 
 
 def test_the_mcp_only_offers_tools():

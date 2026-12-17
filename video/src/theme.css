@@ -1,0 +1,33 @@
+/* The look of a video, as tokens only: restyle by editing this file (or passing another one at
+   build time, see README). elastic-ui reads the --color-* names; the layout (style.css) reads the
+   --video-* ones. Kolmi's warm neutrals (frontend/design.md), dark: a video is a dark screen. */
+:root {
+  color-scheme: dark;
+  --color-accent: #f4f4f5;
+  --color-accent-hover: #d4d4d8;
+  --color-accent-subtle: #18181b;
+  --color-accent-fg: #0a0a0a;
+  --color-bg: #0d0d0c;
+  --color-bg-subtle: #131311;
+  --color-bg-muted: #1a1a18;
+  --color-bg-inset: #222220;
+  --color-surface-sunk: #151513;
+  --color-surface-raised: #272724;
+  --color-fg: #f5f4f0;
+  --color-fg-secondary: #a8a89f;
+  --color-fg-muted: #8e8e85;
+  --color-fg-faint: #5e5e57;
+  --color-border: #262623;
+  --color-border-strong: #353531;
+  --code-bg: var(--color-bg-muted);
+}
+
+:root {
+  --video-safe-x: 96px;
+  --video-safe-y: 72px;
+  --video-gap: 28px;
+  --video-heading-size: 60px;
+  --video-text-size: 36px;
+  --video-code-size: 28px;
+  --video-cell-size: 34px;
+}

@@ -267,3 +267,9 @@ visual generator, with `text_done` preceding any `fix` events and final `done`.
 A chat question opened from a selection can carry `source_context` (at most 6000 characters),
 separate from its visible question. It is source material, never system instructions. No
 request is made just by opening the chat draft.
+
+`plan_educational_video` (admin) reads one page's Markdown and asks the configured model for
+narration and OpenUI visual scenes. It validates the small experimental Title, Code and Array
+catalogue and returns a draft; it does not render, store or publish a video. Model calls incur
+provider costs. The separate local render experiment and its limitations are described in
+[experiments/video/README.md](../experiments/video/README.md).
