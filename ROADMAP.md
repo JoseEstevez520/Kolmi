@@ -373,6 +373,13 @@ Same tools, same loop, another trigger.
 
 ## Later
 
+- [ ] **Lesson videos** — an admin turns a page into a narrated MP4: the model writes a plan in
+  OpenUI Lang, checked by the real parser (`plan_educational_video`), a worker speaks it (voice by
+  configuration: local Piper, Google, Monid), checks the layout, renders it with HyperFrames and
+  leaves the file in a private bucket (`render_educational_video`, `get_video_job`). Nothing is
+  published by itself. Built and run end to end on one VM; the worker image, the Google/Monid
+  voices, listening quality and an admin screen are not done. Apply
+  `supabase/migrations/20261217120000_video_jobs.sql` before deploying. See [docs/video.md](docs/video.md).
 - [ ] **Artifacts**: a place for study material made outside the pages (videos, exercises, interactive pieces), and later generating them in Kolmi.
 - [ ] **Live notes: follow the class through someone's notes** — during a class, one person takes
   notes and the rest watch them appear in real time, to keep up when they get lost, miss a moment
