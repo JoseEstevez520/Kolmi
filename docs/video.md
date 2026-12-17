@@ -80,3 +80,25 @@ ignores them; determinism is shown by the frame comparison above, not by lint).
 - Plans can repeat their narration as bullets (the redundancy principle); the planner prompt
   and the educational criteria discourage it, nothing enforces it.
 - Language: the voice speaks the class language; a page in another language is read in it.
+
+## Model cost: the same video four ways (baseline, old catalogue)
+
+Measured with the API's own `usage` (Nebius Token Factory, `deepseek-ai/DeepSeek-V4.1-Flash-1017`, temperature 0, 2
+repetitions per cell, `video/bench`). Money at DeepSeek's list price for its flash model ($0.30 / $1.20 per 1M tokens, cached
+input $0.006; Nebius' own price could not be read, so it is not used). Retries are billed. **The OpenUI arm was measured with the
+earlier scenes-and-parts catalogue, which has since been replaced by beats and stable pieces: repeat arm (a) before quoting it.**
+
+| Lesson | (a) OpenUI Lang | (b) same plan as JSON | (c) HyperFrames HTML by hand | (d) Remotion TSX |
+|---|--:|--:|--:|--:|
+| programming-map, total tokens | 4,665 | 5,847 (1.25x) | 144,223 (31x), 0% valid | 36,592 (7.8x) |
+| programming-map, money | $0.0027 | $0.0026 (0.99x) | $0.113 (42x) | $0.040 (15x) |
+| maths, total tokens | 3,074 | 3,847 (1.25x) | 135,095 (44x), 0% valid | 26,641 (8.7x) |
+| maths, money | $0.0019 | $0.0022 (1.17x) | $0.109 (57x) | $0.027 (14x) |
+
+What it says, and does not: against writing HyperFrames HTML or Remotion code by hand the compact plan is 8x to 44x cheaper in model
+tokens, and the hand-written HyperFrames arm never produced a file that passed `hyperframes lint` in 3 tries. Against the same plan as
+JSON the advantage is small (1.25x in tokens, about 1x in money, because the JSON arm needed fewer retries): the gain over JSON is
+not the headline. The headline "about 1/5" holds against hand-written code, not against JSON. Caveats: one model, a reasoning model
+(output tokens include its reasoning, 40-55%), temperature 0 so repetitions barely vary, two lessons, two repetitions. Voice and render
+costs are separate (Piper is free; the render is CPU time, about 4x real time on a small VM). Generative-video models bill per second
+and are priced apart in the report (`node bench/report.mjs`), with cited prices.
