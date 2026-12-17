@@ -10,5 +10,13 @@
   "science-water-cycle": {
     "subject": "educational",
     "title": "El ciclo del agua"
+  },
+  "programming-reduce": {
+    "subject": "programming",
+    "title": "reduce"
+  },
+  "history-industrial-revolution": {
+    "subject": "educational",
+    "title": "La Revolución Industrial"
   }
 }

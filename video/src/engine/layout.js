@@ -192,6 +192,13 @@ export function layoutVideo(video, pieces = PIECES) {
         for (const p of prims) if (p.e && (p.e === e || (!e.includes('.') && p.e.endsWith('.' + e)))) { p.c += ' ' + state; hit = true }
         if (!hit) problems.push(`mark ${JSON.stringify(e)} matches no element in this beat`)
       }
+      // Without code on the left the pieces would hug the right half of an empty frame: centre them.
+      if (!screen.code) {
+        const dx = (FRAME.w - COLUMN.w) / 2 - COLUMN.x
+        for (const p of prims) {
+          if (p.l) { p.l[0] += dx; p.l[2] += dx } else p.x += dx
+        }
+      }
       out.push({ say: beat.say, title: screen.title, screen: si, prims, problems, bottom })
     }
   })

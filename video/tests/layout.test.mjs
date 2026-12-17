@@ -63,3 +63,10 @@ test('light sounds follow what changes: a swap at a new code screen, ticks, an o
   assert.equal(s[7], 'ok')
   assert.equal(s.filter((x) => x === 'swap').length, 4)
 })
+
+test('a screen without code centres its pieces instead of leaving the left half empty', () => {
+  const v = parse('root = Video("t", [s])\ns = Screen("T", [b])\nl = List([["a", "x"]])\nb = Beat("x.", [l])')
+  const [beat] = layoutVideo(v)
+  const item = beat.prims.find((p) => p.k === 'l.a')
+  assert.equal(item.x + item.w / 2, 960 - 40 + 40, 'the item is centred on the frame')
+})
