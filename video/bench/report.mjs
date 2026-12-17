@@ -84,7 +84,7 @@ export function report(runs) {
 
     const aRuns = ls.filter((r) => r.arm === 'a')
     const aTotal = aRuns.length ? cell(aRuns, (r) => runTotals(r).total) : null
-    const aMoney = aRuns.length ? cell(aRuns, (r) => runCost(prices, model, r)) : null
+    const aMoney = aRuns.length ? cell(aRuns, (r) => runCost(prices, process.env.PRICE_MODEL ?? model, r)) : null
 
     for (const arm of arms) {
       const rs = ls.filter((r) => r.arm === arm)
@@ -94,7 +94,7 @@ export function report(runs) {
       const retries = cell(rs, (r) => r.attempts_count - 1)
       const share = cell(rs, (r) => r.system_share)
       const success = rs.filter((r) => r.ok).length / rs.length
-      const money = cell(rs, (r) => runCost(prices, model, r))
+      const money = cell(rs, (r) => runCost(prices, process.env.PRICE_MODEL ?? model, r))
       out.push(
         `| ${ARM_NAMES[arm] ?? arm} | ${meanStd(input.m, input.s)} | ${meanStd(output.m, output.s)} | ${meanStd(total.m, total.s)} | ${meanStd(retries.m, retries.s, 1)} | ${(success * 100).toFixed(0)}% | ${share.m == null ? 'n/a' : share.m.toFixed(2)} | ${usd(money.m)} | ${ratio(total, aTotal)} | ${ratio(money, aMoney)} |`,
       )
