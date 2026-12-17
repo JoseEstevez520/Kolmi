@@ -9,9 +9,7 @@ import { validatePlan } from '../src/validate.js'
 // <name>/sets/<set>/, and buildLibrary, promptOptions, render/index.js and validate.js all derive from
 // src/domains/index.js. A set that passes this contract works end to end.
 
-const stub = { render: () => null }
-const prompt = (subject) =>
-  generateSystemPrompt({ library: buildLibrary(new Proxy({}, { get: () => stub }), subject).toSpec(), promptOptions: promptOptions(subject) })
+const prompt = (subject) => generateSystemPrompt({ library: buildLibrary({}, subject).toSpec(), promptOptions: promptOptions(subject) })
 
 test('subjects come from the registry, plus the engine alone', () => {
   const expected = ['general', ...Object.values(DOMAINS).flatMap((d) => [d.name, ...Object.keys(d.sets ?? {}).map((s) => `${d.name}/${s}`)])]
@@ -43,7 +41,7 @@ for (const domain of Object.values(DOMAINS)) {
         const at = `${domain.name}/${name}/${partName}`
         assert.ok(typeof part.description === 'string' && part.description.length > 0, `${at}: description`)
         assert.equal(typeof part.props().parse, 'function', `${at}: props() must return a zod schema`)
-        assert.equal(typeof part.render, 'function', `${at}: render`)
+        assert.equal(typeof part.layout, 'function', `${at}: layout`)
         assert.equal(typeof part.check, 'function', `${at}: check`)
         assert.ok(set.example.includes(partName), `${at}: the example must mention the part`)
       }
@@ -51,7 +49,7 @@ for (const domain of Object.values(DOMAINS)) {
 
     test(`${domain.name}/${name}: builds a library, a prompt and a validating example`, () => {
       const subject = `${domain.name}/${name}`
-      assert.ok(buildLibrary(new Proxy({}, { get: () => stub }), subject).toJSONSchema())
+      assert.ok(buildLibrary({}, subject).toJSONSchema())
       assert.ok(prompt(subject).length > 0)
       const result = validatePlan(set.example, subject)
       assert.equal(result.ok, true, `the example must validate: ${JSON.stringify(result.errors)}`)

@@ -1,0 +1,143 @@
+import gsap from 'gsap'
+import { FRAME } from './layout.js'
+
+// The stage: draws the layout's primitives once (one element per stable key) and animates the
+// difference between beats on one paused GSAP timeline, which is what HyperFrames seeks. The same
+// key between two beats moves and changes (500 ms, ease in-out); a new one fades in rising 18 px;
+// one that is gone fades out. State changes (a lit cell, a highlighted line) are colour tweens.
+
+export const TRANSITION = 0.5
+const EASE = 'power3.inOut'
+const RISE = 18
+
+function tokens() {
+  const css = getComputedStyle(document.documentElement)
+  const t = (name) => css.getPropertyValue(`--v-${name}`).trim()
+  return Object.fromEntries(
+    ['bg', 'ink', 'muted', 'box', 'pill', 'item', 'window', 'line', 'accent', 'accent-ink', 'hi', 'bad', 'bad-ink', 'ok', 'ok-ink'].map((n) => [n, t(n)]),
+  )
+}
+
+/** What a prim looks like for its classes: background, text colour, opacity, text decoration. */
+export function look(c, T) {
+  const has = (w) => new RegExp(`(^| )${w}( |$)`).test(c)
+  let bg = 'rgba(0,0,0,0)'
+  if (has('box')) bg = T.box
+  if (has('pill')) bg = T.pill
+  if (has('item')) bg = T.item
+  if (has('win')) bg = T.window
+  let fg = has('muted') ? T.muted : T.ink
+  let op = 1
+  let deco = 'none'
+  if (has('hi')) bg = T.hi
+  if (has('solid')) { bg = T.accent; fg = T['accent-ink'] }
+  if (has('ok')) { bg = T.ok; fg = T['ok-ink'] }
+  if (has('bad')) { bg = T.bad; fg = T['bad-ink'] }
+  if (has('off')) op = 0.35
+  if (has('hide')) op = 0
+  if (has('strike')) { deco = 'line-through'; fg = T.muted }
+  return { bg, fg, op, deco }
+}
+
+export function buildStage(root, beats, starts, total) {
+  const T = tokens()
+  const titleEl = root.querySelector('#title')
+  const layerEl = root.querySelector('#layer')
+  const linesEl = root.querySelector('#lines')
+  const subEl = root.querySelector('#sub')
+  const tl = gsap.timeline({ paused: true })
+  const els = new Map()
+
+  const make = (p) => {
+    if (els.has(p.k)) return els.get(p.k)
+    let el
+    if (p.l) {
+      el = document.createElementNS('http://www.w3.org/2000/svg', 'line')
+      el.setAttribute('stroke-width', '3')
+      linesEl.append(el)
+    } else {
+      el = document.createElement('div')
+      el.className = p.c.startsWith('cod') ? 'cod' : 'p ' + p.c.replace(/\b(hi|solid|ok|bad|off|hide|strike)\b/g, '').trim()
+      el.style.zIndex = /\bwin\b/.test(p.c) ? 0 : 1
+      layerEl.append(el)
+    }
+    els.set(p.k, el)
+    return el
+  }
+  const boxProps = (p) => ({ left: p.x, top: p.y, width: p.w, height: p.h })
+  const paint = (p) => {
+    const s = look(p.c, T)
+    return p.l ? { stroke: /\bhi\b|\bsolid\b/.test(p.c) ? T.accent : T.line, opacity: s.op } : { backgroundColor: s.bg, color: s.fg, opacity: s.op, textDecoration: s.deco }
+  }
+  const content = (p) => p.html ?? p.t
+
+  const prev = (i) => new Map((i ? beats[i - 1].prims : []).map((p) => [p.k, p]))
+  const first = new Set()
+  // Elements exist for every key that ever appears; all start hidden.
+  for (const b of beats) for (const p of b.prims) { make(p); }
+  for (const [k, el] of els) gsap.set(el, { opacity: 0 })
+
+  beats.forEach((b, i) => {
+    const t0 = starts[i]
+    const a = prev(i)
+    const n = new Map(b.prims.map((p) => [p.k, p]))
+    if (i === 0) {
+      // The first beat is fully drawn from the first frame.
+      for (const p of b.prims) {
+        const el = els.get(p.k)
+        if (p.l) gsap.set(el, { attr: { x1: p.l[0], y1: p.l[1], x2: p.l[2], y2: p.l[3] }, ...paint(p) })
+        else { el.innerHTML = content(p); gsap.set(el, { ...boxProps(p), ...paint(p) }) }
+      }
+      titleEl.textContent = b.title
+      subEl.textContent = b.say
+      return
+    }
+    const prevBeat = beats[i - 1]
+    if (b.title !== prevBeat.title) tl.set(titleEl, { textContent: b.title }, t0)
+    tl.set(subEl, { textContent: b.say }, t0)
+    for (const k of new Set([...a.keys(), ...n.keys()])) {
+      const pa = a.get(k), pn = n.get(k)
+      const el = els.get(k)
+      if (pa && pn) {
+        if (pn.l) {
+          tl.to(el, { attr: { x1: pn.l[0], y1: pn.l[1], x2: pn.l[2], y2: pn.l[3] }, ...paint(pn), duration: TRANSITION, ease: EASE }, t0)
+        } else {
+          const moved = pa.x !== pn.x || pa.y !== pn.y || pa.w !== pn.w || pa.h !== pn.h
+          const looks = JSON.stringify(paint(pa)) !== JSON.stringify(paint(pn))
+          if (moved || looks) tl.to(el, { ...(moved ? boxProps(pn) : {}), ...paint(pn), duration: TRANSITION, ease: EASE }, t0)
+          if (content(pa) !== content(pn)) tl.set(el, { innerHTML: content(pn) }, t0 + TRANSITION / 2)
+        }
+      } else if (pn) {
+        if (pn.l) {
+          tl.set(el, { attr: { x1: pn.l[0], y1: pn.l[1], x2: pn.l[2], y2: pn.l[3] } }, t0)
+          tl.fromTo(el, { opacity: 0 }, { ...paint(pn), duration: TRANSITION, ease: EASE }, t0)
+        } else {
+          tl.set(el, { innerHTML: content(pn), ...boxProps(pn), top: pn.y + RISE, backgroundColor: paint(pn).backgroundColor, color: paint(pn).color, textDecoration: paint(pn).textDecoration }, t0)
+          tl.to(el, { opacity: paint(pn).opacity, top: pn.y, duration: TRANSITION, ease: EASE }, t0)
+        }
+      } else if (pa) {
+        tl.to(el, { opacity: 0, duration: TRANSITION, ease: EASE }, t0)
+      }
+    }
+  })
+  tl.to({}, { duration: total }, 0) // the timeline lasts as long as the video
+  return tl
+}
+
+/** After the timeline exists: seek each beat's settled moment and list what does not fit. */
+export function measureOverflow(root, tl, starts) {
+  const found = []
+  starts.forEach((t, i) => {
+    tl.time(t + TRANSITION + 0.05, true)
+    for (const el of root.querySelectorAll('.p, .cod')) {
+      if (parseFloat(getComputedStyle(el).opacity) < 0.3) continue
+      const r = el.getBoundingClientRect()
+      const wide = el.scrollWidth > el.clientWidth + 2
+      const high = el.scrollHeight > el.clientHeight + 6
+      const out = r.right > FRAME.w - 20 || r.left < 0 || r.bottom > FRAME.h - 100
+      if (wide || high || out) found.push({ beat: i + 1, text: (el.textContent || '').slice(0, 40), reason: wide ? 'its text is wider than its box' : high ? 'its text is taller than its box' : 'it leaves the safe area' })
+    }
+  })
+  tl.time(0, true)
+  return found
+}

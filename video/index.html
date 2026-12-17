@@ -2,14 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=1280, height=720" />
-    <title>Kolmi lesson video</title>
-    <!-- The worker fills these two in: the plan and its measured timings (render.py). -->
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Video</title>
+    <!-- The worker writes the plan and its beat times here (render.py). -->
     <script src="./video-data.js"></script>
   </head>
   <body>
-    <div id="video" data-composition-id="main" data-width="1280" data-height="720" data-start="0">
-      <div id="stage"></div>
+    <div id="video" data-composition-id="main" data-width="1920" data-height="1080" data-start="0">
+      <div id="title"></div>
+      <svg id="lines" width="1920" height="1080"></svg>
+      <div id="layer"></div>
+      <div id="sub"></div>
       <!--AUDIO-->
     </div>
     <script type="module" src="/src/main.js"></script>

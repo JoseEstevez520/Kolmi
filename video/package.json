@@ -16,17 +16,11 @@
   },
   "dependencies": {
     "@openuidev/lang-core": "^0.3.0",
-    "@openuidev/vue-lang": "^0.3.0",
-    "elastic-ui": "file:../frontend/vendor/elastic-ui-0.37.5.tgz",
     "gsap": "3.14.2",
-    "vue": "^3.5.42",
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "@vitejs/plugin-vue": "^6.0.8",
     "puppeteer-core": "^26.3.0",
-    "tailwindcss": "^4.3.3",
     "vite": "^8.3.0"
   }
 }

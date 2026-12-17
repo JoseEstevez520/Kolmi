@@ -1,4 +1,5 @@
 import { DOMAINS } from '../domains/index.js'
+import { PIECES } from '../engine/layout.js'
 
 // A subject says which brief and which extra parts a video gets:
 //   general              the engine alone
@@ -30,4 +31,11 @@ export function allSetParts() {
   const parts = {}
   for (const d of Object.values(DOMAINS)) for (const set of Object.values(d.sets ?? {})) Object.assign(parts, set.parts)
   return parts
+}
+
+/** The layout of every piece: the engine's base pieces and those of every registered set. */
+export function pieceTable() {
+  const table = { ...PIECES }
+  for (const [name, part] of Object.entries(allSetParts())) table[name] = part.layout
+  return table
 }

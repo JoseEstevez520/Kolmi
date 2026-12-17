@@ -39,54 +39,56 @@ def run_job(client, job: dict[str, Any], voice, work_root: Path) -> None:
         checked = validate_plan(job["source"], job["subject"])
         if not checked["ok"]:
             raise JobFailed("The plan no longer passes the checks: " + "; ".join(f"{e['where']}: {e['message']}" for e in checked["errors"][:5]))
-        narrations: list[str] = checked["narrations"]
+        says: list[str] = checked["says"]
 
-        # 1. Layout, with durations estimated from the text: a plan that does not fit fails here,
-        #    before any voice is paid for.
-        estimate = render.timings([max(2.0, len(t) / CHARS_PER_SECOND) for t in narrations])
-        render.prepare(work / "layout", source=job["source"], subject=job["subject"], timing=estimate)
+        # 1. Layout in a real browser, with beat times estimated from the text: a plan that does not
+        #    fit fails here, before any voice is paid for. The stage also says which sound goes where.
+        estimate, at = [], audio.LEAD
+        for text in says:
+            estimate.append(at)
+            at += len(text) / CHARS_PER_SECOND + audio.PAUSE
+        render.prepare(work / "layout", source=job["source"], subject=job["subject"], starts=render.visual_starts(estimate), total=at)
         report = render.layout(work / "layout")
         lines = render.overflow_lines(report)
-        stages["layout"] = {"overflow": report.get("overflow", []), "errors": report.get("errors", [])}
+        stages["layout"] = {"problems": report.get("problems", []), "overflow": report.get("overflow", []), "errors": report.get("errors", [])}
         if lines:
-            raise JobFailed("The plan does not fit the frame: " + "; ".join(lines) + ". Plan it again with less on those scenes.")
+            raise JobFailed("The plan does not fit the frame: " + "; ".join(lines) + ". Plan it again with less on those beats.")
 
-        # 2. Voice: each scene's narration, spoken sentence by sentence (the cues are measured, not
-        #    estimated), then level-matched.
+        # 2. Voice: each beat's sentence, level-matched, then one mixed track with the light effects.
         jobs.progress(client, job_id, "voice", stages)
         language = class_language(client)
-        clips, durations, cues, levels = [], [], [], []
         clip_dir = work / "voice"
         clip_dir.mkdir(parents=True, exist_ok=True)
-        for i, text in enumerate(narrations):
-            speech = speak(voice, for_speech(text, language), clip_dir / f"scene{i}", language=language)
+        clips, levels = [], []
+        for i, text in enumerate(says):
+            speech = speak(voice, for_speech(text, language), clip_dir / f"beat{i}", language=language)
             leveled = clip_dir / f"voice{i}.mp3"
             levels.append(audio.normalize(speech.path, leveled))
             clips.append(leveled)
-            durations.append(audio.duration(leveled))
-            cues.append(list(speech.cues))
-        stages["voice"] = {"provider": getattr(voice, "name", "?"), "language": language, "seconds": round(sum(durations), 2), "source_levels": levels}
+        mixed = audio.mix(clips, report.get("sounds") or [None] * len(says), work / "mix.wav", work / "mixing")
+        stages["voice"] = {"provider": getattr(voice, "name", "?"), "language": language, "seconds": round(sum(mixed["lengths"]), 2), "source_levels": levels, "sounds": sum(1 for x in report.get("sounds") or [] if x)}
 
         # 3. Render.
         jobs.progress(client, job_id, "render", stages)
-        timing = render.timings(durations, cues)
-        render.prepare(work / "final", source=job["source"], subject=job["subject"], timing=timing, clips=clips)
+        starts, total = render.visual_starts(mixed["starts"]), mixed["total"]
+        render.prepare(work / "final", source=job["source"], subject=job["subject"], starts=starts, total=total, mix=work / "mix.wav")
         raw, out = work / "render.mp4", work / "lesson.mp4"
         started = time.monotonic()
         render.render(work / "final", raw)
+        stages["timing"] = {"starts": [round(x, 3) for x in starts], "total": round(total, 3)}
         stages["render"] = {"seconds": round(time.monotonic() - started, 1), "fps": render.FPS}
         stages["master"] = audio.master(raw, out)
 
         # 4. Gate on the finished file.
         jobs.progress(client, job_id, "check", stages)
-        gate = audio.gate(out, sum(durations))
+        gate = audio.gate(out, total)
         stages["gate"] = {k: v for k, v in gate.items() if k != "problems"}
         if gate["problems"]:
             raise JobFailed("The finished video failed its checks: " + "; ".join(gate["problems"]))
 
-        # 5. A contact sheet to review it by (the end of each scene). Not worth failing a video over.
+        # 5. A contact sheet to review it by (the end of each beat). Not worth failing a video over.
         try:
-            sheet = render.snapshot(work / "final", [t["start"] + t["duration"] - 0.3 for t in timing], work / "sheet")
+            sheet = render.snapshot(work / "final", [t + 0.9 for t in starts], work / "sheet")
             sheet_path = f"jobs/{job_id}/contact-sheet.jpg"
             client.storage.from_(jobs.BUCKET).upload(sheet_path, sheet.read_bytes(), {"content-type": "image/jpeg", "upsert": "true"})
             stages["contact_sheet"] = sheet_path

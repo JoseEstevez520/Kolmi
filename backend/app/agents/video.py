@@ -58,7 +58,7 @@ def plan_video(llm, *, title: str, content: str, instruction: str, subject: str 
                 title=result["title"],
                 subject=subject,
                 source=source,
-                narrations=result["narrations"],
+                narrations=result["says"],
                 seconds=result["seconds"],
                 attempts=attempt,
                 usage={"input": usage.get("input", 0), "output": usage.get("output", 0)},

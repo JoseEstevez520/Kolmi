@@ -1,28 +1,35 @@
-import { createApp, h } from 'vue'
-import { Renderer } from '@openuidev/vue-lang'
+import { createParser } from '@openuidev/lang-core'
 import './style.css'
-import { buildLibrary } from './catalog/index.js'
-import { renderers } from './render/index.js'
-import { measureOverflow } from './overflow.js'
-import { buildTimeline } from './timeline.js'
+import { buildLibrary, ROOT } from './catalog/index.js'
+import { pieceTable } from './catalog/subjects.js'
+import { toVideo } from './engine/model.js'
+import { layoutVideo, soundEvents } from './engine/layout.js'
+import { buildStage, measureOverflow } from './engine/stage.js'
 
-// The page HyperFrames captures. `window.__VIDEO__` (video-data.js, written by the worker) holds
-// the plan's OpenUI Lang, its subject and the measured timings; the plan is drawn by the same
-// OpenUI renderer the app uses, over elastic-ui.
+// The page HyperFrames captures. `window.__VIDEO__` (video-data.js, written by the worker) holds the
+// plan in OpenUI Lang, its subject and when each beat starts; the plan is parsed by the real OpenUI
+// parser and drawn by the stage. The timeline is registered synchronously at load: HyperFrames waits
+// for `window.__timelines.main` and a later registration costs it a 45 s timeout.
 const data = window.__VIDEO__
 const root = document.getElementById('video')
 window.__timelines = window.__timelines || {}
 
-const library = buildLibrary(renderers, data.subject)
-const errors = []
-createApp({
-  render: () => h(Renderer, { response: data.source, library, onError: (e) => errors.push(...e) }),
-}).mount(document.getElementById('stage'))
+const library = buildLibrary({}, data.subject)
+const parsed = createParser(library.toJSONSchema(), ROOT).parse(data.source)
+const video = toVideo(parsed.root)
+const beats = layoutVideo(video, pieceTable())
+const starts = data.starts?.length === beats.length ? data.starts : beats.map((_, i) => i * 3)
+const total = data.total ?? starts[starts.length - 1] + 3
 
-// Mounting is synchronous, so the timeline is registered before the page's load event: HyperFrames
-// waits for `window.__timelines.main` and a later registration costs it a 45 s timeout.
-const { tl, total } = buildTimeline(root, data.timing)
+const tl = buildStage(root, beats, starts, total)
 root.setAttribute('data-duration', total.toFixed(6))
 window.__timelines.main = tl
-window.__VIDEO_REPORT__ = { errors: errors.map((e) => e.message ?? String(e)), overflow: measureOverflow(root), duration: total }
+window.__VIDEO_REPORT__ = {
+  errors: (parsed.meta?.errors ?? []).map((e) => e.message ?? String(e)),
+  problems: beats.flatMap((b, i) => b.problems.map((p) => `Beat ${i + 1}: ${p}`)),
+  overflow: measureOverflow(root, tl, starts),
+  sounds: soundEvents(beats),
+  beats: beats.length,
+  duration: total,
+}
 document.documentElement.setAttribute('data-ready', '')

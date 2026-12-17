@@ -120,6 +120,18 @@ def _silence(path: Path, seconds: float) -> None:
     )
 
 
+def _trim(src: Path, dst: Path) -> None:
+    """Copy `src` to `dst` without the silence a provider leaves at both ends of a sentence, so the
+    gap between sentences is the one `speak` puts there and not the providers' own padding."""
+    q = "silenceremove=start_periods=1:start_threshold=-50dB"
+    done = subprocess.run(
+        [_ffmpeg(), "-v", "error", "-y", "-i", str(src), "-af", f"{q},areverse,{q},areverse", "-f", "wav", str(dst)],
+        capture_output=True, text=True,
+    )
+    if done.returncode != 0:
+        raise RuntimeError(f"ffmpeg could not trim {src.name}: {done.stderr.strip()}")
+
+
 def _concat(paths: list[Path], out: Path) -> None:
     """Concatenate audio clips into one mono 44.1kHz wav, resampling each as needed."""
     n = len(paths)
@@ -173,8 +185,15 @@ def speak(
     for i, sentence in enumerate(sentences):
         clip = out_dir / f"sentence_{i:04d}"
         provider.synth_sentence(sentence, clip, language=language)
-        durations.append(_duration(clip))
-        clips.append(clip)
+        tight = out_dir / f"sentence_{i:04d}.trim.wav"
+        try:
+            _trim(clip, tight)
+            durations.append(_duration(tight))
+            clips.append(tight)
+        except (ValueError, RuntimeError):
+            # An all-silent clip (a test voice) has nothing to trim to: keep it as it is.
+            durations.append(_duration(clip))
+            clips.append(clip)
 
     gap_path = out_dir / "_gap.wav"
     _silence(gap_path, gap)

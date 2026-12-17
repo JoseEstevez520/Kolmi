@@ -1,4 +1,4 @@
-import { createLibrary, defineComponent } from '@openuidev/vue-lang'
+import { createLibrary, defineComponent } from '@openuidev/lang-core'
 import { DESCRIPTIONS, ROOT, defineCore, defineStructure } from './core.js'
 import { LIMITS as L } from './limits.js'
 import { resolveSubject, subjects } from './subjects.js'
@@ -16,18 +16,21 @@ export { DOMAINS } from '../domains/index.js'
 export function buildLibrary(renderers, subject = 'general') {
   const { set } = resolveSubject(subject)
   const component = (name, props, description) =>
-    defineComponent({ name, props, description: description ?? DESCRIPTIONS[name], component: renderers[name] })
+    defineComponent({ name, props, description: description ?? DESCRIPTIONS[name], component: renderers?.[name] ?? null })
   const core = defineCore(component)
   const extra = Object.entries(set?.parts ?? {}).map(([name, def]) => component(name, def.props(), def.description))
-  const parts = [...Object.values(core), ...extra]
-  const { Scene, Video } = defineStructure(component, parts)
-  return createLibrary({ root: ROOT, components: [Video, Scene, ...parts] })
+  const { Beat, Screen, Video } = defineStructure(component, core, extra)
+  return createLibrary({ root: ROOT, components: [Video, Screen, Beat, ...Object.values(core), ...extra] })
 }
 
-const ENGINE_PREAMBLE = `You write the plan of a short narrated video as OpenUI Lang. A narrator reads each scene's narration while its parts are drawn, so the plan is the whole script and the whole picture; nothing else is made by hand.`
-const ENGINE_EXAMPLE = `root = Video("Shipping a release", [intro, steps])
-intro = Scene("Releasing is three steps, and each one has a check.", [Heading("Shipping a release")])
-steps = Scene("First we test, then we tag, then we publish. A failed check stops the line.", [Bullets(["Test", "Tag", "Publish"]), Callout("note", "A failed check stops the line.")])`
+const ENGINE_PREAMBLE = `You write the plan of a short narrated video as OpenUI Lang. A narrator says each beat while the picture takes the state you describe, so the plan is the whole script and the whole picture. You never give coordinates: the engine lays pieces out and animates the change between beats. A piece keeps its identity across beats by its statement name, so reuse the same name to show the same thing changing, and a new name for something new.`
+const ENGINE_EXAMPLE = `root = Video("Shipping a release", [s1])
+s1 = Screen("Three checks", [b1, b2, b3], steps)
+steps = Code(["test();", "tag();", "publish(); // only if both passed"])
+queue = List([["t", "Test"], ["g", "Tag"], ["p", "Publish"]])
+b1 = Beat("A release is three steps, and each one has a check.", [queue], [0])
+b2 = Beat("First we test.", [queue], [0], {"queue.t": "solid"})
+b3 = Beat("Publish only if the first two passed.", [queue], [2], {"queue.t": "ok", "queue.g": "ok", "queue.p": "solid"})`
 
 export const promptOptions = (subject) => {
   const { domain, set } = resolveSubject(subject)
@@ -35,10 +38,9 @@ export const promptOptions = (subject) => {
     preamble: `${domain?.preamble ?? ENGINE_PREAMBLE}${set ? `\nSubject: ${set.name} (${set.summary}).` : ''}`,
     additionalRules: [
       ...(domain?.rules ?? []),
-      `${L.scenes[0]} to ${L.scenes[1]} scenes, about ${L.maxSeconds / 4} to ${L.maxSeconds / 2} seconds of narration in all. Narration is plain spoken sentences: no markdown, no code, no symbols that cannot be read aloud.`,
-      `Pieces are optional: a scene with a single Heading is fine. Pick the piece that shows the idea; never add one to fill space.`,
-      `Respect each piece's limits: they are what fits on the screen. Count characters.`,
-      `Every scene has at least one part, and the first part goes with the first sentence.`,
+      `${L.screens[0]} to ${L.screens[1]} screens of ${L.beats[0]} to ${L.beats[1]} beats; one sentence per beat, so one change on screen per sentence. About ${L.maxSeconds / 3} to ${L.maxSeconds / 1.5} seconds in all. What you say is plain spoken words: no markdown, no symbols that cannot be read aloud.`,
+      `A beat lists every piece that stays visible; leave one out to make it leave. Use the same statement name to keep a piece, and light things with marks rather than redrawing them.`,
+      `Respect each piece's limits: they are what fits on the screen. Count characters. The right column holds about three small pieces at once.`,
     ],
     examples: [set?.example ?? domain?.example ?? ENGINE_EXAMPLE],
   }

@@ -1,2 +1,0 @@
-root = Video("T", [s])
-s = Scene("ok", [[Heading("A")]])

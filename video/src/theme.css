@@ -1,34 +1,26 @@
-/* The look of a video, as tokens only: restyle by editing this file (or passing another one at
-   build time, see README). elastic-ui reads the --color-* names; the layout (style.css) reads the
-   --video-* ones. A warm-neutral palette, dark: a video is a dark screen. */
+/* The look of a video, as tokens only: restyle by editing this file (or build with another one,
+   see README). White, ink, one accent, large type: a video is read from a distance. */
 :root {
-  color-scheme: dark;
-  --color-accent: #f4f4f5;
-  --color-accent-hover: #d4d4d8;
-  --color-accent-subtle: #18181b;
-  --color-accent-fg: #0a0a0a;
-  --color-bg: #0d0d0c;
-  --color-bg-subtle: #131311;
-  --color-bg-muted: #1a1a18;
-  --color-bg-inset: #222220;
-  --color-surface-sunk: #151513;
-  --color-surface-raised: #272724;
-  --color-fg: #f5f4f0;
-  --color-fg-secondary: #a8a89f;
-  --color-fg-muted: #8e8e85;
-  --color-fg-faint: #5e5e57;
-  --color-border: #262623;
-  --color-border-strong: #353531;
-  --code-bg: var(--color-bg-muted);
-}
-
-:root {
-  --video-safe-x: 96px;
-  --video-safe-y: 72px;
-  --video-gap: 28px;
-  --video-heading-size: 60px;
-  --video-text-size: 36px;
-  --video-code-size: 28px;
-  --video-cell-size: 34px;
-  --video-root-size: 26px;
+  --v-bg: #ffffff;
+  --v-ink: #171717;
+  --v-muted: #85858d;
+  --v-box: #f1f1f3;
+  --v-pill: #ececee;
+  --v-item: #ffffff;
+  --v-item-border: #e4e4e7;
+  --v-window: #f7f7f8;
+  --v-line: #c4c4c8;
+  --v-accent: #3b5bdb;
+  --v-accent-ink: #ffffff;
+  --v-hi: #dbe2ff;
+  --v-bad: #ffe3e3;
+  --v-bad-ink: #a61e1e;
+  --v-ok: #d9f2df;
+  --v-ok-ink: #1f6b31;
+  --v-code-key: #3b5bdb;
+  --v-code-str: #2b8a3e;
+  --v-code-note: #9b9ba3;
+  --v-font: Inter, system-ui, sans-serif;
+  --v-mono: JB, ui-monospace, monospace;
+  --v-radius: 14px;
 }

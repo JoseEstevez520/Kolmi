@@ -1,0 +1,25 @@
+/* The same tokens as theme.css on a dark background. */
+:root {
+  --v-bg: #0f1115;
+  --v-ink: #f3f4f6;
+  --v-muted: #8b909c;
+  --v-box: #1b1e26;
+  --v-pill: #232733;
+  --v-item: #151821;
+  --v-item-border: #2a2f3b;
+  --v-window: #171a22;
+  --v-line: #3a4050;
+  --v-accent: #6b8cff;
+  --v-accent-ink: #0b0d12;
+  --v-hi: #26305a;
+  --v-bad: #4a1f24;
+  --v-bad-ink: #ff9aa2;
+  --v-ok: #1d3a28;
+  --v-ok-ink: #8be0a4;
+  --v-code-key: #8da4ff;
+  --v-code-str: #7fd99a;
+  --v-code-note: #6c7280;
+  --v-font: Inter, system-ui, sans-serif;
+  --v-mono: JB, ui-monospace, monospace;
+  --v-radius: 14px;
+}

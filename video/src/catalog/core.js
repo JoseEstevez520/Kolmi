@@ -1,55 +1,61 @@
 import { z } from 'zod'
-import { LIMITS as L } from './limits.js'
+import { LIMITS as L, STATES } from './limits.js'
 
-// The base catalogue: a video is scenes, a scene is the sentences that are spoken and the parts
-// drawn while they are. Every video has these. A domain's sets (src/domains/*) add parts beside
-// them; they never change them.
+// The engine's catalogue. A video is screens; a screen is a title, an optional side piece (code) and
+// beats; a beat is what the narrator says and the state of the picture while it is said. The model
+// never gives coordinates: the engine lays the pieces out and animates the difference between
+// beats. A piece keeps its identity across beats by its statement name, so the same
+// `name = Tree(...)` shown in two beats stays, moves and changes; a different name is a different piece.
 
 export const ROOT = 'Video'
 
 export const DESCRIPTIONS = {
-  Video: 'The whole video: its title and its scenes, in order. Always the root.',
-  Scene: `One idea: what the narrator says (plain sentences, no markup, at most ${L.narration} characters) and the parts drawn while it is said. The parts appear one after another, in order, as the narration goes on, so the first part goes with the first sentence. One to ${L.parts[1]} parts.`,
-  Heading: 'A big title for the idea. Few words.',
-  Bullets: `A short list of points, up to ${L.bullets}, each a few words.`,
-  Callout: 'An aside set apart: note, tip or warning. One sentence.',
-  Code: `Code that is shown, as it would be copied: at most ${L.codeLines} lines of ${L.codeColumns} characters.`,
-  Table: `Facts compared on the same points: headers and rows of short cells (at most ${L.tableColumns} columns and ${L.tableRows} rows).`,
+  Video: 'The whole video: its title and its screens, in order. Always the root.',
+  Screen: `One topic: its on-screen title, its beats, and optionally the code shown on the left the whole time. One to ${L.screens[1]} screens per video.`,
+  Beat: `One step: what the narrator says (one or two plain sentences, at most ${L.say} characters, also shown as the subtitle), the named pieces shown on the right during it, the code lines lit (0-based numbers), and the state of elements: a map of "piece.id" to one of ${STATES.join(', ')}. Everything a beat does not list leaves. A beat that only changes the lit line or a state keeps the same pieces.`,
+  Code: `The code on the left of a screen, one string per line (at most ${L.codeLines} lines of ${L.codeColumns} characters). Comments after // are drawn quiet.`,
+  Cells: `A row of cells with their indexes: an array or a string split into characters. Element ids are "name.0", "name.1"... Up to ${L.cells} cells of ${L.cell} characters.`,
+  Vars: `Variables: name and value pairs, one row each. Element ids are "name.<variable>". Up to ${L.vars} rows.`,
+  Table: `A two-column key and value table with a title. Element ids are "name.<key>". Up to ${L.tableRows} rows.`,
+  Tree: `A tree of labelled nodes, each [id, label, parent id]; the parent is left out for the root. The engine lays it out with connecting lines. Element ids are "name.<id>". Up to ${L.treeNodes} nodes and ${L.treeLeaves} leaves.`,
+  Browser: `A browser window with an address and a list of items [id, text]. Element ids are "name.<id>". Up to ${L.browserItems} items.`,
+  List: `A plain list of items [id, text]. Element ids are "name.<id>". Up to ${L.browserItems} items.`,
+  Console: `Console output, one string per line. Element ids are "name.0", "name.1"... Up to ${L.consoleLines} lines of ${L.consoleLine} characters.`,
+  Note: `One big line of text (a result, a rule). At most ${L.note} characters.`,
 }
 
-/**
- * Define the core parts. `parts` is the union a scene accepts: these plus a set's.
- * `component(name, schema)` is the helper of buildLibrary, which attaches the renderer.
- */
-export function defineCore(component, z_ = z) {
-  const Heading = component('Heading', z_.object({ text: z_.string().max(L.title) }))
-  const Bullets = component('Bullets', z_.object({ items: z_.array(z_.string().max(L.bullet)).max(L.bullets) }))
-  const Callout = component(
-    'Callout',
-    z_.object({ kind: z_.enum(['note', 'tip', 'warning']), text: z_.string().max(160) }),
+const pairs = z.array(z.array(z.string()))
+
+/** The base pieces. `component(name, schema)` is buildLibrary's helper. */
+export function defineCore(component) {
+  const Code = component('Code', z.object({ lines: z.array(z.string()) }))
+  const Cells = component(
+    'Cells',
+    z.object({ items: z.array(z.string()), label: z.string().optional(), index: z.boolean().optional().describe('Show the indexes under the cells (default true)') }),
   )
-  const Code = component(
-    'Code',
-    z_.object({
-      code: z_.string(),
-      language: z_.string().optional().describe('For the caption, such as "js" or "python"'),
-    }),
-  )
-  const Table = component(
-    'Table',
-    z_.object({
-      headers: z_.array(z_.string().max(L.cell)),
-      rows: z_.array(z_.array(z_.string().max(L.cell))),
-    }),
-  )
-  return { Heading, Bullets, Callout, Code, Table }
+  const Vars = component('Vars', z.object({ entries: pairs.describe('[name, value] pairs') }))
+  const Table = component('Table', z.object({ title: z.string(), rows: pairs.describe('[key, value] pairs') }))
+  const Tree = component('Tree', z.object({ nodes: pairs.describe('[id, label, parent id?] per node') }))
+  const Browser = component('Browser', z.object({ title: z.string().describe('The address, such as "menu.html"'), items: pairs.describe('[id, text] pairs') }))
+  const List = component('List', z.object({ items: pairs.describe('[id, text] pairs') }))
+  const Console = component('Console', z.object({ lines: z.array(z.string()) }))
+  const Note = component('Note', z.object({ text: z.string() }))
+  return { Code, Cells, Vars, Table, Tree, Browser, List, Console, Note }
 }
 
-export function defineStructure(component, parts, z_ = z) {
-  const Scene = component(
-    'Scene',
-    z_.object({ narration: z_.string().max(L.narration), parts: z_.array(z_.union(parts.map((p) => p.ref))) }),
+/** Structure: `pieces` are the refs a beat may show (base plus a set's). */
+export function defineStructure(component, core, extra) {
+  const pieces = [core.Cells, core.Vars, core.Table, core.Tree, core.Browser, core.List, core.Console, core.Note, ...extra]
+  const Beat = component(
+    'Beat',
+    z.object({
+      say: z.string(),
+      show: z.array(z.union(pieces.map((p) => p.ref))).optional(),
+      hl: z.array(z.number()).optional().describe('0-based numbers of the code lines lit'),
+      mark: z.record(z.string(), z.string()).optional().describe(`"piece.id": ${STATES.join(' | ')}`),
+    }),
   )
-  const Video = component('Video', z_.object({ title: z_.string().max(L.title), scenes: z_.array(Scene.ref) }))
-  return { Scene, Video }
+  const Screen = component('Screen', z.object({ title: z.string(), beats: z.array(Beat.ref), code: core.Code.ref.optional() }))
+  const Video = component('Video', z.object({ title: z.string(), screens: z.array(Screen.ref) }))
+  return { Beat, Screen, Video }
 }

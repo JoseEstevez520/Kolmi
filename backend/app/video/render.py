@@ -19,7 +19,7 @@ HYPERFRAMES_VERSION = "0.10.46"  # the one the output was verified with; bump it
 REPO = Path(__file__).resolve().parents[3]
 FPS = 24
 LAYOUT_TIMEOUT = 90
-RENDER_TIMEOUT = 20 * 60
+RENDER_TIMEOUT = 40 * 60
 SNAPSHOT_TIMEOUT = 180
 
 
@@ -44,9 +44,9 @@ def _env() -> dict[str, str]:
     return {**os.environ, "DO_NOT_TRACK": "1"}
 
 
-def prepare(work: Path, *, source: str, subject: str, timing: list[dict[str, Any]], clips: list[Path] | None = None) -> None:
-    """Write the folder HyperFrames renders. `timing` is one `{start, duration, cues}` per scene;
-    `clips`, when given, are the narration files in scene order (copied as voice<i>.mp3)."""
+def prepare(work: Path, *, source: str, subject: str, starts: list[float], total: float, mix: Path | None = None) -> None:
+    """Write the folder HyperFrames renders: the page, the plan, when each beat starts, and the audio
+    track (one file, already mixed and levelled) when there is one."""
     dist = dist_dir()
     if not (dist / "index.html").exists():
         raise RenderError(f"The video page is not built ({dist}); run `npm run build` in video/")
@@ -54,22 +54,19 @@ def prepare(work: Path, *, source: str, subject: str, timing: list[dict[str, Any
         shutil.rmtree(work)
     shutil.copytree(dist, work)
     (work / "video-data.js").write_text(
-        "window.__VIDEO__ = " + json.dumps({"source": source, "subject": subject, "timing": timing}) + ";", encoding="utf-8"
+        "window.__VIDEO__ = " + json.dumps({"source": source, "subject": subject, "starts": starts, "total": total}) + ";", encoding="utf-8"
     )
     audio = ""
-    for i, (clip, t) in enumerate(zip(clips or [], timing)):
-        shutil.copyfile(clip, work / f"voice{i}.mp3")
-        audio += f'<audio id="voice{i}" src="voice{i}.mp3" data-start="{t["start"]:.6f}" data-duration="{t["duration"]:.6f}" data-track-index="1"></audio>'
+    if mix is not None:
+        shutil.copyfile(mix, work / "mix.wav")
+        audio = f'<audio id="mix" src="mix.wav" data-start="0" data-duration="{total:.6f}" data-track-index="1"></audio>'
     index = work / "index.html"
     index.write_text(index.read_text(encoding="utf-8").replace("<!--AUDIO-->", audio), encoding="utf-8")
 
 
-def timings(durations: list[float], cues: list[list[float]] | None = None) -> list[dict[str, Any]]:
-    out, start = [], 0.0
-    for i, length in enumerate(durations):
-        out.append({"start": round(start, 6), "duration": round(length, 6), "cues": (cues[i] if cues else [])})
-        start += length
-    return out
+def visual_starts(voice_starts: list[float]) -> list[float]:
+    """Beat 0 is drawn from the first frame; each later beat changes when its voice starts."""
+    return [0.0, *voice_starts[1:]]
 
 
 def layout(work: Path) -> dict[str, Any]:
@@ -87,9 +84,9 @@ def layout(work: Path) -> dict[str, Any]:
 
 def overflow_lines(report: dict[str, Any]) -> list[str]:
     lines = [f"the page reported: {e}" for e in report.get("errors", [])]
+    lines += [str(p) for p in report.get("problems", [])]
     for o in report.get("overflow", []):
-        where = f"Scene {o['scene']}" + (f", part {o['part']}" if o.get("part") else "")
-        lines.append(f"{where}: {o['reason']}")
+        lines.append(f"Beat {o['beat']}: \"{o['text']}\" {o['reason']}")
     return lines
 
 

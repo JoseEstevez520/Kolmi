@@ -117,3 +117,61 @@ def gate(mp4: Path, expected: float) -> dict[str, Any]:
     if holes:
         problems.append(f"{len(holes)} silence(s) of at least {MAX_SILENCE:.0f}s (longest {max(holes):.1f}s)")
     return {"video_seconds": video, "audio_seconds": audio, "integrated_lufs": lufs, "true_peak_dbtp": peak, "silences": holes, "problems": problems}
+
+
+RATE = 48000
+LEAD = 0.7  # seconds of silence before the first word
+PAUSE = 0.55  # after every beat's voice (the catalogue's limits.js pause)
+TAIL = 1.2  # after the last beat
+
+
+def _pcm(src: Path) -> bytes:
+    """A clip as mono s16le at RATE, its leading and trailing silence trimmed so beats start on the first word."""
+    q = "silenceremove=start_periods=1:start_threshold=-50dB"
+    done = subprocess.run(
+        [ffmpeg(), "-v", "error", "-i", str(src), "-af", f"{q},areverse,{q},areverse", "-f", "s16le", "-ac", "1", "-ar", str(RATE), "-"],
+        capture_output=True, timeout=300,
+    )
+    if done.returncode != 0 or not done.stdout:
+        raise ValueError(f"cannot read the voice clip {src.name}")
+    return done.stdout
+
+
+def _wav(pcm: bytes) -> bytes:
+    import struct
+
+    return b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, RATE, RATE * 2, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
+
+
+def mix(clips: list[Path], events: list[str | None], out: Path, tmp: Path) -> dict[str, Any]:
+    """One level-matched audio track for the whole video, and when each beat's voice starts.
+
+    The voice clips are laid end to end (LEAD of silence first, PAUSE after each), the effects go on a
+    track of their own, and a sidechain compressor keyed by the voice pushes any effect that overlaps
+    speech further down; then both are normalised together to -16 LUFS / -1.5 dBTP. Doing it here, on
+    the real samples, keeps the level exact: HyperFrames' own mix of several clips was measured 2 dB hot."""
+    from . import sfx
+
+    tmp.mkdir(parents=True, exist_ok=True)
+    silence = lambda s: bytes(round(s * RATE) * 2)  # noqa: E731
+    voice = silence(LEAD)
+    starts, lengths = [], []
+    for clip in clips:
+        pcm = _pcm(clip)
+        starts.append(len(voice) / 2 / RATE)
+        lengths.append(len(pcm) / 2 / RATE)
+        voice += pcm + silence(PAUSE)
+    voice += silence(TAIL - PAUSE)
+    samples = len(voice) // 2
+    effects = sfx.track(events, starts, lengths, sfx.load(ffmpeg(), RATE, tmp), RATE, samples)
+    (tmp / "voice.wav").write_bytes(_wav(voice))
+    (tmp / "sfx.wav").write_bytes(_wav(effects))
+    done = _run([
+        ffmpeg(), "-hide_banner", "-y", "-i", str(tmp / "voice.wav"), "-i", str(tmp / "sfx.wav"), "-filter_complex",
+        "[0:a]asplit[v][k];[1:a][k]sidechaincompress=threshold=0.02:ratio=6:attack=4:release=180[s];"
+        f"[v][s]amix=inputs=2:normalize=0:duration=first,loudnorm=I={TARGET_LUFS}:TP={TARGET_TP}[a]",
+        "-map", "[a]", "-ar", str(RATE), str(out),
+    ])
+    if done.returncode != 0:
+        raise ValueError(f"mixing the audio failed: {done.stderr.strip().splitlines()[-1:]}")
+    return {"starts": starts, "lengths": lengths, "total": samples / RATE}

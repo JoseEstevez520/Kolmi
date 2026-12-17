@@ -1,0 +1,65 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createParser } from '@openuidev/lang-core'
+import { buildLibrary } from '../src/catalog/index.js'
+import { toVideo } from '../src/engine/model.js'
+import { COLUMN, layoutVideo, soundEvents } from '../src/engine/layout.js'
+
+// The layout is the engine's contract with the model: no coordinates in the plan, stable keys between
+// beats, marks that land on elements, and a frame everything fits in.
+
+const source = readFileSync(new URL('../examples/dom-leer.oui', import.meta.url), 'utf8')
+const parse = (src, subject = 'general') => toVideo(createParser(buildLibrary({}, subject).toJSONSchema(), 'Video').parse(src).root)
+const beats = layoutVideo(parse(source))
+const at = (i, k) => beats[i].prims.find((p) => p.k === k)
+
+test('the reference lesson lays out in 22 beats with nothing out of the frame', () => {
+  assert.equal(beats.length, 22)
+  assert.deepEqual(beats.flatMap((b) => b.problems), [])
+  for (const b of beats) assert.ok(b.bottom <= COLUMN.bottom, `beat bottom ${b.bottom}`)
+})
+
+test('the tree is laid out as the reference draws it: leaves spaced 260 apart, parents centred', () => {
+  const tree = (id) => at(1, `tree.${id}`)
+  const centre = (p) => p.x + p.w / 2
+  assert.deepEqual([centre(tree('a')), centre(tree('b')), centre(tree('c'))], [1215, 1475, 1735])
+  assert.equal(centre(tree('ul')), 1475)
+  assert.equal(centre(tree('s')), 1475, 'the span hangs under its li')
+})
+
+test('a piece keeps its key and its place from one beat to the next', () => {
+  for (const k of ['page', 'page.a', 'tree.ul', 'tree.s']) {
+    const a = at(1, k), b = at(5, k)
+    assert.ok(a && b, `${k} exists in both beats`)
+    assert.deepEqual([a.x, a.y, a.w, a.h], [b.x, b.y, b.w, b.h])
+  }
+  // and a different statement name is a different piece: the console that appears later is new
+  assert.equal(at(6, 'outNull.0'), undefined)
+  assert.ok(beats[7].prims.some((p) => p.k.startsWith('outNull')))
+})
+
+test('marks light the element they name, in every piece that carries it', () => {
+  const b = beats[4] // querySelectorAll lights li.plato twice, in the window and in the tree
+  const lit = b.prims.filter((p) => /\bsolid\b/.test(p.c)).map((p) => p.e).sort()
+  assert.deepEqual(lit, ['page.a', 'page.b', 'tree.a', 'tree.b'])
+  assert.ok(!b.prims.find((p) => p.l && /solid/.test(p.c)), 'lines are never lit')
+})
+
+test('a mark on nothing, a piece too tall and a wide row are reported with the beat', () => {
+  const bad = parse('root = Video("t", [s])\ns = Screen("T", [b])\nr = Cells(["a"])\nb = Beat("x.", [r], [], {"r.9": "solid"})')
+  assert.match(layoutVideo(bad)[0].problems[0], /matches no element/)
+  const tall = parse(`root = Video("t", [s])\ns = Screen("T", [b])\nb1 = Browser("a", [["a","x"],["b","x"],["c","x"],["d","x"],["e","x"]])\nt = Tree([["a","a"],["b","b","a"],["c","c","b"],["d","d","c"]])\nb = Beat("x.", [b1, t])`)
+  assert.match(layoutVideo(tall)[0].problems.join(' '), /need \d+px of the \d+px/)
+  const wide = parse('root = Video("t", [s])\ns = Screen("T", [b])\nc = Cells(["aaaaaaaaaaaa","b","c","d","e","f","g","h"])\nb = Beat("x.", [c])')
+  assert.match(layoutVideo(wide)[0].problems.join(' '), /wide/)
+})
+
+test('light sounds follow what changes: a swap at a new code screen, ticks, an ok that closes a screen', () => {
+  const s = soundEvents(beats)
+  assert.equal(s[0], null)
+  assert.equal(s[2], 'swap')
+  assert.equal(s[3], 'tick')
+  assert.equal(s[7], 'ok')
+  assert.equal(s.filter((x) => x === 'swap').length, 4)
+})

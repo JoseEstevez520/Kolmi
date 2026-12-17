@@ -1,57 +1,60 @@
 import { z } from 'zod'
-import { h } from 'vue'
-import { Chart } from 'elastic-ui'
 import { LIMITS as L } from '../../../../catalog/limits.js'
-import { arrayOf, checks } from '../../../../check.js'
 import { evaluate, parseExpression } from './expression.js'
 
-// A subject's set, one module, everything in one place (see programming/index.js for the
-// part contract). The registry (../index.js) lists it; the Plot's expression is the one thing
-// a part's check needs beyond the shared helpers, so it lives beside the set in expression.js.
+// Maths: a derivation that appears line by line, and the graph of a function. Marks reveal and
+// light lines: "hide" keeps a line out until its beat, "solid" lights the one being talked about.
 
 const Equation = {
-  description: `A derivation: one equation per line, each the result of the one before, in plain Unicode (x², √, ÷). Up to ${L.equationLines} lines of ${L.equationColumns} characters. Lines appear one by one.`,
-  props: () => z.object({ lines: z.array(z.string().max(L.equationColumns)) }),
-  render: ({ lines }) =>
-    // Lines are separate elements so the timeline can show a derivation one step at a time.
-    h('div', { class: 'equation' }, arrayOf(lines).map((line) => h('div', { class: 'equation-line', 'data-step': '' }, String(line)))),
-  check: (props, where, add) => {
-    const { long, count } = checks('Equation', where, add)
-    count(props.lines, L.equationLines, 'lines')
-    arrayOf(props.lines).forEach((x) => long(x, L.equationColumns, 'a line'))
+  description: `A derivation: one equation per line in plain Unicode (x², √, ÷), each the result of the one before. Element ids are "name.0", "name.1"... Mark the lines not yet said "hide" and light the current one "solid". Up to 5 lines of 40 characters.`,
+  props: () => z.object({ lines: z.array(z.string()) }),
+  layout: (name, { lines = [] }, y) => ({
+    prims: lines.map((l, i) => ({ k: `${name}.${i}`, e: `${name}.${i}`, x: 1085, y: y + i * 92, w: 780, h: 80, t: l, c: 'box mono center big' })),
+    height: lines.length * 92 - 12,
+  }),
+  check(props, where, add) {
+    const lines = props.lines ?? []
+    if (lines.length > 5) add(where, `Equation: ${lines.length} lines; at most 5`)
+    lines.forEach((x) => { if (String(x).length > 40) add(where, `Equation: a line is ${String(x).length} characters; at most 40`) })
   },
 }
 
+const PLOT = { w: 780, h: 380, pad: 40 }
+
 const Plot = {
-  description:
-    'The graph of a function of x. The expression uses x, numbers, + - * / ^, parentheses and sin, cos, tan, sqrt, abs, exp, ln, pi. The app computes the points.',
+  description: 'The graph of a function of x with its axes. The expression uses x, numbers, + - * / ^, parentheses and sin, cos, tan, sqrt, abs, exp, ln, pi. The app computes the points.',
   props: () =>
-    z.object({
-      expression: z.string().max(60),
-      from: z.number(),
-      to: z.number(),
-      label: z.string().max(L.label).describe('What it shows, such as "y = x²"'),
-    }),
-  render: ({ expression = '', from = -5, to = 5, label = '' }) => {
-    const points = []
-    for (let i = 0; i <= 60; i++) {
-      const x = from + ((to - from) * i) / 60
-      const y = evaluate(expression, x)
-      if (Number.isFinite(y)) points.push({ x: Number(x.toFixed(4)), y: Number(y.toFixed(4)) })
+    z.object({ expression: z.string(), from: z.number(), to: z.number(), label: z.string().describe('What it shows, such as "y = x²"') }),
+  layout(name, { expression = '', from = -5, to = 5, label = '' }, y) {
+    const pts = []
+    for (let i = 0; i <= 80; i++) {
+      const x = from + ((to - from) * i) / 80
+      const v = evaluate(expression, x)
+      if (Number.isFinite(v)) pts.push([x, v])
     }
-    return h(Chart, { series: [{ name: label, points }], variant: 'line', label, height: 360, class: 'video-chart' })
+    const ys = pts.map((p) => p[1])
+    const lo = Math.min(0, ...ys), hi = Math.max(0, ...ys)
+    const sx = (x) => PLOT.pad + ((x - from) / (to - from)) * (PLOT.w - 2 * PLOT.pad)
+    const sy = (v) => PLOT.h - PLOT.pad - ((v - lo) / (hi - lo || 1)) * (PLOT.h - 2 * PLOT.pad)
+    const path = pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ')
+    const axisX = sy(0), axisY = from <= 0 && to >= 0 ? sx(0) : PLOT.pad
+    const svg = `<svg width="${PLOT.w}" height="${PLOT.h}" viewBox="0 0 ${PLOT.w} ${PLOT.h}"><line x1="${PLOT.pad}" y1="${axisX}" x2="${PLOT.w - PLOT.pad}" y2="${axisX}" stroke="var(--v-line)" stroke-width="3"/><line x1="${axisY}" y1="${PLOT.pad}" x2="${axisY}" y2="${PLOT.h - PLOT.pad}" stroke="var(--v-line)" stroke-width="3"/><path d="${path}" fill="none" stroke="var(--v-accent)" stroke-width="6" stroke-linecap="round"/></svg>`
+    return {
+      prims: [
+        { k: `${name}.label`, e: `${name}.label`, x: 1085, y, w: 780, h: 50, t: label, c: 'text mono muted' },
+        { k: name, e: name, x: 1085, y: y + 56, w: PLOT.w, h: PLOT.h, html: svg, t: label, c: 'plot' },
+      ],
+      height: 56 + PLOT.h,
+    }
   },
-  check: (props, where, add) => {
-    const { long } = checks('Plot', where, add)
-    long(props.label, L.label, 'the label')
-    if (!(typeof props.from === 'number' && typeof props.to === 'number' && props.from < props.to)) {
-      add(where, 'Plot: from must be less than to')
-    }
+  check(props, where, add) {
+    if (!(typeof props.from === 'number' && typeof props.to === 'number' && props.from < props.to)) add(where, 'Plot: from must be less than to')
     try {
       parseExpression(props.expression)
     } catch (error) {
       add(where, `Plot: ${error.message}`)
     }
+    if (String(props.label ?? '').length > L.label) add(where, `Plot: the label is longer than ${L.label} characters`)
   },
 }
 
@@ -59,7 +62,11 @@ export default {
   name: 'maths',
   summary: 'equations and functions',
   parts: { Equation, Plot },
-  example: `root = Video("Completing the square", [intro, steps])
-intro = Scene("We rewrite a quadratic so that its minimum can be read at once.", [Heading("Completing the square")])
-steps = Scene("Half of the middle coefficient, squared, is added and subtracted. Then the first three terms form a perfect square.", [Equation(["x² + 6x + 5", "x² + 6x + 9 − 9 + 5", "(x + 3)² − 4"]), Plot("(x+3)^2-4", -7, 1, "y = (x + 3)² − 4")])`,
+  example: `root = Video("Completing the square", [s])
+s = Screen("x² + 6x + 5", [b1, b2, b3])
+steps = Equation(["x² + 6x + 5", "x² + 6x + 9 − 9 + 5", "(x + 3)² − 4"])
+graph = Plot("(x+3)^2-4", -7, 1, "y = (x + 3)² − 4")
+b1 = Beat("We start from a quadratic.", [steps], [], {"steps.1": "hide", "steps.2": "hide", "steps.0": "solid"})
+b2 = Beat("Add and subtract nine to build a perfect square.", [steps], [], {"steps.2": "hide", "steps.1": "solid"})
+b3 = Beat("Now the minimum can be read at once.", [steps, graph], [], {"steps.2": "solid"})`,
 }

@@ -1,4 +1,4 @@
-You write the plan of a short narrated video as OpenUI Lang. A narrator reads each scene's narration while its parts are drawn, so the plan is the whole script and the whole picture; nothing else is made by hand.
+You write the plan of a short narrated video as OpenUI Lang. A narrator says each beat while the picture takes the state you describe, so the plan is the whole script and the whole picture. You never give coordinates: the engine lays pieces out and animates the change between beats. A piece keeps its identity across beats by its statement name, so reuse the same name to show the same thing changing, and a new name for something new.
 
 ## Syntax Rules
 
@@ -15,13 +15,18 @@ You write the plan of a short narrated video as OpenUI Lang. A narrator reads ea
 
 Arguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.
 
-Video(title: string, scenes: Scene[]) — The whole video: its title and its scenes, in order. Always the root.
-Scene(narration: string, parts: (Heading | Bullets | Callout | Code | Table)[]) — One idea: what the narrator says (plain sentences, no markup, at most 380 characters) and the parts drawn while it is said. The parts appear one after another, in order, as the narration goes on, so the first part goes with the first sentence. One to 4 parts.
-Heading(text: string) — A big title for the idea. Few words.
-Bullets(items: string[]) — A short list of points, up to 4, each a few words.
-Callout(kind: "note" | "tip" | "warning", text: string) — An aside set apart: note, tip or warning. One sentence.
-Code(code: string, language?: string) — Code that is shown, as it would be copied: at most 8 lines of 46 characters.
-Table(headers: string[], rows: string[][]) — Facts compared on the same points: headers and rows of short cells (at most 4 columns and 5 rows).
+Video(title: string, screens: Screen[]) — The whole video: its title and its screens, in order. Always the root.
+Screen(title: string, beats: Beat[], code?: Code) — One topic: its on-screen title, its beats, and optionally the code shown on the left the whole time. One to 6 screens per video.
+Beat(say: string, show?: (Cells | Vars | Table | Tree | Browser | List | Console | Note)[], hl?: number[], mark?: Record<string, string>) — One step: what the narrator says (one or two plain sentences, at most 160 characters, also shown as the subtitle), the named pieces shown on the right during it, the code lines lit (0-based numbers), and the state of elements: a map of "piece.id" to one of hi, solid, ok, bad, off, strike, hide. Everything a beat does not list leaves. A beat that only changes the lit line or a state keeps the same pieces.
+Code(lines: string[]) — The code on the left of a screen, one string per line (at most 10 lines of 50 characters). Comments after // are drawn quiet.
+Cells(items: string[], label?: string, index?: boolean) — A row of cells with their indexes: an array or a string split into characters. Element ids are "name.0", "name.1"... Up to 8 cells of 12 characters.
+Vars(entries: string[][]) — Variables: name and value pairs, one row each. Element ids are "name.<variable>". Up to 6 rows.
+Table(title: string, rows: string[][]) — A two-column key and value table with a title. Element ids are "name.<key>". Up to 6 rows.
+Tree(nodes: string[][]) — A tree of labelled nodes, each [id, label, parent id]; the parent is left out for the root. The engine lays it out with connecting lines. Element ids are "name.<id>". Up to 9 nodes and 4 leaves.
+Browser(title: string, items: string[][]) — A browser window with an address and a list of items [id, text]. Element ids are "name.<id>". Up to 5 items.
+List(items: string[][]) — A plain list of items [id, text]. Element ids are "name.<id>". Up to 5 items.
+Console(lines: string[]) — Console output, one string per line. Element ids are "name.0", "name.1"... Up to 4 lines of 38 characters.
+Note(text: string) — One big line of text (a result, a rule). At most 40 characters.
 
 ## Hoisting & Streaming (CRITICAL)
 
@@ -38,9 +43,13 @@ Always write the root = Video(...) statement first so the UI shell appears immed
 
 ## Examples
 
-root = Video("Shipping a release", [intro, steps])
-intro = Scene("Releasing is three steps, and each one has a check.", [Heading("Shipping a release")])
-steps = Scene("First we test, then we tag, then we publish. A failed check stops the line.", [Bullets(["Test", "Tag", "Publish"]), Callout("note", "A failed check stops the line.")])
+root = Video("Shipping a release", [s1])
+s1 = Screen("Three checks", [b1, b2, b3], steps)
+steps = Code(["test();", "tag();", "publish(); // only if both passed"])
+queue = List([["t", "Test"], ["g", "Tag"], ["p", "Publish"]])
+b1 = Beat("A release is three steps, and each one has a check.", [queue], [0])
+b2 = Beat("First we test.", [queue], [0], {"queue.t": "solid"})
+b3 = Beat("Publish only if the first two passed.", [queue], [2], {"queue.t": "ok", "queue.g": "ok", "queue.p": "solid"})
 
 ## Important Rules
 - Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)
@@ -50,7 +59,6 @@ Before finishing, walk your output and verify:
 1. root = Video(...) is the FIRST line (for optimal streaming).
 2. Every referenced name is defined. Every defined name (other than root) is reachable from root.
 
-- 1 to 8 scenes, about 30 to 60 seconds of narration in all. Narration is plain spoken sentences: no markdown, no code, no symbols that cannot be read aloud.
-- Pieces are optional: a scene with a single Heading is fine. Pick the piece that shows the idea; never add one to fill space.
-- Respect each piece's limits: they are what fits on the screen. Count characters.
-- Every scene has at least one part, and the first part goes with the first sentence.
+- 1 to 6 screens of 1 to 12 beats; one sentence per beat, so one change on screen per sentence. About 50 to 100 seconds in all. What you say is plain spoken words: no markdown, no symbols that cannot be read aloud.
+- A beat lists every piece that stays visible; leave one out to make it leave. Use the same statement name to keep a piece, and light things with marks rather than redrawing them.
+- Respect each piece's limits: they are what fits on the screen. Count characters. The right column holds about three small pieces at once.

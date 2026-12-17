@@ -16,9 +16,11 @@ from tests.test_video_plan import Store
 pytestmark = pytest.mark.skipif(not ffmpeg_available(), reason="FFmpeg is needed")
 
 PLAN = (
-    'root = Video("Map", [a, b])\n'
-    'a = Scene("Map transforms every element of an array.", [Heading("map")])\n'
-    'b = Scene("Each number is doubled. The original array does not change.", [Code("[1, 2].map(x => x * 2)", "js"), Array(["1", "2"], "in")])'
+    'root = Video("Map", [s])\n'
+    's = Screen("map", [a, b])\n'
+    'cells = Cells(["1", "2"], "in")\n'
+    'a = Beat("Map transforms every element of an array.", [cells])\n'
+    'b = Beat("Each number is doubled. The original array does not change.", [cells], [], {"cells.0": "solid"})'
 )
 
 
@@ -50,12 +52,12 @@ def store_with_job(source=PLAN):
 @pytest.fixture
 def stubs(monkeypatch):
     """No browser, no HyperFrames: `render` writes a test video of the narration's length."""
-    seen = {"layout": 0, "timing": None}
-    monkeypatch.setattr(render, "prepare", lambda work, **kw: seen.__setitem__("timing", kw["timing"]))
-    monkeypatch.setattr(render, "layout", lambda work: seen.__setitem__("layout", seen["layout"] + 1) or seen.get("report", {"errors": [], "overflow": []}))
+    seen = {"layout": 0, "starts": None, "total": None}
+    monkeypatch.setattr(render, "prepare", lambda work, **kw: seen.update(starts=kw["starts"], total=kw["total"]))
+    monkeypatch.setattr(render, "layout", lambda work: seen.__setitem__("layout", seen["layout"] + 1) or seen.get("report", {"errors": [], "problems": [], "overflow": [], "sounds": [None, "tick"]}))
 
     def fake_render(work, out):
-        total = sum(t["duration"] for t in seen["timing"])
+        total = seen["total"]
         subprocess.run(
             [audio.ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc=size=320x180:rate=24:duration={total}", "-f", "lavfi", "-i", f"sine=frequency=330:duration={total}",
              "-af", "volume=0.9", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(out)],
@@ -83,14 +85,15 @@ def test_a_plan_becomes_a_checked_video_in_the_bucket(stubs, tmp_path):
     gate = row["stages"]["gate"]
     assert abs(gate["integrated_lufs"] - audio.TARGET_LUFS) <= audio.LUFS_TOLERANCE and gate["true_peak_dbtp"] <= audio.MAX_TRUE_PEAK
     assert row["stages"]["contact_sheet"] == f"jobs/{job['id']}/contact-sheet.jpg" and len(stubs["snapshot_times"]) == 2
-    assert row["stages"]["voice"]["provider"] == "tone" and len(stubs["timing"]) == 2
-    # Each scene starts when the one before it ends, and each sentence has a measured cue.
-    assert stubs["timing"][1]["start"] == pytest.approx(stubs["timing"][0]["duration"], abs=1e-3)
-    assert stubs["timing"][1]["cues"][0] == 0.0 and len(stubs["timing"][1]["cues"]) == 2
+    assert row["stages"]["voice"]["provider"] == "tone" and len(stubs["starts"]) == 2
+    # The first beat is drawn from the start; the second changes when its voice begins, after the
+    # first voice, its pause and the lead-in.
+    assert stubs["starts"][0] == 0.0 and stubs["starts"][1] > audio.LEAD + audio.PAUSE
+    assert row["stages"]["timing"]["total"] == pytest.approx(stubs["total"], abs=1e-2)
 
 
 def test_a_plan_that_does_not_fit_fails_before_any_voice_is_paid_for(stubs, tmp_path):
-    stubs["report"] = {"errors": [], "overflow": [{"scene": 2, "part": 1, "reason": "it leaves the safe area of the frame"}]}
+    stubs["report"] = {"errors": [], "problems": ["Beat 2: the pieces need 804px of the 790px available"], "overflow": [{"beat": 2, "text": "li.plato", "reason": "its text is wider than its box"}]}
 
     class Counting(ToneVoice):
         calls = 0
@@ -101,12 +104,12 @@ def test_a_plan_that_does_not_fit_fails_before_any_voice_is_paid_for(stubs, tmp_
     store, job = store_with_job()
     worker.run_job(store, job, Counting(), tmp_path)
     row = jobs.get(store, job["id"])
-    assert row["status"] == "failed" and "Scene 2, part 1" in row["error"] and "Plan it again" in row["error"]
+    assert row["status"] == "failed" and "Beat 2" in row["error"] and "wider than its box" in row["error"] and "Plan it again" in row["error"]
     assert Counting.calls == 0 and not store.bucket.uploaded
 
 
 def test_a_plan_that_no_longer_passes_the_parser_fails_with_its_errors(stubs, tmp_path):
-    store, job = store_with_job('root = Video("x", [a])\na = Scene("Hi.", [Image("x")])')
+    store, job = store_with_job('root = Video("x", [s])\ns = Screen("x", [b])\nb = Beat("Hi.", [Image("x")])')
     worker.run_job(store, job, ToneVoice(), tmp_path)
     row = jobs.get(store, job["id"])
     assert row["status"] == "failed" and "Image" in row["error"]

@@ -12,11 +12,14 @@ from app.auth import Context
 from app.video import jobs
 
 GOOD = (
-    'root = Video("Map", [a, b])\n'
-    'a = Scene("Map transforms every element.", [Heading("map")])\n'
-    'b = Scene("Here each number is doubled.", [Code("[1, 2].map(x => x * 2)", "js"), Array(["1", "2"], "in")])'
+    'root = Video("Map", [s])\n'
+    's = Screen("Array.map", [a, b], code)\n'
+    'code = Code(["[1, 2].map(x => x * 2)"])\n'
+    'cells = Cells(["1", "2"], "in")\n'
+    'a = Beat("Map transforms every element.", [cells], [0])\n'
+    'b = Beat("Here each number is doubled.", [cells], [0], {"cells.0": "solid"})'
 )
-BAD = 'root = Video("Map", [a])\na = Scene("Hi.", [Image("x")])'
+BAD = 'root = Video("Map", [s])\ns = Screen("x", [b])\nb = Beat("Hi.", [Image("x")])'
 
 
 class Query:
@@ -97,7 +100,7 @@ def test_the_plan_is_checked_by_the_real_parser_and_saved_as_a_job(monkeypatch):
     assert result["usage"] == {"input": 100, "output": 40, "attempts": 1}
     assert context.client.tables["video_jobs"][0]["source"] == GOOD
     # The system prompt is the catalogue of the subject, generated from the same library.
-    assert "Transform(input: string[]" in model.prompts[0][0]
+    assert "Transform(input: string[]" in model.prompts[0][0] and "Beat(say: string" in model.prompts[0][0]
 
 
 def test_errors_go_back_to_the_model_and_a_fixed_plan_is_accepted(monkeypatch):
