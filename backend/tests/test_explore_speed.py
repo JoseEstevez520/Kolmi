@@ -164,3 +164,41 @@ def test_research_finishing_during_stream_adds_sources_live_without_update(monke
         if event["type"] == "plan" and event["view"]["provisional"] is False
     )
     assert final_plan["title"] == "How neurons talk"
+
+
+def test_writer_no_wait_starts_before_the_quick_plan_and_keeps_the_plan_metadata(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.explore import prefetch
+    from app.explore import stream as stream_module
+
+    client = _Client()
+    llm = DelayedLLM(json_delay=0.35, token_delay=0.01)
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: llm)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: llm)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+    monkeypatch.setattr(prefetch, "get_settings", lambda: SimpleNamespace(explore_prefetch=False))
+    monkeypatch.setattr(
+        stream_module,
+        "get_settings",
+        lambda: SimpleNamespace(
+            explore_writer_no_wait=True,
+            explore_open_images=False,
+            explore_fast_model="",
+        ),
+    )
+    started = time.monotonic()
+    received = _events(
+        stream_explore(_ctx(client), ExploreStreamParams(gesture="start", topic="neuroscience"))
+    )
+    events = [event for _, event in received]
+    types = [event["type"] for event in events]
+    first_token_at = next(at for at, event in received if event["type"] == "token")
+    plan_at = next(at for at, event in received if event["type"] == "plan" and event["view"]["provisional"] is False)
+    assert first_token_at - started < 0.25
+    assert plan_at > first_token_at
+    assert types.index("token") < max(i for i, event in enumerate(events) if event["type"] == "plan")
+    done = events[-1]
+    assert done["type"] == "done"
+    assert done["view"]["title"] == "How neurons talk"
+    assert done["view"]["icon"] == "brain"

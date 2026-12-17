@@ -1166,11 +1166,18 @@ one link per concept, and never in headings or Card titles. Use no scheme other 
 concept:, and never put concept: links in images, Card href or sources.
 - Cite sources where a fact comes from by naming the source or linking its URL in Text or a \
 caption. Never invent URLs, numbers or facts not in the brief or sources.
-- Source images: only a Card has an image prop. When a source has an image URL, place it once \
-inside a Cards block as `Cards([card])` with `card = Card(title, text?, href?, image?)` and \
-`image` set to that source's image URL. Never put a Card directly in Page's blocks (Page takes \
-Cards, not Card), never invent or guess an image URL, and use only image URLs listed under \
-sources.
+- Source images: when a source has an image URL, use the real image and its credit. For the \
+main image with parts worth explaining, use `ImageParts(image, alt, parts, caption?, credit?)` \
+with `parts` as `ImagePart(title, text)` entries: the parts appear as buttons listed under the \
+image, never as markers or numbers placed on the picture (the app does not know where an \
+arbitrary image's parts are). For other real images use `ImageCards([card, ...])` with \
+`ImageCard(image, title, text?, credit?)`. A single card may still use `Card(title, text?, \
+href?, image?)` inside `Cards([card])`; never put a Card directly in Page's blocks. Use only \
+image URLs and credits listed under sources; never invent or guess an image URL or credit.
+- Reading column: keep the view scannable. Lead with the image or a short text, then 2 to 4 \
+`KeyFigures([figure, ...])` with `KeyFigure(value, label, note?)` for real numbers from the \
+brief or sources (no invented numbers), then short Text and ImageCards or Cards. Do not \
+repeat in prose what the image or figures already say.
 - Use the catalogue's icon and colour names, one colour per concept across the view.
 
 Two shapes as examples (not templates; follow the brief and preferences):
@@ -1206,9 +1213,9 @@ EXPLORE_VIEW_CLOSING = """\
 Remember for this Explore view: follow the brief and the Explore guide above, not the page-notes \
 rules from the catalogue reference. Visual-first means a top-level hero Figure or Chart as \
 root's first block; text-first opens with short Text; one striking bold line at most; image \
-URLs only from sources and only inside Cards([Card(..., image)]); concept links are \
-`[word](concept:slug)` in Text/Markdown only, 3 to 6 per view. Answer with OpenUI Lang only: \
-no prose, no code fence, starting with root = Page([...])."""
+URLs only from sources and only inside ImageParts, ImageCards or Cards([Card(..., image)]); \
+concept links are `[word](concept:slug)` in Text/Markdown only, 3 to 6 per view. Answer with \
+OpenUI Lang only: no prose, no code fence, starting with root = Page([...])."""
 
 REPLACE_GUIDE = """\
 You are replacing ONE statement of an existing Explore view, not writing or rewriting the whole \
@@ -1461,16 +1468,19 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
         parts.append("\nInstruction: Write a new Explore view for this step.")
     if any(source.get("image") for source in plan.sources):
         parts.append(
-            "\nImage placement: a fetched image is listed above with its URL. The only image "
-            "prop in the catalogue is Card's. Put it in the view once inside a Cards block: "
-            "`Cards([card])` with `card = Card(title, text?, href?, image?)` and `image` set to "
-            "that source's image URL. There is no hero image prop. Use only image URLs listed "
-            "in sources; never add any other image URL."
+            "\nImage placement: real images are listed above with their URLs and credits. Use "
+            "the main source image in `ImageParts(image, alt, parts, caption?, credit?)` with "
+            "2 to 4 `ImagePart(title, text)` parts listed as buttons under the image (never "
+            "place markers or numbers on the picture); use other source images in "
+            "`ImageCards([card, ...])` with `ImageCard(image, title, text?, credit?)`, or a "
+            "single `Cards([card])` with `card = Card(title, text?, href?, image?)`. Use only "
+            "image URLs and credits listed in sources; never add any other image URL or invent "
+            "a credit."
         )
     else:
         parts.append(
-            "\nImage placement: use only image URLs listed in sources; never add any other "
-            "image URL."
+            "\nImage placement: no image is listed in sources. Write no ImageParts, ImageCards "
+            "or Card with an image; never add an image URL."
         )
     parts.append("Answer with OpenUI Lang only, starting with root = Page([...]).")
     return "\n".join(parts)

@@ -162,6 +162,51 @@ def _add_source_to_saved_view(run, target, view: dict[str, Any], source: dict[st
     return row
 
 
+def _provisional_plan(run, preview) -> Any:
+    """A plan-shaped brief for the writer when the real plan has not arrived yet."""
+    import json
+
+    topic = str((run.session or {}).get("topic") or run.topic or preview.title or "").strip()
+    prefs = json.dumps(run.prefs or {}, ensure_ascii=False)
+    brief = (
+        "No separate plan has arrived yet. Plan and write this Explore view directly from the "
+        f"topic, preferences and trail. Topic: {topic}. Preferences: {prefs}. "
+        "Lead with a real visual when visual-first; keep it short and concrete."
+    )
+    return explore_agent.Plan(
+        title=preview.title or topic,
+        icon=preview.icon or "lightbulb",
+        region=preview.region or "",
+        summary="",
+        brief=brief,
+        sources=[],
+        related=[],
+        ghosts=[],
+        regions=[],
+    )
+
+
+def _apply_full_plan_to_target(target, plan) -> None:
+    """Merge a plan that arrived after the writer started into the target metadata."""
+    if target.one_statement:
+        return
+    if plan.title:
+        target.title = plan.title
+    if plan.icon:
+        target.icon = plan.icon
+    if plan.region:
+        target.region = plan.region
+    if plan.summary:
+        target.summary = plan.summary
+    if plan.related:
+        target.related = list(plan.related)
+    if plan.ghosts:
+        target.ghosts = _anchor_ghosts(list(plan.ghosts), target.view_id)
+    if plan.ask is not None:
+        target.ask = plan.ask
+    _merge_sources_into(target, list(plan.sources or []))
+
+
 def _start_ui_stream(stream, out: queue.Queue) -> threading.Thread:
     def run_ui() -> None:
         try:
@@ -237,6 +282,14 @@ def events(run) -> Iterator[str]:
         image_finished = False
         image_out: dict[str, Any] = {}
         IMAGE_DONE = object()
+        plan_pending = False
+        no_wait_plan = False
+        quick_finished = False
+        quick_out: dict[str, Any] = {}
+        plan_outcome: dict[str, Any] = {}
+        PLAN_DONE = object()
+        QUICK_DONE = object()
+        RESEARCH_DONE = object()
 
         def note_source(source: dict[str, Any]) -> dict[str, Any] | None:
             key = source_key(source)
@@ -255,120 +308,164 @@ def events(run) -> Iterator[str]:
             run.plan = plan
         else:
             tools = run.monid.schemas() if run.monid is not None else []
-            if tools and run.monid is not None:
-                # Two plans at once. The quick, tool-free one gives the first view its header and
-                # brief at once; the tool-backed research runs in parallel and adds real sources,
-                # related topics and ghosts as they arrive.
-                quick_out: dict[str, Any] = {}
-                QUICK_DONE = object()
+            no_wait = bool(getattr(get_settings(), "explore_writer_no_wait", False))
+            if no_wait:
+                early_plan = _provisional_plan(run, preview)
+                early_target = build_target(run, early_plan)
+                if early_target.one_statement is None and not early_target.in_place:
+                    no_wait_plan = True
+                    plan = early_plan
+                    target = early_target
+                    run.plan = plan
+                    if tools and run.monid is not None:
+                        def research_in_worker() -> None:
+                            try:
+                                research_out["plan"] = run_plan(run, update_regions=False)
+                            except BaseException as exc:
+                                research_out["error"] = exc
+                            finally:
+                                work_queue.put(RESEARCH_DONE)
 
-                def research_in_worker() -> None:
-                    try:
-                        research_out["plan"] = run_plan(run, update_regions=False)
-                    except BaseException as exc:
-                        research_out["error"] = exc
-                    finally:
-                        work_queue.put(RESEARCH_DONE)
+                        def quick_in_worker() -> None:
+                            try:
+                                quick_out["plan"] = run_quick_plan(run)
+                            except BaseException as exc:
+                                quick_out["error"] = exc
+                            finally:
+                                work_queue.put(QUICK_DONE)
 
-                def quick_in_worker() -> None:
-                    try:
-                        quick_out["plan"] = run_quick_plan(run)
-                    except BaseException as exc:
-                        quick_out["error"] = exc
-                    finally:
-                        work_queue.put(QUICK_DONE)
+                        threading.Thread(
+                            target=research_in_worker, daemon=True, name="explore-research"
+                        ).start()
+                        threading.Thread(
+                            target=quick_in_worker, daemon=True, name="explore-quick-plan"
+                        ).start()
+                        research_pending = True
+                        plan_pending = True
+                    else:
+                        def plan_in_worker() -> None:
+                            try:
+                                plan_outcome["plan"] = run_plan(run)
+                            except BaseException as exc:
+                                plan_outcome["error"] = exc
+                            finally:
+                                work_queue.put(PLAN_DONE)
 
-                threading.Thread(
-                    target=research_in_worker, daemon=True, name="explore-research"
-                ).start()
-                threading.Thread(
-                    target=quick_in_worker, daemon=True, name="explore-quick-plan"
-                ).start()
-                research_pending = True
-                while True:
-                    if run.cancel.is_set():
-                        return
-                    try:
-                        item = work_queue.get(timeout=0.05)
-                    except queue.Empty:
-                        continue
-                    if item is QUICK_DONE:
-                        break
-                    if item is RESEARCH_DONE:
-                        research_finished = True
-                        research_pending = False
-                        continue
-                    if isinstance(item, dict) and "type" in item:
-                        if item.get("type") == "source":
-                            if note_source(item.get("source") or {}) is None:
-                                continue
-                        yield line(item)
-                if quick_out.get("plan") is None:
-                    # The fast pass failed: wait for the tool-backed one instead of failing now.
-                    while not research_finished:
+                        threading.Thread(
+                            target=plan_in_worker, daemon=True, name="explore-plan"
+                        ).start()
+                        plan_pending = True
+            if not no_wait_plan:
+                if tools and run.monid is not None:
+                    # Two plans at once. The quick, tool-free one gives the first view its header and
+                    # brief at once; the tool-backed research runs in parallel and adds real sources,
+                    # related topics and ghosts as they arrive.
+
+                    def research_in_worker() -> None:
+                        try:
+                            research_out["plan"] = run_plan(run, update_regions=False)
+                        except BaseException as exc:
+                            research_out["error"] = exc
+                        finally:
+                            work_queue.put(RESEARCH_DONE)
+
+                    def quick_in_worker() -> None:
+                        try:
+                            quick_out["plan"] = run_quick_plan(run)
+                        except BaseException as exc:
+                            quick_out["error"] = exc
+                        finally:
+                            work_queue.put(QUICK_DONE)
+
+                    threading.Thread(
+                        target=research_in_worker, daemon=True, name="explore-research"
+                    ).start()
+                    threading.Thread(
+                        target=quick_in_worker, daemon=True, name="explore-quick-plan"
+                    ).start()
+                    research_pending = True
+                    while True:
                         if run.cancel.is_set():
                             return
                         try:
                             item = work_queue.get(timeout=0.05)
                         except queue.Empty:
                             continue
+                        if item is QUICK_DONE:
+                            break
                         if item is RESEARCH_DONE:
                             research_finished = True
                             research_pending = False
-                            continue
-                        if item is QUICK_DONE:
                             continue
                         if isinstance(item, dict) and "type" in item:
                             if item.get("type") == "source":
                                 if note_source(item.get("source") or {}) is None:
                                     continue
                             yield line(item)
-                    if research_out.get("plan") is None:
-                        raise research_out.get("error") or quick_out.get("error") or ValueError(
-                            "the Explore planner answered nothing"
-                        )
-                    plan = research_out["plan"]
-                    _record_regions(run, plan)
-                    run.plan = plan
-                else:
-                    plan = quick_out["plan"]
-                    if research_finished and research_out.get("plan") is not None:
-                        plan = merge_plan(plan, research_out["plan"])
+                    if quick_out.get("plan") is None:
+                        # The fast pass failed: wait for the tool-backed one instead of failing now.
+                        while not research_finished:
+                            if run.cancel.is_set():
+                                return
+                            try:
+                                item = work_queue.get(timeout=0.05)
+                            except queue.Empty:
+                                continue
+                            if item is RESEARCH_DONE:
+                                research_finished = True
+                                research_pending = False
+                                continue
+                            if item is QUICK_DONE:
+                                continue
+                            if isinstance(item, dict) and "type" in item:
+                                if item.get("type") == "source":
+                                    if note_source(item.get("source") or {}) is None:
+                                        continue
+                                yield line(item)
+                        if research_out.get("plan") is None:
+                            raise research_out.get("error") or quick_out.get("error") or ValueError(
+                                "the Explore planner answered nothing"
+                            )
+                        plan = research_out["plan"]
+                        _record_regions(run, plan)
                         run.plan = plan
                     else:
-                        run.plan = plan
-            else:
-                # Without a Monid key (or over budget) the single plan is already tool-free.
-                done = object()
-                outcome: dict[str, Any] = {}
+                        plan = quick_out["plan"]
+                        if research_finished and research_out.get("plan") is not None:
+                            plan = merge_plan(plan, research_out["plan"])
+                            run.plan = plan
+                        else:
+                            run.plan = plan
+                else:
+                    # Without a Monid key (or over budget) the single plan is already tool-free.
+                    def plan_in_worker() -> None:
+                        try:
+                            plan_outcome["plan"] = run_plan(run)
+                        except BaseException as exc:
+                            plan_outcome["error"] = exc
+                        finally:
+                            work_queue.put(PLAN_DONE)
 
-                def plan_in_worker() -> None:
-                    try:
-                        outcome["plan"] = run_plan(run)
-                    except BaseException as exc:
-                        outcome["error"] = exc
-                    finally:
-                        work_queue.put(done)
-
-                threading.Thread(target=plan_in_worker, daemon=True, name="explore-plan").start()
-                while True:
-                    if run.cancel.is_set():
-                        return
-                    try:
-                        item = work_queue.get(timeout=0.1)
-                    except queue.Empty:
-                        continue
-                    if item is done:
-                        break
-                    if isinstance(item, dict) and "type" in item:
-                        if item.get("type") == "source":
-                            if note_source(item.get("source") or {}) is None:
-                                continue
-                        yield line(item)
-                if "error" in outcome:
-                    raise outcome["error"]
-                plan = outcome["plan"]
-        target = build_target(run, plan)
+                    threading.Thread(target=plan_in_worker, daemon=True, name="explore-plan").start()
+                    while True:
+                        if run.cancel.is_set():
+                            return
+                        try:
+                            item = work_queue.get(timeout=0.1)
+                        except queue.Empty:
+                            continue
+                        if item is PLAN_DONE:
+                            break
+                        if isinstance(item, dict) and "type" in item:
+                            if item.get("type") == "source":
+                                if note_source(item.get("source") or {}) is None:
+                                    continue
+                            yield line(item)
+                    if "error" in plan_outcome:
+                        raise plan_outcome["error"]
+                    plan = plan_outcome["plan"]
+        if target is None:
+            target = build_target(run, plan)
         # The orchestrator may have chosen the current view for an in-place "asked"; keep the
         # trail true to the target that will actually be saved.
         if appended and (target.in_place or target.view_id != preview.view_id):
@@ -382,13 +479,14 @@ def events(run) -> Iterator[str]:
                     run.session = updated
                 else:
                     run.session = {**run.session, "trail": [*old_trail, target.view_id]}
-        yield line({"type": "plan", "view": target.plan_view(provisional=False)})
-        if run.gesture == "start":
-            yield line({"type": "session", "session": session_to_web(run.session)})
-        if not target.one_statement:
-            for source in target.sources:
-                if note_source(source) is not None:
-                    yield line({"type": "source", "source": source})
+        if not no_wait_plan:
+            yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+            if run.gesture == "start":
+                yield line({"type": "session", "session": session_to_web(run.session)})
+            if not target.one_statement:
+                for source in target.sources:
+                    if note_source(source) is not None:
+                        yield line({"type": "source", "source": source})
         if _wants_open_image(run, plan):
             queries = _open_image_queries(run, plan)
             if queries:
@@ -449,31 +547,112 @@ def events(run) -> Iterator[str]:
         while True:
             if run.cancel.is_set():
                 return
-            # Tool statuses, sources, research and the open image arrive while the view streams.
-            if research_pending or image_pending:
+            # Tool statuses, sources, research, deferred plans and the open image arrive while
+            # the view streams.
+            if plan_pending or research_pending or image_pending:
                 while True:
                     try:
                         item = work_queue.get_nowait()
                     except queue.Empty:
                         break
+                    if item is PLAN_DONE:
+                        plan_pending = False
+                        if plan_outcome.get("plan") is not None:
+                            plan = plan_outcome["plan"]
+                            run.plan = plan
+                            _apply_full_plan_to_target(target, plan)
+                            yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                            if run.gesture == "start":
+                                yield line({"type": "session", "session": session_to_web(run.session)})
+                            if not target.one_statement:
+                                for source in target.sources:
+                                    if note_source(source) is not None:
+                                        yield line({"type": "source", "source": source})
+                        else:
+                            log.warning(
+                                "explore deferred plan failed; keeping the provisional brief: %s",
+                                plan_outcome.get("error"),
+                            )
+                            yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                            if run.gesture == "start":
+                                yield line({"type": "session", "session": session_to_web(run.session)})
+                        continue
+                    if item is QUICK_DONE:
+                        quick_finished = True
+                        quick_plan = quick_out.get("plan")
+                        if quick_plan is not None:
+                            if research_finished and research_out.get("plan") is not None:
+                                quick_plan = merge_plan(quick_plan, research_out["plan"])
+                            plan = quick_plan
+                            run.plan = plan
+                            _apply_full_plan_to_target(target, plan)
+                            plan_pending = False
+                            yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                            if run.gesture == "start":
+                                yield line({"type": "session", "session": session_to_web(run.session)})
+                            if not target.one_statement:
+                                for source in target.sources:
+                                    if note_source(source) is not None:
+                                        yield line({"type": "source", "source": source})
+                        elif research_finished:
+                            plan_pending = False
+                            if research_out.get("plan") is not None:
+                                plan = research_out["plan"]
+                                run.plan = plan
+                                _apply_full_plan_to_target(target, plan)
+                                yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                                if run.gesture == "start":
+                                    yield line({"type": "session", "session": session_to_web(run.session)})
+                                if not target.one_statement:
+                                    for source in target.sources:
+                                        if note_source(source) is not None:
+                                            yield line({"type": "source", "source": source})
+                            else:
+                                log.warning(
+                                    "explore deferred plans failed; keeping the provisional brief: %s",
+                                    research_out.get("error") or quick_out.get("error"),
+                                )
+                                yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                                if run.gesture == "start":
+                                    yield line({"type": "session", "session": session_to_web(run.session)})
+                        continue
                     if item is RESEARCH_DONE:
                         research_finished = True
                         research_pending = False
                         research_plan = research_out.get("plan")
                         if research_plan is not None:
-                            plan = merge_plan(plan, research_plan)
-                            run.plan = plan
-                            if target is not None:
-                                _apply_plan_to_target(target, plan)
-                                if not target.one_statement:
-                                    for found in plan.sources:
-                                        if note_source(found) is not None:
-                                            yield line({"type": "source", "source": found})
+                            if plan_pending:
+                                if quick_finished and quick_out.get("plan") is None:
+                                    plan = research_plan
+                                    run.plan = plan
+                                    _apply_full_plan_to_target(target, plan)
+                                    plan_pending = False
+                                    yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                                    if run.gesture == "start":
+                                        yield line({"type": "session", "session": session_to_web(run.session)})
+                                    if not target.one_statement:
+                                        for source in target.sources:
+                                            if note_source(source) is not None:
+                                                yield line({"type": "source", "source": source})
+                            else:
+                                plan = merge_plan(plan, research_plan)
+                                run.plan = plan
+                                if target is not None:
+                                    _apply_plan_to_target(target, plan)
+                                    if not target.one_statement:
+                                        for found in plan.sources:
+                                            if note_source(found) is not None:
+                                                yield line({"type": "source", "source": found})
                         elif research_out.get("error") is not None:
                             log.warning(
                                 "explore research pass failed; keeping the fast plan: %s",
                                 research_out.get("error"),
                             )
+                            if plan_pending and quick_finished and quick_out.get("plan") is None:
+                                plan_pending = False
+                                yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                                if run.gesture == "start":
+                                    yield line({"type": "session", "session": session_to_web(run.session)})
                         continue
                     if item is IMAGE_DONE:
                         image_finished = True
@@ -491,8 +670,6 @@ def events(run) -> Iterator[str]:
                                 "explore open image failed; continuing without it: %s",
                                 image_out.get("error"),
                             )
-                        continue
-                    if item is QUICK_DONE:
                         continue
                     if isinstance(item, dict) and "type" in item:
                         if item.get("type") == "source":
@@ -515,6 +692,131 @@ def events(run) -> Iterator[str]:
                 break
             else:
                 raise value
+
+        # With the no-wait writer, the view can finish before the quick plan. Give the plan a
+        # bounded moment so the saved view keeps its real title, icon and sources.
+        if plan_pending:
+            deadline = time.monotonic() + RESEARCH_AFTER_DONE_TIMEOUT
+            while plan_pending and time.monotonic() < deadline:
+                if run.cancel.is_set():
+                    return
+                try:
+                    item = work_queue.get(timeout=0.05)
+                except queue.Empty:
+                    continue
+                if item is PLAN_DONE:
+                    plan_pending = False
+                    if plan_outcome.get("plan") is not None:
+                        plan = plan_outcome["plan"]
+                        run.plan = plan
+                        _apply_full_plan_to_target(target, plan)
+                        yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                        if run.gesture == "start":
+                            yield line({"type": "session", "session": session_to_web(run.session)})
+                        for found in target.sources:
+                            if note_source(found) is not None:
+                                yield line({"type": "source", "source": found})
+                    else:
+                        log.warning(
+                            "explore deferred plan failed; keeping the provisional brief: %s",
+                            plan_outcome.get("error"),
+                        )
+                        yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                        if run.gesture == "start":
+                            yield line({"type": "session", "session": session_to_web(run.session)})
+                    continue
+                if item is QUICK_DONE:
+                    quick_finished = True
+                    quick_plan = quick_out.get("plan")
+                    if quick_plan is not None:
+                        if research_finished and research_out.get("plan") is not None:
+                            quick_plan = merge_plan(quick_plan, research_out["plan"])
+                        plan = quick_plan
+                        run.plan = plan
+                        _apply_full_plan_to_target(target, plan)
+                        plan_pending = False
+                        yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                        if run.gesture == "start":
+                            yield line({"type": "session", "session": session_to_web(run.session)})
+                        for found in target.sources:
+                            if note_source(found) is not None:
+                                yield line({"type": "source", "source": found})
+                    elif research_finished:
+                        plan_pending = False
+                        if research_out.get("plan") is not None:
+                            plan = research_out["plan"]
+                            run.plan = plan
+                            _apply_full_plan_to_target(target, plan)
+                            yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                            if run.gesture == "start":
+                                yield line({"type": "session", "session": session_to_web(run.session)})
+                            for found in target.sources:
+                                if note_source(found) is not None:
+                                    yield line({"type": "source", "source": found})
+                        else:
+                            yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                            if run.gesture == "start":
+                                yield line({"type": "session", "session": session_to_web(run.session)})
+                    continue
+                if item is RESEARCH_DONE:
+                    research_finished = True
+                    research_pending = False
+                    research_plan = research_out.get("plan")
+                    if research_plan is not None and quick_finished and quick_out.get("plan") is None:
+                        plan = research_plan
+                        run.plan = plan
+                        _apply_full_plan_to_target(target, plan)
+                        plan_pending = False
+                        yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                        if run.gesture == "start":
+                            yield line({"type": "session", "session": session_to_web(run.session)})
+                        for found in target.sources:
+                            if note_source(found) is not None:
+                                yield line({"type": "source", "source": found})
+                    elif research_plan is not None and quick_finished:
+                        plan = merge_plan(plan, research_plan)
+                        run.plan = plan
+                        _apply_plan_to_target(target, plan)
+                        for found in plan.sources:
+                            if note_source(found) is not None:
+                                yield line({"type": "source", "source": found})
+                    elif research_out.get("error") is not None and quick_finished:
+                        log.warning(
+                            "explore research pass failed; keeping the fast plan: %s",
+                            research_out.get("error"),
+                        )
+                        if quick_out.get("plan") is None:
+                            plan_pending = False
+                            yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                            if run.gesture == "start":
+                                yield line({"type": "session", "session": session_to_web(run.session)})
+                    continue
+                if item is IMAGE_DONE:
+                    image_finished = True
+                    image_pending = False
+                    found = image_out.get("source")
+                    if found and target is not None and not target.one_statement:
+                        if not any(source.get("image") for source in target.sources):
+                            _merge_sources_into(target, [found])
+                            if not any(source.get("image") for source in (plan.sources or [])):
+                                plan.sources = [*(plan.sources or []), found]
+                            if note_source(found) is not None:
+                                yield line({"type": "source", "source": found})
+                    continue
+                if isinstance(item, dict) and "type" in item:
+                    if item.get("type") == "source":
+                        if note_source(item.get("source") or {}) is None:
+                            continue
+                    yield line(item)
+            if plan_pending:
+                log.warning(
+                    "explore deferred plan still running after the view; keeping provisional metadata"
+                )
+                plan_pending = False
+                yield line({"type": "plan", "view": target.plan_view(provisional=False)})
+                if run.gesture == "start":
+                    yield line({"type": "session", "session": session_to_web(run.session)})
+
         if target.one_statement:
             view = save_statement_view(run, target, source)
         else:
@@ -573,6 +875,8 @@ def events(run) -> Iterator[str]:
                     continue
                 if isinstance(item, dict) and item.get("type") == "source":
                     note_source(item.get("source") or {})
+                elif isinstance(item, dict) and item.get("type") == "status":
+                    yield line(item)
             if research_pending or image_pending:
                 log.warning(
                     "explore research or image still running after the saved view; continuing without it"

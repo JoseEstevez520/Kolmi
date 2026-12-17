@@ -85,6 +85,9 @@ class Settings(BaseSettings):
     # Whether Explore's models reason before they answer (DeepSeek's `thinking`). Off: someone is
     # watching the view appear, and reasoning first held the first piece back 10-25 s.
     explore_thinking: bool = False
+    # Experimental speed setting: start the view writer at once from a provisional plan while
+    # the quick/research plan keeps running, instead of waiting for the plan first.
+    explore_writer_no_wait: bool = False
     # Monid: the REST API that discovers and runs external tools. Empty key turns the tools off.
     monid_api_key: str = ""
     monid_base_url: str = "https://api.monid.ai"

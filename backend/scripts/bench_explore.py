@@ -4,10 +4,16 @@ Replays the same two requests the Explore screen sends for a fresh session: the 
 quick plan (`ORCHESTRATOR_SYSTEM` + `_orchestrator_user(..., tools_enabled=False)`) and the
 streamed view (`view_system` + `_view_user`). For each target it reports:
 
-  - quick_ms        time until the quick plan JSON arrives
-  - first_token_ms  time until the first streamed view token arrives
-  - total_ms        time until the view stream ends
+  - plan_ms         time until the quick plan JSON arrives (from the start of the pair)
+  - first_token_ms  time until the first streamed view token arrives (from the start)
+  - view_ms         time until the view stream ends (from the view request start)
+  - total_ms        time until both plan and view have finished (from the start)
   - root_ok         whether the finished source parses to an OpenUI `Page` root
+
+By default it runs two pipelines for each target: `sequential` (plan first, then writer, the
+current app path) and `no-wait` (writer starts at once from a provisional plan while the quick
+plan runs in parallel, the experimental `EXPLORE_WRITER_NO_WAIT` path). Compare `first_token_ms`
+and `total_ms`; the real numbers run on the owner's PC with a real key.
 
 No database or network is touched except the model endpoint. Run from backend/:
 
@@ -31,6 +37,7 @@ import argparse
 import json
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -239,40 +246,40 @@ def _root_ok(source: str) -> tuple[bool, str]:
     return True, ""
 
 
-def _bench_target(target: dict[str, Any], run: Any, quick_system: str, quick_user: str) -> dict[str, Any]:
-    result: dict[str, Any] = {
-        "name": target["name"],
-        "model": target["model"],
-        "quick_ms": None,
-        "first_token_ms": None,
-        "total_ms": None,
-        "root_ok": False,
-        "title": "",
-        "error": "",
-    }
-    llm = OpenAILLM(
+def _make_llm(target: dict[str, Any]) -> OpenAILLM:
+    return OpenAILLM(
         api_key=target["api_key"],
         base_url=target["base_url"],
         model=target["model"],
         thinking=True,
         extra_body=target.get("extra_body") or None,
     )
-    started = time.perf_counter()
-    try:
-        raw_plan = llm.complete_json(quick_system, quick_user)
-    except Exception as exc:
-        result["error"] = f"quick plan: {exc}"
-        return result
-    result["quick_ms"] = (time.perf_counter() - started) * 1000
-    try:
-        view_system, view_user = _view_prompts(run, raw_plan)
-    except Exception as exc:
-        result["error"] = f"plan: {exc}"
-        return result
-    result["title"] = str(raw_plan.get("title") or "")
-    started = time.perf_counter()
+
+
+def _provisional_plan(run: Any):
+    topic = str(run.topic or run.session.get("topic") or "").strip()
+    regions = run.session.get("regions") or []
+    region = str(regions[0].get("id") or "") if regions and isinstance(regions[0], dict) else ""
+    return agent.Plan(
+        title=topic,
+        icon="lightbulb",
+        region=region,
+        summary="",
+        brief=(
+            "No separate plan has arrived yet. Plan and write this Explore view directly from "
+            f"the topic and preferences. Topic: {topic}. Preferences: {run.prefs or {}}."
+        ),
+    )
+
+
+def _stream_view(
+    llm: OpenAILLM,
+    view_system: str,
+    view_user: str,
+    started: float,
+) -> dict[str, Any]:
     pieces: list[str] = []
-    first_token_at: float | None = None
+    first_token: float | None = None
     try:
         for event in llm.stream_with_tools(view_system, view_user, [], agent._no_tools):
             if event.get("type") != "token":
@@ -280,20 +287,114 @@ def _bench_target(target: dict[str, Any], run: Any, quick_system: str, quick_use
             text = event.get("text") or ""
             if not text:
                 continue
-            if first_token_at is None:
-                first_token_at = time.perf_counter()
-                result["first_token_ms"] = (first_token_at - started) * 1000
+            if first_token is None:
+                first_token = time.perf_counter()
             pieces.append(text)
     except Exception as exc:
-        result["error"] = f"view: {exc}"
-        if first_token_at is not None:
-            result["total_ms"] = (time.perf_counter() - started) * 1000
-        return result
-    result["total_ms"] = (time.perf_counter() - started) * 1000
+        return {
+            "first_token_ms": (first_token - started) * 1000 if first_token else None,
+            "view_ms": (time.perf_counter() - started) * 1000,
+            "root_ok": False,
+            "error": f"view: {exc}",
+            "title": "",
+        }
+    ended = time.perf_counter()
     source = "".join(pieces)
-    result["root_ok"], problem = _root_ok(source)
-    if not result["root_ok"]:
-        result["error"] = problem
+    root_ok, problem = _root_ok(source)
+    return {
+        "first_token_ms": (first_token - started) * 1000 if first_token else None,
+        "view_ms": (ended - started) * 1000,
+        "root_ok": root_ok,
+        "error": "" if root_ok else problem,
+        "title": "",
+        "ended": ended,
+    }
+
+
+def _bench_target(
+    target: dict[str, Any],
+    run: Any,
+    quick_system: str,
+    quick_user: str,
+    pipeline: str,
+) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "name": target["name"],
+        "model": target["model"],
+        "pipeline": pipeline,
+        "plan_ms": None,
+        "first_token_ms": None,
+        "view_ms": None,
+        "total_ms": None,
+        "root_ok": False,
+        "title": "",
+        "error": "",
+    }
+    started = time.perf_counter()
+    if pipeline == "sequential":
+        llm = _make_llm(target)
+        try:
+            raw_plan = llm.complete_json(quick_system, quick_user)
+        except Exception as exc:
+            result["error"] = f"quick plan: {exc}"
+            return result
+        plan_end = time.perf_counter()
+        result["plan_ms"] = (plan_end - started) * 1000
+        result["title"] = str(raw_plan.get("title") or "")
+        try:
+            view_system, view_user = _view_prompts(run, raw_plan)
+        except Exception as exc:
+            result["error"] = f"plan: {exc}"
+            return result
+        view_start = time.perf_counter()
+        view = _stream_view(llm, view_system, view_user, view_start)
+        result["first_token_ms"] = (
+            (view_start - started) * 1000 + view["first_token_ms"]
+            if view["first_token_ms"] is not None
+            else None
+        )
+        result["view_ms"] = view["view_ms"]
+        result["total_ms"] = (time.perf_counter() - started) * 1000
+        result["root_ok"] = view["root_ok"]
+        result["error"] = view["error"]
+        return result
+
+    # no-wait: the writer starts at once from a provisional plan while the quick plan runs.
+    plan_llm = _make_llm(target)
+    view_llm = _make_llm(target)
+    plan_result: dict[str, Any] = {}
+
+    def run_plan_call() -> None:
+        plan_started = time.perf_counter()
+        try:
+            raw = plan_llm.complete_json(quick_system, quick_user)
+            plan_result["plan"] = raw
+        except Exception as exc:
+            plan_result["error"] = exc
+        plan_result["ended"] = time.perf_counter()
+        plan_result["ms"] = (plan_result["ended"] - plan_started) * 1000
+
+    thread = threading.Thread(target=run_plan_call, daemon=True)
+    thread.start()
+    try:
+        view_system, view_user = _view_prompts(run, _provisional_plan(run))
+    except Exception as exc:
+        thread.join(timeout=30)
+        result["error"] = f"plan: {exc}"
+        return result
+    view = _stream_view(view_llm, view_system, view_user, started)
+    thread.join(timeout=60)
+    result["plan_ms"] = plan_result.get("ms")
+    result["first_token_ms"] = view["first_token_ms"]
+    result["view_ms"] = view["view_ms"]
+    result["root_ok"] = view["root_ok"]
+    result["error"] = view["error"]
+    if plan_result.get("plan"):
+        result["title"] = str(plan_result["plan"].get("title") or "")
+    if plan_result.get("error") and not result["error"]:
+        result["error"] = f"quick plan: {plan_result['error']}"
+    ended = max(time.perf_counter(), plan_result.get("ended", 0.0))
+    result["total_ms"] = (ended - started) * 1000
     return result
 
 
@@ -310,6 +411,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", help="JSON file with a list of targets")
     parser.add_argument("--topic", default="neuroscience")
     parser.add_argument("--language", default="en")
+    parser.add_argument(
+        "--pipeline",
+        choices=("sequential", "no-wait", "both"),
+        default="both",
+        help="compare the current plan-then-writer path with the experimental no-wait writer",
+    )
     parser.add_argument("--json", action="store_true", help="print JSON instead of a table")
     parser.add_argument("--dry-run", action="store_true", help="build the prompts and print their sizes only")
     args = parser.parse_args(argv)
@@ -334,17 +441,25 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    results = [_bench_target(target, run, quick_system, quick_user) for target in targets]
+    pipelines = ["sequential", "no-wait"] if args.pipeline == "both" else [args.pipeline]
+    results = [
+        _bench_target(target, run, quick_system, quick_user, pipeline)
+        for target in targets
+        for pipeline in pipelines
+    ]
     if args.json:
         print(json.dumps(results, indent=2))
     else:
-        print(f"{'target':34} {'quick_ms':>9} {'first_tok':>10} {'total_ms':>9} {'root':>5}  title / error")
+        print(
+            f"{'target':30} {'pipeline':10} {'plan_ms':>8} {'first_tok':>10} "
+            f"{'view_ms':>8} {'total_ms':>9} {'root':>5}  title / error"
+        )
         for item in results:
             note = item["title"] if item["root_ok"] else (item["error"] or "root broken")
             print(
-                f"{item['name'][:34]:34} {_ms(item['quick_ms']):>9} "
-                f"{_ms(item['first_token_ms']):>10} {_ms(item['total_ms']):>9} "
-                f"{'ok' if item['root_ok'] else 'no':>5}  {note[:70]}"
+                f"{item['name'][:30]:30} {item['pipeline']:10} {_ms(item['plan_ms']):>8} "
+                f"{_ms(item['first_token_ms']):>10} {_ms(item['view_ms']):>8} "
+                f"{_ms(item['total_ms']):>9} {'ok' if item['root_ok'] else 'no':>5}  {note[:50]}"
             )
     return 0 if all(item["root_ok"] for item in results) else 1
 
