@@ -1,0 +1,59 @@
+import { z } from 'zod'
+
+// Milestones in order (history, phases of a project, the steps of a process, a day's schedule). Written
+// from scratch: elastic-ui's Timeline is a Vue web component and cannot be drawn on this stage; the
+// repo's own Tree/List pieces are the pattern. A row of milestones when there are four or fewer and the
+// region is wide, a vertical line otherwise, so text never overflows.
+const LIMITS = { items: [2, 6], id: 12, label: 18, detail: 28 }
+
+export default {
+  description: `Milestones in order: [id, label, detail?] items (2 to ${LIMITS.items[1]}; label at most ${LIMITS.label} characters, detail at most ${LIMITS.detail}). Element ids "name.<id>" light a whole milestone.`,
+  props: () => z.object({ items: z.array(z.array(z.string())) }),
+  layout(name, { items = [] }, y, B = { x: 1085, w: 780 }) {
+    const n = items.length
+    const horizontal = B.w > 900 && n <= 4
+    const prims = []
+    if (horizontal) {
+      const step = n > 1 ? (B.w - 160) / (n - 1) : 0
+      const axis = y + 30
+      prims.push({ k: `${name}.axis`, e: null, l: [B.x + 80, axis, B.x + 80 + step * (n - 1), axis], c: '' })
+      items.forEach(([id, label, detail], i) => {
+        const cx = B.x + 80 + step * i
+        const slot = Math.max(120, step - 24)
+        prims.push({ k: `${name}.${id}.dot`, e: `${name}.${id}`, x: cx - 16, y: axis - 16, w: 32, h: 32, t: '', c: 'pill' })
+        prims.push({ k: `${name}.${id}.label`, e: `${name}.${id}`, x: cx - slot / 2, y: axis + 34, w: slot, h: 56, t: label, c: 'text center' })
+        if (detail) prims.push({ k: `${name}.${id}.detail`, e: `${name}.${id}`, x: cx - slot / 2, y: axis + 92, w: slot, h: 44, t: detail, c: 'text center small muted' })
+      })
+      return { prims, height: 150 }
+    }
+    const pitch = 110
+    prims.push({ k: `${name}.axis`, e: null, l: [B.x + 30, y + 28, B.x + 30, y + 28 + pitch * (n - 1)], c: '' })
+    items.forEach(([id, label, detail], i) => {
+      const top = y + i * pitch
+      prims.push({ k: `${name}.${id}.dot`, e: `${name}.${id}`, x: B.x + 14, y: top + 12, w: 32, h: 32, t: '', c: 'pill' })
+      prims.push({ k: `${name}.${id}.label`, e: `${name}.${id}`, x: B.x + 70, y: top, w: B.w - 70, h: 56, t: label, c: 'text' })
+      if (detail) prims.push({ k: `${name}.${id}.detail`, e: `${name}.${id}`, x: B.x + 70, y: top + 54, w: B.w - 70, h: 44, t: detail, c: 'text small muted' })
+    })
+    return { prims, height: pitch * (n - 1) + 100 }
+  },
+  check(props, where, add) {
+    const items = props.items ?? []
+    if (items.length < LIMITS.items[0] || items.length > LIMITS.items[1]) add(where, `Timeline: ${items.length} items; between ${LIMITS.items[0]} and ${LIMITS.items[1]}`)
+    const seen = new Set()
+    items.forEach((it, i) => {
+      if (!Array.isArray(it) || it.length < 2) return add(where, `Timeline: item ${i + 1} is [id, label, detail?]`)
+      const [id, label, detail] = it
+      if (seen.has(id)) add(where, `Timeline: the id "${id}" is used twice`)
+      seen.add(id)
+      if (id.length > LIMITS.id) add(where, `Timeline: the id "${id}" is ${id.length} characters; at most ${LIMITS.id}`)
+      if (label.length > LIMITS.label) add(where, `Timeline: a label is ${label.length} characters; at most ${LIMITS.label}`)
+      if (detail && detail.length > LIMITS.detail) add(where, `Timeline: a detail is ${detail.length} characters; at most ${LIMITS.detail}`)
+    })
+  },
+  example: `root = Video("El proyecto", [s])
+s = Screen("Fases", [b1, b2, b3])
+plan = Timeline([["idea", "Idea", "marzo"], ["proto", "Prototipo", "mayo"], ["beta", "Beta", "septiembre"], ["fin", "Lanzamiento", "diciembre"]])
+b1 = Beat("El proyecto tiene cuatro fases.", [plan])
+b2 = Beat("Primero se prueba la idea con un prototipo.", [], 0, {"proto": "solid"})
+b3 = Beat("Y termina con el lanzamiento en diciembre.", [], 0, {"fin": "solid"})`,
+}

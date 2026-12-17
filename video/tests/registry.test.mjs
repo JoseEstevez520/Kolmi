@@ -70,3 +70,23 @@ for (const [name, piece] of Object.entries(ENGINE_PIECES)) {
     assert.equal(result.ok, true, JSON.stringify(result.errors))
   })
 }
+
+test('Timeline and Diagram lay out inside their box in both orientations and keep their keys', async () => {
+  const { ENGINE_PIECES } = await import('../src/pieces/index.js')
+  for (const B of [{ x: 1085, w: 780 }, { x: 261, w: 954 }]) {
+    const t = ENGINE_PIECES.Timeline.layout('t', { items: [['a', 'Uno', 'x'], ['b', 'Dos'], ['c', 'Tres'], ['d', 'Cuatro']] }, 150, B)
+    const d = ENGINE_PIECES.Diagram.layout('d', { nodes: [['a', 'Entrada'], ['b', 'Proceso'], ['c', 'Salida']], links: [['a', 'b'], ['b', 'c', 'datos']] }, 150, B)
+    for (const prim of [...t.prims, ...d.prims].filter((p) => !p.l)) {
+      assert.ok(prim.x >= B.x - 1 && prim.x + prim.w <= B.x + B.w + 1, `${prim.k} inside the box ${B.w}`)
+    }
+  }
+})
+
+test('Diagram rejects a loop, an unknown node and an overlong label; Timeline rejects repeated ids', async () => {
+  const { ENGINE_PIECES } = await import('../src/pieces/index.js')
+  const run = (piece, props) => { const m = []; ENGINE_PIECES[piece].check(props, 'w', (_, x) => m.push(x)); return m.join(' | ') }
+  assert.match(run('Diagram', { nodes: [['a', 'A'], ['b', 'B']], links: [['a', 'b'], ['b', 'a']] }), /loop/)
+  assert.match(run('Diagram', { nodes: [['a', 'A'], ['b', 'B']], links: [['a', 'zz']] }), /not a node/)
+  assert.match(run('Diagram', { nodes: [['a', 'x'.repeat(15)], ['b', 'B']], links: [] }), /15 characters/)
+  assert.match(run('Timeline', { items: [['a', 'A'], ['a', 'B']] }), /used twice/)
+})

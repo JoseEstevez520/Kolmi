@@ -21,7 +21,7 @@ Beat(say: string, show?: (Cells | Vars | Table | Tree | Browser | List | Console
 Code(lines: string[]) — The code on the left of a screen, one string per line (at most 10 lines of 50 characters). Comments after // are drawn quiet.
 Cells(items: string[], label?: string, index?: boolean) — A row of cells with their indexes: an array or a string split into characters. Element ids are "name.0", "name.1"... Up to 8 cells of 12 characters.
 Vars(entries: string[][]) — Variables: name and value pairs, one row each. Element ids are "name.<variable>". Up to 6 rows; a name at most 12 characters, a value at most 24.
-Table(title: string, rows: string[][]) — A two-column key and value table with a title. Element ids are "name.<key>". Up to 6 rows; a key at most 12 characters, a value at most 24: keep cells to a word or two.
+Table(title: string, rows: string[][]) — A two-column key and value table with a title. Element ids are "name.<key>". Up to 6 rows; a key at most 14 characters, a value at most 22: keep cells to a word or two.
 Tree(nodes: string[][]) — A tree of labelled nodes, each [id, label, parent id]; the parent is left out for the root. The engine lays it out with connecting lines. Element ids are "name.<id>". Up to 9 nodes, 4 leaves, a label at most 9 characters.
 Browser(title: string, items: string[][]) — A browser window with an address and a list of items [id, text]. Element ids are "name.<id>". Up to 5 items of at most 34 characters; text after " | " is drawn quiet.
 List(items: string[][]) — A plain list of items [id, text]. Element ids are "name.<id>". Up to 5 items of at most 34 characters.

@@ -23,3 +23,6 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
 .dots { padding: 0; gap: 10px; } .dots i { width: 14px; height: 14px; border-radius: 7px; background: var(--v-item-border); display: block; }
 .cod { border-radius: 10px; font: 32px/58px var(--v-mono); padding-left: 18px; white-space: pre; }
 .k { color: var(--v-code-key); } .s { color: var(--v-code-str); } .c { color: var(--v-code-note); } .q { color: var(--v-muted); }
+
+/* An svg drawn inside a primitive (an arrowhead, a plot) takes the whole box. */
+.arrowhead, .plot { padding: 0; }

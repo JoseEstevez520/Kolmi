@@ -173,7 +173,9 @@ export function codePrims(lines, screen, hl) {
 // show, so a piece never jumps between layouts when another one appears.
 const REGIONS = {
   column: [{ x: COLUMN.x, w: COLUMN.w }],
-  one: [{ x: 340, w: 1240 }],
+  // A piece alone on a screen without code gets the room: it is laid out in a box 1/s as wide and then scaled by s
+  // (type, boxes and all), so nothing in the model's plan or in a piece's code has to know.
+  one: [{ x: 340, w: 1240, s: 1.3 }],
   two: [{ x: 90, w: 840 }, { x: 990, w: 840 }],
 }
 
@@ -220,6 +222,8 @@ export function resolveIdentity(video) {
   return video
 }
 
+const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (region.s ?? 1) })
+
 export function layoutVideo(video, pieces = PIECES) {
   const out = []
   resolveIdentity(video)
@@ -235,7 +239,8 @@ export function layoutVideo(video, pieces = PIECES) {
           const make = pieces[piece.kind]
           if (!make) continue
           const r = of.get(piece.id)
-          used[r] += make(piece.id, piece.props ?? {}, 0, regions[r]).height + COLUMN.gap
+          const sc = regions[r].s ?? 1
+          used[r] += make(piece.id, piece.props ?? {}, 0, virtual(regions[r])).height * sc + COLUMN.gap
         }
         used.forEach((h, r) => (tallest[r] = Math.max(tallest[r], h - COLUMN.gap)))
       }
@@ -253,14 +258,22 @@ export function layoutVideo(video, pieces = PIECES) {
           return
         }
         const r = of.get(piece.id)
-        const res = make(piece.id, piece.props ?? {}, ys[r], regions[r])
+        const sc = regions[r].s ?? 1
+        const res = make(piece.id, piece.props ?? {}, ys[r] / sc, virtual(regions[r]))
         // Keys follow the piece's identity; element ids (what a mark names) follow the name the plan gave it.
         for (const p of res.prims) {
           if (p.e && p.e.startsWith(piece.id + '.')) p.e = piece.name + p.e.slice(piece.id.length)
+          if (sc !== 1) {
+            // Positions are final; the box keeps its own size and the stage scales it from its corner.
+            p.x = p.x === undefined ? p.x : p.x * sc
+            p.y = p.y === undefined ? p.y : p.y * sc
+            if (p.l) p.l = p.l.map((v) => v * sc)
+            p.s = sc
+          }
           prims.push(p)
         }
-        ys[r] += res.height + COLUMN.gap
-        if (res.width && res.width > regions[r].w) problems.push(`${piece.name}: ${piece.kind} is ${res.width}px wide; its space has ${regions[r].w}`)
+        ys[r] += res.height * sc + COLUMN.gap
+        if (res.width && res.width > virtual(regions[r]).w) problems.push(`${piece.name}: ${piece.kind} is ${res.width}px wide; its space has ${regions[r].w}`)
         if (piece.kind === 'Tree' && res.leaves > 4) problems.push(`${piece.name}: Tree has ${res.leaves} leaves; at most 4`)
       })
       for (const p of prims) {

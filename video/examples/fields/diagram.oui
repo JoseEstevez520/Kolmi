@@ -1,0 +1,6 @@
+root = Video("De la petición a la respuesta", [s])
+s = Screen("Cómo viaja una petición", [b1, b2, b3])
+flow = Diagram([["nav", "Navegador"], ["srv", "Servidor"], ["db", "Base de datos"]], [["nav", "srv", "petición"], ["srv", "db", "consulta"]])
+b1 = Beat("Una petición sale del navegador hacia el servidor.", [flow])
+b2 = Beat("El servidor pregunta a la base de datos.", [], 0, {"srv": "solid", "db": "solid"})
+b3 = Beat("Y la respuesta vuelve por el mismo camino.", [], 0, {"nav": "solid"})

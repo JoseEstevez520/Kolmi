@@ -91,6 +91,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
       el = document.createElement('div')
       el.className = p.c.startsWith('cod') ? 'cod' : 'p ' + p.c.replace(/\b(hi|solid|ok|bad|off|hide|strike)\b/g, '').trim()
       el.style.zIndex = /\bwin\b/.test(p.c) ? 0 : 1
+      if (p.s) { el.style.transformOrigin = '0 0'; el.style.transform = `scale(${p.s})` }
       layerEl.append(el)
     }
     els.set(p.k, el)
@@ -176,7 +177,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
           const written = /\bcod\b/.test(pn.c) || /\bout\b/.test(pn.c)
           const grows = /\bgrow\b/.test(pn.c)
           const counts = /\bcount\b/.test(pn.c) ? countUp(String(content(pn)).replace(NUMBER, '0'), String(content(pn))) : null
-          tl.set(el, { ...(/\bdraw\b/.test(pn.c) ? {} : { innerHTML: counts ? String(content(pn)).replace(NUMBER, '0') : content(pn) }), ...boxProps(pn), ...(grows ? { top: pn.y + pn.h, height: 0 } : {}), top: grows ? pn.y + pn.h : written ? pn.y : pn.y + RISE, backgroundColor: look_.backgroundColor, color: look_.color, textDecoration: look_.textDecoration, ...(written ? { clipPath: 'inset(0 100% 0 0)', opacity: look_.opacity } : {}) }, t0 + delay)
+          tl.set(el, { ...(/\bdraw\b/.test(pn.c) ? {} : { innerHTML: counts ? String(content(pn)).replace(NUMBER, '0') : content(pn) }), ...boxProps(pn), ...(grows ? { top: pn.y + pn.h * (pn.s || 1), height: 0 } : {}), top: grows ? pn.y + pn.h * (pn.s || 1) : written ? pn.y : pn.y + RISE, backgroundColor: look_.backgroundColor, color: look_.color, textDecoration: look_.textDecoration, ...(written ? { clipPath: 'inset(0 100% 0 0)', opacity: look_.opacity } : {}) }, t0 + delay)
           if (written) {
             tl.to(el, { clipPath: 'inset(0 0% 0 0)', duration: TRANSITION * 1.1, ease: 'none' }, t0 + delay)
           } else if (grows) {

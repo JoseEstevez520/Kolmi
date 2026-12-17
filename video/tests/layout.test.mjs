@@ -68,13 +68,14 @@ test('a screen without code centres its pieces instead of leaving the left half 
   const v = parse('root = Video("t", [s])\ns = Screen("T", [b])\nl = List([["a", "x"]])\nb = Beat("x.", [l])')
   const [beat] = layoutVideo(v)
   const item = beat.prims.find((p) => p.k === 'l.a')
-  assert.equal(item.x + item.w / 2, 960 - 40 + 40, 'the item is centred on the frame')
+  assert.ok(Math.abs(item.x + (item.w * item.s) / 2 - 960) < 1, 'the item is centred on the frame')
+  assert.equal(item.s, 1.3, 'a lone piece is scaled up to fill the room')
 })
 
 test('without code the engine composes by the pieces a screen shows, once per screen', () => {
   const one = layoutVideo(parse('root = Video("t", [s])\ns = Screen("T", [a])\nt = Table("x", [["a", "b"]])\na = Beat("x.", [t])'))[0]
   const cell = one.prims.find((p) => p.k === 't.a')
-  assert.ok(cell.x >= 340 && cell.x + 250 + 8 + 522 <= 1580 + 300, 'one piece takes the wide centred region')
+  assert.ok(cell.x >= 340 && cell.s === 1.3, 'one piece takes the wide centred region, scaled up')
   const two = layoutVideo(parse('root = Video("t", [s])\ns = Screen("T", [a, b])\nl = List([["a", "x"]])\nt = Table("x", [["a", "b"]])\na = Beat("x.", [l])\nb = Beat("y.", [l, t])'))
   const first = two[0].prims.find((p) => p.k === 'l.a')
   const later = two[1].prims.find((p) => p.k === 'l.a')

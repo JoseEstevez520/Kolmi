@@ -15,4 +15,7 @@
 // piece gets (boxes rise and fade in order, text is written, lines are drawn), focus and identity.
 // Register a piece by importing it here.
 
-export const ENGINE_PIECES = {}
+import timeline from './timeline.js'
+import diagram from './diagram.js'
+
+export const ENGINE_PIECES = { Timeline: timeline, Diagram: diagram }

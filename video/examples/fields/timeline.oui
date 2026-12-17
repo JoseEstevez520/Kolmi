@@ -1,0 +1,6 @@
+root = Video("El proyecto", [s])
+s = Screen("Fases", [b1, b2, b3])
+plan = Timeline([["idea", "Idea", "marzo"], ["proto", "Prototipo", "mayo"], ["beta", "Beta", "septiembre"], ["fin", "Lanzamiento", "diciembre"]])
+b1 = Beat("El proyecto tiene cuatro fases.", [plan])
+b2 = Beat("Primero se prueba la idea con un prototipo.", [], 0, {"proto": "solid"})
+b3 = Beat("Y termina con el lanzamiento en diciembre.", [], 0, {"fin": "solid"})
