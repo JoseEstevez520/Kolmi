@@ -171,7 +171,7 @@ def _provisional_plan(run, preview) -> Any:
     brief = (
         "No separate plan has arrived yet. Plan and write this Explore view directly from the "
         f"topic, preferences and trail. Topic: {topic}. Preferences: {prefs}. "
-        "Lead with a real visual when visual-first; keep it short and concrete."
+        "Open with something readable, pick the shape that fits the topic; keep it short and concrete."
     )
     return explore_agent.Plan(
         title=preview.title or topic,

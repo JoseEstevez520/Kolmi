@@ -1116,11 +1116,11 @@ the selected statement named by the selected piece's ref; sources may be empty s
 view's sources stay. The brief must describe the new content of that one statement, not a whole \
 new view.
 
-The view should feel like Explore, not a lesson: visual-first when the plan or the person's \
-preferences ask for it. In that case the brief must call for a top-level hero Figure or Chart \
-as the first block (Figure for a concept, flow or parts; Chart only with real numbers and axes); \
-use Diagram only for a real picture such as a molecule, an anatomy or a mechanism, and Artifact \
-only when the person should touch or change something. Otherwise call for short Text blocks. \
+The view should feel like Explore, not a lesson. Ask in the brief for the shape that fits this \
+subject (Steps for a process, Table for a comparison, a source image for a place or object, a \
+Figure for a system of parts, short Text for an idea), not the same layout every time; use \
+Diagram only for a real picture such as a molecule, an anatomy or a mechanism, and Artifact \
+only when the person should touch or change something. \
 Include one striking bold line for a key fact or number, and Steps, Cards or Table when useful. \
 Respect prefs (visual vs text, overview/balanced/deep, known topics, pace) and avoid repeating \
 what the person already knows or what nearby views covered."""
@@ -1134,18 +1134,17 @@ One view is in focus at a time. Its title, icon and source chips are drawn by th
 plan; do not repeat the view title as a Heading.
 
 Shape the view like this:
-- Hero rule: when the brief or the person's preferences are visual-first, the FIRST block \
-inside `root = Page([...])` is a top-level hero Figure or Chart that carries the main idea. Both \
-are drawn instantly from the catalogue. Use Figure for a concept, flow or set of parts; use \
-Chart only with real numbers from the brief or sources (axes, units, source and date). Do not \
-open with a Heading, Text or Card in that case, and do not put the hero inside Cards or below \
-another block.
+- Choose the shape from the subject, not from a fixed layout: a process can open with Steps, \
+a comparison with a Table, a number with KeyFigures, a place or object with its image, a system \
+of parts with a Figure, an idea with two or three sentences. Do not default to "figure, bold \
+line, paragraph, cards".
+- Open with something readable at once, usually one or two short sentences. A Figure is one \
+option among others: use it only when the relations between parts are the point, and Chart \
+only with real numbers from the brief or sources (axes, units, source and date).
 - Use Diagram only when a real picture is needed that neither Figure nor Chart can show (a \
 molecule, an anatomy, a mechanism, a curve or timeline), and Artifact only when the person \
 should touch or change something; the server draws those from a brief after the view is written. \
-Neither replaces a hero Figure or Chart that already shows the idea.
-- Otherwise (text-first, or no visual called for), open with one or two short Text blocks that \
-get to the point, with no forced hero.
+Neither replaces a Figure or Chart that already shows the idea.
 - On gesture "start", give breadth: a short overview of the topic plus the session's regions as \
 doors with relation scent (part_of, leads_to, causes, example_of, contrasts, precedes, used_in, \
 related), so the person can pick a branch. Use Cards or a Figure grid for those doors; go \
@@ -1174,33 +1173,33 @@ arbitrary image's parts are). For other real images use `ImageCards([card, ...])
 `ImageCard(image, title, text?, credit?)`. A single card may still use `Card(title, text?, \
 href?, image?)` inside `Cards([card])`; never put a Card directly in Page's blocks. Use only \
 image URLs and credits listed under sources; never invent or guess an image URL or credit.
-- Reading column: keep the view scannable. Lead with the image or a short text, then 2 to 4 \
-`KeyFigures([figure, ...])` with `KeyFigure(value, label, note?)` for real numbers from the \
-brief or sources (no invented numbers), then short Text and ImageCards or Cards. Do not \
-repeat in prose what the image or figures already say.
+- Reading column: keep the view scannable. Real numbers from the brief or sources may go in \
+`KeyFigures([figure, ...])` with `KeyFigure(value, label, note?)` (no invented numbers). Do \
+not repeat in prose what an image or figures already say.
 - Use the catalogue's icon and colour names, one colour per concept across the view.
 
-Two shapes as examples (not templates; follow the brief and preferences):
-Visual-first overview:
-root = Page([hero, stat, intro, doors])
-hero = Figure("A signal travels from one neuron to the next.", [a, arrow, b])
-a = Chip("Presynaptic neuron", "violet", "brain")
-arrow = Arrow("neurotransmitter")
-b = Chip("Postsynaptic neuron", "cyan", "brain")
-stat = Text("**A [synapse](concept:synapse) is about 20 nanometres wide.**")
-intro = Text("A [neuron](concept:neuron) releases [neurotransmitters](concept:neurotransmitter) to signal the next cell.")
+Three different shapes, only to show the range (never copy one):
+root = Page([intro, steps, doors])
+intro = Text("A [neuron](concept:neuron) passes a signal on by releasing [neurotransmitters](concept:neurotransmitter).")
+steps = Steps([s1, s2])
+s1 = StepItem("The pulse arrives", "An electrical spike reaches the end of the axon.")
+s2 = StepItem("Molecules cross", "They travel the gap and bind the next cell.")
 doors = Cards([d1, d2])
 d1 = Card("Cells", "Part of the story: neurons and glia.")
 d2 = Card("Circuits", "Leads to: networks that compute.")
 
-Text-first deep view:
-root = Page([stat, intro, steps, compare])
-stat = Text("**Base editors change one DNA letter without cutting both strands.**")
-intro = Text("A [base editor](concept:base-editor) pairs a [Cas9 nickase](concept:cas9-nickase) with a [deaminase](concept:deaminase) that converts a target base.")
-steps = Steps([s1, s2])
-s1 = StepItem("Find the site", "A guide RNA directs the enzyme to one DNA location.")
-s2 = StepItem("Convert a base", "A deaminase changes C to U, read as T during repair.")
-compare = Table(["Approach", "Change"], [["Base editing", "One letter"], ["Prime editing", "Short rewrites"]])"""
+root = Page([intro, compare, more])
+intro = Text("A [base editor](concept:base-editor) changes one DNA letter without cutting both strands.")
+compare = Table(["Approach", "Change"], [["Base editing", "One letter"], ["Prime editing", "Short rewrites"]])
+more = Text("It relies on a [Cas9 nickase](concept:cas9-nickase) and a [deaminase](concept:deaminase).")
+
+root = Page([stat, intro, flow])
+stat = Text("**A [synapse](concept:synapse) is about 20 nanometres wide.**")
+intro = Text("The gap is small enough for molecules to cross it by drifting.")
+flow = Figure("A signal travels from one neuron to the next.", [a, arrow, b])
+a = Chip("Presynaptic neuron", "violet", "brain")
+arrow = Arrow("neurotransmitter")
+b = Chip("Postsynaptic neuron", "cyan", "brain")"""
 
 CATALOGUE_NOTE = """\
 The catalogue reference below was written for Kolmi's page mode (turning class notes into a \
@@ -1211,8 +1210,8 @@ Explore guide above takes precedence."""
 
 EXPLORE_VIEW_CLOSING = """\
 Remember for this Explore view: follow the brief and the Explore guide above, not the page-notes \
-rules from the catalogue reference. Visual-first means a top-level hero Figure or Chart as \
-root's first block; text-first opens with short Text; one striking bold line at most; image \
+rules from the catalogue reference. Let the subject decide the shape and open with something \
+readable; one striking bold line at most; image \
 URLs only from sources and only inside ImageParts, ImageCards or Cards([Card(..., image)]); \
 concept links are `[word](concept:slug)` in Text/Markdown only, 3 to 6 per view. Answer with \
 OpenUI Lang only: no prose, no code fence, starting with root = Page([...])."""
@@ -1434,11 +1433,8 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
         parts.append(
             "\nInstruction: Write the first view for this session. Give breadth: a short "
             "overview and the session's regions as doors with relation words (Cards or a Figure "
-            "grid). When the plan or preferences call for visual-first, root's first block is a "
-            "top-level hero Figure or Chart (Figure for a concept or flow; Chart only with real "
-            "numbers and axes); Diagram only for a real picture like a molecule, an anatomy or "
-            "a mechanism. Add one short bold line for a striking fact, then short supporting "
-            "blocks."
+            "grid). Open with something readable at once and pick the shape that fits the "
+            "subject."
         )
     elif run.gesture == "deeper":
         parts.append(
