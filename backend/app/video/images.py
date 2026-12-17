@@ -74,6 +74,15 @@ def _plain(value: Any) -> str:
     return _html.unescape(_TAGS.sub("", str(value or ""))).strip()
 
 
+def _author(value: Any, limit: int = 60) -> str:
+    """The creator for the on-screen credit: plain text on one line, cut at a word if it runs long
+    (Commons' Artist field sometimes holds a whole paragraph)."""
+    text = " ".join(_plain(value).split())
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rsplit(" ", 1)[0].rstrip(",;:. ") + "…"
+
+
 def _meta_value(meta: dict[str, Any] | None, key: str) -> str:
     value = (meta or {}).get(key)
     if isinstance(value, dict):
@@ -185,7 +194,7 @@ def search_commons(query: str, limit: int, client: httpx.Client | None = None) -
                 height=height,
                 mime=_mime_from_url(thumb, mime if mime in IMAGE_MIMES else "image/png"),
                 license=license_name,
-                author=_plain(_meta_value(info.get("extmetadata"), "Artist")),
+                author=_author(_meta_value(info.get("extmetadata"), "Artist")),
                 page_url=str(info.get("descriptionurl") or ""),
                 thumb_url=str(thumb),
                 origin="commons",
@@ -243,7 +252,7 @@ def search_openverse(query: str, limit: int, client: httpx.Client | None = None)
                 height=height,
                 mime=mime,
                 license=license_name,
-                author=str(row.get("creator") or ""),
+                author=_author(row.get("creator")),
                 page_url=str(row.get("foreign_landing_url") or ""),
                 thumb_url=url,
                 origin="openverse",
@@ -441,7 +450,7 @@ def download(candidate_or_url: Candidate | str, dest_dir: Path, http: httpx.Clie
 def credit(meta: dict[str, Any]) -> str:
     """The on-screen credit line for an image's stored metadata."""
     origin = meta.get("origin") or ""
-    author = str(meta.get("author") or "").strip()
+    author = _author(meta.get("author"))
     license_name = str(meta.get("license") or "").strip()
     if origin == "course":
         return "From the course material"
@@ -473,6 +482,13 @@ def judge_image(topic: str, candidate: Candidate) -> dict[str, Any]:
             timeout=60,
             max_retries=1,
         )
+        # The model's provider often cannot fetch a Commons URL itself (400), so the bytes go inline.
+        import base64
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="kolmi-judge-") as tmp:
+            path, _w, _h = download(candidate, Path(tmp))
+            data_url = f"data:{EXT_TO_MIME[path.suffix]};base64,{base64.b64encode(path.read_bytes()).decode()}"
         response = client.chat.completions.create(
             model=settings.vision_model,
             response_format={"type": "json_object"},
@@ -487,10 +503,10 @@ def judge_image(topic: str, candidate: Candidate) -> dict[str, Any]:
                         f"Topic: {topic}\nImage: {candidate.title}\n{candidate.description}\n"
                         "Is this image accurate and useful for the topic?"
                     )},
-                    {"type": "image_url", "image_url": {"url": candidate.thumb_url}},
+                    {"type": "image_url", "image_url": {"url": data_url}},
                 ]},
             ],
-            max_tokens=200,
+            max_tokens=1000,
         )
         content = response.choices[0].message.content or "{}"
         value = json.loads(content)

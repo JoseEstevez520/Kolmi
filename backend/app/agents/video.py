@@ -68,9 +68,12 @@ def _image_queries(llm, title: str, content: str) -> list[str]:
     user = (
         f"Page title: {title}\n\n{content[:2000]}\n\n"
         "Name up to 3 search queries for images that would genuinely help understand this "
-        "material: one or two in the page's language and one or two in English. If no image "
-        "would help (for example, a programming or maths page the engine already draws), answer "
-        'with an empty list. Answer JSON: {"queries": ["..."]}.'
+        "material. A query is the name of ONE concrete thing as a photo or map would be titled on "
+        "Wikimedia Commons: two to four words, a place, a person, an object, a species or a map "
+        "(\"Roman Forum\", \"Augustus of Prima Porta\", \"Roman Empire map\", \"plant cell\"), "
+        "preferably in English. Never a sentence, never a comparison, never several things. If no "
+        "image would help (for example, a programming or maths page the engine already draws), "
+        'answer with an empty list. Answer JSON: {"queries": ["..."]}.'
     )
     try:
         data = llm.complete_json(system, user)

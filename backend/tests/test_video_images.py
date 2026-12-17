@@ -341,7 +341,8 @@ def test_validate_plan_passes_images_as_a_third_argument(monkeypatch):
     monkeypatch.setattr("py_mini_racer.MiniRacer", lambda: ctx)
     validate.validate_plan("root = Video()", "general", images=["commons:X"])
     call = [c for c in ctx.calls if "videoKit.validate" in c][0]
-    assert '"commons:X"' in call and '"images"' in call
+    # the bundle JSON.parses its third argument, so it has to reach it as a string, not an object
+    assert '"{\\"images\\": [\\"commons:X\\"]}"' in call
 
 
 def test_validate_plan_without_images_keeps_two_arguments(monkeypatch):
@@ -531,3 +532,23 @@ def test_the_action_stores_the_images_the_plan_uses(monkeypatch):
         "license": "CC BY-SA 4.0", "author": "Ana", "page_url": "https://p",
         "download_url": "https://t.jpg", "origin": "commons",
     }
+
+
+def test_validate_plan_accepts_the_image_list_through_the_real_bundle():
+    source = (
+        'root = Video("The Forum", [s])\n'
+        's = Screen("The Forum", [b1])\n'
+        'photo = Image("commons:Roman Forum.jpg", "The Forum")\n'
+        'b1 = Beat("The Forum was the heart of Rome.", [photo])\n'
+    )
+    ok = validate.validate_plan(source, "educational", images=["commons:Roman Forum.jpg"])
+    assert ok["ok"], ok["errors"]
+    bad = validate.validate_plan(source, "educational", images=["commons:Other.jpg"])
+    assert not bad["ok"] and "Other.jpg" in json.dumps(bad["errors"])
+
+
+def test_a_long_creator_is_cut_to_fit_the_credit_line():
+    long = "<b>This photo</b> was taken by a Wikimedia Commons user " + "who wrote a lot " * 20
+    cut = images._author(long)
+    assert len(cut) <= 60 and cut.endswith("…") and "<" not in cut
+    assert images._author("Ana Pérez") == "Ana Pérez"

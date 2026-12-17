@@ -49,7 +49,7 @@ def validate_plan(source: str, subject: str = "general", images: list[str] | Non
 
     args = [json.dumps(source), json.dumps(subject)]
     if images is not None:
-        args.append(json.dumps({"images": images}))
+        args.append(json.dumps(json.dumps({"images": images})))
     with _lock:
         ctx = MiniRacer()
         try:
