@@ -73,6 +73,31 @@ class Settings(BaseSettings):
     embedding_base_url: str = "https://api.openai.com/v1"
     embedding_model: str = "text-embedding-3-small"
 
+    # The voice that narrates generated videos (app/video/voice.py). `video_voice_provider`
+    # picks "piper" (local, default), "google" (Google Cloud Text-to-Speech), "monid" (a Monid
+    # speech tool) or "fake" (tests). Each provider's keys are optional; an empty one leaves the
+    # provider unconfigured, and picking it raises a clear error naming the missing setting.
+    video_voice_provider: str = "piper"
+
+    # Piper: a local neural voice. `piper_voice_dir` is the directory that holds the voice's
+    # .onnx model and its .onnx.json config (scripts/fetch_voice.py downloads it). The engine is
+    # GPL-3.0 and the es_ES-davefx-medium voice is CC0; see docs/video-voice.md.
+    piper_voice_dir: str = ""
+    piper_voice_name: str = "es_ES-davefx-medium"
+
+    # Google Cloud Text-to-Speech: an API key for the REST API. `google_tts_voice` names a
+    # Standard or Neural2 voice; empty, one is picked from the narration language.
+    google_tts_api_key: str = ""
+    google_tts_voice: str = ""
+
+    # Monid (https://monid.ai): one speech tool through its REST API. `monid_api_key` is the
+    # Bearer key; `monid_provider` and `monid_endpoint` name the tool, `monid_voice_id` the voice
+    # it should use (empty for the tool's default).
+    monid_api_key: str = ""
+    monid_provider: str = "elevenlabs"
+    monid_endpoint: str = "text-to-speech"
+    monid_voice_id: str = ""
+
     # Bug reports (app/bugs.py), optional: a token that may write issues on one repo (nothing
     # else), and that repo as owner/name. Without them a judged report waits for an admin.
     # Dedicated checkout of an operator-owned private repository; empty disables backups.
