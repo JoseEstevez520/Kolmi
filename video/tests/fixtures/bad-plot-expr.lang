@@ -1,0 +1,2 @@
+root = Lesson("T", [s])
+s = Scene("ok", [Plot("y + 2", -1, 1, "l")])
