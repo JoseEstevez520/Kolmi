@@ -184,6 +184,14 @@ Table lights its key and its value as two cells with a gap by design.
 deeper tint with an accent ring and the normal ink; a bare label or a part of a card gets no ring (the card is the lit shape). Fit is checked by the width of the characters (`textFits`), not by a character count.
 Each beat is composed and scaled on its own, so a piece that is alone for a beat is large; a chain can run down instead of across when that lets it scale up.
 
+## Checking motion and audio (`backend/scripts/motion_check.py`)
+
+`python scripts/motion_check.py OUT_DIR` (the output of `render_page.py`) reads `lesson.mp4` and `stages.json`: for every beat it measures when the picture starts to move against the voice, how long it
+takes to settle, and whether one frame does most of the change (a jump); it flags any change outside the transition windows (flicker); it writes a filmstrip per beat (frames every 0.25 s from -0.25 s to +1 s)
+into `OUT_DIR/motion/`, and reports loudness, true peak and the quiet gaps. A new screen is staged (what was there leaves in 0.2 s, what comes in starts after); subtitles fade in with the voice and wrap balanced;
+code screens are one block centred in the free height, with the same shift on every code screen so a piece that stays does not move. `render_page.py --plan-only` stops after planning (plan and chosen images).
+Rules added from watching the motion: a beat may not look exactly like the one before it (the validator says so); a note goes in a band under its piece; a short diagram is a column whatever the room.
+
 ## The page's own figures in a video (investigated 2026-12-18)
 
 What Kolmi already has: a page's `Figure` (Areas, Chips, Labels, Arrows: Vue parts of elastic-ui), `Chart`, `Diagram` (an SVG drawn by the drawing model from a brief and stored in the page's

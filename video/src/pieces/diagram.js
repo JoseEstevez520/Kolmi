@@ -55,8 +55,11 @@ export default {
   props: () => z.object({ nodes: z.array(z.array(z.string())), links: z.array(z.array(z.string())) }),
   layout(name, { nodes = [], links = [] }, y, B = { x: 1085, w: 780 }) {
     const layer = layers(nodes, links)
-    const horizontal = !B.stack && B.w > 900 // the engine may ask for a column (B.stack) when that lets the diagram scale up
     const count = Math.max(0, ...layer.values()) + 1
+    // A short chain (up to three layers) is a column, whatever the room: the direction must not change with the scale the engine picks,
+    // or a diagram would turn from a column into a row when something else joins the screen. A longer one is a row when it has the width.
+    // The engine may also ask for a column (B.stack) when that lets the diagram scale up.
+    const horizontal = !B.stack && count > 3 && B.w > 900
     const rows = Array.from({ length: count }, () => [])
     for (const n of nodes) rows[layer.get(n[0])].push(n)
     const width = (n) => Math.max(120, Math.round(MONO * n[1].length + 36 + (iconSvg(n[2]) ? 46 : 0)))

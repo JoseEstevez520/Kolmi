@@ -133,7 +133,7 @@ export const PIECES = {
   },
 
   Note(name, { text: t = '' }, y, B = COL) {
-    return { prims: [box(name, name, B.x, y, B.w, 90, esc(t), B.w > 1200 ? 'text eq padded center' : 'text eq padded')], height: 90 }
+    return { prims: [box(name, name, B.x, y, B.w, 90, esc(t), B.w > 800 ? 'text eq padded center' : 'text eq padded')], height: 90 }
   },
 }
 
