@@ -34,7 +34,10 @@ from app.explore import agent  # noqa: E402
 from tests.test_chat_tools import _Client, _ctx  # noqa: E402
 
 
-def bench(topic: str, *, gesture: str, title: str, parent_sources: list[dict]) -> dict:
+def bench(
+    topic: str, *, gesture: str, title: str, parent_sources: list[dict], system: str | None = None
+) -> dict:
+    """One research pass. `system` replaces the orchestrator prompt, to try a variant of it."""
     client = _Client()
     ctx = _ctx(client)
     store = agent.ExploreStore(client, "u1")
@@ -69,6 +72,7 @@ def bench(topic: str, *, gesture: str, title: str, parent_sources: list[dict]) -
     def timed(name, args):
         started = time.monotonic()
         out = real(name, args)
+        ok = name == "run_tool" and out.startswith('{"status":"COMPLETED"')
         arrivals.append((time.monotonic() - t0, live.qsize()))
         calls.append(
             {
@@ -77,6 +81,8 @@ def bench(topic: str, *, gesture: str, title: str, parent_sources: list[dict]) -
                 "took": round(time.monotonic() - started, 1),
                 "arg": str(args.get("query") or args.get("endpoint") or "")[:50],
                 "provider": args.get("provider") or "",
+                "endpoint": args.get("endpoint") or "",
+                "ok": ok,
             }
         )
         return out
@@ -84,7 +90,7 @@ def bench(topic: str, *, gesture: str, title: str, parent_sources: list[dict]) -
     llm = agent.get_explore_llm()
     user = agent._orchestrator_user(run, tools_enabled=True)
     t0 = time.monotonic()
-    raw = llm.complete_with_tools(agent.ORCHESTRATOR_SYSTEM, user, run.monid.schemas(), timed)
+    raw = llm.complete_with_tools(system or agent.ORCHESTRATOR_SYSTEM, user, run.monid.schemas(), timed)
     total = round(time.monotonic() - t0, 1)
     plan = agent.normalize_plan(
         raw,
@@ -99,6 +105,7 @@ def bench(topic: str, *, gesture: str, title: str, parent_sources: list[dict]) -
     events = []
     while not live.empty():
         events.append(live.get_nowait())
+    events = [e for e in events if isinstance(e, dict)]
     live_sources = [e["source"] for e in events if e.get("type") == "source"]
     first_source = next((round(at, 1) for at, size in arrivals if any(
         e.get("type") == "source" for e in events[:size])), None)
@@ -118,6 +125,14 @@ def bench(topic: str, *, gesture: str, title: str, parent_sources: list[dict]) -
         "sources": len(plan.sources),
         "with_image": sum(1 for s in plan.sources if s.get("image")),
         "calls": calls,
+        "source_list": [
+            {
+                key: source.get(key)
+                for key in ("title", "url", "kind", "via", "image", "snippet")
+                if source.get(key)
+            }
+            for source in plan.sources
+        ],
     }
 
 
