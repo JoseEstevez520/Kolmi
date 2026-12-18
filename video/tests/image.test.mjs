@@ -41,7 +41,7 @@ test('the layout keeps the asset\'s aspect, falls back to 3:2 and writes caption
   setAssets({ 'file:1': { src: 'images/1.jpg', credit: 'Image: Ada, CC BY-SA 4.0, Wikimedia Commons', width: 1600, height: 800 } })
   const withAsset = image.layout('p', { id: 'file:1', caption: 'A map' }, 150, { x: 90, w: 1180 })
   const img = withAsset.prims.find((p) => p.k === 'p')
-  assert.equal(img.h, 590, 'a wide picture is bound by the width of its box')
+  assert.equal(img.h, 585, 'a 2:1 picture in a 1180 box is bound by the room under it (735 less caption and credit)')
   const tall = image.layout('t', { id: 'file:1', caption: 'A map' }, 150, { x: 90, w: 1180, h: 500 }).prims.find((p) => p.k === 't')
   assert.equal(tall.h, 500 - (46 + 16 + 72 + 16), 'a short room leaves the caption and credit their height')
   assert.ok(Math.abs(img.w / img.h - 2) < 0.01, 'keeps the 2:1 aspect of the asset')
@@ -92,4 +92,9 @@ test('a screen shows one image, and it fills the room beside a narrow column', (
   assert.ok(validatePlan(two, 'educational', { images: ['a', 'b'] }).errors.some((e) => e.message.includes('2 images on one screen')))
   const regions = compose(false, ['pic', 'note'], new Map([['pic', 'Image'], ['note', 'Note']]))
   assert.ok(regions.regions[0].w > regions.regions[1].w && regions.of.get('pic') === 0 && regions.of.get('note') === 1)
+})
+
+test('a different image on the next screen is a new piece, not the same one changing', () => {
+  const two = lay('root = Video("t", [s1, s2])\ns1 = Screen("A", [b1])\ns2 = Screen("B", [b2])\na = Image("file:1", "one")\nc = Image("file:2", "two")\nb1 = Beat("x.", [a])\nb2 = Beat("y.", [c])')
+  assert.notEqual(two[0].prims.find((p) => p.c.includes('zoom')).k, two[1].prims.find((p) => p.c.includes('zoom')).k)
 })

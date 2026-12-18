@@ -618,3 +618,11 @@ def test_a_429_from_the_image_host_is_retried_after_the_wait_it_asks_for(monkeyp
     http = httpx.Client(transport=httpx.MockTransport(handler))
     path, w, h = images.download("https://example.org/a.png", tmp_path, http)
     assert (w, h) == (8, 8) and slept == [2.0, 2.0] and path.exists()
+
+
+def test_credits_drop_boilerplate_repeats_and_empty_parts():
+    assert images._author("<a>This Photo was taken by Wolfgang Moroder</a>") == "Wolfgang Moroder"
+    assert images._author("<span>Unknown artist</span><span>Unknown artist</span>") == "Unknown artist"
+    meta = {"origin": "commons", "author": "", "license": "CC BY 2.5"}
+    assert images.credit(meta) == "Image: CC BY 2.5, Wikimedia Commons"
+    assert images.credit({"origin": "openverse", "author": "Ana", "license": "CC0"}) == "Image: Ana, CC0, Openverse"

@@ -1,0 +1,125 @@
+{
+ "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+ "rows": [
+  {
+   "query": "make a lesson video plan about how Array.map works",
+   "should_trigger": true,
+   "rate": 1,
+   "pass": true
+  },
+  {
+   "query": "add a chemistry subject to the video package, with a Molecule part",
+   "should_trigger": true,
+   "rate": 1,
+   "pass": true
+  },
+  {
+   "query": "the video looks too dark, switch it to a light theme",
+   "should_trigger": true,
+   "rate": 1,
+   "pass": true
+  },
+  {
+   "query": "validate this lesson plan for me",
+   "should_trigger": true,
+   "rate": 1,
+   "pass": true
+  },
+  {
+   "query": "write an OpenUI Lang plan for a maths lesson on completing the square",
+   "should_trigger": true,
+   "rate": 1,
+   "pass": true
+  },
+  {
+   "query": "what parts can a programming lesson video use?",
+   "should_trigger": true,
+   "rate": 1,
+   "pass": true
+  },
+  {
+   "query": "generate the lesson-plan prompt for the maths subject",
+   "should_trigger": true,
+   "rate": 0.6666666666666666,
+   "pass": true
+  },
+  {
+   "query": "add a new part that draws a chemical reaction",
+   "should_trigger": true,
+   "rate": 1,
+   "pass": true
+  },
+  {
+   "query": "the heading in my video plan is too long, fix the plan",
+   "should_trigger": true,
+   "rate": 1,
+   "pass": true
+  },
+  {
+   "query": "restyle the video components with the brand's colours",
+   "should_trigger": true,
+   "rate": 1,
+   "pass": true
+  },
+  {
+   "query": "write a python function to sort a list of numbers",
+   "should_trigger": false,
+   "rate": 0,
+   "pass": true
+  },
+  {
+   "query": "add a button to the login page",
+   "should_trigger": false,
+   "rate": 0,
+   "pass": true
+  },
+  {
+   "query": "fix the daily pass migration in the backend",
+   "should_trigger": false,
+   "rate": 0,
+   "pass": true
+  },
+  {
+   "query": "render this Remotion video project",
+   "should_trigger": false,
+   "rate": 0.3333333333333333,
+   "pass": true
+  },
+  {
+   "query": "write a CSV parser in JavaScript",
+   "should_trigger": false,
+   "rate": 0,
+   "pass": true
+  },
+  {
+   "query": "translate the README into Spanish",
+   "should_trigger": false,
+   "rate": 0,
+   "pass": true
+  },
+  {
+   "query": "add a chart component to the elastic-ui library",
+   "should_trigger": false,
+   "rate": 0,
+   "pass": true
+  },
+  {
+   "query": "commit these changes with a message",
+   "should_trigger": false,
+   "rate": 0,
+   "pass": true
+  },
+  {
+   "query": "explain how the class chat RAG works",
+   "should_trigger": false,
+   "rate": 0,
+   "pass": true
+  },
+  {
+   "query": "make an interactive quiz for the frontend page catalogue",
+   "should_trigger": false,
+   "rate": 0,
+   "pass": true
+  }
+ ]
+}

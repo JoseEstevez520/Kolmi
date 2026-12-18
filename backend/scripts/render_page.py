@@ -31,6 +31,7 @@ def main() -> None:
     ap.add_argument("page"); ap.add_argument("out")
     ap.add_argument("--subject", default="educational"); ap.add_argument("--voice", default="piper")
     ap.add_argument("--no-images", action="store_true")
+    ap.add_argument("--plan", help="render this plan file instead of asking the model for one (no images)")
     args = ap.parse_args()
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     content = Path(args.page).read_text(encoding="utf-8")
@@ -48,13 +49,21 @@ def main() -> None:
     client = SimpleNamespace(table=lambda n: Table(tables[n]), storage=SimpleNamespace(from_=lambda _b: Bucket()))
 
     chosen = []
-    if not args.no_images:
+    if not args.no_images and not args.plan:
         from app.video import images as imgs
-        chosen = find_images(llm, imgs.judge_image, client, 0, title, content)
+        chosen = find_images(llm, imgs.judge_image, client, 0, title, content, subject=args.subject)
         print("candidates kept:", [(c.id, c.license) for c in chosen])
-    from app.agents.video import PlanFailed
+    from app.agents.video import PlanFailed, Plan
+    from app.video import validate as _validate
     try:
-        plan = plan_video(llm, title=title, content=content, instruction="Explain this page as a short video.", subject=args.subject, images=chosen or None)
+        if args.plan:
+            source = Path(args.plan).read_text(encoding="utf-8")
+            checked = _validate.validate_plan(source, args.subject)
+            if not checked["ok"]:
+                raise SystemExit("the plan does not validate: " + json.dumps(checked["errors"])[:400])
+            plan = Plan(title=checked["title"], subject=args.subject, source=source, narrations=checked["says"], seconds=checked["seconds"], attempts=0, usage={"input": 0, "output": 0}, images=[], corrections=[])
+        else:
+          plan = plan_video(llm, title=title, content=content, instruction="Explain this page as a short video.", subject=args.subject, images=chosen or None)
     except PlanFailed as e:
         print("PLAN FAILED:", json.dumps(getattr(e, "errors", None), indent=1, default=str)[:3000])
         raise
@@ -73,7 +82,7 @@ def main() -> None:
     row = jobs.get(client, job["id"])
     (out / "stages.json").write_text(json.dumps({"status": row["status"], "error": row.get("error"), "stages": row.get("stages")}, indent=1, default=str))
     for path, data in uploads.items():
-        if not path.endswith((".jpg", ".png", ".webp")):
+        if "/images/" not in path:
             (out / Path(path).name).write_bytes(data)
     print(row["status"], row.get("error") or "")
 

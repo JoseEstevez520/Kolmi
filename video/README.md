@@ -46,13 +46,12 @@ wherever it is.
 
 ## Theme
 
-The look is tokens only, in `src/theme.css`: the `--color-*` names elastic-ui reads, and the
-`--video-*` layout tokens `src/style.css` reads. The default is the dark theme. A second theme (a
-light one, `src/theme.light.css`) ships beside it; build with another theme file by setting
-`VIDEO_THEME`:
+The look is tokens only, in `src/theme.css` (`--v-*`: background, ink, accent, state fills). The default
+is the white theme; a dark one, `src/theme.dark.css`, ships beside it; build with another theme file by
+setting `VIDEO_THEME`:
 
 ```bash
-VIDEO_THEME=src/theme.light.css npm run build
+VIDEO_THEME=src/theme.dark.css npm run build
 ```
 
 A theme defines the same tokens as the default; only their values change (and `color-scheme`).

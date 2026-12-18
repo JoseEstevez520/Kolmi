@@ -1,0 +1,87 @@
+{
+ "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+ "out": {
+  "skill text only": [
+   {
+    "valid": false,
+    "screens": 0,
+    "twoScreens": false,
+    "tokens": 1565,
+    "errors": [
+     "The root must be root = Video(\"title\", [screens])"
+    ]
+   },
+   {
+    "valid": false,
+    "screens": 0,
+    "twoScreens": false,
+    "tokens": 1501,
+    "errors": [
+     "The root must be root = Video(\"title\", [screens])"
+    ]
+   },
+   {
+    "valid": false,
+    "screens": 2,
+    "twoScreens": true,
+    "tokens": 7218,
+    "errors": [
+     "field \"/items\" expects array but got string",
+     "List takes 1 arg(s), got 2 (1 excess dropped)"
+    ]
+   }
+  ],
+  "skill + the catalogue it points to": [
+   {
+    "valid": false,
+    "screens": 2,
+    "twoScreens": true,
+    "tokens": 11444,
+    "errors": [
+     "mark \"site\" matches no element in this beat"
+    ]
+   },
+   {
+    "valid": true,
+    "screens": 2,
+    "twoScreens": true,
+    "tokens": 13887,
+    "errors": []
+   },
+   {
+    "valid": true,
+    "screens": 2,
+    "twoScreens": true,
+    "tokens": 8577,
+    "errors": []
+   }
+  ],
+  "catalogue prompt only": [
+   {
+    "valid": true,
+    "screens": 2,
+    "twoScreens": true,
+    "tokens": 6911,
+    "errors": []
+   },
+   {
+    "valid": false,
+    "screens": 2,
+    "twoScreens": true,
+    "tokens": 7080,
+    "errors": [
+     "the pieces need 818px of the 790px available"
+    ]
+   },
+   {
+    "valid": false,
+    "screens": 2,
+    "twoScreens": true,
+    "tokens": 5902,
+    "errors": [
+     "the pieces need 1028px of the 790px available"
+    ]
+   }
+  ]
+ }
+}

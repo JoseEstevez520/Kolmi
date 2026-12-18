@@ -12,12 +12,15 @@ identity by its **statement name**: show the same name in the next beat and it s
 it leaves; use a new name for a new thing.
 
 Pieces (base): `Cells`, `Vars`, `Table`, `Tree`, `Browser`, `List`, `Console`, `Note`, plus the `Code` of a screen.
+Engine pieces any domain may load: `Chart`, `Timeline`, `Compare`, `Diagram`, `Image` (a free-licence picture by an id you were given).
 A domain's sets add more. A **domain** (`src/domains/<name>/`) adapts the engine to one kind of video: its brief, sets and
 quality criteria; if one exists for what you are making, read its skill too (teaching: `../educational-video/SKILL.md`).
 Subjects: `general` (engine only), `<domain>`, `<domain>/<set>`, or a set's bare name when unique.
 
 ## Workflow 1 · Make a video
 
+0. Read the catalogue of the subject first: `npm run prompt -- --subjects <subject>` writes `prompts/video-<subject>.txt`
+   (every piece, its limits and a worked example). Plan against it; this file does not repeat it.
 1. Write `root = Video("title", [screens])`, one `screen = Screen("Title", [beats], code)` per topic, named pieces, and one
    `beat = Beat("what is said", [pieces], [lit lines], {"piece.id": "solid"})` per sentence. States: hi, solid, ok, bad, off, strike, hide.
 2. Validate until it prints `valid`: `node scripts/validate-plan.mjs plan.lang --subject <subject>` (from `skills/video-engine/`).
@@ -26,20 +29,21 @@ Subjects: `general` (engine only), `<domain>`, `<domain>/<set>`, or a set's bare
 
 ## Workflow 2 · Change the theme
 
-The look is tokens only: `src/theme.css` (dark, default) and `src/theme.light.css`. `--color-*` is
-what elastic-ui reads; `--video-*` are layout sizes. Edit a theme file or build with another:
-`VIDEO_THEME=src/theme.light.css npm run build`. A theme defines the same tokens as the default
-(`npm test` checks); colour, type and radius belong to the theme, never hard-coded in a part.
+The look is tokens only (`--v-*`: background, ink, muted, box, pill, item, window, line, accent, state fills):
+`src/theme.css` (white, the default) and `src/theme.dark.css`. Edit a theme file or build with another:
+`VIDEO_THEME=src/theme.dark.css npm run build`. A theme defines the same tokens as the default (`npm test`
+checks); colour, type and radius belong to the theme, never hard-coded in a piece.
 
-## Workflow 3 · Create a set (new parts for a subject)
+## Workflow 3 · Create a set (new pieces for a subject)
 
 A set is one module under `src/domains/<domain>/sets/<name>/index.js`, listed in that domain's
 `sets/index.js`. Read [../../docs/set-contract.md](../../docs/set-contract.md), copy
 [assets/set-module.template.js](assets/set-module.template.js), fill it in, then `npm test` (the
-registry contract checks every part) and `npm run prompt`. Build parts from elastic-ui and the layout
-classes in `src/style.css` (`caption`, `cells`, `operation`, `arrow`); if a piece is missing from
-elastic-ui, say so: it is built there, not here. Shared numbers live in `src/catalog/limits.js`;
-a number specific to one part is a local constant in its module.
+registry contract checks every piece) and `npm run prompt`. A piece does not draw: its `layout` returns
+primitives (`{k, e, x, y, w, h, t, c}`: stable key, element id, a box, text, classes) and the engine draws and
+animates them, so write no motion. If several domains would use it, it is an engine piece in `src/pieces/`.
+Shared numbers live in `src/catalog/limits.js`; a number specific to one piece is a local constant.
+A piece that should take an icon uses `iconSvg`/`checkIcon` from `src/engine/icons.js` (the app's own icon list).
 
 ## Workflow 4 · Create a domain
 
@@ -59,7 +63,7 @@ throwaway domain and by checking the engine's sources name no domain.
 - Code is one string per line: `Code(["line one", "line two"])`.
 - A part's `check` writes through `checks(name, where, add)` so wording matches the base parts; a set's
   `example` must use every one of its parts or the contract test fails.
-- Do not touch `src/main.js` or `src/timeline.js`: they hold HyperFrames' contract
+- Do not touch `src/main.js`: it holds HyperFrames' contract
   (`window.__timelines.main` registered synchronously at load).
 
 ## Scripts

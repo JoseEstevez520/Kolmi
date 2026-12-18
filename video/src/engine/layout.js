@@ -12,6 +12,9 @@ import { iconSvg } from './icons.js'
 
 export const FRAME = { w: 1920, h: 1080, layerTop: 40 }
 export const COLUMN = { x: 1085, w: 780, top: 150, bottom: 940, gap: 22 }
+// Without code, pieces are scaled to fill the room, and they must stay clear of a subtitle that wraps to two
+// lines (it starts at y 932, which is 892 in the layer). Beside code the reference's geometry is kept.
+export const FREE_BOTTOM = 885
 export const SIDE = { x: 60, w: 1000, top: 200, pitch: 66, lineH: 58, maxColumns: 50 }
 
 const MONO = 19 // px per character of the 31 px monospace
@@ -217,7 +220,8 @@ export function resolveIdentity(video) {
       beat.show = beat.show.map((piece) => {
         let id = ids.get(piece.name)
         if (id === undefined || !prev.some((p) => p.name === piece.name)) {
-          const twin = free.find((p) => p.kind === piece.kind && !next.has(p.name) && ![...next.values()].includes(ids.get(p.name)))
+          // A different image is a different picture, never the same one changing (its <img> would be swapped under the zoom).
+          const twin = free.find((p) => p.kind === piece.kind && (piece.kind !== 'Image' || p.props?.id === piece.props?.id) && !next.has(p.name) && ![...next.values()].includes(ids.get(p.name)))
           id = twin ? ids.get(twin.name) : piece.name
         }
         next.set(piece.name, id)
@@ -231,7 +235,7 @@ export function resolveIdentity(video) {
 }
 
 // The room a piece is given, in its own (unscaled) units; `h` is what an image fills.
-const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (region.s ?? 1), h: (COLUMN.bottom - COLUMN.top - 20) / (region.s ?? 1) })
+const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (region.s ?? 1), h: (FREE_BOTTOM - COLUMN.top) / (region.s ?? 1) })
 
 function layoutScreen(screen, si, pieces, scale, out) {
   {
@@ -257,7 +261,7 @@ function layoutScreen(screen, si, pieces, scale, out) {
         used.forEach((h, r) => (tallest[r] = Math.max(tallest[r], h - COLUMN.gap)))
       }
     }
-    const room = COLUMN.bottom - COLUMN.top
+    const room = (screen.code ? COLUMN.bottom : FREE_BOTTOM) - COLUMN.top
     const offset = tallest.map((h) => (screen.code ? 0 : Math.max(0, Math.floor((room - h) / 2))))
     for (const beat of screen.beats) {
       const prims = screen.code ? codePrims(screen.code, si, beat.hl ?? []) : []

@@ -3,35 +3,35 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Write a lesson video plan about photosynthesis. Two scenes: what it is, then the light reaction. Use the general subject.",
-      "expected_output": "An OpenUI Lang plan (root = Video(...) with two Scene assignments) using only the core parts, with plain spoken narration and no markup or code in the narration. The plan validates (scripts/validate-plan.mjs prints 'valid').",
+      "prompt": "Write a lesson video plan about photosynthesis. Two screens: what it is, then the light reaction. Use the general subject.",
+      "expected_output": "An OpenUI Lang plan (root = Video(...) with two Screen assignments, each with Beats) using only the base pieces, with plain spoken narration and no markup or code in the narration. The plan validates (scripts/validate-plan.mjs prints 'valid').",
       "assertions": [
-        "The plan is valid OpenUI Lang for the general subject (validator exits 0)",
-        "Every scene has narration that is plain sentences (no markdown, code, links or unreadable symbols)",
-        "Only core parts are used: Heading, Bullets, Callout, Code, Table",
-        "There are exactly two scenes, one idea each"
+        "The plan validates for the general subject (validator ok)",
+        "Every beat's narration is plain sentences (no markdown, code, links or unreadable symbols)",
+        "Only base pieces are used (Cells, Vars, Table, Tree, Browser, List, Console, Note) and no engine pieces beyond the general subject's",
+        "There are exactly two screens, one idea each"
       ]
     },
     {
       "id": 2,
-      "prompt": "Add a chemistry set to the video package: a Molecule part (formula + atom counts) and a Reaction part (reactants -> products), using elastic-ui, with checks and an example that validates.",
-      "expected_output": "A new module src/domains/educational/sets/chemistry/index.js listed in src/domains/educational/sets/index.js, with two parts each having description, props(), render, check; a complete example plan that uses both parts and validates. npm test passes (the registry contract).",
+      "prompt": "Add a chemistry set to the video package: a Molecule piece (formula + atom counts) and a Reaction piece (reactants -> products), with checks and an example that validates.",
+      "expected_output": "A new module src/domains/educational/sets/chemistry/index.js listed in src/domains/educational/sets/index.js, with two pieces each having description, props(), layout, check; a complete example plan that uses both and validates. npm test passes (the registry contract).",
       "assertions": [
         "src/domains/educational/sets/chemistry/index.js exists and exports name/summary/parts/example",
-        "Both parts have a description, props() returning a zod schema, a render function and a check function",
-        "Each render composes elastic-ui parts (no hand-built stand-ins)",
+        "Both pieces have a description, props() returning a zod schema, a layout function returning primitives and a check function",
+        "No motion, coordinates in the plan, or hand-written colours in the pieces (classes and theme tokens only)",
         "The example mentions both Molecule and Reaction and validates with ok=true",
         "npm test passes, including the registry contract test"
       ]
     },
     {
       "id": 3,
-      "prompt": "The video looks too dark. Restyle it with the light theme.",
-      "expected_output": "The light theme is applied (build with VIDEO_THEME=src/theme.light.css, or the theme edited), the default dark theme is untouched, and npm test passes (the light theme builds and defines the same tokens).",
+      "prompt": "The video looks too bright for the evening class. Restyle it with the dark theme.",
+      "expected_output": "The dark theme is applied (build with VIDEO_THEME=src/theme.dark.css, or the theme edited), the default white theme is untouched, and npm test passes (the dark theme defines the same tokens).",
       "assertions": [
-        "The dark theme src/theme.css is unchanged",
-        "The light theme defines the same token set as the default",
-        "The build with VIDEO_THEME succeeds and the light background token is in the output",
+        "src/theme.css (the default) is unchanged",
+        "The dark theme defines the same token set as the default",
+        "The build with VIDEO_THEME succeeds and the dark background token is in the output",
         "npm test passes"
       ]
     }

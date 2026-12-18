@@ -73,13 +73,23 @@ class Candidate:
 
 
 def _plain(value: Any) -> str:
-    return _html.unescape(_TAGS.sub("", str(value or ""))).strip()
+    # Tags become spaces: two adjacent elements ("<a>Unknown artist</a><a>Unknown artist</a>") are not one word.
+    return " ".join(_html.unescape(_TAGS.sub(" ", str(value or ""))).split())
+
+
+_LEAD = re.compile(r"^(this )?(photo|image|file|picture|work)( was| is)?( taken| created| made| uploaded| by)*( by)?( wikimedia commons user| the user)?\s*:?\s*", re.I)
+_TWICE = re.compile(r"^(.{3,}?)\s*\1$")
 
 
 def _author(value: Any, limit: int = 44) -> str:
-    """The creator for the on-screen credit: plain text on one line, cut at a word if it runs long
-    (Commons' Artist field sometimes holds a whole paragraph)."""
-    text = " ".join(_plain(value).split())
+    """The creator for the on-screen credit: plain text on one line, boilerplate dropped ("This photo
+    was taken by ..."), a name repeated by two page elements said once, and cut at a word if it still
+    runs long (Commons' Artist field is sometimes a whole paragraph)."""
+    text = _plain(value)
+    text = _LEAD.sub("", text).strip()
+    twice = _TWICE.match(text)
+    if twice:
+        text = twice.group(1).strip()
     if len(text) <= limit:
         return text
     return text[: limit - 1].rsplit(" ", 1)[0].rstrip(",;:. ") + "…"
@@ -463,11 +473,9 @@ def credit(meta: dict[str, Any]) -> str:
     license_name = str(meta.get("license") or "").strip()
     if origin == "course":
         return "From the course material"
-    if origin == "commons":
-        return f"Image: {author}, {license_name}, Wikimedia Commons"
-    if origin == "openverse":
-        return f"Image: {author}, {license_name}, Openverse"
-    return f"Image: {author}, {license_name}".strip(", ")
+    source = {"commons": "Wikimedia Commons", "openverse": "Openverse"}.get(origin, "")
+    parts = [p for p in (author, license_name, source) if p]
+    return "Image: " + ", ".join(parts) if parts else ""
 
 
 def judge_image(topic: str, candidate: Candidate, language: str = "") -> dict[str, Any]:

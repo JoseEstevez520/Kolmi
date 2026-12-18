@@ -8,7 +8,7 @@ import { getAsset } from '../engine/assets.js'
 // no zone highlighting, because a zone needs coordinates a model cannot give reliably, so the whole
 // image is the unit that can be lit. Without a sourced asset the piece draws a 3:2 grey box.
 const LIMITS = { id: 150, caption: 60 }
-const ROOM = 790 // the height the column offers when the box does not say (COLUMN.bottom - COLUMN.top)
+const ROOM = 735 // the height the column offers when the box does not say (FREE_BOTTOM - COLUMN.top)
 const GAP = 16
 const CAPTION_H = 46
 const CREDIT_H = 72 // two lines of fine print: a long credit wraps instead of being cut
