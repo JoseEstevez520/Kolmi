@@ -378,7 +378,7 @@ Same tools, same loop, another trigger.
   configuration: local Piper, Google, Monid), checks the layout, renders it with HyperFrames and
   leaves the file in a private bucket (`render_educational_video`, `get_video_job`). Nothing is
   published by itself. Built and run end to end on one VM; the worker image was built on the VPS and rendered a sample inside it
-  (not through the queue or a real Supabase); the Google/Monid voices and listening quality are not done. Apply
+  (not through the queue or a real Supabase); a page's own Diagram figures are offered to the planner as pictures (Figure, Chart and Artifact are not); the Google/Monid voices and listening quality are not done. Apply
   `supabase/migrations/20261217130000_video_jobs.sql` before deploying. See [docs/video.md](docs/video.md).
 - [ ] **Artifacts**: a place for study material made outside the pages (videos, exercises, interactive pieces), and later generating them in Kolmi.
 - [ ] **Live notes: follow the class through someone's notes** — during a class, one person takes

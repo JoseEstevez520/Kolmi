@@ -688,3 +688,9 @@ def test_images_for_render_writes_a_page_figure_as_an_svg(tmp_path):
     local = worker._images_for_render(store, job["id"], meta, tmp_path / "work")
     assert local["diagram:5:1"]["path"].suffix == ".svg" and local["diagram:5:1"]["credit"] == ""
     assert store.storage.buckets["videos"].uploaded[f"jobs/{job['id']}/images/1.svg"]["content-type"] == "image/svg+xml"
+
+
+def test_an_image_used_by_a_figure_card_counts_as_used():
+    source = 'root = Video("T", [s])\nfig = Figure("commons:A.jpg", "Ana", "Role", "1-2")\nimg = Image("file:3", "x")'
+    used = video_agent._used_image_ids(source)
+    assert "commons:A.jpg" in used and "file:3" in used

@@ -212,7 +212,11 @@ export function compose(hasCode, names, kinds, aspects = new Map()) {
       const h0 = Math.min(Math.round(1200 / aspect) + 150, 470)
       return { regions: [{ x: 360, w: 1200, top: COLUMN.top, h: h0 }, { x: 100, w: 1720, top: COLUMN.top + h0 + 24, h: FREE_BOTTOM - COLUMN.top - h0 - 24 }], of }
     }
-    return { regions: [{ x: 100, w: 1060 }, { x: 1220, w: 620 }], of }
+    // The picture is as wide as the room's height lets it be (height minus the caption and credit under it,
+    // times its aspect), at most 1040 wide; the column beside it gets everything else, so what stands next
+    // to a photo is large instead of a narrow strip.
+    const pw = Math.round(Math.min(1040, (FREE_BOTTOM - 100 - 120) * aspect))
+    return { regions: [{ x: 100, w: pw }, { x: 100 + pw + 60, w: 1820 - (100 + pw + 60) }], of }
   }
   const half = Math.ceil(names.length / 2)
   return { regions: REGIONS.two, of: new Map(names.map((n, i) => [n, names.length === 2 ? i : i < half ? 0 : 1])) }

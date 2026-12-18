@@ -22,7 +22,9 @@ log = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 3  # the first try and up to two corrections
 _FENCE = re.compile(r"^```[a-zA-Z]*\n(.*?)\n```\s*$", re.DOTALL)
-_IMAGE_USE = re.compile(r'\bImage\(\s*"([^"]+)"')
+# A picture is named by Image("id") and also by a piece that shows one (Figure("id", ...)): its id is the
+# piece's first string, so any call whose first argument is one of the ids it was given counts.
+_IMAGE_USE = re.compile(r'\b[A-Z]\w*\(\s*"([^"]+)"')
 
 
 class Plan(BaseModel):
@@ -178,7 +180,8 @@ def plan_video(llm, *, title: str, content: str, instruction: str, subject: str 
             "zoomed, with its credit under it: open the video with the best picture of the subject, and give "
             "each period, person, place or object its own screen with its own picture, written as the first "
             "thing in the beat that speaks of it; one Image per screen, never an id not in the list, never "
-            "as filler, and a screen with no good picture simply has none."
+            "as filler, and a screen with no good picture simply has none. What stands beside a picture "
+            "is large only when it is short: list items and notes of about 20 characters at most."
         )
         if any(c.id.startswith("diagram:") for c in images):
             brief += (

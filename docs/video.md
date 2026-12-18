@@ -177,6 +177,20 @@ behind the milestone (or the bar itself) takes the state and the texts only chan
 bad, off, strike; `backend/scripts/crop_plan.py` makes the crops): List, Compare, Diagram, Chart, Note, Timeline are single shapes with even margins.
 Table lights its key and its value as two cells with a gap by design.
 
+## The page's own figures in a video (investigated 2026-12-18)
+
+What Kolmi already has: a page's `Figure` (Areas, Chips, Labels, Arrows: Vue parts of elastic-ui), `Chart`, `Diagram` (an SVG drawn by the drawing model from a brief and stored in the page's
+`content_web`, or in an `openui` block of a course page) and `Artifact` (an interactive Vue piece run in a sandbox frame). The catalogue is also served as `kolmi://catalogue`.
+- **Diagram: works, and is used.** Its SVG is plain markup with the app's classes (`diagram-part`, `diagram-label`...) and CSS variables. `video/drawings.py` reads the Diagrams of the node's pages
+  (`statements()` of the page's OpenUI source), writes those classes out inside the SVG on a white card (`themed`), and offers each as an `Image` id (`diagram:<page>:<n>`) next to the photos. The
+  planner is told to show one, whole and large, instead of redrawing it; it has no credit line; the worker stores it as `jobs/<id>/images/<n>.svg`. Cost: no model call, one prompt line per figure (about 25 tokens).
+  Limit: the labels are 12-13 px in a 640-wide drawing, so in the video they are about 28 px at 1080p and unreadable at phone width. They read as a diagram, not as text. A video-sized drawing prompt
+  (labels at 18+ px in 640) is the fix, and it belongs to the drawing model, not to the engine.
+- **Figure: not done.** It is Vue (a DOM layout the browser flows), not a drawing. To use it, either render the page in a browser at the video's size and take frames (a second renderer in the worker, and it would
+  not move with the narration), or translate its tree into the engine's own `Diagram`/`Process` pieces. The second is cheap per figure but is a mapping to maintain; the planner already writes those pieces from the words.
+- **Chart: not done.** The video has its own `Chart` piece; a page's Chart data could seed it, but the planner reads the numbers from the text already.
+- **Artifact: no.** It is interactive state in a sandbox; a video has no input. Only a frame of its first state could be used, with the cost of a browser per piece.
+
 ## Composition and field sets
 
 The model composes freely: base pieces, engine pieces and the pieces of its subject, several on one screen. There are no all-in-one templates. The engine
