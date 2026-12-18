@@ -94,6 +94,18 @@ const DESCRIPTIONS = {
     'An interactive piece, for an idea that is understood better by touching or seeing it live than by reading it (compare behaviours, a simulation, a calculator, one thing shown in several forms, a sheet that changes all its parts at once). Write a brief, not the code: a model builds it, from the library\'s parts or with its own. Leave `piece` out.',
 }
 
+// Explore's generated pieces (backend/app/explore/generated.py): the app builds them from what a
+// tool returned after the view is written, so they are in Explore's library and the backend's
+// check but never in the page prompt the view writer reads.
+export const EXPLORE_ONLY = ['Voices', 'Said', 'Narration']
+const EXPLORE_DESCRIPTIONS = {
+  Said: 'One thing a person wrote, exactly as they wrote it, with who, where and the link to the original.',
+  Voices:
+    'What people said about the subject: their own words, with the link to each original, from a forum, a comment thread or a video. Never reworded.',
+  Narration:
+    'A generated illustration with a spoken narration over it: the picture, an audio file and the text it speaks, which lights up word by word as it plays.',
+}
+
 const color = z
   .enum(COLORS)
   .optional()
@@ -114,9 +126,14 @@ export const COURSE_BLOCKS = [
  * Build the catalogue's library with a renderer for each component, by name: the page's (the
  * default), the chat's (`chat`) or a course's (`course`).
  */
-export function buildLibrary(renderers, { chat = false, course = false } = {}) {
+export function buildLibrary(renderers, { chat = false, course = false, explore = false } = {}) {
   const component = (name, props) =>
-    defineComponent({ name, props, description: DESCRIPTIONS[name], component: renderers[name] })
+    defineComponent({
+      name,
+      props,
+      description: DESCRIPTIONS[name] ?? EXPLORE_DESCRIPTIONS[name],
+      component: renderers[name],
+    })
 
   const Heading = component(
     'Heading',
@@ -417,6 +434,47 @@ export function buildLibrary(renderers, { chat = false, course = false } = {}) {
     }),
   )
 
+  // Only Explore's library has these; every other catalogue is exactly as it was.
+  const Said = explore
+    ? component(
+        'Said',
+        z.object({
+          text: z.string().describe("The person's own words, unchanged"),
+          who: z.string().describe('Their handle or name'),
+          href: z.string().describe('The link to the original'),
+          where: z.string().optional().describe('Where it was said, such as "Reddit · r/piano"'),
+          score: z.number().optional().describe('Points or likes it had'),
+        }),
+      )
+    : null
+  const Voices = explore
+    ? component(
+        'Voices',
+        z.object({
+          label: z.string().describe('What these voices are about'),
+          said: z.array(Said.ref),
+          caption: z.string().optional().describe('Where they were found'),
+        }),
+      )
+    : null
+  const Narration = explore
+    ? component(
+        'Narration',
+        z.object({
+          label: z.string().describe('What the picture shows'),
+          image: z.string().describe('The generated picture'),
+          audio: z.string().describe('The spoken narration'),
+          text: z.string().describe('What the narration says'),
+          words: z
+            .array(z.object({ t: z.string(), s: z.number(), e: z.number() }))
+            .optional()
+            .describe('Each word with its start and end second; filled in by the app'),
+          credit: z.string().optional().describe('What made it'),
+        }),
+      )
+    : null
+  const exploreBlocks = explore ? [Voices.ref, Narration.ref] : []
+
   const Block = z.union([
     Heading.ref,
     Text.ref,
@@ -440,6 +498,7 @@ export function buildLibrary(renderers, { chat = false, course = false } = {}) {
     Chart.ref,
     Diagram.ref,
     Artifact.ref,
+    ...exploreBlocks,
   ])
 
   const Page = component('Page', z.object({ blocks: z.array(Block) }))
@@ -540,6 +599,7 @@ export function buildLibrary(renderers, { chat = false, course = false } = {}) {
       ChartSeries,
       Diagram,
       Artifact,
+      ...(explore ? [Voices, Said, Narration] : []),
     ],
   })
 }

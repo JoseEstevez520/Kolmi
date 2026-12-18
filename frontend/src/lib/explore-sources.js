@@ -8,7 +8,24 @@ export function sourceProvider(source) {
   return gateway === 'monid' && provider ? provider : ''
 }
 
+// What one tool call took and cost, on one line: "exa /search · 2.5 s · $0.004".
+export function sourceReceipt(source) {
+  const receipt = source?.receipt
+  if (!receipt || typeof receipt.tool !== 'string' || !receipt.tool) return ''
+  const seconds = Number(receipt.seconds)
+  const cost = Number(receipt.cost)
+  return [
+    receipt.tool,
+    Number.isFinite(seconds) ? `${seconds.toFixed(1)} s` : '',
+    Number.isFinite(cost) && cost > 0 ? `$${Number(cost.toPrecision(2))}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 export function sourceViaLabel(source) {
+  const receipt = sourceReceipt(source)
+  if (receipt) return `Monid · ${receipt}`
   const provider = sourceProvider(source)
   return provider ? `via Monid · ${provider}` : 'via Monid'
 }
