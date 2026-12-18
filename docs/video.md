@@ -24,7 +24,7 @@ course page ──► plan_educational_video ──► video_jobs (planned) ─�
 Done and tested here: the plan format and its checks, the engine (layout, motion, focus, identity, composition), the base and engine pieces
 (`Chart`, `Timeline`, `Compare`, `Diagram`), the worker (voice, layout gate, render, audio gate, contact sheet, upload), the actions, the web
 flow (against a mocked API), the `Image` piece with its sourcing of free-licence images, and 15 generated videos in `video/examples/gallery`.
-The image path was run end to end twice (a Rome page and a cell page, below). **Not done:** a Docker build of the worker, a run against a real Supabase,
+The image path was run end to end twice (a Rome page and a cell page, below). **Not done:** a run against a real Supabase and through the queue,
 listening to any voice, the web flow on a real server.
 
 Decisions that are Jose's, not taken by the agent:
@@ -91,10 +91,28 @@ existing `add_route_video` flow (Admin → Content).
 
 The API container is small on purpose (384 MB); a render needs a browser, FFmpeg and a voice.
 The worker is its own opt-in service: `docker compose --profile video up -d video-worker`
-(`deploy/video.Dockerfile`; **never built in CI or by the author, no Docker was available: the
-first build is the test**). Apply `supabase/migrations/20261217130000_video_jobs.sql` first.
+(`deploy/video.Dockerfile`). The image was built on the project's VPS from commit `aa18763` on the first
+try (2.6 GB, with CPU and memory limits) and, inside it, `scripts/render_sample.py` rendered the `dom-leer`
+plan with the Piper voice: 68.83 s of video, 68.84 s of audio, -16.04 LUFS, -1.98 dBTP, no silences, about 8 minutes on
+2 CPUs. That run did not go through the queue or a database. Apply `supabase/migrations/20261217130000_video_jobs.sql` first.
 Outside Docker: `npm ci && npm run build` in `video/`, then `python -m app.video.worker` with FFmpeg,
 Node and Chrome (`hyperframes browser ensure`) on the machine.
+
+## Legibility and the frame gate
+
+The page measures itself in headless Chrome before any voice is paid for (`measure.mjs`; `backend/scripts/measure_plan.py` runs it on
+a plan alone). It now reports, per beat once the change has settled: text wider or taller than its box, anything leaving the safe
+area, **pieces that overlap** (two things with text or an image whose boxes cross by more than 6 px without one holding the other),
+and **text too small to read on a phone**. The worker fails a plan with any of these.
+
+The phone rule: the video is 1920 px wide; held upright on a 390 px phone it is drawn at 0.203 of its size. The gate requires content text of
+at least 28 px (5.7 px on that phone) and fine print (the image credit) of at least 24 px. That is a floor, not comfort: measured on
+the 12 plans of the gallery the smallest content text is 28 px to 44 px, the subtitle is 44 px (8.9 px on the phone) and body text
+is 32 px and up (6.5 px). Upright on a phone this is small; the same video full screen on a landscape phone (844 px wide, factor 0.44)
+has 12.3 px as the floor and 19 px for the subtitle. Nobody has looked at a real phone.
+
+The gate found a real fault the first time it ran: a persisting piece kept the scale of its first screen when the next screen used another,
+so a large image overlapped its caption.
 
 ## What the engine does by itself
 
@@ -139,9 +157,32 @@ Run on the author's VM (no GPU, shared CPU, Piper voice, Nebius-hosted DeepSeek 
 - Tests: `backend` 910, `video` 71, bench 25; the web flow was run only against a mocked API (screenshots in `docs/video-ui`).
 
 **Not verified:** nobody has listened to a voice (levels and silences are measured, quality is not judged); the Google and Monid voices
-were never called; the worker image (`deploy/video.Dockerfile`) was never built (no Docker here); no run against a real Supabase (buckets,
-`files` and `video_jobs` rows, signed links); mobile legibility was designed (type scaled up for a lone piece) but not measured on a
-phone; the web flow's Spanish strings were not screenshotted.
+were never called; the worker image was built and ran one sample render on the VPS, but not through the queue; no run against a real
+Supabase (buckets, `files` and `video_jobs` rows, signed links, the claim loop); the web flow's Spanish strings were not screenshotted;
+the on-phone check is a measurement of text size, not a look at a phone (see Legibility).
+
+## Icons and lit shapes
+
+Pieces may take an optional icon (List items `[id, text, icon]`, Timeline events `[id, label, detail, icon]`, Diagram nodes
+`[id, label, icon]`). The names come from the app's own fixed list (`frontend/src/lib/openui/icon-names.js`, 56 Lucide icons; the
+files are read, not edited); `npm run build:icons` writes their SVG into `src/engine/icons.generated.js`, so a plan can only name an
+icon that exists and an unknown name is an error listing valid ones. Icons take the piece's ink and state. The list adds 666 characters to the
+educational prompt (7,993 to 8,659, +8%), so no subset per domain was needed; nor does the engine guess an icon from a word. Not done:
+icons on Compare's titles and on screen titles (`Screen` and `Compare` take their arguments by position, and an extra optional one would
+change every existing plan).
+
+A lit element is one shape. A Timeline milestone and a Chart bar used to light two or three separate boxes with a notch between them; now a `card`
+behind the milestone (or the bar itself) takes the state and the texts only change ink. Checked at 2x for every piece and state (hi, solid, ok,
+bad, off, strike; `backend/scripts/crop_plan.py` makes the crops): List, Compare, Diagram, Chart, Note, Timeline are single shapes with even margins.
+Table lights its key and its value as two cells with a gap by design.
+
+## Skill and evals
+
+`video/skills/video-engine` and `educational-video` followed an older engine (elastic-ui parts with `render`, a light theme file that does not exist); they now match
+the engine and `evals/cases.json` was rewritten. `evals/run.mjs` runs what needs no agent harness against DeepSeek V4.1 Flash: **activation, 20 of 20** prompts
+behave as expected (3 runs each, threshold 0.5, with 8 other skills in the list as competition; a proxy: a model is shown the skill list, no agent loads files). **Case 1
+(a photosynthesis plan, 3 runs per arm):** SKILL.md alone 0/3 valid (it does not carry the catalogue), SKILL.md plus the catalogue it points to 2/3, the catalogue alone
+1/3: three runs cannot tell the last two apart. Cases 2 and 3 (adding a set, restyling) need an agent editing the repo and were not run.
 
 ## To switch it on (nothing of this has been done)
 

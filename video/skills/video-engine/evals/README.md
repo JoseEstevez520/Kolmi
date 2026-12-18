@@ -26,8 +26,16 @@ should (activation), and does it produce a better result than no skill (output q
 
 ## What has been run
 
-Not run yet: these evals need a model agent with the skill installed, and no model run was
-performed for this draft. The assertions in `cases.json` are already covered by the package's
-own tests (`npm test`), which the "create a set" and "change the theme" cases reuse — so the
-output-quality grading is partly automatable, but the activation prompts and the with/without
-comparison have not been executed. Run them before claiming the skill is calibrated.
+`run.mjs` (needs `NEBIUS_API_KEY`, or `EVAL_BASE_URL`/`EVAL_MODEL`/key for another endpoint) runs two parts without an agent harness, with
+DeepSeek V4.1 Flash, on 2026-12-18; results are in `results-*.json`:
+
+- **Activation (a proxy).** A model is shown the two skill descriptions among eight others and asked which it would load first, 3 times per
+  prompt: **20 of 20** prompts behave as expected (threshold 0.5). It is a proxy: no agent loaded the skill from disk.
+- **Case 1, a plan from three arms (3 runs each):** SKILL.md alone 0/3 valid with two screens (the skill points to the catalogue and does not
+  carry it, which is why step 0 now says to read it); SKILL.md plus the catalogue 2/3; the catalogue alone 1/3. Three runs do not separate the last two.
+
+**Not run:** cases 2 (add a chemistry set) and 3 (restyle with the dark theme): they need an agent that edits the repo and runs `npm test`;
+the assertions are covered by the package's own tests (`registry`, `theme`) and were not graded against an agent. The with/without-skill
+comparison on those, and a real trigger test with an agent that loads skills from disk, are still to do.
+
+Running them found the skill out of date with the engine (elastic-ui parts, a light theme file that does not exist); that was fixed first.
