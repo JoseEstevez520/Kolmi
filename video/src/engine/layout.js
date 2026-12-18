@@ -8,6 +8,7 @@
 // Left: the title (top) and the side piece (code). Right: the beat's pieces, stacked from the top.
 // Bottom: the subtitle. Same grid as the reference this was modelled on.
 
+import { getAsset } from './assets.js'
 import { iconSvg } from './icons.js'
 
 export const FRAME = { w: 1920, h: 1080, layerTop: 40 }
@@ -192,15 +193,26 @@ const REGIONS = {
 export const FILLS = new Set(['Image'])
 export const registerFills = (...kinds) => kinds.forEach((k) => FILLS.add(k))
 
-/** Which region each of a screen's pieces (by name, in order of first appearance) takes. */
-export function compose(hasCode, names, kinds) {
+/**
+ * Which region each of a screen's pieces (by name, in order of first appearance) takes. A picture is the
+ * dominant piece wherever it is: alone it takes nearly the whole frame; with others it keeps the larger
+ * share from the first beat, beside a narrow column, or, when it is a strip (a panorama), across the top
+ * with the others in a row under it, so neither a half frame stays empty nor a thin strip floats in white.
+ * `aspects` maps a piece name to its picture's width/height.
+ */
+export function compose(hasCode, names, kinds, aspects = new Map()) {
   if (hasCode) return { regions: REGIONS.column, of: new Map(names.map((n) => [n, 0])) }
-  // One piece alone: the middle of the frame, or nearly all of it when the piece is a picture.
-  if (names.length <= 1) return { regions: names.length && FILLS.has(kinds?.get(names[0])) ? [{ x: 100, w: 1720 }] : REGIONS.one, of: new Map(names.map((n) => [n, 0])) }
-  // A picture takes the larger share and everything else shares the narrow column beside it.
-  const images = names.filter((n) => FILLS.has(kinds?.get(n)))
-  if (images.length === 1) {
-    return { regions: [{ x: 100, w: 1060 }, { x: 1220, w: 620 }], of: new Map(names.map((n) => [n, n === images[0] ? 0 : 1])) }
+  const big = names.filter((n) => FILLS.has(kinds?.get(n)))
+  if (names.length <= 1) return { regions: big.length ? [{ x: 100, w: 1720 }] : REGIONS.one, of: new Map(names.map((n) => [n, 0])) }
+  if (big.length === 1) {
+    const aspect = aspects.get(big[0]) ?? 1.5
+    const of = new Map(names.map((n) => [n, n === big[0] ? 0 : 1]))
+    if (aspect >= 2.2) {
+      // A strip: across the top (as wide as a good height allows), the others in a row below it.
+      const h0 = Math.min(Math.round(1200 / aspect) + 150, 470)
+      return { regions: [{ x: 360, w: 1200, top: COLUMN.top, h: h0 }, { x: 100, w: 1720, top: COLUMN.top + h0 + 24, h: FREE_BOTTOM - COLUMN.top - h0 - 24 }], of }
+    }
+    return { regions: [{ x: 100, w: 1060 }, { x: 1220, w: 620 }], of }
   }
   const half = Math.ceil(names.length / 2)
   return { regions: REGIONS.two, of: new Map(names.map((n, i) => [n, names.length === 2 ? i : i < half ? 0 : 1])) }
@@ -243,7 +255,7 @@ export function resolveIdentity(video) {
 }
 
 // The room a piece is given, in its own (unscaled) units; `h` is what an image fills.
-const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (region.s ?? 1), h: (FREE_BOTTOM - COLUMN.top) / (region.s ?? 1) })
+const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (region.s ?? 1), h: (region.h ?? FREE_BOTTOM - COLUMN.top) / (region.s ?? 1) })
 
 /**
  * A screen with an image is composed run by run: the beats that show the image get the image and its
@@ -268,7 +280,12 @@ function layoutRun(screen, si, pieces, scale, out) {
     const kinds = new Map()
     for (const b of screen.beats) for (const p of b.show) if (!kinds.has(p.id)) kinds.set(p.id, p.kind)
     const names = [...kinds.keys()]
-    const composed = compose(Boolean(screen.code), names, kinds)
+    const aspects = new Map()
+    for (const b of screen.beats) for (const p of b.show) {
+      const asset = p.kind === 'Image' ? getAsset(p.props?.id) : null
+      if (asset && asset.width > 0 && asset.height > 0 && !aspects.has(p.id)) aspects.set(p.id, asset.width / asset.height)
+    }
+    const composed = compose(Boolean(screen.code), names, kinds, aspects)
     const { of } = composed
     // Without code, the pieces are scaled to fill the room (see layoutVideo); beside code they keep the reference's size.
     const regions = screen.code ? composed.regions : composed.regions.map((r) => ({ ...r, s: scale }))
@@ -288,10 +305,11 @@ function layoutRun(screen, si, pieces, scale, out) {
       }
     }
     const room = (screen.code ? COLUMN.bottom : FREE_BOTTOM) - COLUMN.top
-    const offset = tallest.map((h) => (screen.code ? 0 : Math.max(0, Math.floor((room - h) / 2))))
+    const rooms = regions.map((r) => r.h ?? room)
+    const offset = tallest.map((h, r) => (screen.code ? 0 : Math.max(0, Math.floor((rooms[r] - h) / 2))))
     for (const beat of screen.beats) {
       const prims = screen.code ? codePrims(screen.code, si, beat.hl ?? []) : []
-      const ys = regions.map((_, r) => COLUMN.top + offset[r])
+      const ys = regions.map((reg, r) => (reg.top ?? COLUMN.top) + offset[r])
       const problems = []
       beat.show.forEach((piece) => {
         const make = pieces[piece.kind]
@@ -327,8 +345,8 @@ function layoutRun(screen, si, pieces, scale, out) {
       problems.push(...overlaps(prims))
       const bottom = Math.max(...ys) - COLUMN.gap
       regions.forEach((_, r) => {
-        const used = ys[r] - COLUMN.gap - (COLUMN.top + offset[r])
-        if (used > room) problems.push(`the pieces need ${Math.round(used)}px of the ${room}px available`)
+        const used = ys[r] - COLUMN.gap - ((regions[r].top ?? COLUMN.top) + offset[r])
+        if (used > rooms[r]) problems.push(`the pieces need ${Math.round(used)}px of the ${Math.round(rooms[r])}px available`)
       })
       for (const [e, state] of Object.entries(beat.mark ?? {})) {
         let hit = false

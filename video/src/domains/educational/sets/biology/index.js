@@ -5,7 +5,7 @@ import { checkIcon, iconSvg } from '../../../../engine/icons.js'
 import Image, { placeImage } from '../../../../pieces/image.js'
 import { cells, drawCell } from './cell.js'
 
-registerFills('Cell', 'Species')
+registerFills('Cell')
 const column = { x: 1085, w: 780, h: 735 }
 const rows = () => z.array(z.array(z.string()))
 const box = (k, e, x, y, w, h, t, c) => ({ k, e, x, y, w, h, t, c })
@@ -118,87 +118,16 @@ const Process = {
   example: 'Process([["light","Capture light","","zap"],["sugar","Build sugars"]],["Water","CO₂"],["Oxygen","Sugars"])',
 }
 
-const Versus = {
-  description: 'Compare 2–6 [id,feature,left,right] rows, ≤20 per cell. Mark name.id.',
-  props: () => z.object({ leftTitle: z.string(), rightTitle: z.string(), rows: rows() }),
-  layout(name, { leftTitle, rightTitle, rows = [] }, y, B = column) {
-    const w = B.w / 3
-    const prims = [leftTitle, rightTitle].map((t, i) =>
-      box(name + ':head' + i, null, B.x + w * (i + 1) + 5, y, w - 10, 68, t, 'center ' + (i ? 'ok' : 'hi')))
-    rows.forEach(([id, ...cells], i) => {
-      const e = name + '.' + id
-      const top = y + 80 + i * 80
-      prims.push(box(e + '.card', e, B.x, top, B.w, 70, '', i % 2 ? 'card' : 'card win'))
-      cells.forEach((t, j) => prims.push(box(e + '.' + j, e, B.x + j * w + 10, top, w - 20, 70, t, 'text nofill' + (j ? ' center' : ' muted'))))
-    })
-    return { prims, height: 70 + rows.length * 80 }
-  },
-  check({ leftTitle, rightTitle, rows = [] }, where, add) {
-    const { long } = checks('Versus', where, add)
-    for (const t of [leftTitle, rightTitle]) long(t, 20, 'a title')
-    checkRows('Versus', rows, 2, 6, ['id', 'feature', 'left', 'right'], where, add, ([, ...cells]) => cells.forEach(t => long(t, 20, 'a cell')))
-  },
-  example: 'Versus("Animal","Plant",[["wall","Cell wall","Absent","Present"],["fuel","Storage","Glycogen","Starch"]])',
-}
-
-const Species = {
-  description: 'Given image id, common and scientific names, optional 2–4 [id,text ≤32,icon?] facts. Mark name.id.',
-  props: () => z.object({ image: z.string(), name: z.string(), latin: z.string().optional(), facts: rows().optional() }),
-  layout(name, { image, name: common, latin, facts = [] }, y, B = column) {
-    const h = B.h ?? 735
-    const w = Math.min(B.w * .58, Math.max(B.w * .43, (common?.length ?? 0) * 34 + 20, (latin?.length ?? 0) * 18 + 20,
-      ...facts.map(([, t, glyph]) => (t?.length ?? 0) * 18 + (glyph ? 88 : 42))))
-    const pic = placeImage(name + '@' + image, image, '', B.x, y, B.w - w - 48, h)
-    pic.prims[0].e = name + '.photo'
-    for (const p of pic.prims) p.y += (h - pic.height) / 2
-    const prims = pic.prims
-    const x = B.x + B.w - w
-    let top = y + (h - 80 - (latin ? 48 : 0) - (facts.length ? 24 + facts.length * 76 : 0)) / 2
-    prims.push(box(name + ':name', null, x, top, w, 80, common, 'text big'))
-    top += 80
-    if (latin) {
-      prims.push(box(name + ':latin', null, x, top, w, 48, latin, 'text muted'))
-      top += 48
-    }
-    facts.forEach(([id, text, glyph], i) => {
-      const e = name + '.' + id
-      const cy = top + 24 + i * 76
-      prims.push(box(e + '.card', e, x, cy, w, 66, '', 'card box'))
-      if (glyph) prims.push(icon(e, glyph, x + 12, cy + 12))
-      const inset = glyph ? 60 : 14
-      prims.push(box(e + '.text', e, x + inset, cy, w - inset - 14, 66, text, 'text nofill'))
-    })
-    return { prims, height: Math.max(h, pic.height) }
-  },
-  check({ image, name, latin, facts }, where, add, ctx) {
-    Image.check({ id: image }, where, (_, msg) => add(where, msg.replace(/^Image:/, 'Species:')), ctx)
-    const { long } = checks('Species', where, add)
-    if (typeof name !== 'string' || !name.trim()) add(where, 'Species: give the common name')
-    long(name, 24, 'a name')
-    long(latin, 36, 'a scientific name')
-    if (facts) checkRows('Species', facts, 2, 4, ['id', 'text', 'icon?'], where, add, ([, t, glyph], long) => {
-      long(t, 32, 'a fact')
-      checkIcon(glyph, where, add, 'Species')
-    })
-  },
-  example: 'Species("file:1","Sunflower","Helianthus annuus",[["leaf","Broad leaves"],["head","Many tiny flowers"]])',
-}
-
 export default {
   name: 'biology',
-  summary: 'cells, processes, comparisons and species',
-  parts: { Cell, Process, Versus, Species },
-  example: `root = Video("Plants",[a,b,c,d])
+  summary: 'a drawn cell with parts to light, and processes in steps',
+  pieces: ['Compare', 'Diagram', 'Image', 'Chart'],
+  parts: { Cell, Process },
+  example: `root = Video("Plants",[a,b])
 a = Screen("Plant cell",[one])
 cell = ${Cell.example}
 one = Beat("Chloroplasts capture light.",[cell],0,{"cell.chloroplast":"solid"})
 b = Screen("Photosynthesis",[two])
 p = ${Process.example}
-two = Beat("Light powers sugar production.",[p])
-c = Screen("Storage",[three])
-v = ${Versus.example}
-three = Beat("Plants store starch.",[v],0,{"v.fuel":"hi"})
-d = Screen("Sunflower",[four])
-flower = ${Species.example}
-four = Beat("Broad leaves collect sunlight.",[flower],0,{"flower.leaf":"solid"})`,
+two = Beat("Light powers sugar production.",[p])`,
 }
