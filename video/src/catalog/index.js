@@ -19,7 +19,7 @@ export function buildLibrary(renderers, subject = 'general') {
   const component = (name, props, description) =>
     defineComponent({ name, props, description: description ?? DESCRIPTIONS[name], component: renderers?.[name] ?? null })
   const core = defineCore(component)
-  const extra = Object.entries({ ...enginePieces(domain), ...(set?.parts ?? {}) }).map(([name, def]) => component(name, def.props(), def.description))
+  const extra = Object.entries({ ...enginePieces(domain, set), ...(set?.parts ?? {}) }).map(([name, def]) => component(name, def.props(), def.description))
   const { Beat, Screen, Video } = defineStructure(component, core, extra, { checks: Boolean(set?.verify) })
   return createLibrary({ root: ROOT, components: [Video, Screen, Beat, ...Object.values(core), ...extra] })
 }

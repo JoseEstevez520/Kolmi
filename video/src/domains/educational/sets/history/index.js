@@ -169,6 +169,8 @@ registerFills('Era', 'Figure', 'Chronicle')
 export default {
   name: 'history',
   summary: 'eras, people and sources around large photos',
+  // The engine pieces a history video uses besides its own: the prompt carries only these.
+  pieces: ['Timeline', 'Compare', 'Image'],
   parts: { Era, Figure, Chronicle, Quote },
   example: `root = Video("Augusto", [s1, s2, s3, s4])
 s1 = Screen("La República", [a1, a2])

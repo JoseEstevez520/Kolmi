@@ -28,8 +28,9 @@ export function subjects() {
 }
 
 /** The engine-level pieces a domain loads: the ones its `pieces` list names (the engine alone loads none, and a subject's prompt carries only what its videos use). */
-export function enginePieces(domain) {
-  return Object.fromEntries((domain?.pieces ?? []).filter((n) => ENGINE_PIECES[n]).map((n) => [n, ENGINE_PIECES[n]]))
+export function enginePieces(domain, set) {
+  // A set may narrow the list to what its videos use, so its prompt stays small.
+  return Object.fromEntries((set?.pieces ?? domain?.pieces ?? []).filter((n) => ENGINE_PIECES[n]).map((n) => [n, ENGINE_PIECES[n]]))
 }
 
 /** Every part beyond the base pieces, by name: the engine-level ones and each registered set's. */
