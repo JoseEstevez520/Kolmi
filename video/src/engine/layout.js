@@ -434,29 +434,35 @@ export function layoutVideo(video, pieces = PIECES) {
   const out = []
   video.screens.forEach((screen, si) => {
     if (screen.code) return layoutScreen(screen, si, pieces, 1, out)
-    const names = new Set(screen.beats.flatMap((b) => b.show.map((p) => p.id)))
-    // An image fills the room by itself; scaling the screen would only make its caption and credit eat the height.
-    const hasImage = screen.beats.some((b) => b.show.some((p) => FILLS.has(p.kind)))
-    const top = hasImage ? (names.size <= 1 ? 1 : 1.8) : names.size <= 1 ? 2.6 : 1.6
-    const search = (stack) => {
-      STACK = stack
-      try {
-        for (let s = top; s >= 1; s = Math.round((s - 0.1) * 10) / 10) {
-          const tried = []
-          layoutScreen(screen, si, pieces, s, tried)
-          if (s === 1 || !tried.some((b) => b.problems.some((m) => SCALE_PROBLEM.test(m)))) return { s, tried }
+    // Each beat is composed and scaled on its own: what a beat shows fills the frame, so a piece that is alone for a
+    // beat is large and does not leave half the frame empty for what only joins it later. A piece that stays across beats
+    // keeps its identity, so the stage moves and rescales it between them.
+    for (const beat of screen.beats) {
+      const one = { ...screen, beats: [beat] }
+      const names = new Set(beat.show.map((p) => p.id))
+      // An image fills the room by itself; scaling its region would only make its caption and credit eat the height.
+      const hasImage = beat.show.some((p) => FILLS.has(p.kind))
+      const top = hasImage ? (names.size <= 1 ? 1 : 1.8) : names.size <= 1 ? 2.6 : 1.8
+      const search = (stack) => {
+        STACK = stack
+        try {
+          for (let s = top; s >= 1; s = Math.round((s - 0.1) * 10) / 10) {
+            const tried = []
+            layoutScreen(one, si, pieces, s, tried)
+            if (s === 1 || !tried.some((b) => b.problems.some((m) => SCALE_PROBLEM.test(m)))) return { s, tried }
+          }
+        } finally {
+          STACK = false
         }
-      } finally {
-        STACK = false
       }
+      let best = search(false)
+      // A piece that can run down instead of across may reach a larger scale that way (long texts across leave no room to grow).
+      if (best.s < top - 0.05) {
+        const down = search(true)
+        if (down.s >= best.s + 0.3) best = down
+      }
+      out.push(...best.tried)
     }
-    let best = search(false)
-    // A piece that can run down instead of across may reach a larger scale that way (long texts across leave no room to grow).
-    if (best.s < top - 0.05) {
-      const down = search(true)
-      if (down.s >= best.s + 0.3) best = down
-    }
-    out.push(...best.tried)
   })
   return out
 }

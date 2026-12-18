@@ -72,14 +72,14 @@ test('a screen without code centres its pieces instead of leaving the left half 
   assert.ok(item.s >= 1.3, 'a lone piece is scaled up to fill the room')
 })
 
-test('without code the engine composes by the pieces a screen shows, once per screen', () => {
+test('without code the engine composes each beat by the pieces it shows', () => {
   const one = layoutVideo(parse('root = Video("t", [s])\ns = Screen("T", [a])\nt = Table("x", [["a", "b"]])\na = Beat("x.", [t])'))[0]
   const cell = one.prims.find((p) => p.k === 't.a')
   assert.ok(cell.s >= 1.3, 'one piece takes the room and is scaled up')
   const two = layoutVideo(parse('root = Video("t", [s])\ns = Screen("T", [a, b])\nl = List([["a", "x"]])\nt = Table("x", [["a", "b"]])\na = Beat("x.", [l])\nb = Beat("y.", [l, t])'))
   const first = two[0].prims.find((p) => p.k === 'l.a')
   const later = two[1].prims.find((p) => p.k === 'l.a')
-  assert.deepEqual([first.x, first.y], [later.x, later.y], 'a piece does not move when another appears')
+  assert.ok(first.s >= later.s, 'alone it is as large as the room allows; when another piece joins, it makes room')
   assert.ok(two[1].prims.find((p) => p.k === 't.a').x > later.x + later.w - 1, 'the second piece takes the other column')
 })
 
