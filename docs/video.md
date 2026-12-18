@@ -177,6 +177,21 @@ behind the milestone (or the bar itself) takes the state and the texts only chan
 bad, off, strike; `backend/scripts/crop_plan.py` makes the crops): List, Compare, Diagram, Chart, Note, Timeline are single shapes with even margins.
 Table lights its key and its value as two cells with a gap by design.
 
+## Composition and field sets
+
+The model composes freely: base pieces, engine pieces and the pieces of its subject, several on one screen. There are no all-in-one templates. The engine
+decides the room: a **picture is the dominant piece** (`FILLS` in `layout.js`; `Image` and `Cell` are in it). Screens that have one are composed beat by beat: alone
+it takes nearly the whole frame; with others it keeps the larger share beside a narrow column, or, when it is a strip (aspect 2.2 or more, a panorama), runs across the
+top with the others in a row under it. What joins it later takes its place and the picture moves, instead of a half frame waiting empty. Two pictures on one screen are an error.
+
+A **subject** (`history`, `biology`, `programming`, `maths`) loads the pieces of its set, and may narrow the engine pieces its prompt carries. Prompt sizes (characters of the
+generated system prompt): educational 8,612; history 8,416; biology 8,966; programming 9,140; maths 9,325 (a set that narrows the engine pieces is smaller than the domain's own).
+- `history`: `Figure` (a compact portrait card: image, name, role, dates) and `Quote` (a source and who said it), beside `Image`, `Timeline` and `Compare`.
+  Not done: a `Map` with regions lit by period. It needs geographic data (a new dependency) or coordinates on an image that a model cannot give reliably; until then a map is an `Image`.
+- `biology`: `Cell` (a **drawn** cell, animal/plant/bacteria, each organelle its own shape with a label and a leader line, lit one by one by marks, the others dimmed) and
+  `Process` (steps with arrows, input and output tags, horizontal or vertical by room), beside `Compare`, `Diagram`, `Image` and `Chart`.
+Every piece follows the same rules: a lit element is one shape, text is at least 28 px, nothing overlaps (the gate), icons come only from the app's list.
+
 ## Skill and evals
 
 `video/skills/video-engine` and `educational-video` followed an older engine (elastic-ui parts with `render`, a light theme file that does not exist); they now match

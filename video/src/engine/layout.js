@@ -203,7 +203,7 @@ export const registerFills = (...kinds) => kinds.forEach((k) => FILLS.add(k))
 export function compose(hasCode, names, kinds, aspects = new Map()) {
   if (hasCode) return { regions: REGIONS.column, of: new Map(names.map((n) => [n, 0])) }
   const big = names.filter((n) => FILLS.has(kinds?.get(n)))
-  if (names.length <= 1) return { regions: big.length ? [{ x: 100, w: 1720 }] : REGIONS.one, of: new Map(names.map((n) => [n, 0])) }
+  if (names.length <= 1) return { regions: big.length ? [{ x: 100, w: 1720, top: 100, h: FREE_BOTTOM - 100 }] : REGIONS.one, of: new Map(names.map((n) => [n, 0])) }
   if (big.length === 1) {
     const aspect = aspects.get(big[0]) ?? 1.5
     const of = new Map(names.map((n) => [n, n === big[0] ? 0 : 1]))
