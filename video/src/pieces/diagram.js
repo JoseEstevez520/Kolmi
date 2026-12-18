@@ -112,7 +112,8 @@ export default {
         const end = [to[0] - (dx / len) * 6, to[1] - (dy / len) * 6]
         prims.push({ k: `${name}.l.${a}-${b}`, e: null, l: [from[0], from[1], end[0], end[1]], c: '' })
         prims.push({ ...arrowhead(name, [a, b], [dx, dy], ...end), k: `${name}.head.${a}-${b}` })
-        if (label && !labelled.has(`${b}:${label}`) && labelled.add(`${b}:${label}`)) {
+        // The same word on two links into one node, or out of one node, is said once.
+        if (label && !labelled.has(`>${b}:${label}`) && !labelled.has(`<${a}:${label}`) && labelled.add(`>${b}:${label}`) && labelled.add(`<${a}:${label}`)) {
           const w = labelW(label)
           prims.push(horizontal ? { k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 - w / 2, y: (from[1] + to[1]) / 2 - 44, w, h: 36, t: label, c: 'text center small muted' } : { k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 + 16, y: (from[1] + to[1]) / 2 - 18, w, h: 36, t: label, c: 'text small muted' })
         }
