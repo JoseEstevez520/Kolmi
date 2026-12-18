@@ -266,13 +266,9 @@ const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (reg
 function layoutScreen(screen, si, pieces, scale, out) {
   const hasImage = (b) => b.show.some((p) => FILLS.has(p.kind))
   if (screen.code || !screen.beats.some(hasImage)) return layoutRun(screen, si, pieces, scale, out)
-  let run = []
-  const flush = () => run.length && layoutRun({ ...screen, beats: run }, si, pieces, scale, out)
-  screen.beats.forEach((b, i) => {
-    if (i && hasImage(b) !== hasImage(screen.beats[i - 1])) { flush(); run = [] }
-    run.push(b)
-  })
-  flush()
+  // Composed beat by beat: the picture is the dominant piece from the first beat (alone it takes the frame),
+  // and what joins it later takes its place beside or under it, instead of a half frame waiting empty.
+  for (const beat of screen.beats) layoutRun({ ...screen, beats: [beat] }, si, pieces, scale, out)
 }
 
 function layoutRun(screen, si, pieces, scale, out) {
@@ -415,7 +411,7 @@ export function layoutVideo(video, pieces = PIECES) {
     const names = new Set(screen.beats.flatMap((b) => b.show.map((p) => p.id)))
     // An image fills the room by itself; scaling the screen would only make its caption and credit eat the height.
     const hasImage = screen.beats.some((b) => b.show.some((p) => FILLS.has(p.kind)))
-    const top = hasImage ? 1.3 : names.size <= 1 ? 2 : 1.6
+    const top = hasImage ? (names.size <= 1 ? 1 : 1.3) : names.size <= 1 ? 2 : 1.6
     for (let s = top; s >= 1; s = Math.round((s - 0.1) * 10) / 10) {
       const tried = []
       layoutScreen(screen, si, pieces, s, tried)

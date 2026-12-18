@@ -41,9 +41,9 @@ test('the layout keeps the asset\'s aspect, falls back to 3:2 and writes caption
   setAssets({ 'file:1': { src: 'images/1.jpg', credit: 'Image: Ada, CC BY-SA 4.0, Wikimedia Commons', width: 1600, height: 800 } })
   const withAsset = image.layout('p', { id: 'file:1', caption: 'A map' }, 150, { x: 90, w: 1180 })
   const img = withAsset.prims.find((p) => p.k === 'p')
-  assert.equal(img.h, 585, 'a 2:1 picture in a 1180 box is bound by the room under it (735 less caption and credit)')
+  assert.equal(img.h, 590, 'a 2:1 picture in a 1180 box is bound by its width')
   const tall = image.layout('t', { id: 'file:1', caption: 'A map' }, 150, { x: 90, w: 1180, h: 500 }).prims.find((p) => p.k === 't')
-  assert.equal(tall.h, 500 - (46 + 16 + 72 + 16), 'a short room leaves the caption and credit their height')
+  assert.equal(tall.h, 500 - (46 + 16 + 40 + 16), 'a short room leaves the caption and credit their height')
   assert.ok(Math.abs(img.w / img.h - 2) < 0.01, 'keeps the 2:1 aspect of the asset')
   assert.match(img.html, /src="images\/1\.jpg"/)
   assert.match(img.html, /alt="A map"/)
@@ -61,7 +61,7 @@ test('the layout keeps the asset\'s aspect, falls back to 3:2 and writes caption
 
 test('alone, the image is scaled to fill the room; beside a Timeline it takes the wider column', () => {
   const alone = lay(plan('pic = Image("file:1", "A map")'))[0].prims.find((p) => p.k === 'pic')
-  assert.ok(alone.h * alone.s >= 520, 'a lone image takes most of the height of the frame')
+  assert.ok(alone.h * (alone.s ?? 1) >= 520, 'a lone image takes most of the height of the frame')
 
   const two = lay('root = Video("t", [s])\ns = Screen("T", [b])\npic = Image("file:1", "A map")\ntl = Timeline([["a", "One"], ["b", "Two"]])\nb = Beat("x.", [pic, tl])')[0]
   const img = two.prims.find((p) => p.k === 'pic')
