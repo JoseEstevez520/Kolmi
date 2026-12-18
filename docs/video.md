@@ -177,6 +177,13 @@ behind the milestone (or the bar itself) takes the state and the texts only chan
 bad, off, strike; `backend/scripts/crop_plan.py` makes the crops): List, Compare, Diagram, Chart, Note, Timeline are single shapes with even margins.
 Table lights its key and its value as two cells with a gap by design.
 
+## Contrast, ring and scale rules (2026-12-18)
+
+`video/tests/contrast.test.mjs` computes the WCAG ratio of every text/background pair `look()` can draw, in the light and the dark theme: 4.5:1 in every state, 3:1 when focus dims it (type is
+26 px or larger). An image always sits on a light neutral (never the accent), whatever its state. `solid` on a small shape is the accent with its ink; on a large block (a table row, a card) it is a
+deeper tint with an accent ring and the normal ink; a bare label or a part of a card gets no ring (the card is the lit shape). Fit is checked by the width of the characters (`textFits`), not by a character count.
+Each beat is composed and scaled on its own, so a piece that is alone for a beat is large; a chain can run down instead of across when that lets it scale up.
+
 ## The page's own figures in a video (investigated 2026-12-18)
 
 What Kolmi already has: a page's `Figure` (Areas, Chips, Labels, Arrows: Vue parts of elastic-ui), `Chart`, `Diagram` (an SVG drawn by the drawing model from a brief and stored in the page's
