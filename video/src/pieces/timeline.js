@@ -19,26 +19,30 @@ export default {
     if (horizontal) {
       const pad = 130 // room for the first and last labels to sit inside the box
       const step = n > 1 ? (B.w - 2 * pad) / (n - 1) : 0
-      const axis = y + 30
-      prims.push({ k: `${name}.axis`, e: null, l: [B.x + pad, axis, B.x + pad + step * (n - 1), axis], c: '' })
+      const axis = y + 38
+      prims.push({ k: `${name}.axis`, e: null, l: [B.x + pad + 16, axis, B.x + pad + step * (n - 1) - 16, axis], c: '' })
       items.forEach(([id, label, detail], i) => {
         const cx = B.x + pad + step * i
         const slot = Math.min(2 * pad, Math.max(120, step - 24))
-        prims.push({ k: `${name}.${id}.dot`, e: `${name}.${id}`, x: cx - 16, y: axis - 16, w: 32, h: 32, t: '', c: 'pill' })
-        prims.push({ k: `${name}.${id}.label`, e: `${name}.${id}`, x: cx - slot / 2, y: axis + 34, w: slot, h: 56, t: label, c: 'text center' })
-        if (detail) prims.push({ k: `${name}.${id}.detail`, e: `${name}.${id}`, x: cx - slot / 2, y: axis + 92, w: slot, h: 44, t: detail, c: 'text center small muted' })
+        // One card behind the whole milestone takes the lit state, so a lit milestone is a single shape;
+        // the dot and the texts only change their ink (nofill).
+        prims.push({ k: `${name}.${id}.card`, e: `${name}.${id}`, x: cx - slot / 2 - 8, y: axis - 26, w: slot + 16, h: detail ? 176 : 124, t: '', c: 'card' })
+        prims.push({ k: `${name}.${id}.dot`, e: `${name}.${id}`, x: cx - 16, y: axis - 16, w: 32, h: 32, t: '', c: 'pill round nofill' })
+        prims.push({ k: `${name}.${id}.label`, e: `${name}.${id}`, x: cx - slot / 2, y: axis + 34, w: slot, h: 56, t: label, c: 'text center nofill' })
+        if (detail) prims.push({ k: `${name}.${id}.detail`, e: `${name}.${id}`, x: cx - slot / 2, y: axis + 92, w: slot, h: 44, t: detail, c: 'text center small muted nofill' })
       })
-      return { prims, height: 150 }
+      return { prims, height: 170 }
     }
-    const pitch = 110
-    prims.push({ k: `${name}.axis`, e: null, l: [B.x + 30, y + 28, B.x + 30, y + 28 + pitch * (n - 1)], c: '' })
+    const pitch = 116
+    prims.push({ k: `${name}.axis`, e: null, l: [B.x + 30, y + 44, B.x + 30, y + 12 + pitch * (n - 1)], c: '' })
     items.forEach(([id, label, detail], i) => {
       const top = y + i * pitch
-      prims.push({ k: `${name}.${id}.dot`, e: `${name}.${id}`, x: B.x + 14, y: top + 12, w: 32, h: 32, t: '', c: 'pill' })
-      prims.push({ k: `${name}.${id}.label`, e: `${name}.${id}`, x: B.x + 70, y: top, w: B.w - 70, h: 56, t: label, c: 'text' })
-      if (detail) prims.push({ k: `${name}.${id}.detail`, e: `${name}.${id}`, x: B.x + 70, y: top + 54, w: B.w - 70, h: 44, t: detail, c: 'text small muted' })
+      prims.push({ k: `${name}.${id}.card`, e: `${name}.${id}`, x: B.x, y: top - 6, w: B.w, h: detail ? 106 : 66, t: '', c: 'card' })
+      prims.push({ k: `${name}.${id}.dot`, e: `${name}.${id}`, x: B.x + 14, y: top + 12, w: 32, h: 32, t: '', c: 'pill round nofill' })
+      prims.push({ k: `${name}.${id}.label`, e: `${name}.${id}`, x: B.x + 70, y: top, w: B.w - 90, h: 56, t: label, c: 'text nofill' })
+      if (detail) prims.push({ k: `${name}.${id}.detail`, e: `${name}.${id}`, x: B.x + 70, y: top + 54, w: B.w - 90, h: 44, t: detail, c: 'text small muted nofill' })
     })
-    return { prims, height: pitch * (n - 1) + 100 }
+    return { prims, height: pitch * (n - 1) + 106 }
   },
   check(props, where, add) {
     const items = props.items ?? []

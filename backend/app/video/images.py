@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import html as _html
 import json
+import time
 import logging
 import re
 from dataclasses import dataclass
@@ -42,6 +43,7 @@ MAX_PIXELS = 40_000_000  # ~40 MP; enough for any photo we would show, not a dec
 COURSE_IMAGE_URL_SECONDS = 3600  # the vision pass reads it within the planning call
 
 SEARCH_LIMIT = 5  # per query, per source
+DOWNLOAD_TRIES = 4  # a 429 or 503 is retried, waiting as the server says
 CANDIDATE_CAP = 14  # the most candidates handed to the vision pass and then the model
 RATE_LIMIT_PAUSE = 0.1  # seconds between requests to the public APIs
 
@@ -74,7 +76,7 @@ def _plain(value: Any) -> str:
     return _html.unescape(_TAGS.sub("", str(value or ""))).strip()
 
 
-def _author(value: Any, limit: int = 60) -> str:
+def _author(value: Any, limit: int = 44) -> str:
     """The creator for the on-screen credit: plain text on one line, cut at a word if it runs long
     (Commons' Artist field sometimes holds a whole paragraph)."""
     text = " ".join(_plain(value).split())
@@ -430,12 +432,19 @@ def download(candidate_or_url: Candidate | str, dest_dir: Path, http: httpx.Clie
     own = http is None
     http = http or http_client()
     try:
-        with http.stream("GET", url) as response:
-            response.raise_for_status()
-            content_type = (response.headers.get("content-type") or "").split(";")[0].strip().lower()
-            if content_type and not content_type.startswith("image/"):
-                raise ValueError(f"{url} is not an image (content type {content_type!r})")
-            data = response.read()
+        # Wikimedia answers 429 when images are fetched in a burst; it says how long to wait.
+        for attempt in range(DOWNLOAD_TRIES):
+            with http.stream("GET", url) as response:
+                if response.status_code in (429, 503) and attempt + 1 < DOWNLOAD_TRIES:
+                    wait = response.headers.get("retry-after", "")
+                    time.sleep(min(float(wait) if wait.isdigit() else 3 * 2**attempt, 30))
+                    continue
+                response.raise_for_status()
+                content_type = (response.headers.get("content-type") or "").split(";")[0].strip().lower()
+                if content_type and not content_type.startswith("image/"):
+                    raise ValueError(f"{url} is not an image (content type {content_type!r})")
+                data = response.read()
+                break
     finally:
         if own:
             http.close()

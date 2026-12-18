@@ -11,7 +11,7 @@ const LIMITS = { id: 150, caption: 60 }
 const ROOM = 790 // the height the column offers when the box does not say (COLUMN.bottom - COLUMN.top)
 const GAP = 16
 const CAPTION_H = 46
-const CREDIT_H = 40
+const CREDIT_H = 72 // two lines of fine print: a long credit wraps instead of being cut
 const FALLBACK = { aspect: 3 / 2, credit: 'credit shown here' }
 
 const escAttr = (s) =>

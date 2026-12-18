@@ -550,7 +550,7 @@ def test_validate_plan_accepts_the_image_list_through_the_real_bundle():
 def test_a_long_creator_is_cut_to_fit_the_credit_line():
     long = "<b>This photo</b> was taken by a Wikimedia Commons user " + "who wrote a lot " * 20
     cut = images._author(long)
-    assert len(cut) <= 60 and cut.endswith("…") and "<" not in cut
+    assert len(cut) <= 44 and cut.endswith("…") and "<" not in cut
     assert images._author("Ana Pérez") == "Ana Pérez"
 
 
@@ -602,3 +602,19 @@ def _write(directory):
     path = directory / "x.png"
     path.write_bytes(b"\x89PNG\r\n\x1a\n")
     return path
+
+
+def test_a_429_from_the_image_host_is_retried_after_the_wait_it_asks_for(monkeypatch, tmp_path):
+    slept = []
+    monkeypatch.setattr(images.time, "sleep", lambda s: slept.append(s))
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            return httpx.Response(429, headers={"retry-after": "2"})
+        return httpx.Response(200, headers={"content-type": "image/png"}, content=_png(8, 8))
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    path, w, h = images.download("https://example.org/a.png", tmp_path, http)
+    assert (w, h) == (8, 8) and slept == [2.0, 2.0] and path.exists()

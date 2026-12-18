@@ -79,18 +79,22 @@ export function look(c, T) {
   if (has('item')) bg = T.item
   if (has('win')) bg = T.window
   if (has('image')) bg = T.box // an image's <img> covers the box; with no asset the grey shows through
+  const base = bg
   let fg = has('muted') ? T.muted : T.ink
   let op = 1
   let deco = 'none'
   let shadow = 'none'
   if (has('hi')) bg = T.hi
-  if (has('solid')) { bg = T.accent; fg = T['accent-ink'] }
+  if (has('solid')) { bg = T.accent; if (!has('bare')) fg = T['accent-ink'] }
   if (has('ok')) { bg = T.ok; fg = T['ok-ink'] }
   if (has('bad')) { bg = T.bad; fg = T['bad-ink'] }
   if (has('off')) op = 0.35
   if (has('dim')) op = Math.min(op, 0.62) // still readable: focus guides the eye, it does not hide
   if (has('hide')) op = 0
   if (has('strike')) { deco = 'line-through'; fg = T.muted }
+  // A piece that draws one element in several parts lights a single `card` behind them (its parts
+  // are `nofill`: they change ink only), so a lit element is one shape with the same margin all round.
+  if (has('nofill') || has('bare')) bg = base
   if (has('image') && has('solid')) shadow = `0 0 0 5px ${T.accent}` // the <img> covers the fill, so outline instead
   return { bg, fg, op, deco, shadow }
 }

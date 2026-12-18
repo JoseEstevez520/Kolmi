@@ -49,8 +49,8 @@ export default {
         const h = Math.max(2, (values[i] / max) * AREA)
         const id = `${name}#${l}`
         prims.push({ k: id, e: `${name}.${l}`, x: cx(i) - bw / 2, y: base - h, w: bw, h, t: '', c: 'box grow' })
-        prims.push({ k: `${id}.v`, e: `${name}.${l}`, x: cx(i) - slot / 2, y: base - h - 52, w: slot, h: 46, t: label(values[i]), c: 'text center count' })
-        prims.push({ k: `${id}.t`, e: `${name}.${l}`, x: cx(i) - slot / 2, y: base + 10, w: slot, h: 40, t: l, c: 'text center small muted' })
+        prims.push({ k: `${id}.v`, e: `${name}.${l}`, x: cx(i) - slot / 2, y: base - h - 52, w: slot, h: 46, t: label(values[i]), c: 'text center count bare' })
+        prims.push({ k: `${id}.t`, e: `${name}.${l}`, x: cx(i) - slot / 2, y: base + 10, w: slot, h: 40, t: l, c: 'text center small muted bare' })
       })
     } else {
       const px = (i) => cx(i)
@@ -61,8 +61,8 @@ export default {
       data.forEach(([l], i) => {
         const id = `${name}#${l}`
         prims.push({ k: id, e: `${name}.${l}`, x: px(i) - 14, y: py(values[i]) - 14, w: 28, h: 28, t: '', c: 'pill' })
-        prims.push({ k: `${id}.v`, e: `${name}.${l}`, x: px(i) - slot / 2, y: py(values[i]) - 66, w: slot, h: 46, t: label(values[i]), c: 'text center count' })
-        prims.push({ k: `${id}.t`, e: `${name}.${l}`, x: px(i) - slot / 2, y: base + 10, w: slot, h: 40, t: l, c: 'text center small muted' })
+        prims.push({ k: `${id}.v`, e: `${name}.${l}`, x: px(i) - slot / 2, y: py(values[i]) - 66, w: slot, h: 46, t: label(values[i]), c: 'text center count bare' })
+        prims.push({ k: `${id}.t`, e: `${name}.${l}`, x: px(i) - slot / 2, y: base + 10, w: slot, h: 40, t: l, c: 'text center small muted bare' })
       })
     }
     void MONO_SMALL

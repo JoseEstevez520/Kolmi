@@ -123,7 +123,7 @@ export const PIECES = {
   },
 
   Note(name, { text: t = '' }, y, B = COL) {
-    return { prims: [box(name, name, B.x, y, B.w, 90, esc(t), 'text eq')], height: 90 }
+    return { prims: [box(name, name, B.x, y, B.w, 90, esc(t), 'text eq padded')], height: 90 }
   },
 }
 
@@ -138,8 +138,9 @@ export function capacity(p) {
   const has = (w) => new RegExp(`(^| )${w}( |$)`).test(p.c)
   const mono = has('mono') || has('cod')
   const size = has('big') ? 60 : has('eq') ? 44 : has('small') ? 28 : has('fine') ? 26 : has('cod') ? 32 : has('mono') ? 31 : 32
-  const pad = has('cod') ? 18 : has('center') || has('text') || has('out') ? 12 : 40
-  return Math.floor((p.w - pad) / (size * (mono ? 0.6 : 0.56)))
+  const pad = has('cod') ? 18 : has('padded') ? 60 : has('center') || has('text') || has('out') ? 12 : 40
+  // Fine print (a credit) may take two lines.
+  return Math.floor(((p.w - pad) / (size * (mono ? 0.6 : 0.56))) * (has('fine') ? 2 : 1))
 }
 
 /** A set may add pieces: they are merged here by the registry (domains/index.js). */
@@ -321,7 +322,9 @@ export function layoutVideo(video, pieces = PIECES) {
   video.screens.forEach((screen, si) => {
     if (screen.code) return layoutScreen(screen, si, pieces, 1, out)
     const names = new Set(screen.beats.flatMap((b) => b.show.map((p) => p.id)))
-    const top = names.size <= 1 ? 2 : 1.6
+    // An image fills the room by itself; scaling the screen would only make its caption and credit eat the height.
+    const hasImage = screen.beats.some((b) => b.show.some((p) => p.kind === 'Image'))
+    const top = hasImage ? 1.3 : names.size <= 1 ? 2 : 1.6
     for (let s = top; s >= 1; s = Math.round((s - 0.1) * 10) / 10) {
       const tried = []
       layoutScreen(screen, si, pieces, s, tried)

@@ -7,23 +7,9 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { extname, join, normalize, resolve } from 'node:path'
 import puppeteer from 'puppeteer-core'
+import { findChrome } from './chrome.mjs'
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }
-
-function findChrome() {
-  if (process.env.CHROME_PATH) return process.env.CHROME_PATH
-  const base = join(homedir(), '.cache/hyperframes/chrome/chrome-headless-shell')
-  if (existsSync(base)) {
-    for (const version of readdirSync(base).sort().reverse()) {
-      const dir = join(base, version)
-      for (const sub of readdirSync(dir)) {
-        const exe = join(dir, sub, 'chrome-headless-shell')
-        if (existsSync(exe)) return exe
-      }
-    }
-  }
-  throw new Error('No Chrome found: set CHROME_PATH')
-}
 
 const dir = resolve(process.argv[2] ?? '.')
 const server = createServer((req, res) => {
