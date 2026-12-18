@@ -185,12 +185,20 @@ const REGIONS = {
   two: [{ x: 90, w: 840 }, { x: 990, w: 840 }],
 }
 
+/**
+ * Pieces whose point is a picture or a drawing: they take all the room they are given (the height of the
+ * frame), so a screen that has one is composed around it. A set registers its own with `registerFills`.
+ */
+export const FILLS = new Set(['Image'])
+export const registerFills = (...kinds) => kinds.forEach((k) => FILLS.add(k))
+
 /** Which region each of a screen's pieces (by name, in order of first appearance) takes. */
 export function compose(hasCode, names, kinds) {
   if (hasCode) return { regions: REGIONS.column, of: new Map(names.map((n) => [n, 0])) }
-  if (names.length <= 1) return { regions: REGIONS.one, of: new Map(names.map((n) => [n, 0])) }
-  // An image takes the larger share and everything else shares the narrow column beside it.
-  const images = names.filter((n) => kinds?.get(n) === 'Image')
+  // One piece alone: the middle of the frame, or nearly all of it when the piece is a picture.
+  if (names.length <= 1) return { regions: names.length && FILLS.has(kinds?.get(names[0])) ? [{ x: 100, w: 1720 }] : REGIONS.one, of: new Map(names.map((n) => [n, 0])) }
+  // A picture takes the larger share and everything else shares the narrow column beside it.
+  const images = names.filter((n) => FILLS.has(kinds?.get(n)))
   if (images.length === 1) {
     return { regions: [{ x: 100, w: 1060 }, { x: 1220, w: 620 }], of: new Map(names.map((n) => [n, n === images[0] ? 0 : 1])) }
   }
@@ -244,7 +252,7 @@ const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (reg
  * stage moves them from one composition to the other.
  */
 function layoutScreen(screen, si, pieces, scale, out) {
-  const hasImage = (b) => b.show.some((p) => p.kind === 'Image')
+  const hasImage = (b) => b.show.some((p) => FILLS.has(p.kind))
   if (screen.code || !screen.beats.some(hasImage)) return layoutRun(screen, si, pieces, scale, out)
   let run = []
   const flush = () => run.length && layoutRun({ ...screen, beats: run }, si, pieces, scale, out)
@@ -293,7 +301,7 @@ function layoutRun(screen, si, pieces, scale, out) {
         }
         const r = of.get(piece.id)
         const sc = regions[r].s ?? 1
-        const res = make(piece.id, piece.props ?? {}, ys[r] / sc, virtual(regions[r]))
+        const res = make(piece.id, piece.props ?? {}, ys[r] / sc, virtual(regions[r]), { marks: beat.mark ?? {} })
         // Keys follow the piece's identity; element ids (what a mark names) follow the name the plan gave it.
         for (const p of res.prims) {
           if (p.e && p.e.startsWith(piece.id + '.')) p.e = piece.name + p.e.slice(piece.id.length)
@@ -388,7 +396,7 @@ export function layoutVideo(video, pieces = PIECES) {
     if (screen.code) return layoutScreen(screen, si, pieces, 1, out)
     const names = new Set(screen.beats.flatMap((b) => b.show.map((p) => p.id)))
     // An image fills the room by itself; scaling the screen would only make its caption and credit eat the height.
-    const hasImage = screen.beats.some((b) => b.show.some((p) => p.kind === 'Image'))
+    const hasImage = screen.beats.some((b) => b.show.some((p) => FILLS.has(p.kind)))
     const top = hasImage ? 1.3 : names.size <= 1 ? 2 : 1.6
     for (let s = top; s >= 1; s = Math.round((s - 0.1) * 10) / 10) {
       const tried = []

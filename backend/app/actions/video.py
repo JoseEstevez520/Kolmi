@@ -31,9 +31,9 @@ class PlanVideoParams(BaseModel):
         ..., description="ID of the page, course, group or topic whose material the video should explain."
     )
     instruction: str = Field("", max_length=1000, description="Optional teaching goal or emphasis for the video.")
-    subject: Literal["general", "educational", "programming", "maths"] = Field(
+    subject: Literal["general", "educational", "programming", "maths", "history", "biology"] = Field(
         "general",
-        description="The page's subject: `programming` adds array transforms; `maths` adds equations and plots; `educational` and `general` use the base pieces.",
+        description="The page's subject: `programming` adds array transforms; `maths` adds equations and plots; `history` adds eras, people, chronicles and sources with large photos; `biology` adds a drawn cell, processes, comparisons and species cards; `educational` and `general` use the base pieces.",
     )
     images: bool = Field(
         True,

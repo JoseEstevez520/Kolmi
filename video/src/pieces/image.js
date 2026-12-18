@@ -17,31 +17,37 @@ const FALLBACK = { aspect: 3 / 2, credit: 'credit shown here' }
 const escAttr = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
+/**
+ * A picture in a box: the image fitted to the room left under its caption and credit (keeping its aspect),
+ * centred in the box's width, with the caption and credit as primitives under it. Other pieces that show a
+ * picture (a portrait beside facts, a photo with a date band) call this so they all treat images alike.
+ * Returns { prims, height, w, h } where w and h are the image's own size.
+ */
+export function placeImage(name, id, caption, x, y, boxW, boxH) {
+  const asset = getAsset(id)
+  const aspect = asset && asset.width > 0 && asset.height > 0 ? asset.width / asset.height : FALLBACK.aspect
+  const credit = asset?.credit || FALLBACK.credit
+  const under = (caption ? CAPTION_H + GAP : 0) + CREDIT_H + GAP
+  const h = Math.max(60, Math.min(boxH - under, boxW / aspect))
+  const w = h * aspect
+  const ix = x + (boxW - w) / 2
+  const prims = []
+  const src = asset?.src ? ` src="${escAttr(asset.src)}"` : ''
+  prims.push({ k: name, e: name, x: ix, y, w, h, html: src ? `<img${src} alt="${escAttr(caption || id)}">` : '', t: '', c: 'image zoom' })
+  let top = y + h + GAP
+  if (caption) {
+    prims.push({ k: `${name}.caption`, e: `${name}.caption`, x, y: top, w: boxW, h: CAPTION_H, t: caption, c: 'text small center' })
+    top += CAPTION_H + GAP
+  }
+  prims.push({ k: `${name}.credit`, e: null, x, y: top, w: boxW, h: CREDIT_H, t: credit, c: 'text fine muted center' })
+  return { prims, height: top + CREDIT_H - y, w, h }
+}
+
 export default {
   description: `A picture you name by an id you were given (file:123, commons:Name.jpg, openverse:<uuid>), never a URL. Ids "name" (the image) and "name.caption"; mark "name" solid to outline it. Id at most ${LIMITS.id} characters, caption at most ${LIMITS.caption}.`,
   props: () => z.object({ id: z.string(), caption: z.string().optional() }),
   layout(name, { id = '', caption = '' }, y, B = { x: 1085, w: 780, h: ROOM }) {
-    const asset = getAsset(id)
-    const aspect = asset && asset.width > 0 && asset.height > 0 ? asset.width / asset.height : FALLBACK.aspect
-    const credit = asset?.credit || FALLBACK.credit
-    // Fit inside the box keeping the aspect: the width bounds a wide image, the room left under the
-    // caption and the credit bounds a tall one. The image takes all the room it can, because the
-    // picture is the point of a screen that has one.
-    const under = (caption ? CAPTION_H + GAP : 0) + CREDIT_H + GAP
-    const h = Math.min((B.h ?? ROOM) - under, B.w / aspect)
-    const w = h * aspect
-    const x = B.x + (B.w - w) / 2
-    const prims = []
-    const src = asset?.src ? ` src="${escAttr(asset.src)}"` : ''
-    const alt = escAttr(caption || id)
-    prims.push({ k: name, e: name, x, y, w, h, html: src ? `<img${src} alt="${alt}">` : '', t: '', c: 'image zoom' })
-    let top = y + h + GAP
-    if (caption) {
-      prims.push({ k: `${name}.caption`, e: `${name}.caption`, x: B.x, y: top, w: B.w, h: CAPTION_H, t: caption, c: 'text small center' })
-      top += CAPTION_H + GAP
-    }
-    prims.push({ k: `${name}.credit`, e: null, x: B.x, y: top, w: B.w, h: CREDIT_H, t: credit, c: 'text fine muted center' })
-    return { prims, height: top + CREDIT_H - y }
+    return placeImage(name, id, caption, B.x, y, B.w, B.h ?? ROOM)
   },
   check(props, where, add, ctx) {
     const id = props?.id ?? ''

@@ -79,6 +79,16 @@ export function look(c, T) {
   if (has('item')) bg = T.item
   if (has('win')) bg = T.window
   if (has('image')) bg = T.box // an image's <img> covers the box; with no asset the grey shows through
+  // `part`: a drawn shape (an organelle, a region) that is coloured, not boxed: its svg uses currentColor, so a
+  // lit part takes the accent (or the state's colour) and the rest sit in quiet tints. No box fill.
+  if (has('part')) {
+    let ink = T['item-border']
+    if (has('hi')) ink = T.hi
+    if (has('solid')) ink = T.accent
+    if (has('ok')) ink = T['ok-ink']
+    if (has('bad')) ink = T['bad-ink']
+    return { bg: 'rgba(0,0,0,0)', fg: ink, op: has('off') ? 0.35 : has('dim') ? 0.62 : has('hide') ? 0 : 1, deco: 'none', shadow: 'none' }
+  }
   const base = bg
   let fg = has('muted') ? T.muted : T.ink
   let op = 1

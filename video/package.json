@@ -12,7 +12,7 @@
     "build:validator:kolmi": "OUT_DIR=../backend/app/video vite build -c vite.validator.config.js",
     "bench": "node bench/run.mjs",
     "prompt": "node scripts/prompt.mjs",
-    "prompt:kolmi": "node scripts/prompt.mjs ../backend/app/agents/openui --subjects general,educational,programming,maths",
+    "prompt:kolmi": "node scripts/prompt.mjs ../backend/app/agents/openui --subjects general,educational,programming,maths,history,biology",
     "validate": "node scripts/validate.mjs"
   },
   "dependencies": {

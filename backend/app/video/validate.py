@@ -16,7 +16,7 @@ from typing import Any
 
 HERE = Path(__file__).parent
 PROMPTS = HERE.parent / "agents" / "openui"
-SUBJECTS = ("general", "educational", "programming", "maths")
+SUBJECTS = ("general", "educational", "programming", "maths", "history", "biology")
 TIMEOUT_MS = 5000
 
 # MiniRacer's V8 isolates can crash when used concurrently in one process.
