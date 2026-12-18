@@ -144,8 +144,8 @@ export function capacity(p) {
   const mono = has('mono') || has('cod')
   const size = has('big') ? 60 : has('eq') ? 44 : has('small') ? 28 : has('fine') ? 26 : has('cod') ? 32 : has('mono') ? 31 : 32
   const pad = has('ico-in') ? 94 : has('cod') ? 18 : has('padded') ? 60 : has('center') || has('text') || has('out') ? 12 : 40
-  // Fine print (a credit) may take two lines.
-  return Math.floor(((p.w - pad) / (size * (mono ? 0.6 : 0.56))) * (has('fine') ? 2 : 1))
+  // A box tall enough for several lines (fine print, a quotation) holds that many lines of text.
+  return Math.floor(((p.w - pad) / (size * (mono ? 0.6 : 0.56))) * Math.max(1, Math.floor(p.h / (size * 1.35))))
 }
 
 /** A set may add pieces: they are merged here by the registry (domains/index.js). */
