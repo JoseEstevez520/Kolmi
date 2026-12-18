@@ -66,19 +66,19 @@ function tokens() {
   const css = getComputedStyle(document.documentElement)
   const t = (name) => css.getPropertyValue(`--v-${name}`).trim()
   return Object.fromEntries(
-    ['bg', 'ink', 'muted', 'box', 'pill', 'item', 'item-border', 'window', 'line', 'accent', 'accent-ink', 'hi', 'bad', 'bad-ink', 'ok', 'ok-ink'].map((n) => [n, t(n)]),
+    ['bg', 'ink', 'muted', 'box', 'pill', 'item', 'item-border', 'window', 'line', 'accent', 'accent-ink', 'hi', 'hi-strong', 'bad', 'bad-ink', 'ok', 'ok-ink'].map((n) => [n, t(n)]),
   )
 }
 
 /** What a prim looks like for its classes: background, text colour, opacity, text decoration, outline. */
-export function look(c, T) {
+export function look(c, T, area = 0) {
   const has = (w) => new RegExp(`(^| )${w}( |$)`).test(c)
   let bg = 'rgba(0,0,0,0)'
   if (has('box')) bg = T.box
   if (has('pill')) bg = T.pill
   if (has('item')) bg = T.item
   if (has('win')) bg = T.window
-  if (has('image')) bg = T.box // an image's <img> covers the box; with no asset the grey shows through
+  if (has('image')) bg = T.window // an image's <img> covers the box; what is transparent in it (a PNG, an SVG) shows this light neutral, in every state
   // `part`: a drawn shape (an organelle, a region) that is coloured, not boxed: its svg uses currentColor, so a
   // lit part takes the accent (or the state's colour) and the rest sit in quiet tints. No box fill.
   if (has('part')) {
@@ -94,12 +94,18 @@ export function look(c, T) {
   let op = 1
   let deco = 'none'
   let shadow = 'none'
-  if (has('hi')) bg = T.hi
-  if (has('solid')) { bg = T.accent; if (!has('bare')) fg = T['accent-ink'] }
-  if (has('ok')) { bg = T.ok; fg = T['ok-ink'] }
-  if (has('bad')) { bg = T.bad; fg = T['bad-ink'] }
+  const image = has('image')
+  if (has('hi') && !image) bg = T.hi
+  // `solid` is the strong light. On a small shape (a pill, a chip) it is the accent with its ink; on a large block (a table row, a card)
+  // that colour would shout, so it is a deeper tint with an accent ring and the normal ink.
+  const big = area > 12000 || has('nofill') // the parts of a card follow their card, which is always large
+  if (has('solid') && !image) {
+    if (big) { bg = T['hi-strong']; shadow = `inset 0 0 0 4px ${T.accent}` } else { bg = T.accent; if (!has('bare')) fg = T['accent-ink'] }
+  }
+  if (has('ok') && !image) { bg = T.ok; fg = T['ok-ink'] }
+  if (has('bad') && !image) { bg = T.bad; fg = T['bad-ink'] }
   if (has('off')) op = 0.35
-  if (has('dim')) op = Math.min(op, 0.62) // still readable: focus guides the eye, it does not hide
+  if (has('dim')) op = Math.min(op, 0.8) // still readable: focus guides the eye, it does not hide
   if (has('hide')) op = 0
   if (has('strike')) { deco = 'line-through'; fg = T.muted }
   // A piece that draws one element in several parts lights a single `card` behind them (its parts
@@ -139,7 +145,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
   // `scale` is the screen's scale (positions are final, the box is virtual and grows from its corner).
   const boxProps = (p) => ({ left: p.x, top: p.y, width: p.w, height: p.h, scale: p.s || 1 })
   const paint = (p) => {
-    const s = look(p.c, T)
+    const s = look(p.c, T, p.w * p.h * (p.s || 1) ** 2)
     return p.l ? { stroke: /\bhi\b|\bsolid\b/.test(p.c) ? T.accent : T.line, opacity: s.op } : { backgroundColor: s.bg, color: s.fg, opacity: s.op, textDecoration: s.deco, boxShadow: s.shadow }
   }
   const content = (p) => p.html ?? p.t

@@ -62,12 +62,14 @@ export const PIECES = {
   },
 
   Table(name, { title = '', rows = [] }, y, B = COL) {
+    // Monospace is for what is code (a name with a dot or brackets, camelCase, a quoted string, a bare number); plain words and ids stay in the text face.
+    const codey = (v) => (/[._\[\](){}=$"'`<>;]|^[a-z]+[A-Z]|^-?\d+(\.\d+)?$/.test(String(v)) ? ' mono' : '')
     const prims = [text(`${name}.title`, `${name}.title`, B.x, y, title, 'muted', B.w)]
     // The key column grows with its longest key (a column of short keys keeps the reference's 250 px).
     const kw = Math.min(310, Math.max(250, MONO * Math.max(1, ...rows.map((r) => String(r[0]).length)) + 40))
     rows.forEach(([a, b], i) => {
-      prims.push(box(`${name}.${a}k`, `${name}.${a}`, B.x, y + 66 + i * 76, kw, 66, a, 'box mono'))
-      prims.push(box(`${name}.${a}`, `${name}.${a}`, B.x + kw + 8, y + 66 + i * 76, B.w - kw - 8, 66, b, 'box mono'))
+      prims.push(box(`${name}.${a}k`, `${name}.${a}`, B.x, y + 66 + i * 76, kw, 66, a, `box${codey(a)}`))
+      prims.push(box(`${name}.${a}`, `${name}.${a}`, B.x + kw + 8, y + 66 + i * 76, B.w - kw - 8, 66, b, `box${codey(b)}`))
     })
     return { prims, height: 66 + rows.length * 76 - 10 }
   },
@@ -140,13 +142,28 @@ const item = (s) => { const [a, ...b] = String(s).split(' | '); return esc(a) + 
 // How many characters fit on one line of a primitive, from its class: font size and advance (JetBrains
 // Mono is 0.6 em wide, Inter about 0.56 em on average) against the box's width minus its padding.
 // An estimate the validator can run without a browser; the stage measures the real thing before rendering.
-export function capacity(p) {
+function fontOf(p) {
   const has = (w) => new RegExp(`(^| )${w}( |$)`).test(p.c)
   const mono = has('mono') || has('cod')
   const size = has('big') ? 60 : has('eq') ? 44 : has('small') ? 28 : has('fine') ? 26 : has('cod') ? 32 : has('mono') ? 31 : 32
   const pad = has('ico-in') ? 94 : has('cod') ? 18 : has('padded') ? 60 : has('center') || has('text') || has('out') ? 12 : 40
   // A box tall enough for several lines (fine print, a quotation) holds that many lines of text.
-  return Math.floor(((p.w - pad) / (size * (mono ? 0.6 : 0.56))) * Math.max(1, Math.floor(p.h / (size * 1.35))))
+  return { mono, size, pad, lines: Math.max(1, Math.floor(p.h / (size * 1.35))) }
+}
+
+export function capacity(p) {
+  const { mono, size, pad, lines } = fontOf(p)
+  return Math.floor(((p.w - pad) / (size * (mono ? 0.6 : 0.56))) * lines)
+}
+
+// Inter's advance by kind of character, in ems (digits and capitals are wider than the lowercase average).
+const em = (ch) => (/[A-ZÁÉÍÓÚÑÜ]/.test(ch) ? 0.69 : /[0-9]/.test(ch) ? 0.62 : /[–—=+<>%&@#]/.test(ch) ? 0.66 : /[ .,:;'!|il]/.test(ch) ? 0.3 : /[mwMW]/.test(ch) ? 0.85 : 0.56)
+
+/** Whether a text, as written, fits its box: the width of its characters against the box's width times the lines it can hold. */
+export function textFits(p, plain) {
+  const { mono, size, pad, lines } = fontOf(p)
+  const width = mono ? [...plain].length * size * 0.6 : [...plain].reduce((sum, ch) => sum + em(ch) * size, 0)
+  return width <= (p.w - pad) * lines * (lines > 1 ? 0.92 : 1)
 }
 
 /** A set may add pieces: they are merged here by the registry (domains/index.js). */
@@ -259,7 +276,9 @@ export function resolveIdentity(video) {
 }
 
 // The room a piece is given, in its own (unscaled) units; `h` is what an image fills.
-const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (region.s ?? 1), h: (region.h ?? FREE_BOTTOM - COLUMN.top) / (region.s ?? 1) })
+// `stack` asks a piece that can lay itself out across or down to go down (a lone chain whose texts leave no room to scale across).
+let STACK = false
+const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (region.s ?? 1), h: (region.h ?? FREE_BOTTOM - COLUMN.top) / (region.s ?? 1), stack: STACK })
 
 /**
  * A screen with an image is composed run by run: the beats that show the image get the image and its
@@ -343,7 +362,7 @@ function layoutRun(screen, si, pieces, scale, out) {
         if (p.l || p.html || !p.t) continue
         const max = capacity(p)
         const plain = String(p.t).replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, ' ')
-        if (plain.length > max) problems.push(`"${plain.slice(0, 24)}" is ${plain.length} characters and its box holds ${max}: shorten it (${p.k})`)
+        if (plain.length > max || !textFits(p, plain)) problems.push(`"${plain.slice(0, 24)}" is ${plain.length} characters and its box holds ${max}: shorten it (${p.k})`)
       }
       problems.push(...overlaps(prims))
       const bottom = Math.max(...ys) - COLUMN.gap
@@ -419,14 +438,25 @@ export function layoutVideo(video, pieces = PIECES) {
     // An image fills the room by itself; scaling the screen would only make its caption and credit eat the height.
     const hasImage = screen.beats.some((b) => b.show.some((p) => FILLS.has(p.kind)))
     const top = hasImage ? (names.size <= 1 ? 1 : 1.8) : names.size <= 1 ? 2.6 : 1.6
-    for (let s = top; s >= 1; s = Math.round((s - 0.1) * 10) / 10) {
-      const tried = []
-      layoutScreen(screen, si, pieces, s, tried)
-      if (s === 1 || !tried.some((b) => b.problems.some((m) => SCALE_PROBLEM.test(m)))) {
-        out.push(...tried)
-        return
+    const search = (stack) => {
+      STACK = stack
+      try {
+        for (let s = top; s >= 1; s = Math.round((s - 0.1) * 10) / 10) {
+          const tried = []
+          layoutScreen(screen, si, pieces, s, tried)
+          if (s === 1 || !tried.some((b) => b.problems.some((m) => SCALE_PROBLEM.test(m)))) return { s, tried }
+        }
+      } finally {
+        STACK = false
       }
     }
+    let best = search(false)
+    // A piece that can run down instead of across may reach a larger scale that way (long texts across leave no room to grow).
+    if (best.s < top - 0.05) {
+      const down = search(true)
+      if (down.s >= best.s + 0.3) best = down
+    }
+    out.push(...best.tried)
   })
   return out
 }

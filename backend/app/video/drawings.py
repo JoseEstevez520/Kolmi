@@ -26,14 +26,15 @@ log = logging.getLogger(__name__)
 MAX_DRAWINGS = 4
 _VIEWBOX = re.compile(r"viewBox\s*=\s*[\"']\s*([-\d.]+)[ ,]+([-\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)\s*[\"']", re.I)
 
-# The app's own tokens (light theme) and the classes elastic-ui's diagrams use, written out.
+# The app's own tokens (light theme) and the classes elastic-ui's diagrams use, written out. The type is about a
+# quarter larger than on the page (16 and 15 instead of 13 and 12): a video is read from further away.
 _CSS = """
 svg{--color-bg:#fff;--color-fg:#171717;--color-fg-secondary:#52525b;--color-fg-muted:#71717a;--color-fg-faint:#a1a1aa;
 --color-border:#e4e4e7;--color-border-strong:#a1a1aa;--color-accent:#2563eb;--color-success:#16a34a;--color-warning:#d97706;
 --color-danger:#dc2626;--radius-md:8px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 .diagram-part{fill:color-mix(in oklab,var(--diagram-color,var(--color-accent)) 14%,#fff);stroke:none;rx:var(--radius-md);ry:var(--radius-md)}
-.diagram-label{fill:color-mix(in oklab,var(--diagram-color,var(--color-accent)) 75%,var(--color-fg));font-size:13px;font-weight:600}
-.diagram-text{fill:var(--color-fg-secondary);font-size:12px}
+.diagram-label{fill:color-mix(in oklab,var(--diagram-color,var(--color-accent)) 75%,var(--color-fg));font-size:16px;font-weight:600}
+.diagram-text{fill:var(--color-fg-secondary);font-size:15px}
 .diagram-line{fill:none;stroke:var(--color-border-strong);stroke-width:1;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .diagram-quiet{fill:none;stroke:var(--color-fg-faint);stroke-width:1;stroke-dasharray:4 4;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .diagram-emphasis{fill:none;stroke:var(--diagram-color,var(--color-accent));stroke-width:2.75;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}

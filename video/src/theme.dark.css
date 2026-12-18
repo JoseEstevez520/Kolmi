@@ -2,7 +2,7 @@
 :root {
   --v-bg: #0f1115;
   --v-ink: #f3f4f6;
-  --v-muted: #8b909c;
+  --v-muted: #c6cbd9;
   --v-box: #1b1e26;
   --v-pill: #232733;
   --v-item: #151821;
@@ -12,6 +12,7 @@
   --v-accent: #6b8cff;
   --v-accent-ink: #0b0d12;
   --v-hi: #26305a;
+  --v-hi-strong: #3a4a8a;
   --v-bad: #4a1f24;
   --v-bad-ink: #ff9aa2;
   --v-ok: #1d3a28;

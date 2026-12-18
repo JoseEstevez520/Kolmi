@@ -65,7 +65,7 @@ const Process = {
     const slot = (B.w + 52) / n - 52
     // Choose the direction at full size. The engine can then scale down to fit long labels.
     const fullSlot = (B.w * 735 / (B.h ?? 735) + 52) / n - 52
-    const across = B.w / (B.h ?? 735) > 1.4 && steps.every(([, label = '', detail = '']) =>
+    const across = !B.stack && B.w / (B.h ?? 735) > 1.4 && steps.every(([, label = '', detail = '']) =>
       fullSlot >= Math.max(130, label.length * 19 + 40, detail.length * 16 + 40))
     const compact = !across && n === 6 && inputs.length && outputs.length
     const gap = across ? 52 : compact ? 22 : 26
