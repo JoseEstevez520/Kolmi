@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { checkIcon, iconSvg } from '../engine/icons.js'
+import { codey } from '../engine/codey.js'
 
 // Boxes and arrows for a process or a system. The engine places the boxes in layers (a node sits one
 // layer after the last node that points to it), left to right in a wide region and top to bottom in a
@@ -94,7 +95,7 @@ export default {
     }
     for (const n of nodes) {
       const p = pos.get(n[0])
-      prims.push({ k: `${name}.${n[0]}`, e: `${name}.${n[0]}`, x: p.x, y: p.y, w: p.w, h: H, t: n[1], html: iconSvg(n[2]) ? `${iconSvg(n[2])}<span>${n[1].replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>` : undefined, c: 'pill mono center' })
+      prims.push({ k: `${name}.${n[0]}`, e: `${name}.${n[0]}`, x: p.x, y: p.y, w: p.w, h: H, t: n[1], html: iconSvg(n[2]) ? `${iconSvg(n[2])}<span>${n[1].replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>` : undefined, c: `pill${codey(n[1])} center` })
     }
     let back = false
     const loops = []

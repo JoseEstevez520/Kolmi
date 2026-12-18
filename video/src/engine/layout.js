@@ -8,6 +8,7 @@
 // Left: the title (top) and the side piece (code). Right: the beat's pieces, stacked from the top.
 // Bottom: the subtitle. Same grid as the reference this was modelled on.
 
+import { codey } from './codey.js'
 import { getAsset } from './assets.js'
 import { iconSvg } from './icons.js'
 
@@ -62,8 +63,6 @@ export const PIECES = {
   },
 
   Table(name, { title = '', rows = [] }, y, B = COL, ctx = {}) {
-    // Monospace is for what is code (a name with a dot or brackets, camelCase, a quoted string, a bare number); plain words and ids stay in the text face.
-    const codey = (v) => (/[._\[\](){}=$"'`<>;]|^[a-z]+[A-Z]|^-?\d+(\.\d+)?$/.test(String(v)) ? ' mono' : '')
     // A title that only repeats the screen's own is left out.
     const same = String(title).trim().toLowerCase() === String(ctx.screenTitle ?? '').trim().toLowerCase()
     const prims = same ? [] : [text(`${name}.title`, `${name}.title`, B.x, y, title, 'muted', B.w)]
@@ -237,6 +236,11 @@ export function compose(hasCode, names, kinds, aspects = new Map()) {
     // to a photo is large instead of a narrow strip.
     const pw = Math.round(Math.max(720, Math.min(1040, (FREE_BOTTOM - 100 - 120) * aspect))) // at least wide enough for the caption under a tall picture
     return { regions: [{ x: 100, w: pw }, { x: 100 + pw + 60, w: 1820 - (100 + pw + 60) }], of }
+  }
+  // A single line of text (a Note) beside another piece takes a narrow column, so the other piece keeps the room.
+  const notes = names.filter((n) => kinds?.get(n) === 'Note')
+  if (names.length === 2 && notes.length === 1) {
+    return { regions: [{ x: 90, w: 1000 }, { x: 1110, w: 730 }], of: new Map(names.map((n) => [n, n === notes[0] ? 1 : 0])) }
   }
   const half = Math.ceil(names.length / 2)
   return { regions: REGIONS.two, of: new Map(names.map((n, i) => [n, names.length === 2 ? i : i < half ? 0 : 1])) }

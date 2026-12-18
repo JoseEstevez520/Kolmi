@@ -95,6 +95,9 @@ def _author(value: Any, limit: int = 44) -> str:
     text = _LEAD.sub("", text).strip()
     text = _BOILER.sub("", text).strip()
     text = _ORIGINAL.sub("", text).strip(" ,;:-")
+    # Commons' Artist field sometimes starts with the file's own name ("Chloroplast-new.jpg : User:Ollin").
+    text = re.sub(r"^\S+\.(?:jpe?g|png|svg|webp|gif|tiff?)\s*:\s*", "", text, flags=re.I)
+    text = re.sub(r"^User\s*:\s*", "", text, flags=re.I).strip()
     text = re.sub(r"\s*(\.{3}|…)+\s*$", "", text).strip()
     twice = _TWICE.match(text)
     if twice:

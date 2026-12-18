@@ -554,6 +554,7 @@ def test_a_long_creator_is_cut_to_fit_the_credit_line():
     assert len(cut) <= 44 and "…" not in cut and "<" not in cut
     assert images._author("Ana Pérez") == "Ana Pérez"
     assert images._author("Alvaro qc by the origonal work of…") == "Alvaro qc"
+    assert images._author("Chloroplast-new.jpg : User:Ollin") == "Ollin"
     assert images._author("Ana Pérez, derivative work: Luis…") == "Ana Pérez,"[:-1]
 
 
