@@ -139,6 +139,8 @@ def find_images(llm, vision, client, node_id: int, title: str, content: str, *, 
     candidates = candidates[: images.CANDIDATE_CAP]
     if not candidates:
         return []
+    # The frame is wide: pictures wider than tall are looked at first, so they take the places of a short list.
+    candidates.sort(key=lambda c: 0 if c.width >= 1.15 * c.height else 1)
     if vision is None:
         log.info("no vision pass; keeping %d candidates by licence and title", len(candidates))
         return candidates[:limit]
@@ -150,6 +152,9 @@ def find_images(llm, vision, client, node_id: int, title: str, content: str, *, 
             kept.append(candidate)
             if len(kept) >= limit:
                 break
+    # A tall picture would be a narrow strip in a wide frame: with wide ones to choose from, leave it out.
+    if any(c.width >= 1.15 * c.height for c in kept):
+        kept = [c for c in kept if c.width >= 0.8 * c.height]
     return kept
 
 
@@ -183,7 +188,9 @@ def plan_video(llm, *, title: str, content: str, instruction: str, subject: str 
             "each period, person, place or object its own screen with its own picture, written as the first "
             "thing in the beat that speaks of it; one Image per screen, never an id not in the list, never "
             "as filler, and a screen with no good picture simply has none. What stands beside a picture "
-            "is large only when it is short: list items and notes of about 20 characters at most."
+            "is large only when it is short: list items and notes of about 20 characters at most. A caption says "
+            "only what the picture's description says or what anyone can see: never name a species, place or "
+            "person the description does not name."
         )
         if any(c.id.startswith("diagram:") for c in images):
             brief += (

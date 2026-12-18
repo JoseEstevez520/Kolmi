@@ -106,6 +106,10 @@ export function validatePlan(source, subject = 'general', ctx = {}) {
       if (!beat.say.trim()) add(where, 'It says nothing: every beat is a sentence of narration')
       if (beat.say.length > L.say) add(where, `It says ${beat.say.length} characters; at most ${L.say}. One or two short sentences per beat`)
       if (/[`#*_<>{}[\]|\\]|https?:\/\//.test(beat.say)) add(where, 'It has symbols that cannot be read aloud (markup, code, links); say it in words')
+      // A beat that looks exactly like the one before it leaves the viewer with nothing to follow while the voice goes on.
+      const before = bi ? screen.beats[bi - 1] : null
+      const sameLook = (a, b) => JSON.stringify([a.show.map((p) => [p.id, p.props]), a.hl, a.mark]) === JSON.stringify([b.show.map((p) => [p.id, p.props]), b.hl, b.mark])
+      if (before && sameLook(beat, before)) add(where, 'It shows exactly what the beat before it showed: light something else, show another piece, or join the two sentences in one beat')
       if (beat.show.length > 4) add(where, `${beat.show.length} pieces at once; at most 4`)
       beat.show.forEach((piece) => {
         if (!piece.named) add(where, `A ${piece.kind} written inline has no name, so it cannot keep its place between beats; write it as name = ${piece.kind}(...) and use the name`)

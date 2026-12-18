@@ -42,10 +42,10 @@ MAX_DIMENSION = 16_000  # a side, decoded from the header alone
 MAX_PIXELS = 40_000_000  # ~40 MP; enough for any photo we would show, not a decompression bomb
 COURSE_IMAGE_URL_SECONDS = 3600  # the vision pass reads it within the planning call
 
-SEARCH_LIMIT = 5  # per query, per source
+SEARCH_LIMIT = 8  # per query, per source
 SEARCH_TRIES = 4  # the same, for a search
 DOWNLOAD_TRIES = 5  # a 429 or 503 is retried, waiting as the server says
-CANDIDATE_CAP = 14  # the most candidates handed to the vision pass and then the model
+CANDIDATE_CAP = 20  # the most candidates handed to the vision pass and then the model
 RATE_LIMIT_PAUSE = 0.1  # seconds between requests to the public APIs
 DOWNLOAD_PAUSE = 1.0  # between downloads of images (Wikimedia answers a burst with 429)
 

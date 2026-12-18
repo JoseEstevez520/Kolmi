@@ -96,17 +96,19 @@ export function look(c, T, area = 0) {
   let fg = has('muted') ? T.muted : T.ink
   let op = 1
   let deco = 'none'
-  let shadow = 'none'
+  // An unlit `item` keeps its hairline border (the class draws it; an inline `none` would erase it after the first change).
+  let shadow = has('item') ? `inset 0 0 0 2px ${T['item-border']}` : 'none'
   const image = has('image')
-  if (has('hi') && !image) bg = T.hi
+  if (has('hi') && !image) { bg = T.hi; shadow = 'none' }
   // `solid` is the strong light. On a small shape (a pill, a chip) it is the accent with its ink; on a large block (a table row, a card)
   // that colour would shout, so it is a deeper tint with an accent ring and the normal ink.
   const big = area > 12000 || has('nofill') // the parts of a card follow their card, which is always large
   if (has('solid') && !image) {
+    shadow = 'none'
     if (big) { bg = T['hi-strong']; if (!has('bare') && !has('nofill')) shadow = `inset 0 0 0 4px ${T.accent}` } else { bg = T.accent; if (!has('bare')) fg = T['accent-ink'] }
   }
-  if (has('ok') && !image) { bg = T.ok; fg = T['ok-ink'] }
-  if (has('bad') && !image) { bg = T.bad; fg = T['bad-ink'] }
+  if (has('ok') && !image) { bg = T.ok; fg = T['ok-ink']; shadow = 'none' }
+  if (has('bad') && !image) { bg = T.bad; fg = T['bad-ink']; shadow = 'none' }
   if (has('off')) op = 0.35
   if (has('dim')) op = Math.min(op, 0.8) // still readable: focus guides the eye, it does not hide
   if (has('hide')) op = 0

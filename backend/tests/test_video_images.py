@@ -694,3 +694,23 @@ def test_an_image_used_by_a_figure_card_counts_as_used():
     source = 'root = Video("T", [s])\nfig = Figure("commons:A.jpg", "Ana", "Role", "1-2")\nimg = Image("file:3", "x")'
     used = video_agent._used_image_ids(source)
     assert "commons:A.jpg" in used and "file:3" in used
+
+
+def test_wide_pictures_come_first_and_tall_ones_are_left_out_when_wide_ones_exist():
+    def cand(id_, w, h):
+        return images.Candidate(id=id_, title=id_, description="", width=w, height=h, mime="image/jpeg", license="CC0", author="", page_url="", thumb_url="u", origin="commons")
+
+    pool = [cand("tall", 600, 900), cand("wide", 1600, 900), cand("square", 800, 800)]
+    llm = SimpleNamespace(complete_json=lambda *a, **k: {"queries": ["x"], "language": "es"})
+    monkey = pytest.MonkeyPatch()
+    monkey.setattr(images, "course_images", lambda *a, **k: pool)
+    monkey.setattr(images, "descendant_ids", lambda *a, **k: [])
+    monkey.setattr(images, "search_commons", lambda *a, **k: [])
+    monkey.setattr(images, "search_openverse", lambda *a, **k: [])
+    monkey.setattr(images, "RATE_LIMIT_PAUSE", 0)
+    monkey.setattr(images, "DOWNLOAD_PAUSE", 0)
+    try:
+        kept = video_agent.find_images(llm, lambda topic, c, *a: {"ok": True}, None, 1, "T", "text")
+    finally:
+        monkey.undo()
+    assert [c.id for c in kept] == ["wide", "square"]
