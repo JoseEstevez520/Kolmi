@@ -180,6 +180,12 @@ def plan_video(llm, *, title: str, content: str, instruction: str, subject: str 
             "thing in the beat that speaks of it; one Image per screen, never an id not in the list, never "
             "as filler, and a screen with no good picture simply has none."
         )
+        if any(c.id.startswith("diagram:") for c in images):
+            brief += (
+                '\nIds that start with "diagram:" are figures the course page already draws, with their words '
+                "on them: show one, whole and large, on the screen that explains the same idea, instead of "
+                "drawing it again with a Diagram of your own."
+            )
         ids = [c.id for c in images]
     user, errors, corrections = brief, [], []
     for attempt in range(1, MAX_ATTEMPTS + 1):

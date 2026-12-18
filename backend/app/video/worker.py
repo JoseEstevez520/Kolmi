@@ -58,7 +58,12 @@ def _images_for_render(client, job_id: int, images_meta: dict[str, Any], work: P
                 except Exception:
                     path = None
             if path is None:
-                if meta.get("origin") == "course":
+                if meta.get("origin") == "page":
+                    # The page's own figure: its SVG travels with the plan; kept like any picture.
+                    ext = "svg"
+                    path = dest / f"{n}.svg"
+                    path.write_text(str(meta["svg"]), encoding="utf-8")
+                elif meta.get("origin") == "course":
                     data = files_bucket.download(meta["download_url"])
                     mime, _ = images.validate_image(data)
                     ext = images.MIME_TO_EXT[mime].lstrip(".")
@@ -72,7 +77,7 @@ def _images_for_render(client, job_id: int, images_meta: dict[str, Any], work: P
                 bucket.upload(
                     f"jobs/{job_id}/images/{n}.{ext}",
                     path.read_bytes(),
-                    {"content-type": images.EXT_TO_MIME[f".{ext}"], "upsert": "true"},
+                    {"content-type": {**images.EXT_TO_MIME, ".svg": "image/svg+xml"}[f".{ext}"], "upsert": "true"},
                 )
                 meta["ext"] = ext
             meta["credit"] = images.credit(meta)

@@ -19,7 +19,7 @@ from .. import route_videos as rv
 from ..agents.client import get_llm
 from ..agents.video import PlanFailed, find_images, plan_video
 from ..auth import Context
-from ..video import images, jobs
+from ..video import drawings, images, jobs
 from ..video.material import material_of
 from .registry import action
 
@@ -66,6 +66,7 @@ def _image_stages(candidates: list) -> dict[str, dict]:
             # Course images are read from their bucket key; the others download their thumbnail.
             "download_url": candidate.page_url if candidate.origin == "course" else candidate.thumb_url,
             "origin": candidate.origin,
+            **({"svg": candidate.svg} if candidate.origin == "page" else {}),
         }
     return out
 
@@ -95,6 +96,14 @@ def plan_educational_video(ctx: Context, params: PlanVideoParams):
         except Exception as exc:  # images never fail the plan: log and plan without them
             log.warning("could not find images for node %s: %s", params.node_id, exc)
             approved = None
+    # The figures the page already draws are offered as pictures too (they need no search or judge).
+    try:
+        drawn = drawings.page_drawings(ctx.client, params.node_id)
+    except Exception as exc:  # a figure that cannot be read is simply not offered
+        log.warning("could not read the page's figures for node %s: %s", params.node_id, exc)
+        drawn = []
+    if drawn:
+        approved = [*drawn, *(approved or [])]
     try:
         plan = plan_video(
             get_llm(),

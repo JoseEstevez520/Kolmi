@@ -26,9 +26,9 @@ const escAttr = (s) =>
 export function placeImage(name, id, caption, x, y, boxW, boxH) {
   const asset = getAsset(id)
   const aspect = asset && asset.width > 0 && asset.height > 0 ? asset.width / asset.height : FALLBACK.aspect
-  const credit = asset?.credit || FALLBACK.credit
-  const creditH = credit.length * 26 * 0.56 < boxW - 24 ? 40 : CREDIT_H // one line when it fits, two when it must wrap
-  const under = (caption ? CAPTION_H + GAP : 0) + creditH + GAP
+  const credit = asset ? asset.credit || '' : FALLBACK.credit // an asset without a credit (the author's own drawing) shows no credit line
+  const creditH = !credit ? 0 : credit.length * 26 * 0.56 < boxW - 24 ? 40 : CREDIT_H // one line when it fits, two when it must wrap
+  const under = (caption ? CAPTION_H + GAP : 0) + (credit ? creditH + GAP : 0)
   const h = Math.max(60, Math.min(boxH - under, boxW / aspect))
   const w = h * aspect
   const ix = x + (boxW - w) / 2
@@ -40,12 +40,13 @@ export function placeImage(name, id, caption, x, y, boxW, boxH) {
     prims.push({ k: `${name}.caption`, e: `${name}.caption`, x, y: top, w: boxW, h: CAPTION_H, t: caption, c: 'text small center' })
     top += CAPTION_H + GAP
   }
+  if (!credit) return { prims, height: Math.max(h, top - GAP - y), w, h }
   prims.push({ k: `${name}.credit`, e: null, x, y: top, w: boxW, h: creditH, t: credit, c: 'text fine muted center' })
   return { prims, height: top + creditH - y, w, h }
 }
 
 export default {
-  description: `A picture you name by an id you were given (file:123, commons:Name.jpg, openverse:<uuid>), never a URL. Ids "name" (the image) and "name.caption"; mark "name" solid to outline it. Id at most ${LIMITS.id} characters, caption at most ${LIMITS.caption}.`,
+  description: `A picture you name by an id you were given (file:123, commons:Name.jpg, openverse:<uuid>, diagram:5:1), never a URL. Ids "name" (the image) and "name.caption"; mark "name" solid to outline it. Id at most ${LIMITS.id} characters, caption at most ${LIMITS.caption}.`,
   props: () => z.object({ id: z.string(), caption: z.string().optional() }),
   layout(name, { id = '', caption = '' }, y, B = { x: 1085, w: 780, h: ROOM }) {
     return placeImage(name, id, caption, B.x, y, B.w, B.h ?? ROOM)

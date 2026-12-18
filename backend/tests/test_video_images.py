@@ -551,8 +551,10 @@ def test_validate_plan_accepts_the_image_list_through_the_real_bundle():
 def test_a_long_creator_is_cut_to_fit_the_credit_line():
     long = "<b>This photo</b> was taken by a Wikimedia Commons user " + "who wrote a lot " * 20
     cut = images._author(long)
-    assert len(cut) <= 44 and cut.endswith("…") and "<" not in cut
+    assert len(cut) <= 44 and "…" not in cut and "<" not in cut
     assert images._author("Ana Pérez") == "Ana Pérez"
+    assert images._author("Alvaro qc by the origonal work of…") == "Alvaro qc"
+    assert images._author("Ana Pérez, derivative work: Luis…") == "Ana Pérez,"[:-1]
 
 
 def test_a_diagram_labelled_in_another_language_is_left_out(monkeypatch):
@@ -639,3 +641,50 @@ def test_a_lossy_webp_header_is_read():
 def test_a_credit_stops_where_the_boilerplate_starts():
     assert images._author("Wolfgang Moroder . Feel free to use my images with credit") == "Wolfgang Moroder"
     assert images._author("J. R. Smith") == "J. R. Smith"
+
+
+# --- the page's own figures ---------------------------------------------------------------
+
+_FIGURE = '<svg viewBox="0 0 640 300"><rect class="diagram-part" x="10" y="10" width="200" height="80" style="--diagram-color: #7c3aed"/><text class="diagram-label" x="20" y="50">Stack</text></svg>'
+
+
+def _figure_source(svg=_FIGURE):
+    return f'root = Page([d])\nd = Diagram("The stack", "a brief", "How calls pile up", {json.dumps(svg)})'
+
+
+def test_a_diagram_of_the_page_is_offered_as_a_picture_with_its_classes_written_out():
+    from app.video import drawings
+    from tests.test_video_material import _client, _page
+
+    page = _page(5, None, None, "Calls")
+    page["content_web"] = _figure_source()
+    found = drawings.page_drawings(_client([page]), 5)
+    assert [c.id for c in found] == ["diagram:5:1"]
+    drawn = found[0]
+    assert drawn.origin == "page" and drawn.title == "The stack" and drawn.description == "How calls pile up"
+    assert (drawn.width, drawn.height) == (640, 300)
+    assert 'width="640"' in drawn.svg and ".diagram-part{" in drawn.svg and "<script" not in drawn.svg
+    assert images.credit({"origin": "page"}) == ""  # the course's own drawing needs no credit
+
+
+def test_a_page_without_a_drawing_or_with_a_bare_diagram_offers_nothing():
+    from app.video import drawings
+    from tests.test_video_material import _client, _page
+
+    bare = _page(6, None, None, "Bare")
+    bare["content_web"] = 'root = Page([d])\nd = Diagram("The stack", "a brief")'
+    broken = _page(7, None, None, "Broken")
+    broken["content_web"] = "root = Page(["
+    assert drawings.page_drawings(_client([bare, broken]), 6) == []
+    assert drawings.page_drawings(_client([bare, broken]), 7) == []
+
+
+def test_images_for_render_writes_a_page_figure_as_an_svg(tmp_path):
+    from app.video import drawings
+
+    svg, w, h = drawings.themed(_FIGURE)
+    meta = {"diagram:5:1": {"origin": "page", "svg": svg, "width": w, "height": h}}
+    store, job = _image_store(b"", meta)
+    local = worker._images_for_render(store, job["id"], meta, tmp_path / "work")
+    assert local["diagram:5:1"]["path"].suffix == ".svg" and local["diagram:5:1"]["credit"] == ""
+    assert store.storage.buckets["videos"].uploaded[f"jobs/{job['id']}/images/1.svg"]["content-type"] == "image/svg+xml"

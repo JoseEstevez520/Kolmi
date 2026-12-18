@@ -105,3 +105,11 @@ test('beats without the image get the whole room, not the hole the image left', 
   assert.ok(note(0).x > 1000, 'beside the image the note is in the narrow column')
   assert.ok(note(1).x + (note(1).w * (note(1).s ?? 1)) / 2 < 1100 && note(1).x < 700, 'without the image the note takes the middle of the frame')
 })
+
+test('an own drawing has no credit line and gives its height to the picture', () => {
+  setAssets({ 'diagram:5:1': { src: 'images/1.svg', credit: '', width: 640, height: 300 } })
+  const own = image.layout('p', { id: 'diagram:5:1', caption: 'The stack' }, 150, { x: 90, w: 1180, h: 700 })
+  assert.equal(own.prims.find((p) => p.k === 'p.credit'), undefined)
+  assert.equal(own.prims.find((p) => p.k === 'p').w, 1180, 'wider than tall: bound by its width')
+  setAssets({})
+})

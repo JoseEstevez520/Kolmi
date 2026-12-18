@@ -70,7 +70,8 @@ class Candidate:
     author: str
     page_url: str
     thumb_url: str
-    origin: str  # "course" | "commons" | "openverse"
+    origin: str  # "course" | "commons" | "openverse" | "page" (a figure the page already draws)
+    svg: str = ""  # only for origin "page": the drawing itself, ready to show
 
 
 def _plain(value: Any) -> str:
@@ -81,6 +82,8 @@ def _plain(value: Any) -> str:
 _LEAD = re.compile(r"^(this )?(photo|image|file|picture|work)( was| is)?( taken| created| made| uploaded| by)*( by)?( wikimedia commons user| the user)?\s*:?\s*", re.I)
 _BOILER = re.compile(r"\s*\.\s+(?=(feel free|please|own work|photo|image|this|licen|if you|do not|see|source)\b).*$", re.I)
 _TWICE = re.compile(r"^(.{3,}?)\s*\1$")
+# "Alvaro qc by the original work of ..." (and its misspellings): the name is what comes before.
+_ORIGINAL = re.compile(r"\s+(by\s+)?the\s+orig\w*\s+(work|file|image|photo|upload)\b.*$|\s+(derivative|modified|edited|cropped)\b.*$", re.I)
 
 
 def _author(value: Any, limit: int = 44) -> str:
@@ -90,12 +93,14 @@ def _author(value: Any, limit: int = 44) -> str:
     text = _plain(value)
     text = _LEAD.sub("", text).strip()
     text = _BOILER.sub("", text).strip()
+    text = _ORIGINAL.sub("", text).strip(" ,;:-")
+    text = re.sub(r"\s*(\.{3}|…)+\s*$", "", text).strip()
     twice = _TWICE.match(text)
     if twice:
         text = twice.group(1).strip()
     if len(text) <= limit:
         return text
-    return text[: limit - 1].rsplit(" ", 1)[0].rstrip(",;:. ") + "…"
+    return text[:limit].rsplit(" ", 1)[0].rstrip(",;:.-– ")
 
 
 def _meta_value(meta: dict[str, Any] | None, key: str) -> str:
@@ -476,6 +481,8 @@ def credit(meta: dict[str, Any]) -> str:
     license_name = str(meta.get("license") or "").strip()
     if origin == "course":
         return "From the course material"
+    if origin == "page":
+        return ""  # the course's own drawing: nothing to credit
     source = {"commons": "Wikimedia Commons", "openverse": "Openverse"}.get(origin, "")
     parts = [p for p in (author, license_name, source) if p]
     return "Image: " + ", ".join(parts) if parts else ""
@@ -517,8 +524,12 @@ def judge_image(topic: str, candidate: Candidate, language: str = "") -> dict[st
                     "You decide whether an image is accurate and useful for a short lesson video. "
                     "Answer JSON: {\"ok\": true, \"note\": \"one short sentence\", \"text_language\": \"xx\"}, "
                     "where text_language is the two-letter code of the language of the words written IN the image "
-                    "(labels, captions) or \"none\" when it has no words. Reject only "
-                    "images that are wrong, misleading or irrelevant; a relevant real image is useful."
+                    "(labels, captions) or \"none\" when it has no words. The picture will fill most of the screen "
+                    "for a learner on a phone, so reject it when it is wrong, misleading or irrelevant, and also "
+                    "when it is dark, murky, blurry, an abstract close-up or microscopy a beginner cannot read "
+                    "at a glance, tiny or cluttered, or when its subject is not obvious without a caption. "
+                    "A clear, well-lit picture of the real subject is useful; when in doubt, reject: "
+                    "a lesson without a photo is better than one with a confusing photo."
                 )},
                 {"role": "user", "content": [
                     {"type": "text", "text": (

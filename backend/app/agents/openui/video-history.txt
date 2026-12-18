@@ -30,7 +30,7 @@ Console(lines: string[]) — Console output, one string per line. Element ids ar
 Note(text: string) — One big line of text (a result, a rule). At most 28 characters.
 Timeline(items: string[][]) — Milestones in order: [id, label, detail?, icon?] items (2 to 6; label at most 18 characters, detail at most 28). Element ids "name.<id>" light a whole milestone.
 Compare(leftTitle: string, left: string[], rightTitle: string, right: string[], tone?: "versus" | "fix") — Two sides compared: Compare(leftTitle, left, rightTitle, right, tone?), each side 1 to 5 short lines of at most 19 characters, titles at most 14; tone "fix" tints left as wrong and right as right. Ids "name.l0", "name.r0" for lines, "name.left", "name.right" for titles.
-Image(id: string, caption?: string) — A picture you name by an id you were given (file:123, commons:Name.jpg, openverse:<uuid>), never a URL. Ids "name" (the image) and "name.caption"; mark "name" solid to outline it. Id at most 150 characters, caption at most 60.
+Image(id: string, caption?: string) — A picture you name by an id you were given (file:123, commons:Name.jpg, openverse:<uuid>, diagram:5:1), never a URL. Ids "name" (the image) and "name.caption"; mark "name" solid to outline it. Id at most 150 characters, caption at most 60.
 Figure(image: string, name: string, role: string, dates: string) — One person as a compact card: Figure(image id, name, role, dates). Ids "name" (the card) and "name.portrait". Name at most 24, role 34, dates 24.
 Quote(text: string, by: string) — A text of the time: Quote(text, by). Id "name". Text at most 150, by 36.
 

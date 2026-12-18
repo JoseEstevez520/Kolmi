@@ -182,7 +182,7 @@ const REGIONS = {
   column: [{ x: COLUMN.x, w: COLUMN.w }],
   // A piece alone on a screen without code gets the room: it is laid out in a box 1/s as wide and then scaled by s
   // (type, boxes and all), so nothing in the model's plan or in a piece's code has to know.
-  one: [{ x: 340, w: 1240 }],
+  one: [{ x: 160, w: 1600 }],
   two: [{ x: 90, w: 840 }, { x: 990, w: 840 }],
 }
 
@@ -284,7 +284,10 @@ function layoutRun(screen, si, pieces, scale, out) {
     const composed = compose(Boolean(screen.code), names, kinds, aspects)
     const { of } = composed
     // Without code, the pieces are scaled to fill the room (see layoutVideo); beside code they keep the reference's size.
-    const regions = screen.code ? composed.regions : composed.regions.map((r) => ({ ...r, s: scale }))
+    // A picture's region stays at 1 (it fits itself to the room); the others take the scale, so what stands
+    // beside a picture is as legible as it would be alone.
+    const holdsPicture = (r) => names.some((n) => of.get(n) === r && FILLS.has(kinds.get(n)))
+    const regions = screen.code ? composed.regions : composed.regions.map((r, i) => ({ ...r, s: holdsPicture(i) ? 1 : scale }))
     // First pass: how tall is the tallest stack in each region over the screen's beats?
     const tallest = regions.map(() => 0)
     if (!screen.code) {
@@ -411,7 +414,7 @@ export function layoutVideo(video, pieces = PIECES) {
     const names = new Set(screen.beats.flatMap((b) => b.show.map((p) => p.id)))
     // An image fills the room by itself; scaling the screen would only make its caption and credit eat the height.
     const hasImage = screen.beats.some((b) => b.show.some((p) => FILLS.has(p.kind)))
-    const top = hasImage ? (names.size <= 1 ? 1 : 1.3) : names.size <= 1 ? 2 : 1.6
+    const top = hasImage ? (names.size <= 1 ? 1 : 1.8) : names.size <= 1 ? 2.6 : 1.6
     for (let s = top; s >= 1; s = Math.round((s - 0.1) * 10) / 10) {
       const tried = []
       layoutScreen(screen, si, pieces, s, tried)
