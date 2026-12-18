@@ -137,7 +137,7 @@ const item = (s) => { const [a, ...b] = String(s).split(' | '); return esc(a) + 
 export function capacity(p) {
   const has = (w) => new RegExp(`(^| )${w}( |$)`).test(p.c)
   const mono = has('mono') || has('cod')
-  const size = has('big') ? 60 : has('eq') ? 44 : has('small') ? 24 : has('cod') ? 32 : has('mono') ? 31 : 32
+  const size = has('big') ? 60 : has('eq') ? 44 : has('small') ? 28 : has('fine') ? 26 : has('cod') ? 32 : has('mono') ? 31 : 32
   const pad = has('cod') ? 18 : has('center') || has('text') || has('out') ? 12 : 40
   return Math.floor((p.w - pad) / (size * (mono ? 0.6 : 0.56)))
 }
@@ -183,13 +183,10 @@ const REGIONS = {
 export function compose(hasCode, names, kinds) {
   if (hasCode) return { regions: REGIONS.column, of: new Map(names.map((n) => [n, 0])) }
   if (names.length <= 1) return { regions: REGIONS.one, of: new Map(names.map((n) => [n, 0])) }
-  // Two pieces, one an image: the image takes the larger share, a wide picture beside a narrow list.
-  if (names.length === 2) {
-    const image = names.find((n) => kinds?.get(n) === 'Image')
-    if (image) {
-      const other = names.find((n) => n !== image)
-      return { regions: [{ x: 90, w: 1180 }, { x: 1330, w: 500 }], of: new Map([[image, 0], [other, 1]]) }
-    }
+  // An image takes the larger share and everything else shares the narrow column beside it.
+  const images = names.filter((n) => kinds?.get(n) === 'Image')
+  if (images.length === 1) {
+    return { regions: [{ x: 100, w: 1060 }, { x: 1220, w: 620 }], of: new Map(names.map((n) => [n, n === images[0] ? 0 : 1])) }
   }
   const half = Math.ceil(names.length / 2)
   return { regions: REGIONS.two, of: new Map(names.map((n, i) => [n, names.length === 2 ? i : i < half ? 0 : 1])) }
@@ -230,7 +227,8 @@ export function resolveIdentity(video) {
   return video
 }
 
-const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (region.s ?? 1) })
+// The room a piece is given, in its own (unscaled) units; `h` is what an image fills.
+const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (region.s ?? 1), h: (COLUMN.bottom - COLUMN.top - 20) / (region.s ?? 1) })
 
 function layoutScreen(screen, si, pieces, scale, out) {
   {

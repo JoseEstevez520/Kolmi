@@ -113,7 +113,8 @@ def run_job(client, job: dict[str, Any], voice, work_root: Path) -> None:
         render.prepare(work / "layout", source=job["source"], subject=job["subject"], starts=render.visual_starts(estimate), total=at, subtitles=checked.get("subtitles", False), lead=audio.LEAD, images=local_images)
         report = render.layout(work / "layout")
         lines = render.overflow_lines(report)
-        stages["layout"] = {"problems": report.get("problems", []), "overflow": report.get("overflow", []), "errors": report.get("errors", [])}
+        stages["layout"] = {"problems": report.get("problems", []), "overflow": report.get("overflow", []), "errors": report.get("errors", []),
+                           "legibility": report.get("legibility")}
         if lines:
             raise JobFailed("The plan does not fit the frame: " + "; ".join(lines) + ". Plan it again with less on those beats.")
 

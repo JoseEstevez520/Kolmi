@@ -115,13 +115,15 @@ export function buildStage(root, beats, starts, total, lead = 0) {
       el = document.createElement('div')
       el.className = p.c.startsWith('cod') ? 'cod' : 'p ' + p.c.replace(/\b(hi|solid|ok|bad|off|hide|strike)\b/g, '').trim()
       el.style.zIndex = /\bwin\b/.test(p.c) ? 0 : 1
-      if (p.s) { el.style.transformOrigin = '0 0'; el.style.transform = `scale(${p.s})` }
+      el.style.transformOrigin = '0 0'
+      if (p.s) el.style.transform = `scale(${p.s})`
       layerEl.append(el)
     }
     els.set(p.k, el)
     return el
   }
-  const boxProps = (p) => ({ left: p.x, top: p.y, width: p.w, height: p.h })
+  // `scale` is the screen's scale (positions are final, the box is virtual and grows from its corner).
+  const boxProps = (p) => ({ left: p.x, top: p.y, width: p.w, height: p.h, scale: p.s || 1 })
   const paint = (p) => {
     const s = look(p.c, T)
     return p.l ? { stroke: /\bhi\b|\bsolid\b/.test(p.c) ? T.accent : T.line, opacity: s.op } : { backgroundColor: s.bg, color: s.fg, opacity: s.op, textDecoration: s.deco, boxShadow: s.shadow }
@@ -168,7 +170,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
         if (pn.l) {
           tl.to(el, { attr: { x1: pn.l[0], y1: pn.l[1], x2: pn.l[2], y2: pn.l[3] }, ...paint(pn), duration: TRANSITION, ease: EASE }, t0)
         } else {
-          const moved = pa.x !== pn.x || pa.y !== pn.y || pa.w !== pn.w || pa.h !== pn.h
+          const moved = pa.x !== pn.x || pa.y !== pn.y || pa.w !== pn.w || pa.h !== pn.h || (pa.s || 1) !== (pn.s || 1)
           const looks = JSON.stringify(paint(pa)) !== JSON.stringify(paint(pn))
           // Cells that trade places along a row hop, one up and one down, instead of sliding through each other.
           const hop = moved && k.includes('#') && pa.y === pn.y && pa.x !== pn.x
@@ -262,4 +264,58 @@ export function measureOverflow(root, tl, starts) {
   })
   tl.time(0, true)
   return found
+}
+
+// How big text must be to read on a phone. The video is 1920 px wide; held upright on a 390 px phone
+// it is shown at 390/1920 of its size, so a font of N px here is N x 0.203 px there.
+export const PHONE = 390 / FRAME.w
+export const MIN_TEXT = 28 // stage px (5.7 px at 390 px wide): the smallest text that carries content
+export const MIN_FINE = 24 // credits and other fine print
+
+/**
+ * After the timeline exists: at each beat's settled moment, the text that is too small to read on a
+ * phone and the pieces that overlap. Overlap is two things with text (or an image) whose boxes cross
+ * by more than a few pixels without one holding the other; lines and arrowheads are meant to cross.
+ */
+export function measureLegibility(root, tl, starts) {
+  const small = []
+  const overlaps = []
+  let min = Infinity
+  starts.forEach((t, i) => {
+    tl.time(t + TRANSITION + 0.05, true)
+    const boxes = []
+    for (const el of root.querySelectorAll('.p, .cod, #sub, #title')) {
+      const style = getComputedStyle(el)
+      if (parseFloat(style.opacity) < 0.3 || style.display === 'none') continue
+      const r = el.getBoundingClientRect()
+      if (r.width < 2 || r.height < 2) continue
+      const image = el.classList.contains('image')
+      const text = (el.textContent || '').trim()
+      if (!text && !image) continue
+      if (el.classList.contains('arrowhead') || el.classList.contains('plot') || el.classList.contains('dots')) continue
+      // Layout boxes are scaled with a CSS transform from their corner: the real size is what is drawn.
+      const factor = el.offsetHeight ? r.height / el.offsetHeight : 1
+      if (text && !image) {
+        const px = parseFloat(style.fontSize) * (factor || 1)
+        const floor = el.classList.contains('fine') ? MIN_FINE : MIN_TEXT
+        min = Math.min(min, px)
+        if (px < floor - 0.5) small.push({ beat: i + 1, text: text.slice(0, 40), px: Math.round(px), phone: +(px * PHONE).toFixed(1), reason: `its text is ${Math.round(px)} px, under the ${floor} px that stays readable on a phone` })
+      }
+      boxes.push({ el, r, text: text.slice(0, 30), image })
+    }
+    for (let a = 0; a < boxes.length; a++) {
+      for (let b = a + 1; b < boxes.length; b++) {
+        const x = boxes[a].r
+        const y = boxes[b].r
+        const w = Math.min(x.right, y.right) - Math.max(x.left, y.left)
+        const h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top)
+        if (w <= 6 || h <= 6) continue
+        const holds = (o, n) => o.left <= n.left + 2 && o.right >= n.right - 2 && o.top <= n.top + 2 && o.bottom >= n.bottom - 2
+        if (holds(x, y) || holds(y, x)) continue
+        overlaps.push({ beat: i + 1, text: `${boxes[a].text || 'image'} / ${boxes[b].text || 'image'}`, reason: `it overlaps another piece (${[x, y].map((q) => [q.left, q.top, q.width, q.height].map(Math.round).join(',')).join(' | ')})` })
+      }
+    }
+  })
+  tl.time(0, true)
+  return { small, overlaps, minPx: Number.isFinite(min) ? Math.round(min) : null, minPhone: Number.isFinite(min) ? +(min * PHONE).toFixed(1) : null }
 }

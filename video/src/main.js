@@ -4,7 +4,7 @@ import { buildLibrary, ROOT } from './catalog/index.js'
 import { pieceTable } from './catalog/subjects.js'
 import { toVideo } from './engine/model.js'
 import { layoutVideo, soundEvents } from './engine/layout.js'
-import { buildStage, measureOverflow } from './engine/stage.js'
+import { buildStage, measureOverflow, measureLegibility } from './engine/stage.js'
 import { setAssets } from './engine/assets.js'
 
 // The page HyperFrames captures. `window.__VIDEO__` (video-data.js, written by the worker) holds the
@@ -27,10 +27,15 @@ if (!data.subtitles) root.querySelector('#sub').style.display = 'none'
 const tl = buildStage(root, beats, starts, total, data.lead ?? 0)
 root.setAttribute('data-duration', total.toFixed(6))
 window.__timelines.main = tl
+const starts0 = starts.map((t, i) => (i === 0 ? data.lead ?? 0 : t))
+const legibility = measureLegibility(root, tl, starts0)
 window.__VIDEO_REPORT__ = {
   errors: (parsed.meta?.errors ?? []).map((e) => e.message ?? String(e)),
   problems: beats.flatMap((b, i) => b.problems.map((p) => `Beat ${i + 1}: ${p}`)),
   overflow: measureOverflow(root, tl, starts.map((t, i) => (i === 0 ? data.lead ?? 0 : t))),
+  small: legibility.small,
+  overlaps: legibility.overlaps,
+  legibility: { min_px: legibility.minPx, min_phone_px: legibility.minPhone },
   sounds: soundEvents(beats),
   beats: beats.length,
   duration: total,

@@ -42,7 +42,7 @@ MAX_PIXELS = 40_000_000  # ~40 MP; enough for any photo we would show, not a dec
 COURSE_IMAGE_URL_SECONDS = 3600  # the vision pass reads it within the planning call
 
 SEARCH_LIMIT = 5  # per query, per source
-CANDIDATE_CAP = 12  # the most candidates handed to the vision pass and then the model
+CANDIDATE_CAP = 14  # the most candidates handed to the vision pass and then the model
 RATE_LIMIT_PAUSE = 0.1  # seconds between requests to the public APIs
 
 _TAGS = re.compile(r"<[^>]+>")
@@ -455,13 +455,13 @@ def credit(meta: dict[str, Any]) -> str:
     if origin == "course":
         return "From the course material"
     if origin == "commons":
-        return f"Photo: {author}, {license_name}, Wikimedia Commons"
+        return f"Image: {author}, {license_name}, Wikimedia Commons"
     if origin == "openverse":
-        return f"Photo: {author}, {license_name}, Openverse"
-    return f"Photo: {author}, {license_name}".strip(", ")
+        return f"Image: {author}, {license_name}, Openverse"
+    return f"Image: {author}, {license_name}".strip(", ")
 
 
-def judge_image(topic: str, candidate: Candidate) -> dict[str, Any]:
+def judge_image(topic: str, candidate: Candidate, language: str = "") -> dict[str, Any]:
     """Ask the configured vision model whether the image is accurate and useful for `topic`.
 
     Returns {ok, note}. Without a vision model (or when it fails) the image is kept and the note
@@ -495,7 +495,9 @@ def judge_image(topic: str, candidate: Candidate) -> dict[str, Any]:
             messages=[
                 {"role": "system", "content": (
                     "You decide whether an image is accurate and useful for a short lesson video. "
-                    "Answer JSON: {\"ok\": true, \"note\": \"one short sentence\"}. Reject only "
+                    "Answer JSON: {\"ok\": true, \"note\": \"one short sentence\", \"text_language\": \"xx\"}, "
+                    "where text_language is the two-letter code of the language of the words written IN the image "
+                    "(labels, captions) or \"none\" when it has no words. Reject only "
                     "images that are wrong, misleading or irrelevant; a relevant real image is useful."
                 )},
                 {"role": "user", "content": [
@@ -510,7 +512,14 @@ def judge_image(topic: str, candidate: Candidate) -> dict[str, Any]:
         )
         content = response.choices[0].message.content or "{}"
         value = json.loads(content)
-        return {"ok": bool(value.get("ok")), "note": str(value.get("note") or "")}
+        ok = bool(value.get("ok"))
+        note = str(value.get("note") or "")
+        text_language = str(value.get("text_language") or "none").strip().lower()[:4]
+        # A video in Spanish should not show a diagram labelled in English: the words on the image
+        # cannot be changed, so it is left out (a photo without words is fine in any language).
+        if ok and language and text_language not in ("none", "", language, "n/a", "un"):
+            ok, note = False, f"its labels are in {text_language}, the video is in {language}"
+        return {"ok": ok, "note": note}
     except Exception:
         log.warning("vision check failed for %s", candidate.id, exc_info=True)
         return {"ok": True, "note": "vision check failed; kept by licence and title"}

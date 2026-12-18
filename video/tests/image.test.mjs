@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createParser } from '@openuidev/lang-core'
 import { buildLibrary } from '../src/catalog/index.js'
 import { toVideo } from '../src/engine/model.js'
-import { layoutVideo } from '../src/engine/layout.js'
+import { compose, layoutVideo } from '../src/engine/layout.js'
 import { pieceTable } from '../src/catalog/subjects.js'
 import { zoomRuns } from '../src/engine/stage.js'
 import { setAssets } from '../src/engine/assets.js'
@@ -38,16 +38,18 @@ test('the image id and caption are limited', () => {
 })
 
 test('the layout keeps the asset\'s aspect, falls back to 3:2 and writes caption and credit', () => {
-  setAssets({ 'file:1': { src: 'images/1.jpg', credit: 'Photo: Ada, CC BY-SA 4.0, Wikimedia Commons', width: 1600, height: 800 } })
+  setAssets({ 'file:1': { src: 'images/1.jpg', credit: 'Image: Ada, CC BY-SA 4.0, Wikimedia Commons', width: 1600, height: 800 } })
   const withAsset = image.layout('p', { id: 'file:1', caption: 'A map' }, 150, { x: 90, w: 1180 })
   const img = withAsset.prims.find((p) => p.k === 'p')
-  assert.equal(img.h, 560, 'capped at 560 virtual px')
+  assert.equal(img.h, 590, 'a wide picture is bound by the width of its box')
+  const tall = image.layout('t', { id: 'file:1', caption: 'A map' }, 150, { x: 90, w: 1180, h: 500 }).prims.find((p) => p.k === 't')
+  assert.equal(tall.h, 500 - (46 + 16 + 40 + 16), 'a short room leaves the caption and credit their height')
   assert.ok(Math.abs(img.w / img.h - 2) < 0.01, 'keeps the 2:1 aspect of the asset')
   assert.match(img.html, /src="images\/1\.jpg"/)
   assert.match(img.html, /alt="A map"/)
   assert.ok(img.c.includes('image') && img.c.includes('zoom'))
   assert.ok(withAsset.prims.find((p) => p.k === 'p.caption'), 'the caption is a primitive')
-  assert.equal(withAsset.prims.find((p) => p.k === 'p.credit').t, 'Photo: Ada, CC BY-SA 4.0, Wikimedia Commons')
+  assert.equal(withAsset.prims.find((p) => p.k === 'p.credit').t, 'Image: Ada, CC BY-SA 4.0, Wikimedia Commons')
 
   setAssets({})
   const without = image.layout('p', { id: 'file:1' }, 150, { x: 90, w: 1180 })
@@ -84,4 +86,11 @@ test('zoomRuns groups consecutive beats that keep the image into one run each', 
     { key: 'photo', from: 1, to: 3 },
     { key: 'photo', from: 5, to: 5 },
   ])
+})
+
+test('a screen shows one image, and it fills the room beside a narrow column', () => {
+  const two = `root = Video("t", [s])\ns = Screen("T", [b])\na = Image("a")\nc = Image("b")\nb = Beat("Hello there.", [a, c])`
+  assert.ok(validatePlan(two, 'educational', { images: ['a', 'b'] }).errors.some((e) => e.message.includes('2 images on one screen')))
+  const regions = compose(false, ['pic', 'note'], new Map([['pic', 'Image'], ['note', 'Note']]))
+  assert.ok(regions.regions[0].w > regions.regions[1].w && regions.of.get('pic') === 0 && regions.of.get('note') === 1)
 })

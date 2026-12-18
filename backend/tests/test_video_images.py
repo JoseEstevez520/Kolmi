@@ -425,11 +425,11 @@ def test_prepare_writes_images_into_video_data(tmp_path, monkeypatch):
     work = tmp_path / "work"
     render.prepare(
         work, source="root = Video()", subject="general", starts=[0.0], total=1.0,
-        images={"commons:X": {"path": source, "credit": "Photo: Ana, CC BY-SA 4.0, Wikimedia Commons", "width": 100, "height": 50}},
+        images={"commons:X": {"path": source, "credit": "Image: Ana, CC BY-SA 4.0, Wikimedia Commons", "width": 100, "height": 50}},
     )
     raw = (work / "video-data.js").read_text(encoding="utf-8")
     data = json.loads(raw[len("window.__VIDEO__ = ") : -1])
-    assert data["images"] == {"commons:X": {"src": "images/1.jpg", "credit": "Photo: Ana, CC BY-SA 4.0, Wikimedia Commons", "width": 100, "height": 50}}
+    assert data["images"] == {"commons:X": {"src": "images/1.jpg", "credit": "Image: Ana, CC BY-SA 4.0, Wikimedia Commons", "width": 100, "height": 50}}
     assert (work / "images" / "1.jpg").read_bytes() == b"jpeg-bytes"
 
 
@@ -511,7 +511,7 @@ def test_a_broken_image_fails_the_job_naming_the_id(monkeypatch, tmp_path):
 
 def test_the_action_stores_the_images_the_plan_uses(monkeypatch):
     candidate = _candidate("commons:X", origin="commons")
-    monkeypatch.setattr(video_action, "find_images", lambda llm, vision, client, node_id, title, content: [candidate])
+    monkeypatch.setattr(video_action, "find_images", lambda llm, vision, client, node_id, title, content, **kw: [candidate])
 
     class Model:
         usage = {"input": 0, "output": 0}
@@ -552,3 +552,53 @@ def test_a_long_creator_is_cut_to_fit_the_credit_line():
     cut = images._author(long)
     assert len(cut) <= 60 and cut.endswith("…") and "<" not in cut
     assert images._author("Ana Pérez") == "Ana Pérez"
+
+
+def test_a_diagram_labelled_in_another_language_is_left_out(monkeypatch):
+    llm = _LLM(["animal cell"])
+    llm.complete_json = lambda system, user: {"queries": ["animal cell"], "language": "es"}
+    asked = []
+
+    def vision(topic, candidate, language=""):
+        asked.append(language)
+        return {"ok": candidate.id != "commons:english", "note": "labels are in en"}
+
+    monkeypatch.setattr(images, "RATE_LIMIT_PAUSE", 0)
+    monkeypatch.setattr(images, "descendant_ids", lambda client, nid: [nid])
+    monkeypatch.setattr(images, "course_images", lambda client, node_ids: [])
+    monkeypatch.setattr(images, "search_commons", lambda q, lim, c=None: [_candidate("commons:english"), _candidate("commons:photo")])
+    monkeypatch.setattr(images, "search_openverse", lambda q, lim, c=None: [])
+    found = video_agent.find_images(llm, vision, None, 1, "La célula", "texto")
+    assert [c.id for c in found] == ["commons:photo"] and asked == ["es", "es"]
+
+
+def test_the_judge_rejects_words_in_another_language_but_keeps_a_wordless_photo(monkeypatch):
+    class Settings:
+        vision_model, vision_base_url, vision_api_key, llm_api_key, llm_base_url = "m", "http://x", "k", "k", "http://x"
+
+    monkeypatch.setattr("app.config.get_settings", lambda: Settings())
+    monkeypatch.setattr(images, "download", lambda c, d: (_write(d), 1, 1))
+
+    def reply(text_language):
+        class Resp:
+            choices = [type("C", (), {"message": type("M", (), {"content": json.dumps({"ok": True, "note": "fine", "text_language": text_language})})()})()]
+
+        class Completions:
+            def create(self, **kw):
+                return Resp()
+
+        class Client:
+            def __init__(self, **kw):
+                self.chat = type("Chat", (), {"completions": Completions()})()
+
+        return Client
+
+    for lang, expected in (("en", False), ("none", True), ("es", True)):
+        monkeypatch.setattr("openai.OpenAI", reply(lang))
+        assert images.judge_image("t", _candidate("commons:x"), "es")["ok"] is expected, lang
+
+
+def _write(directory):
+    path = directory / "x.png"
+    path.write_bytes(b"\x89PNG\r\n\x1a\n")
+    return path

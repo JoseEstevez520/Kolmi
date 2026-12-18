@@ -8,9 +8,9 @@ import { getAsset } from '../engine/assets.js'
 // no zone highlighting, because a zone needs coordinates a model cannot give reliably, so the whole
 // image is the unit that can be lit. Without a sourced asset the piece draws a 3:2 grey box.
 const LIMITS = { id: 150, caption: 60 }
-const MAXH = 560 // the image's height in its box; the caption and credit are primitives below it
+const ROOM = 790 // the height the column offers when the box does not say (COLUMN.bottom - COLUMN.top)
 const GAP = 16
-const CAPTION_H = 44
+const CAPTION_H = 46
 const CREDIT_H = 40
 const FALLBACK = { aspect: 3 / 2, credit: 'credit shown here' }
 
@@ -20,12 +20,15 @@ const escAttr = (s) =>
 export default {
   description: `A picture you name by an id you were given (file:123, commons:Name.jpg, openverse:<uuid>), never a URL. Ids "name" (the image) and "name.caption"; mark "name" solid to outline it. Id at most ${LIMITS.id} characters, caption at most ${LIMITS.caption}.`,
   props: () => z.object({ id: z.string(), caption: z.string().optional() }),
-  layout(name, { id = '', caption = '' }, y, B = { x: 1085, w: 780 }) {
+  layout(name, { id = '', caption = '' }, y, B = { x: 1085, w: 780, h: ROOM }) {
     const asset = getAsset(id)
     const aspect = asset && asset.width > 0 && asset.height > 0 ? asset.width / asset.height : FALLBACK.aspect
     const credit = asset?.credit || FALLBACK.credit
-    // Fit inside the box keeping the aspect: the width bounds a wide image, the 560 cap bounds a tall one.
-    const h = Math.min(MAXH, B.w / aspect)
+    // Fit inside the box keeping the aspect: the width bounds a wide image, the room left under the
+    // caption and the credit bounds a tall one. The image takes all the room it can, because the
+    // picture is the point of a screen that has one.
+    const under = (caption ? CAPTION_H + GAP : 0) + CREDIT_H + GAP
+    const h = Math.min((B.h ?? ROOM) - under, B.w / aspect)
     const w = h * aspect
     const x = B.x + (B.w - w) / 2
     const prims = []
@@ -37,7 +40,7 @@ export default {
       prims.push({ k: `${name}.caption`, e: `${name}.caption`, x: B.x, y: top, w: B.w, h: CAPTION_H, t: caption, c: 'text small center' })
       top += CAPTION_H + GAP
     }
-    prims.push({ k: `${name}.credit`, e: null, x: B.x, y: top, w: B.w, h: CREDIT_H, t: credit, c: 'text small muted center' })
+    prims.push({ k: `${name}.credit`, e: null, x: B.x, y: top, w: B.w, h: CREDIT_H, t: credit, c: 'text fine muted center' })
     return { prims, height: top + CREDIT_H - y }
   },
   check(props, where, add, ctx) {

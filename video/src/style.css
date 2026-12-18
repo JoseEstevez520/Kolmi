@@ -18,7 +18,7 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
 .win { background: var(--v-window); border-radius: 22px; }
 .text { background: none; padding: 0 6px; } .mono { font-family: var(--v-mono); font-size: 31px; }
 .center { justify-content: center; text-align: center; padding: 0 6px; } .right { justify-content: flex-end; }
-.small { font-size: 24px; } .eq { font-size: 44px; } .big { font-size: 60px; font-weight: 700; } .muted { color: var(--v-muted); }
+.small { font-size: 28px; } .fine { font-size: 26px; } .eq { font-size: 44px; } .big { font-size: 60px; font-weight: 700; } .muted { color: var(--v-muted); }
 .out { border-left: 5px solid var(--v-item-border); border-radius: 0; padding-left: 20px; }
 .dots { padding: 0; gap: 10px; } .dots i { width: 14px; height: 14px; border-radius: 7px; background: var(--v-item-border); display: block; }
 .cod { border-radius: 10px; font: 32px/58px var(--v-mono); padding-left: 18px; white-space: pre; }

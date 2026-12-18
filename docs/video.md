@@ -57,7 +57,7 @@ filler. Sources, in order: (1) images attached to the course material — `files
 mime on the node or its pages, read from the `files` bucket; (2) Wikimedia Commons; (3) Openverse.
 Only free licences are kept — CC0, public domain, CC BY, CC BY-SA; anything NC, ND or unknown is
 dropped, and images are never AI-generated for real facts. The author and licence are kept and
-shown on screen ("Photo: …, CC BY-SA 4.0, Wikimedia Commons").
+shown on screen ("Image: …, CC BY-SA 4.0, Wikimedia Commons").
 
 The planning model is asked for up to 3 search queries (in the page's language and in English) for
 images that would genuinely help understand this page, or none; candidates are gathered from the
@@ -128,7 +128,7 @@ Run on the author's VM (no GPU, shared CPU, Piper voice, Nebius-hosted DeepSeek 
 - **Images, end to end** (`backend/scripts/render_page.py`; DeepSeek V4.1 Flash plans, Gemini 3.8 Flash as the vision check, Wikimedia
   Commons): the model chose queries, Commons returned candidates, Gemini looked at each image (it rejected a Holy Roman Empire map for the
   Roman Empire and a plant-cell diagram for an animal-cell lesson), the plan used the kept images, the worker stored the credit with the
-  job and the video shows the photo, a short caption and "Photo: author, licence, Wikimedia Commons". Rome used a public-domain statue of
+  job and the video shows the photo, a short caption and "Image: author, licence, Wikimedia Commons". Rome used a public-domain statue of
   Augustus; the cell video a public-domain diagram. Things the run exposed and fixed: the validator got the image list as an object instead
   of JSON text (every plan with images failed, and the unit test used a fake that hid it); the provider could not fetch Commons URLs, so the
   judge sends the bytes inline; Commons' author field can be a paragraph, now cut to one line. Known rough edges: Openverse answered 429

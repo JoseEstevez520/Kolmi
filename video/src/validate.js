@@ -94,6 +94,8 @@ export function validatePlan(source, subject = 'general', ctx = {}) {
       const widest = Math.max(0, ...screen.code.map((x) => x.length))
       if (widest > L.codeColumns) add(sw, `Code: a line is ${widest} characters; at most ${L.codeColumns}`)
     }
+    const shown = new Set(screen.beats.flatMap((b) => b.show.filter((x) => x.kind === 'Image').map((x) => x.name)))
+    if (shown.size > 1) add(sw, `${shown.size} images on one screen (${[...shown].join(', ')}): an image takes the whole height, so give each its own screen`)
     screen.beats.forEach((beat, bi) => {
       total += 1
       const where = `${sw}, beat ${bi + 1}`

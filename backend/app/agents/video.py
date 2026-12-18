@@ -58,33 +58,48 @@ def _topic(title: str, content: str) -> str:
     return f"{title}: {head}".strip()
 
 
-def _image_queries(llm, title: str, content: str) -> list[str]:
-    """Up to 3 search queries for images that would genuinely help, or [] when none would."""
+# Subjects the engine already draws itself (code, equations, plots): a photo is rarely the point.
+TECHNICAL = ("programming", "maths")
+
+
+def _image_queries(llm, title: str, content: str, subject: str = "educational") -> tuple[list[str], str]:
+    """Search queries for images that help: up to 5, one per thing worth showing (the subject, each
+    period, person, place, species or object the page talks about). For a technical subject the
+    model may answer none; for any other it is asked to find at least two."""
+    technical = subject in TECHNICAL
     system = (
         "You choose image search queries for a short lesson video. An image (a photo, a map, a "
-        "diagram or a screenshot) is worth showing only when it genuinely helps a student "
-        "understand THIS material, never as decoration or filler."
+        "diagram) is worth showing when it helps a student see THIS material, never as decoration."
+    )
+    want = (
+        "If no image would help (a programming or maths page the engine already draws), answer with "
+        "an empty list. "
+        if technical
+        else "A page about people, places, history, nature, science, health, economy or culture almost always "
+        "has images that help: name at least two, one to open the topic and one for each main period, "
+        "person, place, species or object the page covers. "
     )
     user = (
-        f"Page title: {title}\n\n{content[:2000]}\n\n"
-        "Name up to 3 search queries for images that would genuinely help understand this "
-        "material. A query is the name of ONE concrete thing as a photo or map would be titled on "
-        "Wikimedia Commons: two to four words, a place, a person, an object, a species or a map "
-        "(\"Roman Forum\", \"Augustus of Prima Porta\", \"Roman Empire map\", \"plant cell\"), "
-        "preferably in English. Never a sentence, never a comparison, never several things. If no "
-        "image would help (for example, a programming or maths page the engine already draws), "
-        'answer with an empty list. Answer JSON: {"queries": ["..."]}.'
+        f"Page title: {title}\n\n{content[:2500]}\n\n"
+        "Name up to 5 search queries. A query is the name of ONE concrete thing as a photo, map or "
+        "diagram would be titled on Wikimedia Commons: two to four words, a place, a person, an object, "
+        "a species, a monument or a map (\"Roman Forum\", \"Augustus of Prima Porta\", \"Roman Empire map\", "
+        "\"plant cell\"), preferably in English. Never a sentence, never a comparison, never several "
+        f"things. {want}"
+        'Also say the language the page is written in, as a two-letter code. '
+        'Answer JSON: {"queries": ["..."], "language": "es"}.'
     )
     try:
         data = llm.complete_json(system, user)
         queries = data.get("queries") or []
+        language = str(data.get("language") or "").strip().lower()[:2]
     except Exception:
         log.warning("the model could not choose image queries", exc_info=True)
-        return []
-    return [str(q).strip() for q in queries[:3] if str(q).strip()]
+        return [], ""
+    return [str(q).strip() for q in queries[:5] if str(q).strip()], language
 
 
-def find_images(llm, vision, client, node_id: int, title: str, content: str, *, limit: int = 6) -> list[Any]:
+def find_images(llm, vision, client, node_id: int, title: str, content: str, *, limit: int = 8, subject: str = "educational") -> list[Any]:
     """The images the model may use for a page, chosen with context.
 
     The model names up to 3 queries (or none); candidates come from the course's own files first,
@@ -92,7 +107,7 @@ def find_images(llm, vision, client, node_id: int, title: str, content: str, *, 
     at most `limit`. The list is empty when no image would help or none could be found, and a
     failure at any point returns what was found rather than breaking the plan.
     """
-    queries = _image_queries(llm, title, content)
+    queries, language = _image_queries(llm, title, content, subject)
     if not queries:
         return []
     topic = _topic(title, content)
@@ -125,7 +140,7 @@ def find_images(llm, vision, client, node_id: int, title: str, content: str, *, 
         return candidates[:limit]
     kept: list[Any] = []
     for candidate in candidates:
-        verdict = vision(topic, candidate)
+        verdict = vision(topic, candidate, language) if language else vision(topic, candidate)
         if verdict.get("ok"):
             kept.append(candidate)
             if len(kept) >= limit:
@@ -158,8 +173,11 @@ def plan_video(llm, *, title: str, content: str, instruction: str, subject: str 
         listing = "\n".join(_image_line(c) for c in images)
         brief += (
             f"\n\nImages you may use:\n{listing}\n\n"
-            'Use Image("<id>", "<short caption>") only when an image helps understand the idea, '
-            "never as filler, never an id not in the list, and none at all is fine."
+            'Use Image("<id>", "<short caption>") with an id from the list. An image is drawn LARGE and slowly '
+            "zoomed, with its credit under it: open the video with the best picture of the subject, and give "
+            "each period, person, place or object its own screen with its own picture, written as the first "
+            "thing in the beat that speaks of it; one Image per screen, never an id not in the list, never "
+            "as filler, and a screen with no good picture simply has none."
         )
         ids = [c.id for c in images]
     user, errors, corrections = brief, [], []

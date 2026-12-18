@@ -107,6 +107,8 @@ def overflow_lines(report: dict[str, Any]) -> list[str]:
     lines += [str(p) for p in report.get("problems", [])]
     for o in report.get("overflow", []):
         lines.append(f"Beat {o['beat']}: \"{o['text']}\" {o['reason']}")
+    for o in [*report.get("overlaps", []), *report.get("small", [])]:
+        lines.append(f"Beat {o['beat']}: \"{o['text']}\" {o['reason']}")
     return lines
 
 

@@ -89,7 +89,8 @@ def plan_educational_video(ctx: Context, params: PlanVideoParams):
     if params.images:
         try:
             approved = find_images(
-                get_llm(), images.judge_image, ctx.client, params.node_id, material["title"], material["text"]
+                get_llm(), images.judge_image, ctx.client, params.node_id, material["title"], material["text"],
+                subject=params.subject,
             )
         except Exception as exc:  # images never fail the plan: log and plan without them
             log.warning("could not find images for node %s: %s", params.node_id, exc)
