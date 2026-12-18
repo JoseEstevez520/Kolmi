@@ -19,7 +19,7 @@ from ..agents import openui
 from ..agents.client import LLM, get_explore_fast_llm, get_explore_llm, get_explore_web_llm
 from ..class_settings import FALLBACK_LANGUAGE, language_name
 from ..config import get_settings
-from . import ml, monid, playbook
+from . import catalog, ml, monid, playbook
 from .monid import MonidError
 from .sanitize import is_http_url, sanitize_markdown, strip_html
 from .store import ExploreStore, merge_prefs
@@ -439,7 +439,40 @@ RUN_TOOL_TOOL = {
     },
 }
 
+BROWSE_CATEGORY_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "browse_category",
+        "description": (
+            "List every endpoint of one Monid catalogue category, each with what it does and its "
+            "price. Use an id from the category index in the instructions. Free and fast: read it "
+            "to choose the endpoint, then call tool_input and run_tool."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "category": {"type": "string", "description": "A category id from the index."},
+            },
+            "required": ["category"],
+        },
+    },
+}
+
 MONID_TOOLS = [FIND_TOOLS_TOOL, TOOL_INPUT_TOOL, RUN_TOOL_TOOL]
+
+
+def _catalog_tools() -> list[dict[str, Any]]:
+    """The tool set when the catalogue is on: find_tools can search inside a category."""
+    find = json.loads(json.dumps(FIND_TOOLS_TOOL))
+    find["function"]["parameters"]["properties"]["category"] = {
+        "type": "string",
+        "description": "Optional category id from the index: search only inside that category.",
+    }
+    return [find, BROWSE_CATEGORY_TOOL, TOOL_INPUT_TOOL, RUN_TOOL_TOOL]
+
+
+def catalog_on() -> bool:
+    return get_settings().explore_monid_catalog
 
 
 _URL_KEYS = ("url", "link", "source_page_url", "id", "href", "webUrl", "sourceUrl", "source_url")
@@ -722,6 +755,10 @@ def _monid_status(
     if name == "find_tools":
         query = str(args.get("query") or "").strip()
         return f"Searching {query} · Monid" if query else "Searching for tools · Monid"
+    if name == "browse_category":
+        wanted = str(args.get("category") or "").strip().lower()
+        named = next((c.name for c in catalog.index() if c.id == wanted), "")
+        return f"Browsing {named} · Monid" if named else "Browsing tools · Monid"
     provider = str(args.get("provider") or "").strip()
     endpoint = str(args.get("endpoint") or "").strip()
     display = str((card or {}).get("displayName") or "").strip()
@@ -834,7 +871,7 @@ class MonidTools:
         return result.get("value")
 
     def schemas(self) -> list[dict[str, Any]]:
-        return list(MONID_TOOLS)
+        return _catalog_tools() if catalog_on() and catalog.index() else list(MONID_TOOLS)
 
     def _log_budget(self) -> None:
         if not self.budget_logged:
@@ -882,8 +919,11 @@ class MonidTools:
 
     def __call__(self, name: str, args: dict[str, Any]) -> str:
         args = args if isinstance(args, dict) else {}
-        if name not in {"find_tools", "tool_input", "run_tool"}:
-            return "There is no such tool. The tools you have are find_tools, tool_input and run_tool."
+        known = {"find_tools", "tool_input", "run_tool"}
+        if catalog_on():
+            known.add("browse_category")
+        if name not in known:
+            return "There is no such tool. The tools you have are " + ", ".join(sorted(known)) + "."
         if self._cancelled():
             return "This step was cancelled. Continue with what you have."
         with self._count_lock:
@@ -917,7 +957,14 @@ class MonidTools:
                 query = str(args.get("query") or "").strip()
                 if not query:
                     return "find_tools needs a query."
+                in_category = ""
+                if catalog_on():
+                    wanted = str(args.get("category") or "").strip().lower()
+                    if wanted and any(c.id == wanted for c in catalog.index()):
+                        in_category = wanted
                 cache_key = " ".join(query.lower().split())
+                if in_category:
+                    cache_key = f"{in_category}:{cache_key}"
                 cached = _find_cache_get(cache_key)
                 if cached is not None:
                     try:
@@ -939,7 +986,12 @@ class MonidTools:
                     limit = int(limit)
                 except (TypeError, ValueError):
                     limit = 5
-                body = self._with_timeout(self.client.discover, query, limit)
+                if in_category:
+                    body = self._with_timeout(
+                        self.client.discover, query, limit, category=in_category
+                    )
+                else:
+                    body = self._with_timeout(self.client.discover, query, limit)
                 items = body.get("items") or body.get("results") or []
                 cards = []
                 for item in items if isinstance(items, list) else []:
@@ -976,6 +1028,16 @@ class MonidTools:
                 reply = _compact({"items": cards, "total": body.get("total", len(cards))})
                 _find_cache_put(cache_key, reply)
                 return reply
+            if name == "browse_category":
+                wanted = str(args.get("category") or "").strip().lower()
+                page = self._with_timeout(catalog.page, wanted) if wanted else []
+                if not page:
+                    return "That is not a category id from the index. Pick one from the index."
+                for row in page:
+                    self._remember_card(
+                        row.provider, row.endpoint, {"displayName": row.name or None}
+                    )
+                return self._with_timeout(catalog.page_text, wanted)
             if name == "tool_input":
                 provider = str(args.get("provider") or "").strip()
                 endpoint = str(args.get("endpoint") or "").strip()
@@ -1211,6 +1273,33 @@ Respect prefs (visual vs text, overview/balanced/deep, known topics, pace) and a
 what the person already knows or what nearby views covered."""
 ORCHESTRATOR_SYSTEM = ORCHESTRATOR_SYSTEM.replace("{PLAYBOOK}", playbook.prompt_text())
 
+_FIND_ONLY_WHEN = "Use find_tools and tool_input only when nothing above fits, then run what you found. "
+
+CATALOG_GUIDE = """\
+The list holds general tools. When the subject belongs to a field of its own (markets, weather, \
+patents, code, video, places, law, demographics, events, scholarly work) or the list has nothing \
+for what this view needs, look in Monid's catalogue instead: pick, by your own judgment, the \
+category below that fits the subject and the kind of material, read it with browse_category (every \
+endpoint it holds, with what it does and its price) or search inside it with find_tools and its \
+category, then tool_input and run what fits. Do not search the whole catalogue with the subject's \
+own words: they find tools about unrelated things. Categories, as `id | name (endpoints): what it \
+covers`:
+{INDEX}
+
+"""
+
+
+def research_system() -> str:
+    """The prompt of the research pass: the orchestrator prompt, plus the catalogue index when on."""
+    if not catalog_on():
+        return ORCHESTRATOR_SYSTEM
+    index = catalog.index_text()
+    if not index or _FIND_ONLY_WHEN not in ORCHESTRATOR_SYSTEM:
+        return ORCHESTRATOR_SYSTEM
+    guide = CATALOG_GUIDE.replace("{INDEX}", index)
+    text = ORCHESTRATOR_SYSTEM.replace(_FIND_ONLY_WHEN, "", 1)
+    return text.replace("Cite real sources only", guide + "Cite real sources only", 1)
+
 
 EXPLORE_VIEW_GUIDE = """\
 You are writing one generated view of Explore in Kolmi, a space to wander through any topic. \
@@ -1444,7 +1533,9 @@ def _orchestrator_user(run: "Run", *, tools_enabled: bool) -> str:
             "the view better."
         )
         parts.append(
-            "Monid tools are available: find_tools, tool_input and run_tool. Each run is capped "
+            "Monid tools are available: "
+            + ("find_tools, browse_category, tool_input and run_tool" if catalog_on() else "find_tools, tool_input and run_tool")
+            + ". Each run is capped "
             f"at ${run.monid.max_cost:.2f}. This pass exists to bring real external material, so "
             "run at least one endpoint for this view's subject (a search, a picture or a dataset) "
             "unless there is truly nothing to look up; then include its real sources with "
@@ -2267,7 +2358,7 @@ def run_plan(run: Run, *, update_regions: bool = True) -> Plan:
     user = _orchestrator_user(run, tools_enabled=bool(tools))
     if tools and run.monid is not None:
         try:
-            raw = llm.complete_with_tools(ORCHESTRATOR_SYSTEM, user, tools, run.monid)
+            raw = llm.complete_with_tools(research_system(), user, tools, run.monid)
         except Exception as exc:
             log.warning("explore orchestrator tool loop failed, answering without tools: %s", exc)
             raw = llm.complete_json(ORCHESTRATOR_SYSTEM, user)

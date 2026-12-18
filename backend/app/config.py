@@ -93,6 +93,10 @@ class Settings(BaseSettings):
     monid_base_url: str = "https://api.monid.ai"
     # Cost control: maximum USD for one Monid run, and per Explore session.
     explore_max_cost_per_run: float = 0.05
+    # Off by default. When on, the research pass reads Monid's public catalogue: the index of
+    # categories goes in the prompt, find_tools takes a `category` and browse_category lists a
+    # category's endpoints, so the model picks tools made for the topic's own field.
+    explore_monid_catalog: bool = False
     explore_session_budget: float = 1.0
     # Whether hovering/focusing a related item or ghost warms its plan in the background.
     explore_prefetch: bool = True
