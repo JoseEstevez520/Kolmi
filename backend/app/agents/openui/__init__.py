@@ -90,7 +90,19 @@ def chat_parts(names: tuple[str, ...]) -> str:
 
 @lru_cache
 def _spec() -> dict[str, Any]:
-    return json.loads((HERE / "page.spec.json").read_text(encoding="utf-8"))
+    """The page catalogue plus Explore's generated pieces (`explore.spec.json`): the pieces are
+    known to the checks and may stand in a page, but the prompts, built from `page.spec.json`
+    alone, never mention them."""
+    spec = json.loads((HERE / "page.spec.json").read_text(encoding="utf-8"))
+    extra_path = HERE / "explore.spec.json"
+    if extra_path.exists():
+        extra = json.loads(extra_path.read_text(encoding="utf-8"))
+        spec["components"].update(extra["components"])
+        defs = spec["schema"]["$defs"]
+        defs.update(extra["defs"])
+        blocks = defs["Page"]["properties"]["blocks"]["items"]["anyOf"]
+        blocks.extend({"$ref": f"#/$defs/{name}"} for name in extra["blocks"])
+    return spec
 
 
 @lru_cache

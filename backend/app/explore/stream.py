@@ -10,6 +10,7 @@ import time
 from typing import Any, Iterator
 
 from . import agent as explore_agent
+from . import generated as explore_generated
 from . import images as explore_images
 from . import ml
 from . import pieces as explore_pieces
@@ -41,6 +42,8 @@ log = logging.getLogger(__name__)
 RESEARCH_AFTER_DONE_TIMEOUT = 60.0
 # How long the connection stays open for a commissioned piece after the view is saved.
 PIECE_AFTER_DONE_TIMEOUT = 120.0
+# A generated piece may spend a picture (about 20 s) and a voice before its answer is written.
+GENERATED_AFTER_DONE_TIMEOUT = 100.0
 
 
 def line(data: dict[str, Any]) -> str:
@@ -903,12 +906,63 @@ def events(run) -> Iterator[str]:
 
             threading.Thread(target=data_in_worker, daemon=True, name="explore-data").start()
 
+        gen_started = False
+        gen_pending = False
+        gen_out: dict[str, Any] = {}
+        GEN_DONE = object()
+
+        def start_generated_pass() -> None:
+            """After the view is saved, let a model build one more piece from tools chosen for the
+            topic (off unless EXPLORE_GENERATED_PIECES is on and Monid is configured)."""
+            nonlocal gen_started, gen_pending
+            if gen_started or target is None or target.one_statement or run.cancel.is_set():
+                return
+            if not explore_generated.enabled():
+                return
+            gen_started = True
+            gen_pending = True
+            snapshot = dict(view)
+
+            def gen_in_worker() -> None:
+                try:
+                    gen_out["piece"] = explore_generated.run_pass(run, snapshot, work_queue)
+                except BaseException as exc:
+                    gen_out["error"] = exc
+                finally:
+                    work_queue.put(GEN_DONE)
+
+            threading.Thread(target=gen_in_worker, daemon=True, name="explore-generated").start()
+
         def late(item):
             """What the research and the open image bring once the view is saved, each kept on
             the saved view as it arrives: the person may open the next view before the research
             ends, and that view is written from what is saved."""
             nonlocal view, research_finished, research_pending, image_finished, image_pending
-            nonlocal image_deferred, data_pending
+            nonlocal image_deferred, data_pending, gen_pending
+            if item is GEN_DONE:
+                gen_pending = False
+                piece = gen_out.get("piece")
+                if piece is not None and target is not None:
+                    row = run.store.get_view(str(view["id"]))
+                    placed = (
+                        explore_generated.place(str(row.get("source") or ""), piece) if row else None
+                    )
+                    if placed:
+                        row = run.store.update_view(
+                            str(view["id"]),
+                            {
+                                "source": placed,
+                                "sources": explore_generated.merge_sources(row.get("sources"), piece.sources),
+                            },
+                        )
+                        if row is not None:
+                            view = row
+                            yield line({"type": "update", "view": view_to_web(view)})
+                    else:
+                        log.info("explore generated %s could not be placed in the view", piece.kind)
+                elif gen_out.get("error") is not None:
+                    log.warning("explore generated piece failed: %s", gen_out.get("error"))
+                return
             if item is explore_agent.DATASET_READY:
                 start_data_pass()
                 return
@@ -971,6 +1025,7 @@ def events(run) -> Iterator[str]:
                 yield line(item)
 
         start_data_pass()
+        start_generated_pass()
         if builder.pending():
             yield line({"type": "status", "text": "Building the interactive piece"})
             deadline = time.monotonic() + PIECE_AFTER_DONE_TIMEOUT
@@ -994,9 +1049,13 @@ def events(run) -> Iterator[str]:
         # A still-running research pass or open image lookup may add real sources/related after
         # the view is already usable. Keep the connection open only for a bounded time and send
         # the update then.
-        if research_pending or image_pending or data_pending:
-            deadline = time.monotonic() + RESEARCH_AFTER_DONE_TIMEOUT
-            while (research_pending or image_pending or data_pending) and time.monotonic() < deadline:
+        if research_pending or image_pending or data_pending or gen_pending:
+            deadline = time.monotonic() + (
+                GENERATED_AFTER_DONE_TIMEOUT if gen_pending else RESEARCH_AFTER_DONE_TIMEOUT
+            )
+            while (
+                research_pending or image_pending or data_pending or gen_pending
+            ) and time.monotonic() < deadline:
                 if run.cancel.is_set():
                     return
                 try:
@@ -1004,9 +1063,9 @@ def events(run) -> Iterator[str]:
                 except queue.Empty:
                     continue
                 yield from late(item)
-            if research_pending or image_pending or data_pending:
+            if research_pending or image_pending or data_pending or gen_pending:
                 log.warning(
-                    "explore research, image or data still running after the saved view; continuing without it"
+                    "explore research, image, data or generated piece still running after the saved view; continuing without it"
                 )
                 run.cancel.set()
 

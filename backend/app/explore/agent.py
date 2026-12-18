@@ -621,6 +621,7 @@ def _source_dict(
     image: str = "",
     snippet: str = "",
     credit: str = "",
+    receipt: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     source: dict[str, Any] = {
         "title": strip_html(title).strip(),
@@ -635,11 +636,33 @@ def _source_dict(
         source["snippet"] = strip_html(snippet).strip()[:_SNIPPET_LIMIT]
     if credit:
         source["credit"] = strip_html(credit).strip()[:_CREDIT_LIMIT]
+    if receipt:
+        source["receipt"] = receipt
     return source
 
 
+def make_receipt(tool: str, seconds: float, cost: float) -> dict[str, Any]:
+    """What one tool call took and cost, as a source carries it: `{tool, seconds, cost}`."""
+    return {"tool": tool[:120], "seconds": round(float(seconds), 1), "cost": round(float(cost), 5)}
+
+
+def _clean_receipt(raw: Any) -> dict[str, Any] | None:
+    """A receipt from a source dict, or None when it is not one."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("tool"), str) or not raw["tool"].strip():
+        return None
+    try:
+        return make_receipt(raw["tool"], float(raw.get("seconds") or 0), float(raw.get("cost") or 0))
+    except (TypeError, ValueError):
+        return None
+
+
 def _sources_from_output(
-    output: Any, *, provider: str, endpoint: str, limit: int = 8
+    output: Any,
+    *,
+    provider: str,
+    endpoint: str,
+    limit: int = 8,
+    receipt: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """The real sources found in a Monid run's output, as source dicts."""
     if isinstance(output, str):
@@ -677,6 +700,7 @@ def _sources_from_output(
                             image=_image_of(value, url=url, kind=kind),
                             snippet=_snippet_of(value),
                             credit=_credit_of(value),
+                            receipt=receipt,
                         )
                     )
             for child in value.values():
@@ -759,6 +783,9 @@ class MonidTools:
         max_lookups: int | None = None,
         max_runs: int | None = None,
         cancel: threading.Event | None = None,
+        emit_sources: bool = True,
+        receipts_on: bool = False,
+        keep_runs: bool = False,
     ) -> None:
         self.client = client
         self.max_cost = float(max_cost)
@@ -784,6 +811,12 @@ class MonidTools:
         self.cards: dict[tuple[str, str], dict[str, Any]] = {}
         # What this step's runs returned, kept short, for the pieces drawn from real numbers.
         self.fetched: list[dict[str, Any]] = []
+        # The generated-piece pass keeps whole runs (input, output, time, cost) to check its pieces
+        # against, does not announce each result as a source, and stamps receipts on the sources.
+        self.emit_sources = emit_sources
+        self.receipts_on = receipts_on
+        self.keep_runs = keep_runs
+        self.runs: list[dict[str, Any]] = []
 
     def _emit(self, event: dict[str, Any]) -> None:
         if self.events is not None:
@@ -1019,6 +1052,7 @@ class MonidTools:
                 return "This step was cancelled. Continue with what you have."
             endpoint_input = args.get("input") if isinstance(args.get("input"), dict) else {}
             endpoint_input = _clamp_endpoint_timeout(endpoint_input)
+            run_started = time.monotonic()
             try:
                 result = self._with_timeout(
                     self.client.run,
@@ -1034,12 +1068,28 @@ class MonidTools:
                 self._settle(amount, 0.0)
                 raise
             cost = float(result.get("cost") or 0.0)
+            seconds = time.monotonic() - run_started
             session_total = self._settle(amount, cost)
-            found = _sources_from_output(
-                result.get("output"), provider=provider, endpoint=endpoint
+            receipt = (
+                make_receipt(f"{provider} {endpoint}", seconds, cost) if self.receipts_on else None
             )
-            for source in found:
-                self._emit({"type": "source", "source": source})
+            found = _sources_from_output(
+                result.get("output"), provider=provider, endpoint=endpoint, receipt=receipt
+            )
+            if self.keep_runs:
+                self.runs.append(
+                    {
+                        "provider": provider,
+                        "endpoint": endpoint,
+                        "input": endpoint_input,
+                        "output": result.get("output"),
+                        "seconds": round(seconds, 1),
+                        "cost": cost,
+                    }
+                )
+            if self.emit_sources:
+                for source in found:
+                    self._emit({"type": "source", "source": source})
             # A run that brought numbers rather than pages is a dataset: kept whole enough to
             # draw from, and announced so a view already written can be given its chart.
             dataset = not found and result.get("output") not in (None, "", [], {})
@@ -1055,7 +1105,7 @@ class MonidTools:
                         "dataset": dataset,
                     }
                 )
-                if dataset:
+                if dataset and self.emit_sources:
                     self._emit(DATASET_READY)
             if session_total is None:
                 session_total = self._current_cost() or 0.0
@@ -1119,6 +1169,7 @@ def make_monid_tools(
         statuses=statuses,
         events=events,
         cancel=cancel,
+        receipts_on=bool(settings.explore_generated_pieces),
     )
 
 
@@ -1807,6 +1858,7 @@ def _normalize_sources(raw: Any) -> list[dict[str, Any]]:
                 image=image,
                 snippet=snippet,
                 credit=credit,
+                receipt=_clean_receipt(item.get("receipt")),
             )
         )
     return out

@@ -99,6 +99,11 @@ class Settings(BaseSettings):
     # Openly licensed photos (Wikimedia Commons, no key) when Monid returned no image. Fetched in
     # parallel with the view so images never hold back the first content.
     explore_open_images: bool = True
+    # After a view is saved, a model picks tools from the playbook for the topic and builds one
+    # piece from what they return: a chart, the voices of people, or an illustration with a
+    # narration (app/explore/generated.py). Also stamps each source with its tool, time and cost.
+    # Off by default; it does nothing without a Monid key.
+    explore_generated_pieces: bool = False
     explore_open_images_timeout: float = 4.0
     # Cosine similarity at or above which a new view reuses an existing one instead of generating.
     explore_dedupe_threshold: float = 0.90
