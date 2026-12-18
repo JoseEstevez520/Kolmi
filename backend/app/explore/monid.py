@@ -225,12 +225,33 @@ class MonidClient:
 
     # -- API --------------------------------------------------------------------------------
 
-    def discover(self, query: str, limit: int = 5) -> dict[str, Any]:
-        _, body = self._request(
-            "POST",
-            "/v1/discover/endpoints",
-            json={"q": query, "limit": max(1, min(int(limit), 10))},
-        )
+    def discover(
+        self,
+        query: str,
+        limit: int = 5,
+        *,
+        category: str | None = None,
+        min_score: float | None = None,
+        readonly: bool | None = None,
+    ) -> dict[str, Any]:
+        """Search the catalogue by meaning, optionally inside a category (a slug from
+        `catalog.index()`), above a relevance floor (0 to 2) or only endpoints with no side effects."""
+        payload: dict[str, Any] = {"q": query, "limit": max(1, min(int(limit), 10))}
+        if category:
+            payload["category"] = category
+        if min_score is not None:
+            payload["minScore"] = max(0.0, min(float(min_score), 2.0))
+        if readonly is not None:
+            payload["readonly"] = bool(readonly)
+        _, body = self._request("POST", "/v1/discover/endpoints", json=payload)
+        return body if isinstance(body, dict) else {}
+
+    def discover_categories(self, query: str, *, min_score: float | None = None) -> dict[str, Any]:
+        """The same search grouped by category, each node with its count of matches."""
+        payload: dict[str, Any] = {"q": query}
+        if min_score is not None:
+            payload["minScore"] = max(0.0, min(float(min_score), 2.0))
+        _, body = self._request("POST", "/v1/discover/categories", json=payload)
         return body if isinstance(body, dict) else {}
 
     def inspect(self, provider: str, endpoint: str) -> dict[str, Any]:
