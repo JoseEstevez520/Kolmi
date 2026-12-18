@@ -235,7 +235,7 @@ export function compose(hasCode, names, kinds, aspects = new Map()) {
     // The picture is as wide as the room's height lets it be (height minus the caption and credit under it,
     // times its aspect), at most 1040 wide; the column beside it gets everything else, so what stands next
     // to a photo is large instead of a narrow strip.
-    const pw = Math.round(Math.min(1040, (FREE_BOTTOM - 100 - 120) * aspect))
+    const pw = Math.round(Math.max(720, Math.min(1040, (FREE_BOTTOM - 100 - 120) * aspect))) // at least wide enough for the caption under a tall picture
     return { regions: [{ x: 100, w: pw }, { x: 100 + pw + 60, w: 1820 - (100 + pw + 60) }], of }
   }
   const half = Math.ceil(names.length / 2)
