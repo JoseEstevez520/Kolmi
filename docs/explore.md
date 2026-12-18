@@ -519,6 +519,70 @@ first view. Where it could still help is a field's own data (markets, sport, nut
 view is saved, in the data pass that does not hold the first piece back; that needs a judge that
 reads what a tool returns, not its card.
 
+**Catalogue index, discovery filters and fact-check measured** (`backend/app/explore/catalog.py`,
+`scripts/bench_catalog.py`, `scripts/bench_verify.py`). Monid publishes its catalogue as public
+Markdown: `/tools.md` (113 categories, a line each) and `/tools/<category>.md` (at most 50 endpoints
+with what each does and its price). `discover` also takes `category` (the slug), `minScore`
+(0 to 2) and `readonly`, and `POST /v1/discover/categories` groups matches with a count. The same
+30 topics and 120 topic/need pairs, the same judge, re-run on the same day (the baselines move a few
+points between days). First result a good fit, all needs, and without the data need (98 pairs;
+the catalogue has no film, history or food data, so data is limited by coverage, not by choice):
+
+| way in | all | without data | data | seconds |
+|---|---|---|---|---|
+| model writes one query (baseline) | 79% | 88% | 41% | 3.1 |
+| the same, 3 queries merged | 84% | 93% | 45% | 5.0 |
+| read with `inspect`, model picks | 93% | 100% | 64% | 9.1 |
+| index, model picks the category and writes the query, `discover` inside it | 80% | 93% | 23% | 3.7 |
+| the same, then `inspect` and pick | 85% | 99% | 23% | 7.2 |
+| index, model picks the category, reads its page and picks (no `discover`) | 85% | 100% | 18% | 4.2 |
+| `discover/categories` counts, model picks the category, `discover` inside | 83% | 92% | 45% | 3.9 |
+| the fixed list's endpoint (reference) | 95% (98 pairs) | 95% | - | 0 |
+
+Reading the category page is the best way found to choose a tool for facts, news, images, papers
+and video: 98 of 98 first picks were a good fit, in 4 s and with no `discover`. Inside a category,
+`discover` still ranks "reverse image search" endpoints first for an image need (5 of its 7 misses).
+A model that sees the counts or the whole index picks a general web search for the data need more
+often than a field category, because there is rarely one (Tesla stock found `equities`, Bitcoin
+`token-prices`).
+
+`minScore` does not help. The scores are all between 0.7 and 0.8 and do not separate good from bad
+(median 0.754 for good cards and 0.725 for bad ones from a rewritten query; for the topic as it is,
+0.761 and 0.740), so a floor removes good cards as fast as bad ones: at 0.7 the first result is a
+good fit 78% of the time (79% without a floor) and 3% of queries come back empty; at 0.74, 72% and
+10%; at 0.78, 66% and 19%. It is a parameter of the API, and no value was worth sending.
+
+The whole pass on the same 13 topics and 6 more with a tool of their own field (weather, patents,
+Hacker News, census, GitHub, a World Cup): the prompt as it is; the same plus the index and
+`browse_category` ("catalogue"); and the index with no fixed list ("catalogue only"). Means over 13
+topics: first real source 8.0 s, 7.0 s and 18.7 s; total 29.2 s, 27.6 s and 39.5 s; lookups 0, 0 and
+4.5; sources 2.0, 2.2 and 1.8; share on topic 92%, 90% and 92%; about $0.003, $0.003 and $0.007 a
+view. With the list present the model keeps running the list (0 lookups on 18 of the 19 topics): the
+index only changed the pass for Hacker News, where it read the category, ran `anyapi
+/hackernews.search` and brought three real threads instead of web pages about them. Without the
+list the model chose general tools anyway (Tavily, Google Images, one `nasdaq` quote for Tesla)
+after 4 to 6 lookups. So the catalogue does not belong on the path of the first view either. Behind
+`EXPLORE_MONID_CATALOG=true` (off by default) the research pass gets the index, `browse_category`
+and `find_tools(category=...)`; with it off nothing changes.
+
+Fact-check, run for real on eight statements a writer states from memory (four true, four wrong:
+a year off by one, a swapped work, an invented gross, a date in force against a date of
+application). `parallel /decisions` ($0.001 a call, 2.4 to 3.3 s) gave the probability that a
+statement is true from live web evidence, plus the pages it read: 0.99 to 1.0 on the true ones
+and 0.01 to 0.02 on the wrong ones when each statement goes alone, 0.81 to 1.0 and 0.05 to 0.13
+when all eight go in one call (also $0.001 and 2.4 s, but its pages are pooled, not one set per
+statement). `exa /answer` ($0.005, 3 to 4.5 s) also got all eight and writes the correct fact
+with its citations ("The GDPR entered into force on 24 May 2016 and became applicable from 25 May
+2018"). `typesafe /systemone`, the endpoint of the Decision Models category ($0.00001, 4.5 to 6
+s), judges with no evidence: right on all eight (0.89 to 0.98 on the true ones, 0.04 to 0.37 on the
+wrong ones, Descartes the weakest), but with no source, so it is memory checking memory. The HeyGen endpoint of that category was not run for
+the same reason. Eight well-known statements is a small set; it shows the endpoints work, not their
+error rate.
+
+A provider's own error (HTTP 422, missing `model` field in `typesafe`) comes back from Monid as a
+run with status `COMPLETED`, `output` null and no charge; `run` returns it with `httpStatus` 422,
+which the model reads, so a caller that only looks at `status` takes it for success.
+
 **What Monid brings is reused.** A new view is written from the sources already saved on the view
 in focus (and on a ghost's parent): `inherited_sources` hands them, with their snippets, to the quick
 plan, the research, the writer and the pieces, so the view starts from real material with no wait
