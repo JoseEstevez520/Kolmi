@@ -109,7 +109,8 @@ The phone rule: the video is 1920 px wide; held upright on a 390 px phone it is 
 at least 28 px (5.7 px on that phone) and fine print (the image credit) of at least 24 px. That is a floor, not comfort: measured on
 the 12 plans of the gallery the smallest content text is 28 px to 44 px, the subtitle is 44 px (8.9 px on the phone) and body text
 is 32 px and up (6.5 px). Upright on a phone this is small; the same video full screen on a landscape phone (844 px wide, factor 0.44)
-has 12.3 px as the floor and 19 px for the subtitle. Nobody has looked at a real phone.
+has 12.3 px as the floor and 19 px for the subtitle. Looking at a frame scaled down to 390 px wide (not a phone, a downscale): the subtitle reads easily, list and table text is small but legible, and the
+image credit is not legible. Nobody has looked at a real phone.
 
 The gate found a real fault the first time it ran: a persisting piece kept the scale of its first screen when the next screen used another,
 so a large image overlapped its caption.
