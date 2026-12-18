@@ -21,6 +21,7 @@ await new Promise((ok) => server.listen(0, '127.0.0.1', ok))
 const browser = await puppeteer.launch({ executablePath: findChrome(), headless: 'shell', args: ['--no-sandbox', '--disable-gpu'] })
 try {
   const page = await browser.newPage()
+  page.on('pageerror', (e) => console.error('PAGE ERROR', String(e.message ?? e), String(e.stack ?? '').split('\n').slice(1, 3).join(' ')))
   await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 2 })
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html`, { waitUntil: 'load' })
   await page.waitForSelector('html[data-ready]', { timeout: 15000 })

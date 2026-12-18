@@ -25,9 +25,17 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("plan"); ap.add_argument("out")
     ap.add_argument("--subject", default="educational"); ap.add_argument("--images", default="")
+    ap.add_argument("--assets", help="a stages.json whose `images` are downloaded and shown (their ids are the plan's allowed images)")
+    ap.add_argument("--map", default="", help="id=otherId,... rename plan image ids to ids in --assets (to try a plan with other photos)")
     args = ap.parse_args()
     source = Path(args.plan).read_text(encoding="utf-8")
     ids = [i for i in args.images.split(",") if i] or None
+    assets = {}
+    meta = {}
+    if args.assets:
+        from app.video import images as imgs
+        meta = (json.loads(Path(args.assets).read_text())["stages"].get("images") or {})
+        ids = ids or list(meta)
     checked = validate.validate_plan(source, args.subject, images=ids)
     if not checked["ok"]:
         sys.exit("the plan does not validate: " + json.dumps(checked["errors"])[:500])
@@ -37,7 +45,13 @@ def main() -> None:
         at += 4.0
     with tempfile.TemporaryDirectory(prefix="kolmi-crops-") as root:
         work = Path(root)
-        render.prepare(work, source=source, subject=args.subject, starts=render.visual_starts(starts), total=at, subtitles=checked.get("subtitles", False), lead=audio.LEAD, images={})
+        dl = tempfile.TemporaryDirectory(prefix="kolmi-dl-")
+        if meta:
+            from app.video import images as imgs
+            for image_id, m in meta.items():
+                path, w, h = imgs.download(m["download_url"], Path(dl.name))
+                assets[image_id] = {"path": path, "credit": imgs.credit(m), "width": w, "height": h}
+        render.prepare(work, source=source, subject=args.subject, starts=render.visual_starts(starts), total=at, subtitles=checked.get("subtitles", False), lead=audio.LEAD, images=assets)
         (work / "starts.json").write_text(json.dumps(render.visual_starts(starts)))
         script = Path(render.measure_script()).with_name("crops.mjs")
         subprocess.run(["node", str(script), str(work), args.out, str(work / "starts.json")], check=True)

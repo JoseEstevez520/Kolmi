@@ -634,3 +634,8 @@ def test_a_lossy_webp_header_is_read():
     # the real header of a Commons file: RIFF, size, WEBP, "VP8 ", chunk size, 3-byte frame tag, start code, 16-bit width and height
     data = b"RIFF\x9a/\x00\x00WEBPVP8 \x8e/\x00\x00\x10\xd2\x00\x9d\x01*E\x02\xe8\x01>m6\x97I$\"\xa2!!"
     assert images.sniff(data) == ("image/webp", (581, 488))
+
+
+def test_a_credit_stops_where_the_boilerplate_starts():
+    assert images._author("Wolfgang Moroder . Feel free to use my images with credit") == "Wolfgang Moroder"
+    assert images._author("J. R. Smith") == "J. R. Smith"

@@ -79,6 +79,7 @@ def _plain(value: Any) -> str:
 
 
 _LEAD = re.compile(r"^(this )?(photo|image|file|picture|work)( was| is)?( taken| created| made| uploaded| by)*( by)?( wikimedia commons user| the user)?\s*:?\s*", re.I)
+_BOILER = re.compile(r"\s*\.\s+(?=(feel free|please|own work|photo|image|this|licen|if you|do not|see|source)\b).*$", re.I)
 _TWICE = re.compile(r"^(.{3,}?)\s*\1$")
 
 
@@ -88,6 +89,7 @@ def _author(value: Any, limit: int = 44) -> str:
     runs long (Commons' Artist field is sometimes a whole paragraph)."""
     text = _plain(value)
     text = _LEAD.sub("", text).strip()
+    text = _BOILER.sub("", text).strip()
     twice = _TWICE.match(text)
     if twice:
         text = twice.group(1).strip()

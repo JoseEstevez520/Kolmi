@@ -57,7 +57,7 @@ const checkProfile = (props, where, add, ctx, piece, limits) => {
 }
 
 const Era = {
-  description: `One period: a large photo or map (an image id you were given), its name, its dates as a band and up to 4 highlights [id, text, icon?]. Ids "name.dates", "name.<id>" and "name" (the photo). Name at most ${L.name}, dates ${L.dates}, a highlight ${L.point} characters.`,
+  description: `One period: Era(image id, name, dates, points?); points [id, text, icon?], up to 4. A big photo, the dates as a band. Ids "name.dates", "name.<id>". Name at most ${L.name}, dates ${L.dates}, a point ${L.point}.`,
   props: () => z.object({ image: z.string(), name: z.string(), dates: z.string(), points: z.array(z.array(z.string())).optional() }),
   layout(name, props, y, B = { x: 100, w: 1720, h: ROOM }) {
     const { name: era = '', dates = '', points = [] } = props
@@ -74,7 +74,7 @@ const Era = {
 }
 
 const Figure = {
-  description: `One person: a portrait (an image id you were given), name, role, dates and up to 3 facts [id, text, icon?]. Ids "name.dates", "name.<id>" and "name" (the portrait). Name at most ${L.name}, role ${L.role}, dates ${L.dates}, a fact ${L.point} characters.`,
+  description: `One person: Figure(image id, name, role, dates, points?); points [id, text, icon?], up to 3. Ids "name.dates", "name.<id>". Name at most ${L.name}, role ${L.role}, dates ${L.dates}, a point ${L.point}.`,
   props: () => z.object({ image: z.string(), name: z.string(), role: z.string(), dates: z.string(), points: z.array(z.array(z.string())).optional() }),
   layout(name, props, y, B = { x: 100, w: 1720, h: ROOM }) {
     const { name: who = '', role = '', dates = '', points = [] } = props
@@ -93,7 +93,7 @@ const Figure = {
 
 // Periods one after another: the picture shows the lit period and the band under it lists them all.
 const Chronicle = {
-  description: `Periods in order [id, label, dates, image id]: one large photo or map at a time, the one of the period you light with a mark ("name.<id>"; the first by default), above a band that lists every period. 2 to 5 periods; label at most ${L.label}, dates ${L.when}. The photo changes when the lit period changes.`,
+  description: `Periods in order [id, label, dates, image id], 2 to 5: the photo or map of the period lit by a mark ("name.<id>", the first by default) over a band of all periods. Label at most ${L.label}, dates ${L.when}.`,
   props: () => z.object({ items: z.array(z.array(z.string())) }),
   layout(name, { items = [] }, y, B = { x: 100, w: 1720, h: ROOM }, ctx = {}) {
     const room = B.h ?? ROOM
@@ -106,7 +106,9 @@ const Chronicle = {
     for (const [id, , , image] of items) {
       if (!image) continue
       const p = placeImage(`${name}.${id}`, image, '', B.x, y, B.w, areaH)
-      for (const q of p.prims) prims.push(id === current ? q : { ...q, c: `${q.c} hide` })
+      // A wide picture is a strip: centre it in the room above the band instead of leaving a hole under it.
+      const dy = Math.max(0, (areaH - p.height) / 2)
+      for (const q of p.prims) prims.push({ ...q, y: q.y + dy, c: id === current ? q.c : `${q.c} hide` })
     }
     const n = Math.max(1, items.length)
     const gap = 16
@@ -139,7 +141,7 @@ const Chronicle = {
 
 // A source in the words of its time: large type, the author under it.
 const Quote = {
-  description: `A text of the time and who said or wrote it: Quote(text, by). Ids "name" (all of it). Text at most ${L.quote} characters, by ${L.by}.`,
+  description: `A text of the time: Quote(text, by). Id "name". Text at most ${L.quote}, by ${L.by}.`,
   props: () => z.object({ text: z.string(), by: z.string() }),
   layout(name, { text = '', by = '' }, y, B = { x: 1085, w: 780 }) {
     const w = Math.min(B.w, 1100)
@@ -166,22 +168,20 @@ registerFills('Era', 'Figure', 'Chronicle')
 
 export default {
   name: 'history',
-  summary: 'eras, people and sources, built around large photos and maps',
+  summary: 'eras, people and sources around large photos',
   parts: { Era, Figure, Chronicle, Quote },
   example: `root = Video("Augusto", [s1, s2, s3, s4])
 s1 = Screen("La República", [a1, a2])
-s2 = Screen("El primer emperador", [b1, b2])
-s3 = Screen("Del mapa a otro mapa", [c1, c2])
+s2 = Screen("El emperador", [b1])
+s3 = Screen("El mapa", [c1])
 s4 = Screen("Sus palabras", [d1])
-era = Era("file:1", "La República", "509 – 27 a. C.", [["cons", "Dos cónsules cada año", "users"], ["sen", "El Senado manda", "shield"]])
+era = Era("file:1", "La República", "509 – 27 a. C.", [["cons", "Dos cónsules", "users"]])
 a1 = Beat("Roma se gobernó siglos sin rey.", [era])
-a2 = Beat("Cada año se elegían dos cónsules.", [era], [], {"era.cons": "solid"})
-fig = Figure("file:2", "Augusto", "Primer emperador", "63 a. C. – 14 d. C.", [["power", "Concentró el poder", "user"]])
-b1 = Beat("Augusto reunió todo el poder en sus manos.", [fig])
-b2 = Beat("Y así acabó la República.", [fig], [], {"fig.power": "solid"})
+a2 = Beat("Cada año, dos cónsules.", [era], [], {"era.cons": "hi"})
+fig = Figure("file:2", "Augusto", "Primer emperador", "63 a. C. – 14 d. C.", [["power", "Todo el poder", "user"]])
+b1 = Beat("Augusto reunió todo el poder.", [fig], [], {"fig.power": "hi"})
 crono = Chronicle([["rep", "República", "509 a. C.", "file:3"], ["imp", "Imperio", "27 a. C.", "file:4"]])
-c1 = Beat("Así era el territorio de la República.", [crono])
-c2 = Beat("Y así el del Imperio.", [crono], [], {"crono.imp": "solid"})
+c1 = Beat("Así cambió el mapa.", [crono], [], {"crono.imp": "hi"})
 quote = Quote("Encontré una Roma de ladrillo y la dejo de mármol.", "Augusto")
-d1 = Beat("Él mismo resumió su obra con una frase.", [quote])`,
+d1 = Beat("Él mismo lo resumió así.", [quote])`,
 }
