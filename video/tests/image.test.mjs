@@ -98,3 +98,10 @@ test('a different image on the next screen is a new piece, not the same one chan
   const two = lay('root = Video("t", [s1, s2])\ns1 = Screen("A", [b1])\ns2 = Screen("B", [b2])\na = Image("file:1", "one")\nc = Image("file:2", "two")\nb1 = Beat("x.", [a])\nb2 = Beat("y.", [c])')
   assert.notEqual(two[0].prims.find((p) => p.c.includes('zoom')).k, two[1].prims.find((p) => p.c.includes('zoom')).k)
 })
+
+test('beats without the image get the whole room, not the hole the image left', () => {
+  const b = lay('root = Video("t", [s])\ns = Screen("T", [b1, b2])\npic = Image("file:1", "A map")\nn = Note("Hello")\nb1 = Beat("x.", [pic, n])\nb2 = Beat("y.", [n])')
+  const note = (i) => b[i].prims.find((p) => p.k === 'n')
+  assert.ok(note(0).x > 1000, 'beside the image the note is in the narrow column')
+  assert.ok(note(1).x + (note(1).w * (note(1).s ?? 1)) / 2 < 1100 && note(1).x < 700, 'without the image the note takes the middle of the frame')
+})

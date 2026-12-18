@@ -31,6 +31,7 @@ def main() -> None:
     ap.add_argument("page"); ap.add_argument("out")
     ap.add_argument("--subject", default="educational"); ap.add_argument("--voice", default="piper")
     ap.add_argument("--no-images", action="store_true")
+    ap.add_argument("--reuse", help="a previous output dir: render its plan.oui again with the images it stored (no model call, no search)")
     ap.add_argument("--plan", help="render this plan file instead of asking the model for one (no images)")
     args = ap.parse_args()
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
@@ -48,6 +49,10 @@ def main() -> None:
             raise KeyError(path)
     client = SimpleNamespace(table=lambda n: Table(tables[n]), storage=SimpleNamespace(from_=lambda _b: Bucket()))
 
+    reused = {}
+    if args.reuse:
+        args.plan = str(Path(args.reuse) / "plan.oui")
+        reused = (json.loads((Path(args.reuse) / "stages.json").read_text()).get("stages") or {}).get("images") or {}
     chosen = []
     if not args.no_images and not args.plan:
         from app.video import images as imgs
@@ -58,7 +63,7 @@ def main() -> None:
     try:
         if args.plan:
             source = Path(args.plan).read_text(encoding="utf-8")
-            checked = _validate.validate_plan(source, args.subject)
+            checked = _validate.validate_plan(source, args.subject, images=list(reused) if reused else None)
             if not checked["ok"]:
                 raise SystemExit("the plan does not validate: " + json.dumps(checked["errors"])[:400])
             plan = Plan(title=checked["title"], subject=args.subject, source=source, narrations=checked["says"], seconds=checked["seconds"], attempts=0, usage={"input": 0, "output": 0}, images=[], corrections=[])
@@ -70,7 +75,7 @@ def main() -> None:
     print("plan attempts", plan.attempts, "images used", [c.id for c in plan.images], "tokens", plan.usage)
     (out / "plan.oui").write_text(plan.source, encoding="utf-8")
     from app.actions.video import _image_stages
-    job = jobs.create(client, user_id="u", node_id=1, subject=plan.subject, title=plan.title, source=plan.source, status="rendering", stage="layout", stages={"images": _image_stages(plan.images)} if plan.images else {})
+    job = jobs.create(client, user_id="u", node_id=1, subject=plan.subject, title=plan.title, source=plan.source, status="rendering", stage="layout", stages={"images": reused or _image_stages(plan.images)} if (reused or plan.images) else {})
     if args.voice == "piper":
         from app.config import get_settings
         from app.video.voice import get_voice

@@ -237,7 +237,25 @@ export function resolveIdentity(video) {
 // The room a piece is given, in its own (unscaled) units; `h` is what an image fills.
 const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (region.s ?? 1), h: (FREE_BOTTOM - COLUMN.top) / (region.s ?? 1) })
 
+/**
+ * A screen with an image is composed run by run: the beats that show the image get the image and its
+ * column, the beats that do not (the model let the picture go) get the whole room for what remains,
+ * instead of a small piece lost beside a hole where the picture was. Pieces keep their identity, so the
+ * stage moves them from one composition to the other.
+ */
 function layoutScreen(screen, si, pieces, scale, out) {
+  const hasImage = (b) => b.show.some((p) => p.kind === 'Image')
+  if (screen.code || !screen.beats.some(hasImage)) return layoutRun(screen, si, pieces, scale, out)
+  let run = []
+  const flush = () => run.length && layoutRun({ ...screen, beats: run }, si, pieces, scale, out)
+  screen.beats.forEach((b, i) => {
+    if (i && hasImage(b) !== hasImage(screen.beats[i - 1])) { flush(); run = [] }
+    run.push(b)
+  })
+  flush()
+}
+
+function layoutRun(screen, si, pieces, scale, out) {
   {
     const kinds = new Map()
     for (const b of screen.beats) for (const p of b.show) if (!kinds.has(p.id)) kinds.set(p.id, p.kind)
