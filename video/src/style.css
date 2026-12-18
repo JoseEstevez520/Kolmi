@@ -34,3 +34,8 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
 .round { padding: 0; border-radius: 50%; }
 .card { border-radius: calc(var(--v-radius) + 6px); }
 .p.padded { padding: 0 28px; }
+
+/* Lucide icons: the stroke follows the piece's ink. */
+.p svg.ico { width: 30px; height: 30px; flex: none; margin-right: 16px; }
+.p.round svg.ico { width: 28px; height: 28px; margin: 0; }
+.p.round { justify-content: center; }

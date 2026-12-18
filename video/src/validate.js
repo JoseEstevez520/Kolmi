@@ -3,6 +3,7 @@ import { LIMITS as L, STATES } from './catalog/limits.js'
 import { ROOT, buildLibrary } from './catalog/index.js'
 import { allSetParts, pieceTable, resolveSubject } from './catalog/subjects.js'
 import { arrayOf, checks } from './check.js'
+import { checkIcon } from './engine/icons.js'
 import { layoutVideo } from './engine/layout.js'
 import { toVideo } from './engine/model.js'
 
@@ -49,6 +50,7 @@ function checkPiece(piece, where, add, ctx) {
   } else if (name === 'Browser' || name === 'List') {
     count(p.items, L.browserItems, 'items')
     pairs(p.items).forEach(([, t]) => long(t, L.itemText, 'an item'))
+    if (name === 'List') pairs(p.items).forEach((it) => checkIcon(it[2], where, add, 'List'))
     if (name === 'Browser') long(p.title, L.browserTitle, 'the address')
     if (arrayOf(p.items).some((e) => !Array.isArray(e) || e.length < 2)) add(where, `${name}: every item is an [id, text] pair`)
   } else if (name === 'Console') {

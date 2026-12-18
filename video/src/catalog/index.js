@@ -1,3 +1,4 @@
+import { ICON_NAMES } from '../engine/icons.js'
 import { createLibrary, defineComponent } from '@openuidev/lang-core'
 import { DESCRIPTIONS, ROOT, defineCore, defineStructure } from './core.js'
 import { LIMITS as L } from './limits.js'
@@ -40,6 +41,7 @@ export const promptOptions = (subject) => {
       ...(domain?.rules ?? []),
       `${L.screens[0]} to ${L.screens[1]} screens of ${L.beats[0]} to ${L.beats[1]} beats; one sentence per beat, so one change on screen per sentence. About ${L.maxSeconds / 3} to ${L.maxSeconds / 1.5} seconds in all. What you say is plain spoken words: no markdown, no symbols that cannot be read aloud.`,
       `A beat lists every piece that stays visible; leave one out to make it leave. Use the same statement name to keep a piece, and light things with marks rather than redrawing them.`,
+      `Some pieces take an optional icon (List items, Timeline events, Diagram nodes): only a name from this list, never another, and only when it makes the item easier to recognise: ${ICON_NAMES.join(', ')}.`,
       `Respect each piece's limits: they are what fits on the screen. Count characters. The right column holds about three small pieces at once.`,
     ],
     examples: [set?.example ?? domain?.example ?? ENGINE_EXAMPLE],

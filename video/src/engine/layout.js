@@ -8,6 +8,8 @@
 // Left: the title (top) and the side piece (code). Right: the beat's pieces, stacked from the top.
 // Bottom: the subtitle. Same grid as the reference this was modelled on.
 
+import { iconSvg } from './icons.js'
+
 export const FRAME = { w: 1920, h: 1080, layerTop: 40 }
 export const COLUMN = { x: 1085, w: 780, top: 150, bottom: 940, gap: 22 }
 export const SIDE = { x: 60, w: 1000, top: 200, pitch: 66, lineH: 58, maxColumns: 50 }
@@ -113,7 +115,7 @@ export const PIECES = {
   },
 
   List(name, { items = [] }, y, B = COL) {
-    const prims = items.map(([id, t], i) => box(`${name}.${id}`, `${name}.${id}`, B.x + 40, y + i * 76, B.w - 80, 62, item(t), 'item'))
+    const prims = items.map(([id, t, icon], i) => box(`${name}.${id}`, `${name}.${id}`, B.x + 40, y + i * 76, B.w - 80, 62, iconSvg(icon) + item(t), icon && iconSvg(icon) ? 'item ico-in' : 'item'))
     return { prims, height: items.length * 76 - 14 }
   },
 
@@ -138,7 +140,7 @@ export function capacity(p) {
   const has = (w) => new RegExp(`(^| )${w}( |$)`).test(p.c)
   const mono = has('mono') || has('cod')
   const size = has('big') ? 60 : has('eq') ? 44 : has('small') ? 28 : has('fine') ? 26 : has('cod') ? 32 : has('mono') ? 31 : 32
-  const pad = has('cod') ? 18 : has('padded') ? 60 : has('center') || has('text') || has('out') ? 12 : 40
+  const pad = has('ico-in') ? 94 : has('cod') ? 18 : has('padded') ? 60 : has('center') || has('text') || has('out') ? 12 : 40
   // Fine print (a credit) may take two lines.
   return Math.floor(((p.w - pad) / (size * (mono ? 0.6 : 0.56))) * (has('fine') ? 2 : 1))
 }

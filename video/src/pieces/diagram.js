@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { checkIcon, iconSvg } from '../engine/icons.js'
 
 // Boxes and arrows for a process or a system. The engine places the boxes in layers (a node sits one
 // layer after the last node that points to it), left to right in a wide region and top to bottom in a
@@ -46,7 +47,7 @@ function arrowhead(name, from, to, x, y) {
 }
 
 export default {
-  description: `Boxes and arrows, placed by the engine: nodes [id, label] (2 to ${LIMITS.nodes[1]}; label at most ${LIMITS.label} characters) and links [from, to, label?] (at most ${LIMITS.links}, loops allowed). Element ids "name.<id>" light a node.`,
+  description: `Boxes and arrows, placed by the engine: nodes [id, label, icon?] (2 to ${LIMITS.nodes[1]}; label at most ${LIMITS.label} characters; icon optional, a name from the icon list) and links [from, to, label?] (at most ${LIMITS.links}, loops allowed). Element ids "name.<id>" light a node.`,
   props: () => z.object({ nodes: z.array(z.array(z.string())), links: z.array(z.array(z.string())) }),
   layout(name, { nodes = [], links = [] }, y, B = { x: 1085, w: 780 }) {
     const layer = layers(nodes, links)
@@ -54,7 +55,7 @@ export default {
     const count = Math.max(0, ...layer.values()) + 1
     const rows = Array.from({ length: count }, () => [])
     for (const n of nodes) rows[layer.get(n[0])].push(n)
-    const width = (n) => Math.max(120, Math.round(MONO * n[1].length + 36))
+    const width = (n) => Math.max(120, Math.round(MONO * n[1].length + 36 + (iconSvg(n[2]) ? 46 : 0)))
     const pos = new Map()
     const prims = []
     let total, height
@@ -90,7 +91,7 @@ export default {
     }
     for (const n of nodes) {
       const p = pos.get(n[0])
-      prims.push({ k: `${name}.${n[0]}`, e: `${name}.${n[0]}`, x: p.x, y: p.y, w: p.w, h: H, t: n[1], c: 'pill mono center' })
+      prims.push({ k: `${name}.${n[0]}`, e: `${name}.${n[0]}`, x: p.x, y: p.y, w: p.w, h: H, t: n[1], html: iconSvg(n[2]) ? `${iconSvg(n[2])}<span>${n[1].replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>` : undefined, c: 'pill mono center' })
     }
     let back = false
     const labelled = new Set() // two links into one node with the same label would print it twice on top of each other
@@ -105,7 +106,7 @@ export default {
         const end = [to[0] - (dx / len) * 6, to[1] - (dy / len) * 6]
         prims.push({ k: `${name}.l.${a}-${b}`, e: null, l: [from[0], from[1], end[0], end[1]], c: '' })
         prims.push({ ...arrowhead(name, [a, b], [dx, dy], ...end), k: `${name}.head.${a}-${b}` })
-        if (label && !labelled.has(`${b}:${label}`) && labelled.add(`${b}:${label}`)) prims.push({ k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 - 105, y: (from[1] + to[1]) / 2 - (horizontal ? 44 : 18), w: 210, h: 36, t: label, c: 'text center small muted' })
+        if (label && !labelled.has(`${b}:${label}`) && labelled.add(`${b}:${label}`)) prims.push(horizontal ? { k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 - 105, y: (from[1] + to[1]) / 2 - 44, w: 210, h: 36, t: label, c: 'text center small muted' } : { k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 + 16, y: (from[1] + to[1]) / 2 - 18, w: 210, h: 36, t: label, c: 'text small muted' })
         continue
       }
       // A link that goes back (or sideways) loops round the boxes in three straight segments, so a cycle is drawn, not refused.
@@ -130,6 +131,7 @@ export default {
       if (!Array.isArray(n) || n.length < 2) { add(where, 'Diagram: every node is an [id, label] pair'); continue }
       if (ids.has(n[0])) add(where, `Diagram: the node id "${n[0]}" is used twice`)
       ids.add(n[0])
+      checkIcon(n[2], where, add, 'Diagram')
       if (n[1].length > LIMITS.label) add(where, `Diagram: the label "${n[1]}" is ${n[1].length} characters; at most ${LIMITS.label}`)
     }
     for (const l of links) {

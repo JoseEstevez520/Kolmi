@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { checkIcon, iconSvg } from '../engine/icons.js'
 
 // Milestones in order (history, phases of a project, the steps of a process, a day's schedule). Written
 // from scratch: elastic-ui's Timeline is a Vue web component and cannot be drawn on this stage; the
@@ -6,8 +7,11 @@ import { z } from 'zod'
 // region is wide, a vertical line otherwise, so text never overflows.
 const LIMITS = { items: [2, 6], id: 12, label: 18, detail: 28 }
 
+// The dot is a plain marker, or a larger disc that holds the milestone's icon.
+const dotOf = (icon) => (icon && iconSvg(icon) ? 52 : 32)
+
 export default {
-  description: `Milestones in order: [id, label, detail?] items (2 to ${LIMITS.items[1]}; label at most ${LIMITS.label} characters, detail at most ${LIMITS.detail}). Element ids "name.<id>" light a whole milestone.`,
+  description: `Milestones in order: [id, label, detail?, icon?] items (2 to ${LIMITS.items[1]}; label at most ${LIMITS.label} characters, detail at most ${LIMITS.detail}). Element ids "name.<id>" light a whole milestone.`,
   props: () => z.object({ items: z.array(z.array(z.string())) }),
   layout(name, { items = [] }, y, B = { x: 1085, w: 780 }) {
     const n = items.length
@@ -20,25 +24,27 @@ export default {
       const pad = 130 // room for the first and last labels to sit inside the box
       const step = n > 1 ? (B.w - 2 * pad) / (n - 1) : 0
       const axis = y + 38
-      prims.push({ k: `${name}.axis`, e: null, l: [B.x + pad + 16, axis, B.x + pad + step * (n - 1) - 16, axis], c: '' })
-      items.forEach(([id, label, detail], i) => {
+      prims.push({ k: `${name}.axis`, e: null, l: [B.x + pad + dotOf(items[0][3]) / 2, axis, B.x + pad + step * (n - 1) - dotOf(items[n - 1][3]) / 2, axis], c: '' })
+      items.forEach(([id, label, detail, icon], i) => {
         const cx = B.x + pad + step * i
         const slot = Math.min(2 * pad, Math.max(120, step - 24))
         // One card behind the whole milestone takes the lit state, so a lit milestone is a single shape;
         // the dot and the texts only change their ink (nofill).
         prims.push({ k: `${name}.${id}.card`, e: `${name}.${id}`, x: cx - slot / 2 - 8, y: axis - 26, w: slot + 16, h: detail ? 176 : 124, t: '', c: 'card' })
-        prims.push({ k: `${name}.${id}.dot`, e: `${name}.${id}`, x: cx - 16, y: axis - 16, w: 32, h: 32, t: '', c: 'pill round nofill' })
+        const dot = dotOf(icon)
+        prims.push({ k: `${name}.${id}.dot`, e: `${name}.${id}`, x: cx - dot / 2, y: axis - dot / 2, w: dot, h: dot, t: '', html: iconSvg(icon) || undefined, c: 'pill round nofill' })
         prims.push({ k: `${name}.${id}.label`, e: `${name}.${id}`, x: cx - slot / 2, y: axis + 34, w: slot, h: 56, t: label, c: 'text center nofill' })
         if (detail) prims.push({ k: `${name}.${id}.detail`, e: `${name}.${id}`, x: cx - slot / 2, y: axis + 92, w: slot, h: 44, t: detail, c: 'text center small muted nofill' })
       })
       return { prims, height: 170 }
     }
     const pitch = 116
-    prims.push({ k: `${name}.axis`, e: null, l: [B.x + 30, y + 44, B.x + 30, y + 12 + pitch * (n - 1)], c: '' })
-    items.forEach(([id, label, detail], i) => {
+    prims.push({ k: `${name}.axis`, e: null, l: [B.x + 30, y + 28 + dotOf(items[0][3]) / 2, B.x + 30, y + 28 + pitch * (n - 1) - dotOf(items[n - 1][3]) / 2], c: '' })
+    items.forEach(([id, label, detail, icon], i) => {
       const top = y + i * pitch
       prims.push({ k: `${name}.${id}.card`, e: `${name}.${id}`, x: B.x, y: top - 6, w: B.w, h: detail ? 106 : 66, t: '', c: 'card' })
-      prims.push({ k: `${name}.${id}.dot`, e: `${name}.${id}`, x: B.x + 14, y: top + 12, w: 32, h: 32, t: '', c: 'pill round nofill' })
+      const dot = dotOf(icon)
+      prims.push({ k: `${name}.${id}.dot`, e: `${name}.${id}`, x: B.x + 30 - dot / 2, y: top + 28 - dot / 2, w: dot, h: dot, t: '', html: iconSvg(icon) || undefined, c: 'pill round nofill' })
       prims.push({ k: `${name}.${id}.label`, e: `${name}.${id}`, x: B.x + 70, y: top, w: B.w - 90, h: 56, t: label, c: 'text nofill' })
       if (detail) prims.push({ k: `${name}.${id}.detail`, e: `${name}.${id}`, x: B.x + 70, y: top + 54, w: B.w - 90, h: 44, t: detail, c: 'text small muted nofill' })
     })
@@ -50,7 +56,8 @@ export default {
     const seen = new Set()
     items.forEach((it, i) => {
       if (!Array.isArray(it) || it.length < 2) return add(where, `Timeline: item ${i + 1} is [id, label, detail?]`)
-      const [id, label, detail] = it
+      const [id, label, detail, icon] = it
+      checkIcon(icon, where, add, 'Timeline')
       if (seen.has(id)) add(where, `Timeline: the id "${id}" is used twice`)
       seen.add(id)
       if (id.length > LIMITS.id) add(where, `Timeline: the id "${id}" is ${id.length} characters; at most ${LIMITS.id}`)

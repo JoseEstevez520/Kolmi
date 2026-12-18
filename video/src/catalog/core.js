@@ -37,7 +37,7 @@ export function defineCore(component) {
   const Table = component('Table', z.object({ title: z.string(), rows: pairs.describe('[key, value] pairs') }))
   const Tree = component('Tree', z.object({ nodes: pairs.describe('[id, label, parent id?] per node') }))
   const Browser = component('Browser', z.object({ title: z.string().describe('The address, such as "menu.html"'), items: pairs.describe('[id, text] pairs') }))
-  const List = component('List', z.object({ items: pairs.describe('[id, text] pairs') }))
+  const List = component('List', z.object({ items: pairs.describe('[id, text, icon?] per item; the optional icon is a name from the icon list') }))
   const Console = component('Console', z.object({ lines: z.array(z.string()) }))
   const Note = component('Note', z.object({ text: z.string() }))
   return { Code, Cells, Vars, Table, Tree, Browser, List, Console, Note }
