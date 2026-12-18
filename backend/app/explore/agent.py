@@ -646,6 +646,18 @@ def make_receipt(tool: str, seconds: float, cost: float) -> dict[str, Any]:
     return {"tool": tool[:120], "seconds": round(float(seconds), 1), "cost": round(float(cost), 5)}
 
 
+def stamp_receipts(sources: list[dict[str, Any]], tools: "MonidTools | None") -> list[dict[str, Any]]:
+    """`sources` with the receipt of the run each came from, for those that lack one (a source the
+    model wrote into its plan, rather than one a run announced)."""
+    if tools is None or not tools.receipts_by_via:
+        return sources
+    out = []
+    for source in sources:
+        receipt = tools.receipts_by_via.get(str(source.get("via") or ""))
+        out.append({**source, "receipt": receipt} if receipt and not source.get("receipt") else source)
+    return out
+
+
 def _clean_receipt(raw: Any) -> dict[str, Any] | None:
     """A receipt from a source dict, or None when it is not one."""
     if not isinstance(raw, dict) or not isinstance(raw.get("tool"), str) or not raw["tool"].strip():
@@ -817,6 +829,8 @@ class MonidTools:
         self.receipts_on = receipts_on
         self.keep_runs = keep_runs
         self.runs: list[dict[str, Any]] = []
+        # The receipt of each endpoint run, by the `via` a source of that run carries.
+        self.receipts_by_via: dict[str, dict[str, Any]] = {}
 
     def _emit(self, event: dict[str, Any]) -> None:
         if self.events is not None:
@@ -1076,6 +1090,8 @@ class MonidTools:
             found = _sources_from_output(
                 result.get("output"), provider=provider, endpoint=endpoint, receipt=receipt
             )
+            if receipt is not None:
+                self.receipts_by_via[f"monid/{provider.strip()}/{endpoint.strip('/')}"] = receipt
             if self.keep_runs:
                 self.runs.append(
                     {
@@ -2622,7 +2638,7 @@ def save_full_view(run: Run, target: Target, source: str) -> tuple[dict[str, Any
         "region": target.region,
         "summary": target.summary,
         "source": source,
-        "sources": target.sources,
+        "sources": stamp_receipts(target.sources, run.monid),
         "related": target.related,
         "ghosts": target.ghosts,
         "ask": ask,

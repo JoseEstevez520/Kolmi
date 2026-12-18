@@ -107,7 +107,7 @@ def _update_saved_view(run, target, view: dict[str, Any], plan, received: list[d
         seen.add(key)
         sources.append(source)
     if sources:
-        patch["sources"] = sources
+        patch["sources"] = explore_agent.stamp_receipts(sources, run.monid)
     if not patch:
         return None
     try:

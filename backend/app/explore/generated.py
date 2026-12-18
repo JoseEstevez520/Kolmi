@@ -81,9 +81,11 @@ seconds: run what the piece needs, not more. Independent runs can be asked in th
 The pieces (OpenUI Lang, one expression):
 1. {_signature("Chart")}
    {_signature("ChartSeries")}
-   For numbers on axes: a price history, a forecast, search interest over time, a ranking. Take \
-the values exactly as the tool returned them (rounding is fine); the title says what it shows and \
-its conclusion; caption names the source and period. Never estimate, extend or invent a point.
+   For numbers on axes: a price history, a forecast, search interest over time, a ranking, a table \
+of counts. Every y value must be a number a tool returned in its own numeric field, as returned \
+(rounding is fine). Never count, sum, derive or estimate values yourself, and never read numbers \
+out of a text to chart them: a timeline you wrote is not data. The title says what it shows and \
+its conclusion; caption names the source and period.
 2. {_signature("Voices")}
    {_signature("Said")}
    For what people actually said about the subject (a forum, a comment thread, a video). Copy \
@@ -228,6 +230,8 @@ def _strings_of(item: dict[str, Any]) -> list[str]:
 
 
 def _numbers(value: Any):
+    """The numbers a tool returned as numbers. A figure that only appears inside a sentence is not
+    one: a chart drawn from prose is a count the model made, not data a tool gave."""
     if isinstance(value, bool):
         return
     if isinstance(value, (int, float)):
@@ -238,12 +242,6 @@ def _numbers(value: Any):
     elif isinstance(value, list):
         for item in value:
             yield from _numbers(item)
-    elif isinstance(value, str):
-        for token in re.findall(r"-?\d[\d,]*\.?\d*", value):
-            try:
-                yield float(token.replace(",", ""))
-            except ValueError:
-                continue
 
 
 def _number_known(y: float, known: set[float]) -> bool:

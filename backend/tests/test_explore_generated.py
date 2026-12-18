@@ -109,6 +109,14 @@ def test_a_chart_with_an_invented_number_is_dropped():
     assert generated.build_piece({"piece": _chart(highs)}, runs, VIEW) is None
 
 
+def test_a_count_read_out_of_prose_is_not_data():
+    article = {
+        "output": {"article": {"text": "Rome built eleven aqueducts. The first, in 312 BC, ran 16 km; the last in 226 AD."}},
+        "provider": "litescrape", "endpoint": "/wikipedia/article", "input": {}, "seconds": 5.0, "cost": 0.00015,
+    }
+    assert generated.build_piece({"piece": _chart([11, 16, 312])}, [article], VIEW) is None
+
+
 def test_a_chart_needs_a_few_points_and_a_series():
     runs = [run_of("weather")]
     assert generated.build_piece({"piece": _chart([10.9, 13.3])}, runs, VIEW) is None
@@ -388,3 +396,18 @@ def test_with_the_flag_off_nothing_is_added_and_no_tool_is_offered_the_piece_pas
     assert "Chart(" not in client.rows("explore_views")[0]["source"]
     # And no source carries a receipt: the popover is exactly what it was.
     assert not any("receipt" in s for s in client.rows("explore_views")[0]["sources"])
+
+
+def test_a_source_the_model_wrote_gets_the_receipt_of_the_run_it_came_from():
+    tools = agent.MonidTools.__new__(agent.MonidTools)
+    tools.receipts_by_via = {"monid/exa/search": agent.make_receipt("exa /search", 2.5, 0.004)}
+    sources = [
+        {"title": "a", "url": "https://a.test/", "via": "monid/exa/search"},
+        {"title": "b", "url": "https://b.test/", "via": "monid/exa/search", "receipt": {"tool": "x /y", "seconds": 1.0, "cost": 0.0}},
+        {"title": "c", "url": "https://c.test/", "via": ""},
+    ]
+    stamped = agent.stamp_receipts(sources, tools)
+    assert stamped[0]["receipt"]["tool"] == "exa /search"
+    assert stamped[1]["receipt"]["tool"] == "x /y"
+    assert "receipt" not in stamped[2]
+    assert agent.stamp_receipts(sources, None) is sources
