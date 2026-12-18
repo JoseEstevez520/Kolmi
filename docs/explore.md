@@ -485,6 +485,40 @@ repeats the measurement with the real Monid and model; `litescrape /google/news`
 the list because it takes more than 12 s. A turn's tool calls run at once when the model asks for
 several (`parallel_safe` on the runner), so two slow searches cost the longer one.
 
+**Discovery measured, and why the list stays.** `backend/scripts/bench_discovery.py` asks `discover`
+(free) for 120 topic and need pairs (30 topics in 13 fields, some in Spanish; facts, images and two of
+news, papers, video, data each), and a model scores each card against the topic with written criteria
+(2 good fit, 1 weak, 0 unrelated; a sample was read by hand). `discover` indexes the endpoints'
+descriptions, not content, so a query made of the topic's words finds tools about unrelated things
+(a Twitter scraper for "the Roman aqueducts"). Written as the tool wanted ("search news articles by
+keyword"), it finds the right one:
+
+| way of asking | first result a good fit | a good fit in the first five | seconds |
+|---|---|---|---|
+| the topic as it is | 3% | 9% | 1.7 |
+| need's name + topic | 16% | 36% | 1.3 |
+| model writes one query | 74% | 90% | 3.7 |
+| model writes three, merged | 78% | 97% | 6.7 |
+| those candidates read with `inspect`, model picks | 88% | 98% | 11.3 |
+| the fixed list's endpoint (for reference) | 94% | 94% | 0 |
+
+The picker is near perfect for facts, news, images, papers and video (100% on 98 pairs) and weak
+for data (36% after correcting the judge: Google Dataset Search returns links to datasets, and
+Google Sports needs a knowledge-graph id nobody has). Run for real, the data tools it chose gave one
+list-listed price series, one nutrition table (at $0.02) and little else.
+
+The whole pass on 13 topics, one run each, the model with its tool loop: the prompt as it is, with
+the list demoted to a fallback ("soft"), with `find_tools` first for every need ("forced"), and with
+no list ("pure"). Median seconds to the first real source: 6.9, 6.6, 11.0 and 15.6; median total
+27.2, 27.7, 31.6 and 38.2; lookups per view 0, 0.3, 1.7 and 4.6; sources 2.2, 2.3, 2.2 and 1.8;
+share of sources the judge calls on topic 90%, 97%, 92% and 86%; about $0.002 a view in all four.
+"Soft" is the current behaviour in practice: the model keeps running the list. Forcing discovery
+chose the same endpoints (parallel image search, exa, Wikipedia) after 4 to 8 more seconds, and
+without the list it was slower and brought fewer sources. So discovery is not on the path of the
+first view. Where it could still help is a field's own data (markets, sport, nutrition), after the
+view is saved, in the data pass that does not hold the first piece back; that needs a judge that
+reads what a tool returns, not its card.
+
 **What Monid brings is reused.** A new view is written from the sources already saved on the view
 in focus (and on a ghost's parent): `inherited_sources` hands them, with their snippets, to the quick
 plan, the research, the writer and the pieces, so the view starts from real material with no wait
