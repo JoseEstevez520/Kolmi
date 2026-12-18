@@ -61,17 +61,20 @@ export const PIECES = {
     return { prims, height: entries.length * 92 - 24 }
   },
 
-  Table(name, { title = '', rows = [] }, y, B = COL) {
+  Table(name, { title = '', rows = [] }, y, B = COL, ctx = {}) {
     // Monospace is for what is code (a name with a dot or brackets, camelCase, a quoted string, a bare number); plain words and ids stay in the text face.
     const codey = (v) => (/[._\[\](){}=$"'`<>;]|^[a-z]+[A-Z]|^-?\d+(\.\d+)?$/.test(String(v)) ? ' mono' : '')
-    const prims = [text(`${name}.title`, `${name}.title`, B.x, y, title, 'muted', B.w)]
+    // A title that only repeats the screen's own is left out.
+    const same = String(title).trim().toLowerCase() === String(ctx.screenTitle ?? '').trim().toLowerCase()
+    const prims = same ? [] : [text(`${name}.title`, `${name}.title`, B.x, y, title, 'muted', B.w)]
+    const top = same ? 0 : 66
     // The key column grows with its longest key (a column of short keys keeps the reference's 250 px).
     const kw = Math.min(310, Math.max(250, MONO * Math.max(1, ...rows.map((r) => String(r[0]).length)) + 40))
     rows.forEach(([a, b], i) => {
-      prims.push(box(`${name}.${a}k`, `${name}.${a}`, B.x, y + 66 + i * 76, kw, 66, a, `box${codey(a)}`))
-      prims.push(box(`${name}.${a}`, `${name}.${a}`, B.x + kw + 8, y + 66 + i * 76, B.w - kw - 8, 66, b, `box${codey(b)}`))
+      prims.push(box(`${name}.${a}k`, `${name}.${a}`, B.x, y + top + i * 76, kw, 66, a, `box${codey(a)}`))
+      prims.push(box(`${name}.${a}`, `${name}.${a}`, B.x + kw + 8, y + top + i * 76, B.w - kw - 8, 66, b, `box${codey(b)}`))
     })
-    return { prims, height: 66 + rows.length * 76 - 10 }
+    return { prims, height: top + rows.length * 76 - 10 }
   },
 
   Tree(name, { nodes = [] }, y, B = COL) {
@@ -176,13 +179,13 @@ const paint = (s) =>
   esc(s).replace(KEYWORDS, (m, c, q, k) => (c ? `<span class="c">${c}</span>` : q ? `<span class="s">${q}</span>` : `<span class="k">${k}</span>`))
 
 /** The side piece (code) of a screen, as primitives; `hl` are the lit line numbers. */
-export function codePrims(lines, screen, hl) {
+export function codePrims(lines, screen, hl, dy = 0) {
   const lit = new Set(hl)
   return lines.map((l, i) => ({
     k: `code${screen}.${i}`,
     e: `code.${i}`,
     x: SIDE.x,
-    y: SIDE.top + i * SIDE.pitch,
+    y: SIDE.top + dy + i * SIDE.pitch,
     w: SIDE.w,
     h: SIDE.lineH,
     html: paint(l),
@@ -278,6 +281,8 @@ export function resolveIdentity(video) {
 // The room a piece is given, in its own (unscaled) units; `h` is what an image fills.
 // `stack` asks a piece that can lay itself out across or down to go down (a lone chain whose texts leave no room to scale across).
 let STACK = false
+let CODE_DY = null
+const DYS = []
 const virtual = (region) => ({ x: region.x / (region.s ?? 1), w: region.w / (region.s ?? 1), h: (region.h ?? FREE_BOTTOM - COLUMN.top) / (region.s ?? 1), stack: STACK })
 
 /**
@@ -313,7 +318,7 @@ function layoutRun(screen, si, pieces, scale, out) {
     const regions = screen.code ? composed.regions : composed.regions.map((r, i) => ({ ...r, s: holdsPicture(i) ? 1 : scale }))
     // First pass: how tall is the tallest stack in each region over the screen's beats?
     const tallest = regions.map(() => 0)
-    if (!screen.code) {
+    {
       for (const beat of screen.beats) {
         const used = regions.map(() => 0)
         for (const piece of beat.show) {
@@ -321,16 +326,22 @@ function layoutRun(screen, si, pieces, scale, out) {
           if (!make) continue
           const r = of.get(piece.id)
           const sc = regions[r].s ?? 1
-          used[r] += make(piece.id, piece.props ?? {}, 0, virtual(regions[r])).height * sc + COLUMN.gap
+          used[r] += make(piece.id, piece.props ?? {}, 0, virtual(regions[r]), { screenTitle: screen.title }).height * sc + COLUMN.gap
         }
         used.forEach((h, r) => (tallest[r] = Math.max(tallest[r], h - COLUMN.gap)))
       }
     }
     const room = (screen.code ? COLUMN.bottom : FREE_BOTTOM) - COLUMN.top
     const rooms = regions.map((r) => r.h ?? room)
-    const offset = tallest.map((h, r) => (screen.code ? 0 : Math.max(0, Math.floor((rooms[r] - h) / 2))))
+    // Beside code, the code and what stands beside it are one block, centred in the free height (not stuck to the top).
+    const codeHeight = screen.code ? SIDE.top - COLUMN.top + (screen.code.length - 1) * SIDE.pitch + SIDE.lineH : 0
+    const own = screen.code ? Math.max(0, Math.min(150, Math.floor((FREE_BOTTOM - COLUMN.top - Math.max(codeHeight, ...tallest)) / 2))) : 0
+    if (screen.code) DYS.push(own)
+    // One shift for the whole video (the tightest screen's), so a piece that stays across code screens does not move.
+    const dy = screen.code ? (CODE_DY ?? own) : 0
+    const offset = tallest.map((h, r) => (screen.code ? dy : Math.max(0, Math.floor((rooms[r] - h) / 2))))
     for (const beat of screen.beats) {
-      const prims = screen.code ? codePrims(screen.code, si, beat.hl ?? []) : []
+      const prims = screen.code ? codePrims(screen.code, si, beat.hl ?? [], dy) : []
       const ys = regions.map((reg, r) => (reg.top ?? COLUMN.top) + offset[r])
       const problems = []
       beat.show.forEach((piece) => {
@@ -341,7 +352,7 @@ function layoutRun(screen, si, pieces, scale, out) {
         }
         const r = of.get(piece.id)
         const sc = regions[r].s ?? 1
-        const res = make(piece.id, piece.props ?? {}, ys[r] / sc, virtual(regions[r]), { marks: beat.mark ?? {} })
+        const res = make(piece.id, piece.props ?? {}, ys[r] / sc, virtual(regions[r]), { marks: beat.mark ?? {}, screenTitle: screen.title })
         // Keys follow the piece's identity; element ids (what a mark names) follow the name the plan gave it.
         for (const p of res.prims) {
           if (p.e && p.e.startsWith(piece.id + '.')) p.e = piece.name + p.e.slice(piece.id.length)
@@ -432,6 +443,11 @@ const SCALE_PROBLEM = /characters and its box holds|px wide|need [\d.]+px|overla
 export function layoutVideo(video, pieces = PIECES) {
   resolveIdentity(video)
   const out = []
+  // First look at every code screen to find how much room the tightest one leaves, then lay them out with that shift.
+  DYS.length = 0
+  CODE_DY = null
+  video.screens.forEach((screen, si) => { if (screen.code) layoutScreen(screen, si, pieces, 1, []) })
+  CODE_DY = DYS.length ? Math.min(...DYS) : null
   video.screens.forEach((screen, si) => {
     if (screen.code) return layoutScreen(screen, si, pieces, 1, out)
     // Each beat is composed and scaled on its own: what a beat shows fills the frame, so a piece that is alone for a

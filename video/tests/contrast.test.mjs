@@ -56,3 +56,9 @@ test('a bare label or a part of a card never gets a ring of its own: the card is
   for (const c of ['text bare solid', 'text nofill solid', 'text bare hi']) assert.equal(look(c, T, 90000).shadow, 'none')
   assert.match(look('box solid', T, 90000).shadow, /inset/)
 })
+
+test('a clear background is the page colour at no opacity, so a fade to a tint does not pass through grey', () => {
+  const T = tokens('../src/theme.css')
+  assert.equal(look('cod', T, 0).bg, 'rgba(255,255,255,0)')
+  assert.equal(look('text', T, 0).bg, 'rgba(255,255,255,0)')
+})

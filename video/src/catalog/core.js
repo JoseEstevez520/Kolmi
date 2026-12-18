@@ -16,7 +16,7 @@ export const DESCRIPTIONS = {
   Code: `The code on the left of a screen, one string per line (at most ${L.codeLines} lines of ${L.codeColumns} characters). Comments after // are drawn quiet.`,
   Cells: `A row of cells with their indexes: an array or a string split into characters. Element ids are "name.0", "name.1"... Up to ${L.cells} cells of ${L.cell} characters.`,
   Vars: `Variables: name and value pairs, one row each. Element ids are "name.<variable>". Up to ${L.vars} rows; a name at most ${L.varName} characters, a value at most ${L.varValue}.`,
-  Table: `A two-column key and value table with a title. Element ids are "name.<key>". Up to ${L.tableRows} rows; a key at most ${L.tableKey} characters, a value at most ${L.tableValue}: keep cells to a word or two.`,
+  Table: `A two-column key and value table with a title. Element ids are "name.<key>". Up to ${L.tableRows} rows; a key at most ${L.tableKey} characters, a value at most ${L.tableValue}: keep cells to a word or two. The key is SHOWN, so write it as a word to read ("Luz", not "luz_sol"); the title is left out when it repeats the screen's.`,
   Tree: `A tree of labelled nodes, each [id, label, parent id]; the parent is left out for the root. The engine lays it out with connecting lines. Element ids are "name.<id>". Up to ${L.treeNodes} nodes, ${L.treeLeaves} leaves, a label at most ${L.treeLabel} characters.`,
   Browser: `A browser window with an address and a list of items [id, text]. Element ids are "name.<id>". Up to ${L.browserItems} items of at most ${L.itemText} characters; text after " | " is drawn quiet.`,
   List: `A plain list of items [id, text]. Element ids are "name.<id>". Up to ${L.browserItems} items of at most ${L.itemText} characters.`,

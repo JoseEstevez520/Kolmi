@@ -43,6 +43,7 @@ MAX_PIXELS = 40_000_000  # ~40 MP; enough for any photo we would show, not a dec
 COURSE_IMAGE_URL_SECONDS = 3600  # the vision pass reads it within the planning call
 
 SEARCH_LIMIT = 5  # per query, per source
+SEARCH_TRIES = 4  # the same, for a search
 DOWNLOAD_TRIES = 5  # a 429 or 503 is retried, waiting as the server says
 CANDIDATE_CAP = 14  # the most candidates handed to the vision pass and then the model
 RATE_LIMIT_PAUSE = 0.1  # seconds between requests to the public APIs
@@ -174,7 +175,13 @@ def search_commons(query: str, limit: int, client: httpx.Client | None = None) -
     client = client or http_client()
     try:
         try:
-            response = client.get(COMMONS_API, params=params)
+            # Wikimedia answers a burst of searches with 429: wait as it says (at most a few seconds) and try again.
+            for attempt in range(SEARCH_TRIES):
+                response = client.get(COMMONS_API, params=params)
+                if response.status_code in (429, 503) and attempt + 1 < SEARCH_TRIES:
+                    time.sleep(min(float(response.headers.get("retry-after") or 2 * (attempt + 1)), 8))
+                    continue
+                break
             response.raise_for_status()
             data = response.json()
         finally:

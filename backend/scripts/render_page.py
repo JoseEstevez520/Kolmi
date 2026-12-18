@@ -32,6 +32,7 @@ def main() -> None:
     ap.add_argument("--subject", default="educational"); ap.add_argument("--voice", default="piper")
     ap.add_argument("--no-images", action="store_true")
     ap.add_argument("--reuse", help="a previous output dir: render its plan.oui again with the images it stored (no model call, no search)")
+    ap.add_argument("--plan-only", action="store_true", help="stop after planning: write plan.oui and stages.json (the chosen images), no render")
     ap.add_argument("--plan", help="render this plan file instead of asking the model for one (no images)")
     args = ap.parse_args()
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
@@ -75,6 +76,10 @@ def main() -> None:
     print("plan attempts", plan.attempts, "images used", [c.id for c in plan.images], "tokens", plan.usage)
     (out / "plan.oui").write_text(plan.source, encoding="utf-8")
     from app.actions.video import _image_stages
+    if args.plan_only:
+        (out / "stages.json").write_text(json.dumps({"status": "planned", "stages": {"images": _image_stages(plan.images)}}, indent=1, default=str))
+        print("planned; images:", [c.id for c in plan.images])
+        return
     job = jobs.create(client, user_id="u", node_id=1, subject=plan.subject, title=plan.title, source=plan.source, status="rendering", stage="layout", stages={"images": reused or _image_stages(plan.images)} if (reused or plan.images) else {})
     if args.voice == "piper":
         from app.config import get_settings

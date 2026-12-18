@@ -79,7 +79,9 @@ def _image_queries(llm, title: str, content: str, subject: str = "educational") 
         if technical
         else "A page about people, places, history, nature, science, health, economy or culture almost always "
         "has images that help: name at least two, one to open the topic and one for each main period, "
-        "person, place, species or object the page covers. "
+        "person, place, species or object the page covers. Include one query for the real thing as a clear, "
+        "well-lit photograph (a living thing or an object in its own setting: \"green leaf sunlight\"), "
+        "not only microscope pictures and diagrams, which a beginner cannot read at a glance. "
     )
     user = (
         f"Page title: {title}\n\n{content[:2500]}\n\n"

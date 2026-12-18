@@ -7,6 +7,7 @@ import { FRAME } from './layout.js'
 // one that is gone fades out. State changes (a lit cell, a highlighted line) are colour tweens.
 
 export const TRANSITION = 0.5
+export const SETTLE = 0.9 // when a beat has surely finished entering (a new screen waits 0.2 s for the old one to go)
 const EASE = 'power3.inOut'
 const RISE = 18
 const HOP = 26 // a cell that changes place with another lifts or dips this far, so two cells swapping pass each other
@@ -73,7 +74,9 @@ function tokens() {
 /** What a prim looks like for its classes: background, text colour, opacity, text decoration, outline. */
 export function look(c, T, area = 0) {
   const has = (w) => new RegExp(`(^| )${w}( |$)`).test(c)
-  let bg = 'rgba(0,0,0,0)'
+  // Clear, but in the page's own colour: a tween from clear to a tint then passes through light tones, not through grey (rgba(0,0,0,0) is black).
+  const clear = /^#[0-9a-f]{6}$/i.test(T.bg) ? `rgba(${[1, 3, 5].map((i) => parseInt(T.bg.slice(i, i + 2), 16)).join(',')},0)` : 'rgba(255,255,255,0)'
+  let bg = clear
   if (has('box')) bg = T.box
   if (has('pill')) bg = T.pill
   if (has('item')) bg = T.item
@@ -87,7 +90,7 @@ export function look(c, T, area = 0) {
     if (has('solid')) ink = T.accent
     if (has('ok')) ink = T['ok-ink']
     if (has('bad')) ink = T['bad-ink']
-    return { bg: 'rgba(0,0,0,0)', fg: ink, op: has('off') ? 0.35 : has('dim') ? 0.62 : has('hide') ? 0 : 1, deco: 'none', shadow: 'none' }
+    return { bg: clear, fg: ink, op: has('off') ? 0.35 : has('dim') ? 0.62 : has('hide') ? 0 : 1, deco: 'none', shadow: 'none' }
   }
   const base = bg
   let fg = has('muted') ? T.muted : T.ink
@@ -183,8 +186,13 @@ export function buildStage(root, beats, starts, total, lead = 0) {
       return
     }
     const prevBeat = beats[i - 1]
+    // A new screen: what was there leaves quickly and what comes in starts once it is gone, so two texts never overlap in mid-fade.
+    const swap = Boolean(prevBeat && prevBeat.screen !== b.screen)
+    const GONE = swap ? 0.2 : 0
     if (prevBeat && b.title !== prevBeat.title) tl.set(titleEl, { textContent: b.title }, t0)
-    tl.set(subEl, { textContent: b.say }, i === 0 ? lead : t0)
+    // The subtitle changes with the voice: the new line fades in, it does not snap.
+    tl.set(subEl, { textContent: b.say, opacity: 0 }, i === 0 ? lead : t0)
+    tl.to(subEl, { opacity: 1, duration: 0.18, ease: 'none' }, i === 0 ? lead : t0)
     const ranks = new Map() // how many of a piece's elements have entered so far, for the stagger
     for (const k of new Set([...a.keys(), ...n.keys()])) {
       const pa = a.get(k), pn = n.get(k)
@@ -225,7 +233,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
           const owner = (pn.e ?? pn.k).split('.')[0]
           const order = ranks.get(owner) ?? 0
           ranks.set(owner, order + 1)
-          const delay = Math.min(0.06 * order, 0.3)
+          const delay = Math.min(0.06 * order, 0.3) + GONE
           const written = /\bcod\b/.test(pn.c) || /\bout\b/.test(pn.c)
           const grows = /\bgrow\b/.test(pn.c)
           const counts = /\bcount\b/.test(pn.c) ? countUp(String(content(pn)).replace(NUMBER, '0'), String(content(pn))) : null
@@ -248,7 +256,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
           }
         }
       } else if (pa) {
-        tl.to(el, { opacity: 0, duration: TRANSITION, ease: EASE }, t0)
+        tl.to(el, { opacity: 0, duration: swap ? GONE : TRANSITION, ease: EASE }, t0)
       }
     }
   })
@@ -272,7 +280,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
 export function measureOverflow(root, tl, starts) {
   const found = []
   starts.forEach((t, i) => {
-    tl.time(t + TRANSITION + 0.05, true)
+    tl.time(t + SETTLE, true)
     for (const el of root.querySelectorAll('.p, .cod')) {
       if (parseFloat(getComputedStyle(el).opacity) < 0.3) continue
       const r = el.getBoundingClientRect()
@@ -305,7 +313,7 @@ export function measureLegibility(root, tl, starts) {
   const overlaps = []
   let min = Infinity
   starts.forEach((t, i) => {
-    tl.time(t + TRANSITION + 0.05, true)
+    tl.time(t + SETTLE, true)
     const boxes = []
     for (const el of root.querySelectorAll('.p, .cod, #sub, #title')) {
       const style = getComputedStyle(el)
