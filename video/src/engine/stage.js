@@ -66,7 +66,7 @@ function tokens() {
   const css = getComputedStyle(document.documentElement)
   const t = (name) => css.getPropertyValue(`--v-${name}`).trim()
   return Object.fromEntries(
-    ['bg', 'ink', 'muted', 'box', 'pill', 'item', 'window', 'line', 'accent', 'accent-ink', 'hi', 'bad', 'bad-ink', 'ok', 'ok-ink'].map((n) => [n, t(n)]),
+    ['bg', 'ink', 'muted', 'box', 'pill', 'item', 'item-border', 'window', 'line', 'accent', 'accent-ink', 'hi', 'bad', 'bad-ink', 'ok', 'ok-ink'].map((n) => [n, t(n)]),
   )
 }
 
@@ -211,7 +211,7 @@ export function buildStage(root, beats, starts, total, lead = 0) {
         if (pn.l) {
           // Lines and strokes are drawn: the dash runs from nothing to the whole length.
           const len = Math.hypot(pn.l[2] - pn.l[0], pn.l[3] - pn.l[1])
-          tl.set(el, { attr: { x1: pn.l[0], y1: pn.l[1], x2: pn.l[2], y2: pn.l[3], 'stroke-dasharray': len, 'stroke-dashoffset': len }, opacity: look_.opacity }, t0)
+          tl.set(el, { attr: { x1: pn.l[0], y1: pn.l[1], x2: pn.l[2], y2: pn.l[3], 'stroke-dasharray': len, 'stroke-dashoffset': len }, ...look_ }, t0)
           tl.to(el, { attr: { 'stroke-dashoffset': 0 }, duration: TRANSITION, ease: 'power2.out' }, t0)
         } else {
           // What enters is formed by its nature: code and text are written, a plot is traced, boxes rise

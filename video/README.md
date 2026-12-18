@@ -33,6 +33,15 @@ Subjects: `general` (engine only), `<domain>`, `<domain>/<set>`, or a set's bare
 `examples/dom-leer/dom-leer.oui` is a full video (22 beats) recreated from a reference series of study videos; see
 [examples/dom-leer/README.md](examples/dom-leer/README.md) for how it compares with the original.
 
+## Biology
+
+Use `biology` or `educational/biology`. [The example plan](src/domains/educational/sets/biology/index.js)
+shows all four pieces. `Cell` draws an animal, plant or bacterial cell with labels in the lesson language.
+`Process` connects steps and optional input and output tags, switching to a vertical chain in narrow spaces.
+`Versus` compares two organisms or structures by feature. `Species` pairs a supplied photo and its credit
+with names and optional facts. Mark `piece.id` to focus a cell part, step, comparison row or fact.
+Keep the same id when its text changes between beats.
+
 ## Build
 
 ```bash
