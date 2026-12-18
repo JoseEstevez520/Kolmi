@@ -55,7 +55,7 @@ export default {
   props: () => z.object({ nodes: z.array(z.array(z.string())), links: z.array(z.array(z.string())) }),
   layout(name, { nodes = [], links = [] }, y, B = { x: 1085, w: 780 }) {
     const layer = layers(nodes, links)
-    const horizontal = B.w > 900
+    const horizontal = !B.stack && B.w > 900 // the engine may ask for a column (B.stack) when that lets the diagram scale up
     const count = Math.max(0, ...layer.values()) + 1
     const rows = Array.from({ length: count }, () => [])
     for (const n of nodes) rows[layer.get(n[0])].push(n)

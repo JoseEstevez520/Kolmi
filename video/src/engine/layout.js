@@ -133,7 +133,7 @@ export const PIECES = {
   },
 
   Note(name, { text: t = '' }, y, B = COL) {
-    return { prims: [box(name, name, B.x, y, B.w, 90, esc(t), 'text eq padded')], height: 90 }
+    return { prims: [box(name, name, B.x, y, B.w, 90, esc(t), B.w > 1200 ? 'text eq padded center' : 'text eq padded')], height: 90 }
   },
 }
 
@@ -237,10 +237,16 @@ export function compose(hasCode, names, kinds, aspects = new Map()) {
     const pw = Math.round(Math.max(720, Math.min(1040, (FREE_BOTTOM - 100 - 120) * aspect))) // at least wide enough for the caption under a tall picture
     return { regions: [{ x: 100, w: pw }, { x: 100 + pw + 60, w: 1820 - (100 + pw + 60) }], of }
   }
-  // A single line of text (a Note) beside another piece takes a narrow column, so the other piece keeps the room.
+  // A single line of text (a Note) with another piece goes in a band under it: the piece keeps the width it had when it
+  // was alone (so it does not turn from a column into a row when the note arrives) and only gives up a little height.
   const notes = names.filter((n) => kinds?.get(n) === 'Note')
   if (names.length === 2 && notes.length === 1) {
-    return { regions: [{ x: 90, w: 1000 }, { x: 1110, w: 730 }], of: new Map(names.map((n) => [n, n === notes[0] ? 1 : 0])) }
+    const band = 170
+    const room = FREE_BOTTOM - COLUMN.top
+    return {
+      regions: [{ x: 160, w: 1600, top: COLUMN.top, h: room - band }, { x: 160, w: 1600, top: FREE_BOTTOM - band + 10, h: band - 10 }],
+      of: new Map(names.map((n) => [n, n === notes[0] ? 1 : 0])),
+    }
   }
   const half = Math.ceil(names.length / 2)
   return { regions: REGIONS.two, of: new Map(names.map((n, i) => [n, names.length === 2 ? i : i < half ? 0 : 1])) }
