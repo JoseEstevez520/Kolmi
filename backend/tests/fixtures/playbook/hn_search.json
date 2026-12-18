@@ -1,0 +1,71 @@
+{
+  "id": "hn_search",
+  "provider": "anyapi",
+  "endpoint": "/hackernews.search",
+  "shape_word": "voices",
+  "input": {
+    "body": {
+      "query": "rust programming language"
+    }
+  },
+  "seconds": 3.2,
+  "cost": 0.0015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "found": "bool",
+    "data": {
+      "results": [
+        {
+          "author": "str",
+          "comments": "number",
+          "createdUtc": "number",
+          "id": "str",
+          "permalink": "str",
+          "points": "number",
+          "title": "str",
+          "url": "str"
+        },
+        "x30"
+      ]
+    }
+  },
+  "sample": {
+    "found": true,
+    "data": {
+      "results": [
+        {
+          "author": "nanxor",
+          "comments": 108,
+          "createdUtc": 1487280867,
+          "id": "13663751",
+          "permalink": "https://news.ycombinator.com/item?id=13663751",
+          "points": 346,
+          "title": "Next Iteration of “The Rust Programming Language” Book",
+          "url": "https://rust-lang.github.io/book/"
+        },
+        {
+          "author": "based2",
+          "comments": 105,
+          "createdUtc": 1517748574,
+          "id": "16302530",
+          "permalink": "https://news.ycombinator.com/item?id=16302530",
+          "points": 294,
+          "title": "RustBelt: securing the foundations of the Rust programming language",
+          "url": "https://dl.acm.org/citation.cfm?doid=3177123.3158154"
+        },
+        {
+          "author": "TanakaTarou",
+          "comments": 194,
+          "createdUtc": 1575298817,
+          "id": "21682867",
+          "permalink": "https://news.ycombinator.com/item?id=21682867",
+          "points": 274,
+          "title": "Microsoft is creating a new Rust-based programming language for secure coding",
+          "url": "https://www.zdnet.com/article/microsoft-were-creating-a-new-rust-based-programming-language-for-secure-coding/"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "id": "tech_growth",
+  "provider": "velabreakout",
+  "endpoint": "/breakouts",
+  "shape_word": "table",
+  "input": {
+    "queryParams": {
+      "group": "open_models",
+      "window_days": 30,
+      "limit": 8
+    }
+  },
+  "seconds": 4.4,
+  "cost": 0.02,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "group": "str",
+    "answer": "str",
+    "measured_as_of": "str",
+    "window": "str",
+    "caveat": "str",
+    "note": "str",
+    "chart": "str",
+    "rows": [
+      {
+        "name": "str",
+        "about": "str",
+        "group": "str",
+        "growth_value": "number",
+        "before_value": "number",
+        "now_value": "number",
+        "growth": "str",
+        "before": "str",
+        "now": "str",
+        "unit": "str",
+        "window": "str",
+        "against_peers": "str",
+        "company_page": "null"
+      },
+      "x8"
+    ],
+    "new_launches": [
+      {
+        "name": "str",
+        "about": "str",
+        "now": "str",
+        "unit": "str",
+        "company_page": "str"
+      },
+      "x6"
+    ],
+    "new_launches_note": "str"
+  },
+  "sample": {
+    "group": "Open models",
+    "answer": "The fastest-growing open models",
+    "measured_as_of": "2026-12-05",
+    "window": "30 days",
+    "caveat": "Downloads, not users. Models released in the last year; copies and converted versions are left out.",
+    "note": "Only items at least as big as the group's median, so tiny starts do not dominate.",
+    "chart": "https://breakout.vela.partners/signal/open_model_pull?segment=open_models&window=30",
+    "rows": [
+      {
+        "name": "Qwen3.8-Flash-Next-MTPLX-Optimized-Speed",
+        "about": "image text to text model by Youssofal",
+        "group": "Open models",
+        "growth_value": 18.4744,
+        "before_value": 10180,
+        "now_value": 188069,
+        "growth": "18×",
+        "before": "10.2k",
+        "now": "188k",
+        "unit": "downloads in 30 days",
+        "window": "30 days",
+        "against_peers": "Faster than 99% of open models",
+        "company_page": null
+      },
+      {
+        "name": "Cosmos3-Nano",
+        "about": "by nvidia",
+        "group": "Open models",
+        "growth_value": 17.6623,
+        "before_value": 131043,
+        "now_value": 2314520,
+        "growth": "18×",
+        "before": "131k",
+        "now": "2.3M",
+        "unit": "downloads in 30 days",
+        "window": "30 days",
+        "against_peers": "Faster than 99% of open models",
+        "company_page": "https://breakout.vela.partners/company/nvidia.com"
+      },
+      {
+        "name": "NVIDIA-Nemotron-Parse-2.0",
+        "about": "image text to text model by nvidia",
+        "group": "Open models",
+        "growth_value": 12.953773575672157,
+        "before_value": 102171,
+        "now_value": 1323500,
+        "growth": "13×",
+        "before": "102k",
+        "now": "1.3M",
+        "unit": "downloads in 30 days",
+        "window": "30 days",
+        "against_peers": "Faster than 99% of open models",
+        "company_page": "https://breakout.vela.partners/company/nvidia.com"
+      }
+    ],
+    "new_launches": [
+      {
+        "name": "quail-voice-focus",
+        "about": "audio to audio model by ai-coustics",
+        "now": "9.6M",
+        "unit": "downloads in 30 days",
+        "company_page": "https://breakout.vela.partners/company/ai-coustics.com"
+      },
+      {
+        "name": "Qwen3.8-Flash-Next-Basalt",
+        "about": "by jesdga",
+        "now": "8.1M",
+        "unit": "downloads in 30 days",
+        "company_page": null
+      },
+      {
+        "name": "MiniMax-H3-Image",
+        "about": "text to image model by Comfy-Org",
+        "now": "6.2M",
+        "unit": "downloads in 30 days",
+        "company_page": "https://breakout.vela.partners/company/comfy.org"
+      }
+    ],
+    "new_launches_note": "First used inside the window, so no growth figure yet; biggest first. Often the bigger story than the ranking."
+  }
+}

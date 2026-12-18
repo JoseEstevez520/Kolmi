@@ -1,0 +1,100 @@
+{
+  "id": "earthquakes",
+  "provider": "api.kadec0.xyz",
+  "endpoint": "/v1/usgs-quakes",
+  "shape_word": "table",
+  "input": {
+    "queryParams": {
+      "minmagnitude": "5",
+      "limit": "10"
+    }
+  },
+  "seconds": 5.7,
+  "cost": 0.01,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "count": "number",
+    "items": [
+      {
+        "type": "str",
+        "id": "str",
+        "magnitude": "number",
+        "magType": "str",
+        "place": "str",
+        "time": "number",
+        "updated": "number",
+        "longitude": "number",
+        "latitude": "number",
+        "depthKm": "number",
+        "tsunami": "number",
+        "felt": "number",
+        "alert": "str",
+        "significance": "number",
+        "status": "str",
+        "url": "str"
+      },
+      "x4"
+    ]
+  },
+  "sample": {
+    "count": 4,
+    "items": [
+      {
+        "type": "earthquake",
+        "id": "us7000u727",
+        "magnitude": 7.1,
+        "magType": "mww",
+        "place": "East of Hokkaido, Japan",
+        "time": 1797598485853,
+        "updated": 1797609563652,
+        "longitude": 147.6085,
+        "latitude": 44.0264,
+        "depthKm": 79.744,
+        "tsunami": 1,
+        "felt": 35,
+        "alert": "yellow",
+        "significance": 797,
+        "status": "reviewed",
+        "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u727"
+      },
+      {
+        "type": "earthquake",
+        "id": "us7000u6yx",
+        "magnitude": 5.9,
+        "magType": "mww",
+        "place": "76 km SSW of Ende, Indonesia",
+        "time": 1797577608168,
+        "updated": 1797587548140,
+        "longitude": 121.3981,
+        "latitude": -9.4871,
+        "depthKm": 104.467,
+        "tsunami": 0,
+        "felt": 2,
+        "alert": "green",
+        "significance": 536,
+        "status": "reviewed",
+        "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u6yx"
+      },
+      {
+        "type": "earthquake",
+        "id": "us7000u6ya",
+        "magnitude": 5.2,
+        "magType": "mww",
+        "place": "52 km ENE of Ossora, Russia",
+        "time": 1797565523218,
+        "updated": 1797566493040,
+        "longitude": 163.9563,
+        "latitude": 59.3649,
+        "depthKm": 10,
+        "tsunami": 0,
+        "felt": null,
+        "alert": null,
+        "significance": 416,
+        "status": "reviewed",
+        "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u6ya"
+      }
+    ]
+  }
+}

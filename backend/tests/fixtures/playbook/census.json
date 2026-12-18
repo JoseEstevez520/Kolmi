@@ -1,0 +1,82 @@
+{
+  "id": "census",
+  "provider": "censusdata.xyz",
+  "endpoint": "/query",
+  "shape_word": "table",
+  "input": {
+    "queryParams": {
+      "q": "median household income by county in Texas"
+    }
+  },
+  "seconds": 11.6,
+  "cost": 0.01,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "success": "bool",
+    "error_details": "null",
+    "query": "str",
+    "summary": "str",
+    "raw_data": [
+      [
+        {
+          "geography_name": "str",
+          "DP03_0062E": "number",
+          "DP03_0062E_label": "str",
+          "year": "number"
+        },
+        "x25"
+      ],
+      "x2"
+    ]
+  },
+  "sample": {
+    "success": true,
+    "error_details": null,
+    "query": "median household income by county in Texas",
+    "summary": "According to the 2024 ACS 5-Year Estimates, median household income varies significantly across counties in Texas. \n\n**Highest Median Household Income Counties:**\n1. **Rockwall County:** $127,981\n2. **Collin County:** $121,600\n3. **Kendall County:** $114,962\n4. **Fort Bend County:** $114,041\n5. **Denton County:** $111,498\n\n**Lowest Median Household Income Co…",
+    "raw_data": [
+      [
+        {
+          "geography_name": "Rockwall County, Texas",
+          "DP03_0062E": 127981,
+          "DP03_0062E_label": "Total households — Median household income (dollars) (INCOME AND BENEFITS (Inflation-Adjusted)) [Raw Count]",
+          "year": 2024
+        },
+        {
+          "geography_name": "Collin County, Texas",
+          "DP03_0062E": 121600,
+          "DP03_0062E_label": "Total households — Median household income (dollars) (INCOME AND BENEFITS (Inflation-Adjusted)) [Raw Count]",
+          "year": 2024
+        },
+        {
+          "geography_name": "Kendall County, Texas",
+          "DP03_0062E": 114962,
+          "DP03_0062E_label": "Total households — Median household income (dollars) (INCOME AND BENEFITS (Inflation-Adjusted)) [Raw Count]",
+          "year": 2024
+        }
+      ],
+      [
+        {
+          "geography_name": "Swisher County, Texas",
+          "DP03_0062E": 36165,
+          "DP03_0062E_label": "Total households — Median household income (dollars) (INCOME AND BENEFITS (Inflation-Adjusted)) [Raw Count]",
+          "year": 2024
+        },
+        {
+          "geography_name": "Zavala County, Texas",
+          "DP03_0062E": 36749,
+          "DP03_0062E_label": "Total households — Median household income (dollars) (INCOME AND BENEFITS (Inflation-Adjusted)) [Raw Count]",
+          "year": 2024
+        },
+        {
+          "geography_name": "Starr County, Texas",
+          "DP03_0062E": 37639,
+          "DP03_0062E_label": "Total households — Median household income (dollars) (INCOME AND BENEFITS (Inflation-Adjusted)) [Raw Count]",
+          "year": 2024
+        }
+      ]
+    ]
+  }
+}

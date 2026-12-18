@@ -1,0 +1,62 @@
+{
+  "id": "illustration",
+  "provider": "alibaba",
+  "endpoint": "/v1/image/wan2.7-image",
+  "shape_word": "images",
+  "input": {
+    "body": {
+      "prompt": "A Roman aqueduct crossing a green valley at golden hour, flat editorial illustration, no text",
+      "n": 1
+    }
+  },
+  "seconds": 20.0,
+  "cost": 0.03,
+  "status": "COMPLETED",
+  "ok": true,
+  "note": "Recorded by hand from the first bench run (the file was overwritten when a later run was refused for lack of wallet balance); 20 s is the endpoint's p50 from inspect.",
+  "shape": {
+    "request_id": "str",
+    "output": {
+      "choices": [
+        {
+          "message": {
+            "role": "str",
+            "content": [
+              {
+                "type": "str",
+                "image": "str"
+              },
+              "x1"
+            ]
+          },
+          "finish_reason": "str"
+        },
+        "x1"
+      ],
+      "finished": "bool"
+    },
+    "usage": {
+      "image_count": "number"
+    }
+  },
+  "sample": {
+    "request_id": "1776ebbb-1c00-94c8-b9d7-13336895908a",
+    "output": {
+      "choices": [
+        {
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "image",
+                "image": "https://dashscope-463f.oss-accelerate.aliyuncs.com/1d/75/20261218/10739b93/1797609498_808910e9.png…(signed link, cut)"
+              }
+            ]
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "finished": true
+    }
+  }
+}

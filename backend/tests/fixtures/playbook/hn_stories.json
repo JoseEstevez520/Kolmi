@@ -1,0 +1,123 @@
+{
+  "id": "hn_stories",
+  "provider": "litescrape",
+  "endpoint": "/hackernews/stories",
+  "shape_word": "pages",
+  "input": {
+    "queryParams": {
+      "feed": "top",
+      "limit": 10
+    }
+  },
+  "seconds": 8.4,
+  "cost": 0.00015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "search_parameters": {
+      "feed": "str",
+      "page": "number",
+      "limit": "number"
+    },
+    "stories": [
+      {
+        "id": "number",
+        "type": "str",
+        "by": "str",
+        "time": "number",
+        "text": "null",
+        "title": "str",
+        "url": "str",
+        "score": "number",
+        "descendants": "number",
+        "parent": "null",
+        "kids": [
+          "number",
+          "x23"
+        ],
+        "deleted": "bool",
+        "dead": "bool"
+      },
+      "x10"
+    ],
+    "pagination": {
+      "has_more": "bool",
+      "next_page": "number",
+      "next_page_token": "null"
+    },
+    "billed": "bool"
+  },
+  "sample": {
+    "search_parameters": {
+      "feed": "top",
+      "page": 1,
+      "limit": 10
+    },
+    "stories": [
+      {
+        "id": 50951237,
+        "type": "story",
+        "by": "illo",
+        "time": 1797600812,
+        "text": null,
+        "title": "Long Live Anna's Archive",
+        "url": "https://murugappan.com/long-live-annas-archive/",
+        "score": 382,
+        "descendants": 119,
+        "parent": null,
+        "kids": [
+          50951953,
+          50952274,
+          50952952
+        ],
+        "deleted": false,
+        "dead": false
+      },
+      {
+        "id": 50951711,
+        "type": "story",
+        "by": "chalmovsky",
+        "time": 1797603045,
+        "text": null,
+        "title": "Contabo got pwned. How bad is it? They'd like to know too",
+        "url": "https://chalmovsky.com/posts/contabo",
+        "score": 104,
+        "descendants": 19,
+        "parent": null,
+        "kids": [
+          50952678,
+          50953102,
+          50952427
+        ],
+        "deleted": false,
+        "dead": false
+      },
+      {
+        "id": 50952582,
+        "type": "story",
+        "by": "piratebroadcast",
+        "time": 1797606943,
+        "text": null,
+        "title": "Astra 6.3 solves the mystery of blues guitarist Robert Johnson",
+        "url": "https://jessewaites.com/blog/post/robert-johnson",
+        "score": 42,
+        "descendants": 30,
+        "parent": null,
+        "kids": [
+          50953064,
+          50953099,
+          50952955
+        ],
+        "deleted": false,
+        "dead": false
+      }
+    ],
+    "pagination": {
+      "has_more": true,
+      "next_page": 2,
+      "next_page_token": null
+    },
+    "billed": true
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "id": "price_history",
+  "provider": "litescrape",
+  "endpoint": "/yahoo/finance-history",
+  "shape_word": "series",
+  "input": {
+    "queryParams": {
+      "symbol": "NVDA",
+      "interval": "1mo",
+      "range": "5y"
+    }
+  },
+  "seconds": 4.9,
+  "cost": 0.00015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "symbol": "str",
+    "currency": "str",
+    "exchange": "str",
+    "timezone": "str",
+    "interval": "str",
+    "prices": [
+      {
+        "timestamp": "number",
+        "open": "number",
+        "high": "number",
+        "low": "number",
+        "close": "number",
+        "adjusted_close": "number",
+        "volume": "number"
+      },
+      "x61"
+    ],
+    "search_parameters": {
+      "symbol": "str",
+      "interval": "str",
+      "range": "str"
+    },
+    "billed": "bool"
+  },
+  "sample": {
+    "symbol": "NVDA",
+    "currency": "USD",
+    "exchange": "NMS",
+    "timezone": "America/New_York",
+    "interval": "1mo",
+    "prices": [
+      {
+        "timestamp": 1641013200,
+        "open": 29.815000534057617,
+        "high": 30.711000442504883,
+        "low": 20.88800048828125,
+        "close": 24.486000061035156,
+        "adjusted_close": 24.342700958251953,
+        "volume": 10682164000
+      },
+      {
+        "timestamp": 1643691600,
+        "open": 25.104000091552734,
+        "high": 26.924999237060547,
+        "low": 20.889999389648438,
+        "close": 24.385000228881836,
+        "adjusted_close": 24.242292404174805,
+        "volume": 10644270000
+      },
+      {
+        "timestamp": 1646110800,
+        "open": 24.291000366210938,
+        "high": 28.945999145507812,
+        "low": 20.649999618530273,
+        "close": 27.285999298095703,
+        "adjusted_close": 27.130935668945312,
+        "volume": 11644599000
+      }
+    ],
+    "search_parameters": {
+      "symbol": "NVDA",
+      "interval": "1mo",
+      "range": "5y"
+    },
+    "billed": true
+  }
+}

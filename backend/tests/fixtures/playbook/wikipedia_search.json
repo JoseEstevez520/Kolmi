@@ -1,0 +1,84 @@
+{
+  "id": "wikipedia_search",
+  "provider": "litescrape",
+  "endpoint": "/wikipedia/search",
+  "shape_word": "pages",
+  "input": {
+    "queryParams": {
+      "q": "Roman aqueduct",
+      "limit": 5
+    }
+  },
+  "seconds": 4.2,
+  "cost": 0.00015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "search_parameters": {
+      "language": "str",
+      "q": "str",
+      "page": "number",
+      "limit": "number"
+    },
+    "articles": [
+      {
+        "page_id": "number",
+        "title": "str",
+        "link": "str",
+        "snippet": "str",
+        "word_count": "number",
+        "updated_at": "str"
+      },
+      "x5"
+    ],
+    "total_results": "number",
+    "pagination": {
+      "has_more": "bool",
+      "next_page": "number",
+      "next_page_token": "null"
+    },
+    "billed": "bool"
+  },
+  "sample": {
+    "search_parameters": {
+      "language": "en",
+      "q": "Roman aqueduct",
+      "page": 1,
+      "limit": 5
+    },
+    "articles": [
+      {
+        "page_id": 3745201,
+        "title": "Roman aqueduct",
+        "link": "https://en.wikipedia.org/wiki/Roman_aqueduct",
+        "snippet": "The Romans constructed aqueducts throughout their Republic and later Empire, to bring water from outside sources into cities and towns. Aqueduct water",
+        "word_count": 9629,
+        "updated_at": "2026-11-22T03:38:56Z"
+      },
+      {
+        "page_id": 198030,
+        "title": "Pont du Gard",
+        "link": "https://en.wikipedia.org/wiki/Pont_du_Gard",
+        "snippet": "Pont du Gard is an ancient Roman aqueduct bridge built in the first century AD to carry water over 50 km (31 mi) to the Roman colony of Nemausus (Nîmes)",
+        "word_count": 5493,
+        "updated_at": "2026-12-14T04:38:15Z"
+      },
+      {
+        "page_id": 8286613,
+        "title": "List of aqueducts in the Roman Empire",
+        "link": "https://en.wikipedia.org/wiki/List_of_aqueducts_in_the_Roman_Empire",
+        "snippet": "a list of aqueducts in the Roman Empire. For a more complete list of known and possible Roman aqueducts and Roman bridges see List of Roman bridges. List",
+        "word_count": 190,
+        "updated_at": "2026-08-26T12:59:15Z"
+      }
+    ],
+    "total_results": 4683,
+    "pagination": {
+      "has_more": true,
+      "next_page": 2,
+      "next_page_token": null
+    },
+    "billed": true
+  }
+}

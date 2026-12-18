@@ -1,0 +1,60 @@
+{
+  "id": "web_search",
+  "provider": "exa",
+  "endpoint": "/search",
+  "shape_word": "pages",
+  "input": {
+    "body": {
+      "query": "history of the Roman aqueducts",
+      "type": "lite",
+      "numResults": 5
+    }
+  },
+  "seconds": 2.5,
+  "cost": 0.004,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "requestId": "str",
+    "resolvedSearchType": "str",
+    "results": [
+      {
+        "id": "str",
+        "title": "str",
+        "url": "str",
+        "publishedDate": "str",
+        "author": "str"
+      },
+      "x5"
+    ],
+    "searchTime": "number"
+  },
+  "sample": {
+    "requestId": "91f6aa0bb010344b3359bf393363910f",
+    "resolvedSearchType": "",
+    "results": [
+      {
+        "id": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7004096/",
+        "title": "The Aqueducts and Water Supply of Ancient Rome",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7004096/",
+        "publishedDate": "2019-11-22T00:00:00.000Z",
+        "author": "David Deming"
+      },
+      {
+        "id": "https://www.nationalgeographic.com/history/history-magazine/article/roman-aqueducts-engineering-innovation",
+        "title": "Aqueducts: Quenching Rome’s Thirst | National Geographic",
+        "url": "https://www.nationalgeographic.com/history/history-magazine/article/roman-aqueducts-engineering-innovation",
+        "publishedDate": "2016-11-15T18:04:48.000Z",
+        "author": "Isabel Rodà"
+      },
+      {
+        "id": "https://en.wikipedia.org/wiki/Roman_aqueduct",
+        "title": "Roman aqueduct",
+        "url": "https://en.wikipedia.org/wiki/Roman_aqueduct",
+        "publishedDate": "2026-11-22T03:38:56.000Z"
+      }
+    ],
+    "searchTime": 168.7
+  }
+}

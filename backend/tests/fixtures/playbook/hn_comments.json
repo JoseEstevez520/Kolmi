@@ -1,0 +1,67 @@
+{
+  "id": "hn_comments",
+  "provider": "anyapi",
+  "endpoint": "/hackernews.story_comments",
+  "shape_word": "voices",
+  "input": {
+    "body": {
+      "id": "13663751"
+    }
+  },
+  "seconds": 16.4,
+  "cost": 0.0015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "found": "bool",
+    "data": {
+      "comments": [
+        {
+          "author": "str",
+          "createdUtc": "number",
+          "id": "str",
+          "parentId": "str",
+          "permalink": "str",
+          "postId": "str",
+          "text": "str"
+        },
+        "x108"
+      ]
+    }
+  },
+  "sample": {
+    "found": true,
+    "data": {
+      "comments": [
+        {
+          "author": "Dangeranger",
+          "createdUtc": 1487282072,
+          "id": "13663865",
+          "parentId": "13663751",
+          "permalink": "https://news.ycombinator.com/item?id=13663865",
+          "postId": "13663751",
+          "text": "This book has been hugely helpful for me to get started in Rust. I've been following since the original \"Rust for Rubyists\" from Steve Klabnik. Steve if you are listening, thanks for putting all the hard work into the original book, the revision as The Rust Programming Language, and this most recent revision."
+        },
+        {
+          "author": "AsyncAwait",
+          "createdUtc": 1487282314,
+          "id": "13663895",
+          "parentId": "13663865",
+          "permalink": "https://news.ycombinator.com/item?id=13663895",
+          "postId": "13663751",
+          "text": "Thanks to Steve and also carols10cents for this excellent revision."
+        },
+        {
+          "author": "Dangeranger",
+          "createdUtc": 1487282528,
+          "id": "13663946",
+          "parentId": "13663895",
+          "permalink": "https://news.ycombinator.com/item?id=13663946",
+          "postId": "13663751",
+          "text": "Good point, I didn't mean to gloss over the other authors and contributors."
+        }
+      ]
+    }
+  }
+}

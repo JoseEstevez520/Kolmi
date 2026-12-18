@@ -1,0 +1,264 @@
+{
+  "id": "reddit_comments",
+  "provider": "scrapecreators",
+  "endpoint": "/reddit/post-comments",
+  "shape_word": "voices",
+  "input": {
+    "queryParams": {
+      "url": "https://www.reddit.com/r/pianolearning/comments/1vrz9zi/people_who_have_learned_piano_as_an_adult_how_did/",
+      "trim": true,
+      "sort": "top"
+    }
+  },
+  "seconds": 10.4,
+  "cost": 0.00188,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "success": "bool",
+    "comments": [
+      {
+        "id": "str",
+        "author": "str",
+        "author_fullname": "null",
+        "body": "str",
+        "collapsed": "bool",
+        "distinguished": "null",
+        "is_submitter": "bool",
+        "stickied": "bool",
+        "name": "str",
+        "created_utc": "number",
+        "created_at_iso": "str",
+        "parent_id": "str",
+        "url": "str",
+        "replies": {
+          "items": [
+            "{...}",
+            "x2"
+          ],
+          "more": "{...}"
+        },
+        "ups": "number",
+        "downs": "number",
+        "score": "number"
+      },
+      "x19"
+    ],
+    "post": {
+      "id": "str",
+      "author": "str",
+      "author_fullname": "str",
+      "subreddit": "str",
+      "title": "str",
+      "downs": "number",
+      "name": "str",
+      "upvote_ratio": "number",
+      "ups": "number",
+      "selftext": "str",
+      "total_awards_received": "number",
+      "score": "number",
+      "created": "number",
+      "num_comments": "number",
+      "url": "str",
+      "subreddit_subscribers": "null",
+      "is_video": "bool",
+      "archived": "bool",
+      "locked": "bool",
+      "created_utc": "number"
+    },
+    "more": {
+      "has_more": "bool",
+      "cursor": "str"
+    }
+  },
+  "sample": {
+    "success": true,
+    "comments": [
+      {
+        "id": "p4hd2ar",
+        "author": "Thingamajiggle",
+        "author_fullname": null,
+        "body": "sightreading.training is a good website.\n\n You definitely need a good method book or two. Either Alfred's\n\n or Faber\n\n but there are plenty of others. It's easy to get second hand joblots of sheet music too on eBay.",
+        "collapsed": false,
+        "distinguished": null,
+        "is_submitter": false,
+        "stickied": false,
+        "name": "t1_p4hd2ar",
+        "created_utc": 1787082425,
+        "created_at_iso": "2026-08-18T19:47:05.000Z",
+        "parent_id": "t3_1vrz9zi",
+        "url": "https://www.reddit.com/r/pianolearning/comments/1vrz9zi/comment/p4hd2ar/",
+        "replies": {
+          "items": [
+            {
+              "url": "https://www.reddit.com/r/pianolearning/comments/1vrz9zi/comment/p4hoe43/",
+              "created_utc": 1787085420,
+              "created_at_iso": "2026-08-18T20:37:00.000Z",
+              "id": "p4hoe43",
+              "author": "Valmighty",
+              "author_fullname": null,
+              "body": "I used Schaum\n\n . The method is always the same, one page at a time. Don't skip page until you can play it at least 90% perfect on metronome.",
+              "body_html": "\n      <p>\n      I used <!-- @ts-ignore no-missing-import --><search-telemetry-tracker data-faceplate-tracking-context=\"{&quot;action_info&quot;:{&quot;reason&quot;:&quot;SEARCH_KEYWORD&quot;,&quot;type&quot;:&quot;search&quot;},&quot;comment&quot;:{&quot;id&quot;:&quot;t1_p4hoe43&quot;,&quot;post_id&quot;:&quot;t3_1vrz9zi&quot;},&quot;meta_search&quot;:{&qu…",
+              "distinguished": null,
+              "is_submitter": false,
+              "stickied": false,
+              "collapsed": false,
+              "name": "t1_p4hoe43",
+              "parent_id": "t1_p4hd2ar",
+              "permalink": "/r/pianolearning/comments/1vrz9zi/comment/p4hoe43/",
+              "ups": 13,
+              "downs": 0,
+              "score": 13,
+              "replies": {
+                "items": [
+                  {
+                    "url": "https://www.reddit.com/r/pianolearning/comments/1vrz9zi/comment/p4hw3im/",
+                    "created_utc": 1787087501,
+                    "created_at_iso": "2026-08-18T21:11:41.000Z",
+                    "id": "p4hw3im",
+                    "author": "chili7",
+                    "author_fullname": null,
+                    "body": "Thank you so much!",
+                    "body_html": "\n      <p>\n      Thank you so much!\n    </p>\n    ",
+                    "distinguished": null,
+                    "is_submitter": true,
+                    "stickied": false,
+                    "collapsed": false,
+                    "name": "t1_p4hw3im",
+                    "parent_id": "t1_p4hoe43",
+                    "permalink": "/r/pianolearning/comments/1vrz9zi/comment/p4hw3im/",
+                    "ups": 3,
+                    "downs": 0,
+                    "score": 3,
+                    "replies": {
+                      "items": [],
+                      "more": {
+                        "has_more": false,
+                        "cursor": null
+                      }
+                    }
+                  }
+                ],
+                "more": {
+                  "has_more": true,
+                  "cursor": "p4hoe43"
+                }
+              }
+            },
+            {
+              "url": "https://www.reddit.com/r/pianolearning/comments/1vrz9zi/comment/p4hw2g0/",
+              "created_utc": 1787087492,
+              "created_at_iso": "2026-08-18T21:11:32.000Z",
+              "id": "p4hw2g0",
+              "author": "chili7",
+              "author_fullname": null,
+              "body": "Thank you so much! This website looks super helpful. I’ll look into the books now as well!",
+              "body_html": "\n      <p>\n      Thank you so much! This website looks super helpful. I’ll look into the books now as well!\n    </p>\n    ",
+              "distinguished": null,
+              "is_submitter": true,
+              "stickied": false,
+              "collapsed": false,
+              "name": "t1_p4hw2g0",
+              "parent_id": "t1_p4hd2ar",
+              "permalink": "/r/pianolearning/comments/1vrz9zi/comment/p4hw2g0/",
+              "ups": 2,
+              "downs": 0,
+              "score": 2,
+              "replies": {
+                "items": [],
+                "more": {
+                  "has_more": false,
+                  "cursor": null
+                }
+              }
+            }
+          ],
+          "more": {
+            "has_more": true,
+            "cursor": "p4hoe43"
+          }
+        },
+        "ups": 34,
+        "downs": 0,
+        "score": 34
+      },
+      {
+        "id": "p4k31an",
+        "author": "Jetjaz",
+        "author_fullname": null,
+        "body": "Teach myself with faber books. Started at age 85",
+        "collapsed": false,
+        "distinguished": null,
+        "is_submitter": false,
+        "stickied": false,
+        "name": "t1_p4k31an",
+        "created_utc": 1787113436,
+        "created_at_iso": "2026-08-19T04:23:56.000Z",
+        "parent_id": "t3_1vrz9zi",
+        "url": "https://www.reddit.com/r/pianolearning/comments/1vrz9zi/comment/p4k31an/",
+        "replies": {
+          "items": [],
+          "more": {
+            "has_more": true,
+            "cursor": "eyJ0eXBlIjoic2hyZWRkaXRfbW9yZV9jb21tZW50cyIsInNyYyI6Ii9zdmMvc2hyZWRkaXQvbW9yZS1jb21tZW50cy9waWFub2xlYXJuaW5nL3QzXzF2cno5emk_c29ydD1UT1Amc3RhcnRpbmdEZXB0aD0xJmNvbW1lbnRQYXJlbnRQb3NpdGlvbnM9MSIsImN1cnNvciI6IlkyOXRiV1Z1ZEhSeVpXVTZOVEUyTldGak5UWXNPam94T21ReE9uUXhYM0EwYXpNeFlXND0iLCJzdWJyZWRkaXQiOiJwaWFub2xlYXJuaW5nIiwicG9zdElkIjoiMXZyejl6aSIsInBhcmVudFRoaW5nSWQi…"
+          }
+        },
+        "ups": 18,
+        "downs": 0,
+        "score": 18
+      },
+      {
+        "id": "p4hcn2h",
+        "author": "Xypheric",
+        "author_fullname": null,
+        "body": "Best method is a teacher, in person is better than virtual but virtual is generally better than self teaching. If you self teach, get a method book and start at page one.\n\n The only way to learn is play, regularly and often. 15-30min a day, every day, of focused practiced on a page or two of the method book is better than 8 hours on a single day.\n\n Progress …",
+        "collapsed": false,
+        "distinguished": null,
+        "is_submitter": false,
+        "stickied": false,
+        "name": "t1_p4hcn2h",
+        "created_utc": 1787082313,
+        "created_at_iso": "2026-08-18T19:45:13.000Z",
+        "parent_id": "t3_1vrz9zi",
+        "url": "https://www.reddit.com/r/pianolearning/comments/1vrz9zi/comment/p4hcn2h/",
+        "replies": {
+          "items": [],
+          "more": {
+            "has_more": true,
+            "cursor": "eyJ0eXBlIjoic2hyZWRkaXRfbW9yZV9jb21tZW50cyIsInNyYyI6Ii9zdmMvc2hyZWRkaXQvbW9yZS1jb21tZW50cy9waWFub2xlYXJuaW5nL3QzXzF2cno5emk_c29ydD1UT1Amc3RhcnRpbmdEZXB0aD0xJmNvbW1lbnRQYXJlbnRQb3NpdGlvbnM9MiIsImN1cnNvciI6IlkyOXRiV1Z1ZEhSeVpXVTZNakkxWmpVM1pUa3NPam94T21ReE9uUXhYM0EwYUdOdU1tZz0iLCJzdWJyZWRkaXQiOiJwaWFub2xlYXJuaW5nIiwicG9zdElkIjoiMXZyejl6aSIsInBhcmVudFRoaW5nSWQi…"
+          }
+        },
+        "ups": 14,
+        "downs": 0,
+        "score": 14
+      }
+    ],
+    "post": {
+      "id": "1vrz9zi",
+      "author": "chili7",
+      "author_fullname": "t2_rvtzn",
+      "subreddit": "pianolearning",
+      "title": "People who have learned piano as an adult, how did you do it?",
+      "downs": 0,
+      "name": "t3_1vrz9zi",
+      "upvote_ratio": 0.9882352941176471,
+      "ups": 83,
+      "selftext": "Hi! As the title says, I (32F) am looking for advice on how to learn piano as an adult. I was taking lessons before I started my masters degrees but I was definitely struggling to get the hang of it. I’ve recently finished with my program and am really hoping to get back to it but I’m definitely on a budget so I’m looking to do as much on my own as possible …",
+      "total_awards_received": 0,
+      "score": 83,
+      "created": 1787081158,
+      "num_comments": 69,
+      "url": "https://www.reddit.com/r/pianolearning/comments/1vrz9zi/people_who_have_learned_piano_as_an_adult_how_did/",
+      "subreddit_subscribers": null,
+      "is_video": false,
+      "archived": false,
+      "locked": false,
+      "created_utc": 1787081158
+    },
+    "more": {
+      "has_more": true,
+      "cursor": "eyJ0eXBlIjoic2hyZWRkaXRfbW9yZV9jb21tZW50cyIsInNyYyI6Ii9zdmMvc2hyZWRkaXQvbW9yZS1jb21tZW50cy9waWFub2xlYXJuaW5nL3QzXzF2cno5emk_c29ydD10b3AmdG9wLWxldmVsPTEmY29tbWVudHMtcmVtYWluaW5nPTc1JmNvbW1lbnRQb3NpdGlvbk9mZnNldD0xOSIsImN1cnNvciI6IlkyOXRiV1Z1ZEhSeVpXVTZNMlV4TnpZd1lXTXNPam93T21WNE9paHlLbWNvVWpwZFZuRXdYbEI0WlQ0NkpEVnlMRlJQSXp3M1EwMURJamhoTUZsRkpYZDNJMHRYTFdSTUkw…"
+    }
+  }
+}

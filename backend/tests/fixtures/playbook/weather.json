@@ -1,0 +1,111 @@
+{
+  "id": "weather",
+  "provider": "crawl4ai",
+  "endpoint": "/open-meteo/forecast",
+  "shape_word": "series",
+  "input": {
+    "body": {
+      "place": "Madrid",
+      "days": 7
+    }
+  },
+  "seconds": 6.1,
+  "cost": 0.00095,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "rows": [
+      {
+        "code": "number",
+        "date": "str",
+        "place": "str",
+        "precipitation_chance": "number",
+        "precipitation_mm": "number",
+        "sunrise": "str",
+        "sunset": "str",
+        "temp_max": "number",
+        "temp_min": "number",
+        "timezone": "str",
+        "weather": "str",
+        "wind_max": "number"
+      },
+      "x7"
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": "number",
+        "llm_calls": "number",
+        "pages_fetched": "number",
+        "partial": "bool",
+        "warnings": [
+          "str",
+          "x1"
+        ]
+      },
+      "recipe": "str",
+      "version": "number"
+    }
+  },
+  "sample": {
+    "rows": [
+      {
+        "code": 61,
+        "date": "2026-12-18",
+        "place": "Madrid, Spain",
+        "precipitation_chance": 95,
+        "precipitation_mm": 3.4,
+        "sunrise": "2026-12-18T08:32",
+        "sunset": "2026-12-18T17:50",
+        "temp_max": 10.9,
+        "temp_min": 6.1,
+        "timezone": "Europe/Madrid",
+        "weather": "rain",
+        "wind_max": 14.6
+      },
+      {
+        "code": 80,
+        "date": "2026-12-19",
+        "place": "Madrid, Spain",
+        "precipitation_chance": 83,
+        "precipitation_mm": 2.4,
+        "sunrise": "2026-12-19T08:33",
+        "sunset": "2026-12-19T17:50",
+        "temp_max": 13.3,
+        "temp_min": 5.7,
+        "timezone": "Europe/Madrid",
+        "weather": "showers",
+        "wind_max": 25.8
+      },
+      {
+        "code": 3,
+        "date": "2026-12-20",
+        "place": "Madrid, Spain",
+        "precipitation_chance": 5,
+        "precipitation_mm": 0,
+        "sunrise": "2026-12-20T08:33",
+        "sunset": "2026-12-20T17:51",
+        "temp_max": 11.8,
+        "temp_min": 4.6,
+        "timezone": "Europe/Madrid",
+        "weather": "overcast",
+        "wind_max": 21.1
+      }
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": 0,
+        "llm_calls": 0,
+        "pages_fetched": 0,
+        "partial": false,
+        "warnings": [
+          "module: open-meteo-forecast: Madrid, Spain · 7 days · Europe/Madrid"
+        ]
+      },
+      "recipe": "open-meteo-forecast",
+      "version": 1
+    }
+  }
+}

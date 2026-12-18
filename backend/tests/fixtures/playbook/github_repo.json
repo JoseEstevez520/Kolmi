@@ -1,0 +1,93 @@
+{
+  "id": "github_repo",
+  "provider": "crawl4ai",
+  "endpoint": "/github/repo",
+  "shape_word": "table",
+  "input": {
+    "body": {
+      "repo": "pgvector/pgvector",
+      "releases": 5
+    }
+  },
+  "seconds": 3.9,
+  "cost": 0.00014,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "rows": [
+      {
+        "archived": "bool",
+        "created": "str",
+        "description": "str",
+        "forks": "number",
+        "homepage": "str",
+        "kind": "str",
+        "language": "str",
+        "license": "str",
+        "name": "str",
+        "notes": "null",
+        "open_issues": "number",
+        "published": "null",
+        "pushed": "str",
+        "stars": "number",
+        "tag": "null",
+        "topics": "str",
+        "url": "str"
+      },
+      "x1"
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": "number",
+        "llm_calls": "number",
+        "pages_fetched": "number",
+        "partial": "bool",
+        "warnings": [
+          "str",
+          "x1"
+        ]
+      },
+      "recipe": "str",
+      "version": "number"
+    }
+  },
+  "sample": {
+    "rows": [
+      {
+        "archived": false,
+        "created": "2021-04-20T21:13:52Z",
+        "description": "Open-source vector similarity search for Postgres",
+        "forks": 1443,
+        "homepage": "",
+        "kind": "repo",
+        "language": "C",
+        "license": "NOASSERTION",
+        "name": "pgvector/pgvector",
+        "notes": null,
+        "open_issues": 12,
+        "published": null,
+        "pushed": "2026-12-18T10:12:53Z",
+        "stars": 24059,
+        "tag": null,
+        "topics": "approximate-nearest-neighbor-search, nearest-neighbor-search",
+        "url": "https://github.com/pgvector/pgvector"
+      }
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": 0,
+        "llm_calls": 0,
+        "pages_fetched": 0,
+        "partial": false,
+        "warnings": [
+          "module: github-repo: pgvector/pgvector · 24059 stars · 0 releases"
+        ]
+      },
+      "recipe": "github-repo",
+      "version": 2
+    }
+  }
+}

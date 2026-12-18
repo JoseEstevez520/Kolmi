@@ -1,0 +1,109 @@
+{
+  "id": "youtube_comments_sc",
+  "provider": "scrapecreators",
+  "endpoint": "/youtube/video-comments",
+  "shape_word": "voices",
+  "input": {
+    "queryParams": {
+      "url": "https://www.youtube.com/watch?v=bF66fGcG2zk",
+      "order": "top"
+    }
+  },
+  "seconds": 14.9,
+  "cost": 0.00188,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "success": "bool",
+    "comments": [
+      {
+        "id": "str",
+        "content": "str",
+        "publishedTimeText": "str",
+        "publishedTime": "str",
+        "replyLevel": "number",
+        "author": {
+          "name": "str",
+          "channelId": "str",
+          "isVerified": "bool",
+          "isCreator": "bool",
+          "avatarUrl": "str",
+          "channelUrl": "str"
+        },
+        "engagement": {
+          "likes": "number",
+          "replies": "number"
+        },
+        "repliesContinuationToken": "str"
+      },
+      "x20"
+    ],
+    "continuationToken": "str"
+  },
+  "sample": {
+    "success": true,
+    "comments": [
+      {
+        "id": "UgygMxjRO0-sgjkrPEJ4AaABAg",
+        "content": "More like this. Please.",
+        "publishedTimeText": "2 years ago",
+        "publishedTime": "2024-12-18T16:01:26.125Z",
+        "replyLevel": 0,
+        "author": {
+          "name": "@swainscheps",
+          "channelId": "UCk914n6DSsO-_4PtI_ztlzQ",
+          "isVerified": false,
+          "isCreator": false,
+          "avatarUrl": "https://yt3.ggpht.com/ytc/AIdro_m0cHWMEqtdFFjN81W7EhE31YHhj-6yd9vjhcdsWvNfyQ=s88-c-k-c0x00ffffff-no-rj",
+          "channelUrl": "https://youtube.com/@swainscheps"
+        },
+        "engagement": {
+          "likes": 128,
+          "replies": 5
+        },
+        "repliesContinuationToken": "Eg0SC2JGNjZmR2NHMnprGAYygwEaUBIaVWd5Z014alJPMC1zZ2prclBFSjRBYUFCQWciAggAKhhVQ0xBN05OTjNaWEdDUWJ6QmhfNm1rc0EyC2JGNjZmR2NHMnprQAFICoIBAggBQi9jb21tZW50LXJlcGxpZXMtaXRlbS1VZ3lnTXhqUk8wLXNnamtyUEVKNEFhQUJBZw%3D%3D"
+      },
+      {
+        "id": "UgxHywdVld3sOatlepB4AaABAg",
+        "content": "Some roman aquaducts are in use to this day but my landlord can't fix potholes",
+        "publishedTimeText": "1 year ago",
+        "publishedTime": "2025-12-18T16:01:26.125Z",
+        "replyLevel": 0,
+        "author": {
+          "name": "@DRourkey",
+          "channelId": "UCdq8B5Ei1WKsqCXrHUCQ8mQ",
+          "isVerified": false,
+          "isCreator": false,
+          "avatarUrl": "https://yt3.ggpht.com/ytc/AIdro_nd9CUTH_vUS6yLFfCh_EH5NHiIQaskwp1Eiz_BGHeJdhT6LRhIGrQvmGbeGa18USPkig=s88-c-k-c0x00ffffff-no-rj",
+          "channelUrl": "https://youtube.com/@DRourkey"
+        },
+        "engagement": {
+          "likes": 63,
+          "replies": 0
+        }
+      },
+      {
+        "id": "UgzQfqwFGZuzY1oBd0p4AaABAg",
+        "content": "I could happily watch a full 30 minute show like this.",
+        "publishedTimeText": "1 year ago",
+        "publishedTime": "2025-12-18T16:01:26.125Z",
+        "replyLevel": 0,
+        "author": {
+          "name": "@John-p6c5g",
+          "channelId": "UC4jD911bxaOyafh66GGrmag",
+          "isVerified": false,
+          "isCreator": false,
+          "avatarUrl": "https://yt3.ggpht.com/ytc/AIdro_nbnIwyYsF5KGzS2pWd-Bbv2zgtWKXIXYtKtnh9Q669BzQAGM9gxLELfbqgp3aEheu7BQ=s88-c-k-c0x00ffffff-no-rj",
+          "channelUrl": "https://youtube.com/@John-p6c5g"
+        },
+        "engagement": {
+          "likes": 13,
+          "replies": 1
+        },
+        "repliesContinuationToken": "Eg0SC2JGNjZmR2NHMnprGAYygwEaUBIaVWd6UWZxd0ZHWnV6WTFvQmQwcDRBYUFCQWciAggAKhhVQ0xBN05OTjNaWEdDUWJ6QmhfNm1rc0EyC2JGNjZmR2NHMnprQAFICoIBAggBQi9jb21tZW50LXJlcGxpZXMtaXRlbS1VZ3pRZnF3RkdadXpZMW9CZDBwNEFhQUJBZw%3D%3D"
+      }
+    ],
+    "continuationToken": "Eg0SC2JGNjZmR2NHMnprGAYy8QIKxwJnZXRfcmFua2VkX3N0cmVhbXMtLUNxVUJDSUFFRlJlMzBUZ2FtZ0VLbFFFSTJGOFFnQVFZQnlLS0FkdVFBbzdvYlZIbEF1X0tMeVpCaVBzdHlnVFlVZ08waEx1LXdMb1BhcXpGWThOMW50aHhNaHMxS3VDR3BLeUxDaVRMQW5HM29RdEJLcG9lRXZIUEhEd21CZ2JGVjFhMXZza1FiaFpsc3JNMVp0MnVzVE8zS1VRN0h3OTVhYm9TYkk1eTl0c241LXd3ajB4enVWd2FybWliNHRpS2M5NEtRdmRNNzBTeFZJbU5QdU5KUFZHRHVxcXdSUkFVRWdV…"
+  }
+}

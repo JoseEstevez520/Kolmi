@@ -1,0 +1,77 @@
+{
+  "id": "verify",
+  "provider": "parallel",
+  "endpoint": "/decisions",
+  "shape_word": "table",
+  "input": {
+    "body": {
+      "state": {
+        "task": "Fact-check the statement against reliable sources."
+      },
+      "questions": {
+        "q": {
+          "type": "noul",
+          "instructions": "Machu Picchu was rediscovered by Hiram Bingham in 1921."
+        }
+      }
+    }
+  },
+  "seconds": 4.6,
+  "cost": 0.001,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "mode": "str",
+    "answers": {
+      "q": {
+        "type": "str",
+        "noul": "number"
+      }
+    },
+    "usage": {
+      "input_tokens": "number",
+      "output_tokens": "number"
+    },
+    "citations": [
+      {
+        "url": "str",
+        "title": "str",
+        "excerpts": []
+      },
+      "x10"
+    ],
+    "decision_id": "str"
+  },
+  "sample": {
+    "mode": "fast",
+    "answers": {
+      "q": {
+        "type": "noul",
+        "noul": 0.01
+      }
+    },
+    "usage": {
+      "input_tokens": 3252,
+      "output_tokens": 0
+    },
+    "citations": [
+      {
+        "url": "https://www.nationalgeographic.com/magazine/article/machu-picchu-peru-inca-hiram-bingham-discovery",
+        "title": "In the wonderland of Peru—rediscovering Machu Picchu | National Geographic",
+        "excerpts": []
+      },
+      {
+        "url": "http://www.nationalgeographic.com/magazine/1913/04/machu-picchu-peru-inca-hiram-bingham-discovery",
+        "title": "In the wonderland of Peru—rediscovering Machu Picchu",
+        "excerpts": []
+      },
+      {
+        "url": "https://www.britannica.com/place/Machu-Picchu?anchor=ref995118",
+        "title": "Machu Picchu | Elevation, Tourism, Location, History, Facts, Maps, Country, & Photos | Britannica",
+        "excerpts": []
+      }
+    ],
+    "decision_id": "decisions_0dc0043f749d95bcb237b144e653390e"
+  }
+}
