@@ -305,7 +305,16 @@ export function measureLegibility(root, tl, starts) {
         min = Math.min(min, px)
         if (px < floor - 0.5) small.push({ beat: i + 1, text: text.slice(0, 40), px: Math.round(px), phone: +(px * PHONE).toFixed(1), reason: `its text is ${Math.round(px)} px, under the ${floor} px that stays readable on a phone` })
       }
-      boxes.push({ el, r, text: text.slice(0, 30), image })
+      // Bare text (no fill) occupies only where its words are; a box with a fill occupies all of it.
+      let rect = r
+      const bare = el.classList.contains('text') && !image && !/\bwin\b/.test(el.className)
+      if (bare && el.firstChild) {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const t = range.getBoundingClientRect()
+        if (t.width > 0 && t.height > 0) rect = t
+      }
+      boxes.push({ el, r: rect, text: text.slice(0, 30), image })
     }
     for (let a = 0; a < boxes.length; a++) {
       for (let b = a + 1; b < boxes.length; b++) {

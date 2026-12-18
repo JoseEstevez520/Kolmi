@@ -298,6 +298,7 @@ function layoutScreen(screen, si, pieces, scale, out) {
         const plain = String(p.t).replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, ' ')
         if (plain.length > max) problems.push(`"${plain.slice(0, 24)}" is ${plain.length} characters and its box holds ${max}: shorten it (${p.k})`)
       }
+      problems.push(...overlaps(prims))
       const bottom = Math.max(...ys) - COLUMN.gap
       regions.forEach((_, r) => {
         const used = ys[r] - COLUMN.gap - (COLUMN.top + offset[r])
@@ -314,8 +315,48 @@ function layoutScreen(screen, si, pieces, scale, out) {
   }
 }
 
+/**
+ * Two things that carry text (or an image) whose boxes cross by more than a few pixels without one
+ * holding the other: the same rule the page applies to what it draws (stage.js), run here so the model
+ * is told before a render. Lines and arrowheads are meant to cross and carry no text.
+ */
+export function overlaps(prims) {
+  const boxes = prims
+    .filter((p) => !p.l && p.w && p.h && ((p.t && String(p.t).trim()) || /\bimage\b/.test(p.c)) && !/\b(hide|off)\b/.test(p.c))
+    .map((p) => ({ p, ...inked(p) }))
+  const out = []
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j]
+      const w = Math.min(a.r, b.r) - Math.max(a.x, b.x), h = Math.min(a.b, b.b) - Math.max(a.y, b.y)
+      if (w <= 6 || h <= 6) continue
+      const holds = (o, n) => o.x <= n.x + 2 && o.r >= n.r - 2 && o.y <= n.y + 2 && o.b >= n.b - 2
+      if (holds(a, b) || holds(b, a)) continue
+      const name = (q) => String(q.p.t || 'image').replace(/<[^>]+>/g, '').slice(0, 20)
+      out.push(`"${name(a)}" overlaps "${name(b)}": give them more room (fewer or shorter labels)`)
+    }
+  }
+  return out
+}
+
+/** The area a primitive visibly occupies: its whole box when it has a fill or is an image, only the text's own band when it is bare text. */
+function inked(p) {
+  const s = p.s ?? 1
+  const box = { x: p.x, y: p.y, r: p.x + p.w * s, b: p.y + p.h * s }
+  const has = (w) => new RegExp(`(^| )${w}( |$)`).test(p.c)
+  if (!has('text') || has('box') || has('pill') || has('item') || has('win') || has('image') || has('card')) return box
+  const size = (has('big') ? 60 : has('eq') ? 44 : has('small') ? 28 : has('fine') ? 26 : has('mono') ? 31 : 32) * s
+  const plain = String(p.t).replace(/<[^>]+>/g, '')
+  const width = Math.min(p.w * s, plain.length * size * (has('mono') ? 0.6 : 0.56) + 12 * s)
+  const lines = Math.max(1, Math.ceil((plain.length * size * 0.56) / Math.max(1, p.w * s - 12 * s)))
+  const height = Math.min(p.h * s, lines * size * 1.3)
+  const x = has('center') ? box.x + (p.w * s - width) / 2 : has('right') ? box.r - width : box.x
+  const y = box.y + (p.h * s - height) / 2
+  return { x, y, r: x + width, b: y + height }
+}
+
 // What a scale can break: text that no longer fits its box, a piece that grows wider or taller than its space.
-const SCALE_PROBLEM = /characters and its box holds|px wide|need [\d.]+px/
+const SCALE_PROBLEM = /characters and its box holds|px wide|need [\d.]+px|overlaps/
 
 /**
  * The model's beats as primitive lists, screen by screen. A screen without code is scaled to fill the

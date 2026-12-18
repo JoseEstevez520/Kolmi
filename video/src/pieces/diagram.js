@@ -46,6 +46,9 @@ function arrowhead(name, from, to, x, y) {
   return { k: '', e: null, x: x - 11, y: y - 11, w: 22, h: 22, html: svg, t: '', c: 'arrowhead' }
 }
 
+// A label's box is as wide as its text (at the small size), never a fixed 210 px, so two labels side by side do not overlap by their boxes.
+const labelW = (t) => Math.min(210, Math.round(String(t).length * 15 + 24))
+
 export default {
   description: `Boxes and arrows, placed by the engine: nodes [id, label, icon?] (2 to ${LIMITS.nodes[1]}; label at most ${LIMITS.label} characters; icon optional, a name from the icon list) and links [from, to, label?] (at most ${LIMITS.links}, loops allowed). Element ids "name.<id>" light a node.`,
   props: () => z.object({ nodes: z.array(z.array(z.string())), links: z.array(z.array(z.string())) }),
@@ -94,6 +97,9 @@ export default {
       prims.push({ k: `${name}.${n[0]}`, e: `${name}.${n[0]}`, x: p.x, y: p.y, w: p.w, h: H, t: n[1], html: iconSvg(n[2]) ? `${iconSvg(n[2])}<span>${n[1].replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>` : undefined, c: 'pill mono center' })
     }
     let back = false
+    const loops = []
+    let loopRight = 0
+    const longestForward = Math.max(0, ...links.filter(([a, b]) => !layer.back.has(`${a}>${b}`) && layer.get(b) > layer.get(a)).map((l) => (l[2] ? labelW(l[2]) : 0)))
     const labelled = new Set() // two links into one node with the same label would print it twice on top of each other
     for (const [a, b, label] of links) {
       const pa = pos.get(a), pb = pos.get(b)
@@ -106,21 +112,35 @@ export default {
         const end = [to[0] - (dx / len) * 6, to[1] - (dy / len) * 6]
         prims.push({ k: `${name}.l.${a}-${b}`, e: null, l: [from[0], from[1], end[0], end[1]], c: '' })
         prims.push({ ...arrowhead(name, [a, b], [dx, dy], ...end), k: `${name}.head.${a}-${b}` })
-        if (label && !labelled.has(`${b}:${label}`) && labelled.add(`${b}:${label}`)) prims.push(horizontal ? { k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 - 105, y: (from[1] + to[1]) / 2 - 44, w: 210, h: 36, t: label, c: 'text center small muted' } : { k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 + 16, y: (from[1] + to[1]) / 2 - 18, w: 210, h: 36, t: label, c: 'text small muted' })
+        if (label && !labelled.has(`${b}:${label}`) && labelled.add(`${b}:${label}`)) {
+          const w = labelW(label)
+          prims.push(horizontal ? { k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 - w / 2, y: (from[1] + to[1]) / 2 - 44, w, h: 36, t: label, c: 'text center small muted' } : { k: `${name}.t.${a}-${b}`, e: null, x: (from[0] + to[0]) / 2 + 16, y: (from[1] + to[1]) / 2 - 18, w, h: 36, t: label, c: 'text small muted' })
+        }
         continue
       }
       // A link that goes back (or sideways) loops round the boxes in three straight segments, so a cycle is drawn, not refused.
+      // Loops that would share a stretch are drawn one below (or beside) the other, and a loop's label sits clear of the line.
       back = true
-      const drop = 48
+      const lo = Math.min(pa.x, pb.x), hi = Math.max(pa.x + pa.w, pb.x + pb.w)
+      const level = loops.filter((l) => l.lo < hi && lo < l.hi).length
+      loops.push({ lo, hi })
+      const drop = 48 + level * 44
+      const base = Math.max(pa.x + pa.w, pb.x + pb.w) + 56 + longestForward + level * 100
       const P = horizontal
         ? [[pa.x + pa.w / 2, pa.y + H], [pa.x + pa.w / 2, pa.y + H + drop], [pb.x + pb.w / 2, pb.y + H + drop], [pb.x + pb.w / 2, pb.y + H + 6]]
-        : [[pa.x + pa.w, pa.y + H / 2], [Math.max(pa.x + pa.w, pb.x + pb.w) + 70, pa.y + H / 2], [Math.max(pa.x + pa.w, pb.x + pb.w) + 70, pb.y + H / 2], [pb.x + pb.w + 6, pb.y + H / 2]]
+        : [[pa.x + pa.w, pa.y + H / 2], [base, pa.y + H / 2], [base, pb.y + H / 2], [pb.x + pb.w + 6, pb.y + H / 2]]
       for (let i = 0; i < 3; i++) prims.push({ k: `${name}.l.${a}-${b}.${i}`, e: null, l: [...P[i], ...P[i + 1]], c: '' })
       prims.push({ ...arrowhead(name, [a, b], [P[3][0] - P[2][0], P[3][1] - P[2][1]], ...P[3]), k: `${name}.head.${a}-${b}` })
-      if (label) prims.push({ k: `${name}.t.${a}-${b}`, e: null, x: (P[1][0] + P[2][0]) / 2 - 95, y: horizontal ? P[1][1] + 6 : (P[1][1] + P[2][1]) / 2 - 18, w: 190, h: 36, t: label, c: 'text center small muted' })
+      if (label) {
+        const w = labelW(label)
+        prims.push(horizontal
+          ? { k: `${name}.t.${a}-${b}`, e: null, x: (P[1][0] + P[2][0]) / 2 - w / 2, y: P[1][1] + 6, w, h: 36, t: label, c: 'text center small muted' }
+          : { k: `${name}.t.${a}-${b}`, e: null, x: base + 12, y: (P[1][1] + P[2][1]) / 2 - 18, w, h: 36, t: label, c: 'text small muted' })
+        if (!horizontal) loopRight = Math.max(loopRight, base + 12 + w)
+      }
     }
     if (back && horizontal) height += 100
-    return { prims, height, width: total }
+    return { prims, height, width: horizontal ? total : Math.max(total, loopRight - B.x) }
   },
   check(props, where, add) {
     const nodes = props.nodes ?? [], links = props.links ?? []

@@ -626,3 +626,9 @@ def test_credits_drop_boilerplate_repeats_and_empty_parts():
     meta = {"origin": "commons", "author": "", "license": "CC BY 2.5"}
     assert images.credit(meta) == "Image: CC BY 2.5, Wikimedia Commons"
     assert images.credit({"origin": "openverse", "author": "Ana", "license": "CC0"}) == "Image: Ana, CC0, Openverse"
+
+
+def test_a_lossy_webp_header_is_read():
+    # the real header of a Commons file: RIFF, size, WEBP, "VP8 ", chunk size, 3-byte frame tag, start code, 16-bit width and height
+    data = b"RIFF\x9a/\x00\x00WEBPVP8 \x8e/\x00\x00\x10\xd2\x00\x9d\x01*E\x02\xe8\x01>m6\x97I$\"\xa2!!"
+    assert images.sniff(data) == ("image/webp", (581, 488))

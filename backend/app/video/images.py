@@ -391,7 +391,7 @@ def _webp_dimensions(data: bytes) -> tuple[int, int] | None:
         bits = int.from_bytes(data[21:25], "little")
         return ((bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1)
     if chunk == b"VP8 ":  # lossy: a frame tag then a 14-bit size
-        if data[20:23] != b"\x9d\x01\x2a":
+        if data[23:26] != b"\x9d\x01\x2a":  # after the 3-byte frame tag
             return None
         return (int.from_bytes(data[26:28], "little") & 0x3FFF, int.from_bytes(data[28:30], "little") & 0x3FFF)
     return None
