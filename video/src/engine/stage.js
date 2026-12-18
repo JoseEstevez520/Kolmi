@@ -100,7 +100,7 @@ export function look(c, T, area = 0) {
   // that colour would shout, so it is a deeper tint with an accent ring and the normal ink.
   const big = area > 12000 || has('nofill') // the parts of a card follow their card, which is always large
   if (has('solid') && !image) {
-    if (big) { bg = T['hi-strong']; shadow = `inset 0 0 0 4px ${T.accent}` } else { bg = T.accent; if (!has('bare')) fg = T['accent-ink'] }
+    if (big) { bg = T['hi-strong']; if (!has('bare') && !has('nofill')) shadow = `inset 0 0 0 4px ${T.accent}` } else { bg = T.accent; if (!has('bare')) fg = T['accent-ink'] }
   }
   if (has('ok') && !image) { bg = T.ok; fg = T['ok-ink'] }
   if (has('bad') && !image) { bg = T.bad; fg = T['bad-ink'] }

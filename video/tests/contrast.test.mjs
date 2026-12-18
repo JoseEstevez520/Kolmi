@@ -50,3 +50,9 @@ test('a timeline in a narrow column is never clipped: the layout fits at the sca
   const wide = timeline.layout('t', { items }, 0, { x: 0, w: 760, h: 700 }).prims.filter((p) => p.t)
   assert.ok(wide.every((p) => textFits(p, p.t)), 'at the width of a side column of 760 nothing is clipped')
 })
+
+test('a bare label or a part of a card never gets a ring of its own: the card is the lit shape', () => {
+  const T = tokens('../src/theme.css')
+  for (const c of ['text bare solid', 'text nofill solid', 'text bare hi']) assert.equal(look(c, T, 90000).shadow, 'none')
+  assert.match(look('box solid', T, 90000).shadow, /inset/)
+})
