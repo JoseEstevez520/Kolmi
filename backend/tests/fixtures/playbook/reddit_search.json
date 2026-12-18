@@ -1,0 +1,116 @@
+{
+  "id": "reddit_search",
+  "provider": "scrapecreators",
+  "endpoint": "/reddit/search",
+  "shape_word": "voices",
+  "input": {
+    "queryParams": {
+      "query": "learning piano as an adult",
+      "sort": "relevance",
+      "timeframe": "year",
+      "trim": true
+    }
+  },
+  "seconds": 2.8,
+  "cost": 0.00188,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "success": "bool",
+    "posts": [
+      {
+        "id": "str",
+        "author": "str",
+        "author_fullname": "str",
+        "subreddit": "str",
+        "title": "str",
+        "selftext": "str",
+        "selftext_html": "str",
+        "downs": "number",
+        "name": "str",
+        "upvote_ratio": "null",
+        "ups": "number",
+        "total_awards_received": "null",
+        "score": "number",
+        "created": "number",
+        "num_comments": "number",
+        "url": "str",
+        "subreddit_subscribers": "number",
+        "is_video": "bool",
+        "created_utc": "number"
+      },
+      "x25"
+    ],
+    "after": "str"
+  },
+  "sample": {
+    "success": true,
+    "posts": [
+      {
+        "id": "1vrz9zi",
+        "author": "chili7",
+        "author_fullname": "t2_rvtzn",
+        "subreddit": "pianolearning",
+        "title": "People who have learned piano as an adult, how did you do it?",
+        "selftext": "Hi! As the title says, I (32F) am looking for advice on how to learn piano as an adult. I was taking lessons before I started my masters degrees but I was definitely struggling to get the hang of it. I’ve recently finished with my program and am really hoping to get back to it but I’m definitely on a budget so I’m looking to do as much on my own as possible …",
+        "selftext_html": "<p>Hi! As the title says, I (32F) am looking for advice on how to learn piano as an adult. I was taking lessons before I started my masters degrees but I was definitely struggling to get the hang of it. I’ve recently finished with my program and am really hoping to get back to it but I’m definitely on a budget so I’m looking to do as much on my own as possib…",
+        "downs": 0,
+        "name": "t3_1vrz9zi",
+        "upvote_ratio": null,
+        "ups": 83,
+        "total_awards_received": null,
+        "score": 83,
+        "created": 1787081158,
+        "num_comments": 69,
+        "url": "https://www.reddit.com/r/pianolearning/comments/1vrz9zi/people_who_have_learned_piano_as_an_adult_how_did/",
+        "subreddit_subscribers": 144352,
+        "is_video": false,
+        "created_utc": 1787081158
+      },
+      {
+        "id": "1wfif7a",
+        "author": "Murky_Panda_1568",
+        "author_fullname": "t2_po83fzsv",
+        "subreddit": "piano",
+        "title": "Studying Piano privately as an adult is fucking lonely",
+        "selftext": "I used to study music in high school many years ago and my world was full of classmates and friends that were students like me. I’d spend so much time around musicians and teachers and everybody spoke my language and had my same passion for music.\n\nNow as a returning adult I see my private teacher once every 10 days or so. And that’s it.\n\nI have no musician …",
+        "selftext_html": "<p>I used to study music in high school many years ago and my world was full of classmates and friends that were students like me. I’d spend so much time around musicians and teachers and everybody spoke my language and had my same passion for music.</p>\n<p>Now as a returning adult I see my private teacher once every 10 days or so. And that’s it.</p>\n<p>I ha…",
+        "downs": 0,
+        "name": "t3_1wfif7a",
+        "upvote_ratio": null,
+        "ups": 221,
+        "total_awards_received": null,
+        "score": 221,
+        "created": 1789330516,
+        "num_comments": 85,
+        "url": "https://www.reddit.com/r/piano/comments/1wfif7a/studying_piano_privately_as_an_adult_is_fucking/",
+        "subreddit_subscribers": 1295149,
+        "is_video": false,
+        "created_utc": 1789330516
+      },
+      {
+        "id": "1yj9lch",
+        "author": "obg14u",
+        "author_fullname": "t2_1cwkwkm4nl",
+        "subreddit": "pianolearning",
+        "title": "Adult beginner",
+        "selftext": "46Y.O male ZERO experience with piano or music! I feel like I have 2 left hands and 1 sided brain. I've been a construction worker all my adult life.  So 3weeks ago I purchased a 88key, semi weighted digital keyboard. I'm self teaching, and here is where I currently stand.\n\nKnow the following: Middle C, independently or in unison play the scales- both hands,…",
+        "selftext_html": "<p>46Y.O male ZERO experience with piano or music! I feel like I have 2 left hands and 1 sided brain. I&#39;ve been a construction worker all my adult life.  So 3weeks ago I purchased a 88key, semi weighted digital keyboard. I&#39;m self teaching, and here is where I currently stand.</p>\n<p>Know the following: Middle C, independently or in unison play the sc…",
+        "downs": 0,
+        "name": "t3_1yj9lch",
+        "upvote_ratio": null,
+        "ups": 29,
+        "total_awards_received": null,
+        "score": 29,
+        "created": 1797098104,
+        "num_comments": 34,
+        "url": "https://www.reddit.com/r/pianolearning/comments/1yj9lch/adult_beginner/",
+        "subreddit_subscribers": 144352,
+        "is_video": false,
+        "created_utc": 1797098104
+      }
+    ],
+    "after": "eyJ0eXBlIjoicmVkZGl0X2d1ZXN0X3NlYXJjaCIsImZpbHRlciI6InBvc3RzIiwiY3Vyc29yIjoiTWpRPSIsIm9mZnNldCI6MjV9"
+  }
+}

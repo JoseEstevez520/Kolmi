@@ -329,6 +329,10 @@ export default {
       seeMore: 'See more',
     },
     images: { label: 'Image' },
+    narration: {
+      play: 'Play',
+      pause: 'Pause',
+    },
     sources: {
       label: 'Sources ({n})',
       open: 'Open {title}',

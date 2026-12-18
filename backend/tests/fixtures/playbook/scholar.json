@@ -1,0 +1,130 @@
+{
+  "id": "scholar",
+  "provider": "litescrape",
+  "endpoint": "/google/scholar",
+  "shape_word": "pages",
+  "input": {
+    "queryParams": {
+      "q": "synaptic pruning adolescence",
+      "limit": 5
+    }
+  },
+  "seconds": 8.3,
+  "cost": 0.00015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "search_parameters": {
+      "q": "str",
+      "hl": "str",
+      "sort": "str",
+      "page": "number",
+      "limit": "number"
+    },
+    "articles": [
+      {
+        "position": "number",
+        "title": "str",
+        "link": "str",
+        "authors": [
+          "{...}",
+          "x4"
+        ],
+        "publication_info": "str",
+        "snippet": "str",
+        "cited_by_count": "number",
+        "cited_by_url": "str",
+        "versions_count": "number",
+        "versions_url": "str",
+        "full_text_url": "str"
+      },
+      "x5"
+    ],
+    "pagination": {
+      "has_more": "bool",
+      "next_page": "number",
+      "next_page_token": "null"
+    },
+    "billed": "bool"
+  },
+  "sample": {
+    "search_parameters": {
+      "q": "synaptic pruning adolescence",
+      "hl": "en",
+      "sort": "relevance",
+      "page": 1,
+      "limit": 5
+    },
+    "articles": [
+      {
+        "position": 1,
+        "title": "Microglial pruning of synapses in the prefrontal cortex during adolescence",
+        "link": "https://academic.oup.com/cercor/article-abstract/29/4/1634/4969841",
+        "authors": [
+          {
+            "name": "AP Mallya",
+            "profile_url": null
+          },
+          {
+            "name": "HD Wang",
+            "profile_url": "https://scholar.google.com/citations?user=_Hc2elcAAAAJ"
+          },
+          {
+            "name": "HNR Lee",
+            "profile_url": "https://scholar.google.com/citations?user=V8J3RBkAAAAJ"
+          }
+        ],
+        "publication_info": "AP Mallya, HD Wang , HNR Lee , AY Deutch - Cerebral cortex, 2019 - academic.oup.com",
+        "snippet": "… prune synapses of PFC PCs during adolescence , when the symptoms of schizophrenia typically first appear. An increase in MG-mediated synaptic … synaptic pruning during adolescence …",
+        "cited_by_count": 198,
+        "cited_by_url": "https://scholar.google.com/scholar?cites=9255685607907287306&hl=en",
+        "versions_count": 11,
+        "versions_url": "https://scholar.google.com/scholar?cluster=9255685607907287306&hl=en",
+        "full_text_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6418387/pdf/bhy061.pdf"
+      },
+      {
+        "position": 2,
+        "title": "Pruning recurrent neural networks replicates adolescent changes in working memory and reinforcement learning",
+        "link": "https://www.pnas.org/doi/abs/10.1073/pnas.2121331119",
+        "authors": [
+          {
+            "name": "BB Averbeck",
+            "profile_url": "https://scholar.google.com/citations?user=quJzdRUAAAAJ"
+          }
+        ],
+        "publication_info": "BB Averbeck - Proceedings of the National Academy of Sciences, 2022 - pnas.org",
+        "snippet": "… during adolescence . After training, we pruned the networks by removing weak synapses . … We examined the effect of synaptic pruning on task performance and recurrent dynamics. To …",
+        "cited_by_count": 63,
+        "cited_by_url": "https://scholar.google.com/scholar?cites=6383392858367486793&hl=en",
+        "versions_count": 8,
+        "versions_url": "https://scholar.google.com/scholar?cluster=6383392858367486793&hl=en",
+        "full_text_url": "https://www.pnas.org/doi/pdf/10.1073/pnas.2121331119"
+      },
+      {
+        "position": 3,
+        "title": "How synaptic pruning shapes neural wiring during development and, possibly, in disease",
+        "link": "https://www.pnas.org/doi/abs/10.1073/pnas.2010281117",
+        "authors": [
+          {
+            "name": "J Sakai",
+            "profile_url": null
+          }
+        ],
+        "publication_info": "J Sakai - Proceedings of the National Academy of Sciences, 2020 - pnas.org",
+        "snippet": "… Some researchers have hypothesized that excess synaptic pruning could trigger the disease—likely during the active period of synapse elimination in adolescence , which coincides …",
+        "cited_by_count": 384,
+        "cited_by_url": "https://scholar.google.com/scholar?cites=7636257358650771332&hl=en",
+        "versions_count": 9,
+        "versions_url": "https://scholar.google.com/scholar?cluster=7636257358650771332&hl=en",
+        "full_text_url": "https://www.pnas.org/doi/pdf/10.1073/pnas.2010281117"
+      }
+    ],
+    "pagination": {
+      "has_more": true,
+      "next_page": 2,
+      "next_page_token": null
+    },
+    "billed": true
+  }
+}

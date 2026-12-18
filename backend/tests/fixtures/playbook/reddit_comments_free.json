@@ -1,0 +1,68 @@
+{
+  "id": "reddit_comments_free",
+  "provider": "sft",
+  "endpoint": "/free/reddit/comments",
+  "shape_word": "voices",
+  "input": {
+    "body": {
+      "post": "https://www.reddit.com/r/pianolearning/comments/1vrz9zi/people_who_have_learned_piano_as_an_adult_how_did/",
+      "limit": 15
+    }
+  },
+  "seconds": 10.4,
+  "cost": 0.0,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "postId": "str",
+    "comments": [
+      {
+        "id": "str",
+        "author": "str",
+        "text": "str",
+        "likes": "number",
+        "replies": "number",
+        "postedAt": "str",
+        "parentId": "null",
+        "depth": "number"
+      },
+      "x15"
+    ]
+  },
+  "sample": {
+    "postId": "1vrz9zi",
+    "comments": [
+      {
+        "id": "p4hd2ar",
+        "author": "Thingamajiggle",
+        "text": "sightreading.training is a good website.\n\n You definitely need a good method book or two. Either Alfred's\n\n or Faber\n\n but there are plenty of others. It's easy to get second hand joblots of sheet music too on eBay.",
+        "likes": 34,
+        "replies": 2,
+        "postedAt": "2026-08-18T19:47:05.000Z",
+        "parentId": null,
+        "depth": 0
+      },
+      {
+        "id": "p4hoe43",
+        "author": "Valmighty",
+        "text": "I used Schaum\n\n . The method is always the same, one page at a time. Don't skip page until you can play it at least 90% perfect on metronome.",
+        "likes": 13,
+        "replies": 1,
+        "postedAt": "2026-08-18T20:37:00.000Z",
+        "parentId": "p4hd2ar",
+        "depth": 1
+      },
+      {
+        "id": "p4hw3im",
+        "author": "chili7",
+        "text": "Thank you so much!",
+        "likes": 3,
+        "replies": 0,
+        "postedAt": "2026-08-18T21:11:41.000Z",
+        "parentId": "p4hoe43",
+        "depth": 2
+      }
+    ]
+  }
+}

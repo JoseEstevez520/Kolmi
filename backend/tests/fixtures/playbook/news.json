@@ -1,0 +1,69 @@
+{
+  "id": "news",
+  "provider": "litescrape",
+  "endpoint": "/google/news",
+  "shape_word": "pages",
+  "input": {
+    "queryParams": {
+      "q": "James Webb Space Telescope",
+      "hl": "en",
+      "limit": 8
+    }
+  },
+  "seconds": 10.7,
+  "cost": 0.00015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "search_parameters": {
+      "q": "str",
+      "hl": "str",
+      "gl": "str",
+      "limit": "number"
+    },
+    "articles": [
+      {
+        "title": "str",
+        "link": "str",
+        "published_at": "str",
+        "source": "str",
+        "source_url": "str"
+      },
+      "x8"
+    ],
+    "billed": "bool"
+  },
+  "sample": {
+    "search_parameters": {
+      "q": "James Webb Space Telescope",
+      "hl": "en",
+      "gl": "US",
+      "limit": 8
+    },
+    "articles": [
+      {
+        "title": "New stellar model makes sense of an 'impossible' galaxy - Phys.org",
+        "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTE5SdEVqaVlKaUFySHdXR1BqVWw5U3pDVDItU25qYkJGQWlyUkVzeWVfclNsS01xblRoa3hya3cteWdSQWxCRmZRMnZxaDVJSzlBSjBCSXVNOHg3X1hzcmcteWZQTXBYekRJTE9rWQ?oc=5",
+        "published_at": "Thu, 17 Dec 2026 13:40:04 GMT",
+        "source": "Phys.org",
+        "source_url": "https://phys.org"
+      },
+      {
+        "title": "NASA's Roman Space Telescope could solve a mystery that the JWST couldn't: the universe's mysterious Little Red Dots - Space",
+        "link": "https://news.google.com/rss/articles/CBMigAJBVV95cUxNekpvczV0aFdiUkh0b3ZPOUlPQkFJUGpFN2JTNFI4YlJNNDFqUG5UdndkTkZPN1Q1cE1TYkZ3eVBLM1FIRGNoMjdLcGZndi1nVEwzSm1fcEFuU2djYUNzaXpWdnRpckM3QkM1LU0yRzc4eERNcGkycUhtdzkyT1FDNWIwTGNvMWFtbC1hNzc2cmJrcFN0WG9QWnoyOHMybmZmNUlkamF6bkJaR1VnTzFpQVZ3NU81NVNSeTdhZjhlQzVpUUFXTzAtN0JyRnk5SjRnY2lwTUlhbUJwRmJ1OXp6MGRNUGZJcm9yTzNDeHl…",
+        "published_at": "Wed, 16 Dec 2026 11:00:00 GMT",
+        "source": "Space",
+        "source_url": "https://www.space.com"
+      },
+      {
+        "title": "2026 Space Telescope Advent Calendar - The Atlantic",
+        "link": "https://news.google.com/rss/articles/CBMilwFBVV95cUxNdWlRQXJ1d0pJblNIQVk2Q3Z1dGNLTDNSZTYwTHJmRHBZNE9HRlg1X1lTMHNoclJKVmY3eVRiemg5TWF1UDhrSEIzUThDQkZZaHlVUlloNnBGRnF1TDBrM0NORmsxRm90NUx2OXpVcFRRbmFUWjNBcmVkVlFId25RUUhJZ2VxU3h2YXBpOUR1TG9JQzhZdGtF?oc=5",
+        "published_at": "Tue, 01 Dec 2026 08:00:00 GMT",
+        "source": "The Atlantic",
+        "source_url": "https://www.theatlantic.com"
+      }
+    ],
+    "billed": true
+  }
+}

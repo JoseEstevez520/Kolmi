@@ -1,0 +1,65 @@
+{
+  "id": "image_search",
+  "provider": "parallel",
+  "endpoint": "/image-search",
+  "shape_word": "images",
+  "input": {
+    "body": {
+      "search_queries": [
+        "Roman aqueduct Pont du Gard"
+      ],
+      "mode": "fast"
+    }
+  },
+  "seconds": 2.7,
+  "cost": 0.001,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "search_id": "str",
+    "results": [
+      {
+        "title": "str",
+        "image_url": "str",
+        "source_page_url": "str"
+      },
+      "x10"
+    ],
+    "usage": [
+      {
+        "name": "str",
+        "count": "number"
+      },
+      "x1"
+    ]
+  },
+  "sample": {
+    "search_id": "search_db793945b5826e1164de4974e86eac02",
+    "results": [
+      {
+        "title": "The Pont du Gard, a three-tiered ancient Roman aqueduct with large stone arches, spans a river near Nimes, France, surrounded by trees and rocky banks.",
+        "image_url": "https://cdn.britannica.com/56/112156-004-C898B6B4/aqueduct-Pont-du-Gard-Roman-France-Nimes.jpg",
+        "source_page_url": "http://www.britannica.com/topic/Pont-du-Gard"
+      },
+      {
+        "title": "Pont du Gard",
+        "image_url": "https://cdn.britannica.com/12/175212-004-6292AA73/Pont-du-Gard-Roman-aqueduct-Nimes-France.jpg",
+        "source_page_url": "http://www.britannica.com/topic/Pont-du-Gard"
+      },
+      {
+        "title": "Panoramic view of pont du gard roman aqueduct with arches against blue ...",
+        "image_url": "https://static.vecteezy.com/system/resources/previews/077/868/403/non_2x/panoramic-view-of-pont-du-gard-roman-aqueduct-with-arches-against-blue-sky-photo.jpg",
+        "source_page_url": "https://www.vecteezy.com/photo/77868403-panoramic-view-of-pont-du-gard-roman-aqueduct-with-arches-against-blue-sky",
+        "width": 1470,
+        "height": 980
+      }
+    ],
+    "usage": [
+      {
+        "name": "sku_search",
+        "count": 1
+      }
+    ]
+  }
+}

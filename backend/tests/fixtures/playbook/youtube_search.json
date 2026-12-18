@@ -1,0 +1,158 @@
+{
+  "id": "youtube_search",
+  "provider": "litescrape",
+  "endpoint": "/youtube/search",
+  "shape_word": "pages",
+  "input": {
+    "queryParams": {
+      "q": "how aqueducts work",
+      "type": "video"
+    }
+  },
+  "seconds": 4.3,
+  "cost": 0.00015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "search_metadata": {
+      "id": "str",
+      "status": "str",
+      "created_at": "str",
+      "processed_at": "str",
+      "youtube_url": "str",
+      "total_time_taken": "number"
+    },
+    "search_parameters": {
+      "type": "str",
+      "q": "str",
+      "hl": "str",
+      "gl": "str",
+      "sp": "str"
+    },
+    "search_information": {
+      "results_count": "number",
+      "total_results": "number",
+      "page": "number"
+    },
+    "video_results": [
+      {
+        "position": "number",
+        "video_id": "str",
+        "title": "str",
+        "link": "str",
+        "thumbnail": "str",
+        "channel": {
+          "name": "str",
+          "channel_id": "str",
+          "link": "str"
+        },
+        "description": "str",
+        "published_date": "str",
+        "length": "str",
+        "views": "str",
+        "badges": [],
+        "is_live": "bool"
+      },
+      "x20"
+    ],
+    "channel_results": [],
+    "playlist_results": [],
+    "shorts_results": [],
+    "pagination": {
+      "next_page_token": "str"
+    },
+    "billed": "bool"
+  },
+  "sample": {
+    "search_metadata": {
+      "id": "2f1b7eaebbf6c4ba0e2e14b3",
+      "status": "Success",
+      "created_at": "2026-12-18T15:59:39.966653+00:00",
+      "processed_at": "2026-12-18T15:59:40.690506+00:00",
+      "youtube_url": "https://www.youtube.com/results?search_query=how+aqueducts+work&hl=en&gl=US&sp=EgIQAQ%3D%3D",
+      "total_time_taken": 0.724
+    },
+    "search_parameters": {
+      "type": "video",
+      "q": "how aqueducts work",
+      "hl": "en",
+      "gl": "US",
+      "sp": "EgIQAQ=="
+    },
+    "search_information": {
+      "results_count": 20,
+      "total_results": 42572,
+      "page": 1
+    },
+    "video_results": [
+      {
+        "position": 1,
+        "video_id": "bF66fGcG2zk",
+        "title": "The Engineering of Roman Aqueducts (in 2 minutes)",
+        "link": "https://www.youtube.com/watch?v=bF66fGcG2zk",
+        "thumbnail": "https://i.ytimg.com/vi/bF66fGcG2zk/hq720.jpg?sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLB33UhmkIT_rUb2JAr-a_KTIpd6gg",
+        "channel": {
+          "name": "Learn History Simply",
+          "channel_id": "UCLA7NNN3ZXGCQbzBh_6mksA",
+          "link": "https://www.youtube.com/@learnhistorysimply"
+        },
+        "description": "How did roman aqueducts work ? The Roman aqueducts were remarkable feats of ancient engineering that allowed the Roman ... How did Roman aqueducts work Roman aqueducts were an engineering Masterpiece used to transport fresh water to the cities ...",
+        "published_date": "2y ago",
+        "length": "2:08",
+        "views": "500,777 views",
+        "badges": [],
+        "is_live": false
+      },
+      {
+        "position": 2,
+        "video_id": "BihMQVi5T00",
+        "title": "How did Roman Aqueducts work?",
+        "link": "https://www.youtube.com/watch?v=BihMQVi5T00",
+        "thumbnail": "https://i.ytimg.com/vi/BihMQVi5T00/hq720.jpg?sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCKbQgCGb75uo4_VVhyNoL23Wk7-g",
+        "channel": {
+          "name": "toldinstone",
+          "channel_id": "UCqBiWcuTF8IaLH7wBqnihsQ",
+          "link": "https://www.youtube.com/@toldinstone",
+          "verified": true
+        },
+        "description": "The aqueducts were awesome manifestations of the Roman knack for practical engineering on a monumental scale. This video ...",
+        "published_date": "4y ago",
+        "length": "11:08",
+        "views": "2,416,180 views",
+        "badges": [
+          "CC"
+        ],
+        "is_live": false
+      },
+      {
+        "position": 3,
+        "video_id": "1eoZ0AtHUjo",
+        "title": "Aqueducts: Engineering the Water Systems of the Ancient World | FD Engineering",
+        "link": "https://www.youtube.com/watch?v=1eoZ0AtHUjo",
+        "thumbnail": "https://i.ytimg.com/vi/1eoZ0AtHUjo/hq720.jpg?sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCetNRnVtz-wJPb2Gtyh1SqXSzeJg",
+        "channel": {
+          "name": "Free Documentary - Engineering",
+          "channel_id": "UCKFjNynYRgDfnSIXzELPqTA",
+          "link": "https://www.youtube.com/@FD_Engineering",
+          "verified": true
+        },
+        "description": "Aqueducts: Engineering the Water Systems of the Ancient World | FD Engineering Watch more Episodes of 'Ancient Engineering' ... ... the streets of Rome over a period of around 500 years a total of 11 aqueducts were built bringing water to Rome from up to 60 m ...",
+        "published_date": "11mo ago",
+        "length": "50:01",
+        "views": "13,622 views",
+        "badges": [
+          "CC"
+        ],
+        "is_live": false
+      }
+    ],
+    "channel_results": [],
+    "playlist_results": [],
+    "shorts_results": [],
+    "pagination": {
+      "next_page_token": "ct2_gAAAAABrJVhsGapuZEWX2tosKR7uPSVyV-qRK2hYXdpgKjMpxZbodxxsUq6J8WvkO2LPyRdPSwl3lUHYSZ7TF5fNRmlK5i1TUjMtE4sKAClb-U54MbPt9hOF5QC65IsLrF6Cqvzs4bdRH28RF1lvrgbwYcHpbZNSNLvNZUzbhFb9BglRL3hf2xrDUHnwivRcw2N1MKkCGor477TjuXG9J3-jHIIZKWAI_Fv_Uv11rZ_I6WLoS1-8VD8Sqy_yTSlX-BXu9LdzQ4-jcVum-IssuUlhc3bTSm1pUcRbYBLZF8AIFd-MB7qTlLQXGaQ7ueslTaIV-76nJRd_KIM0vOPZlnbG-HApOwzkuDl5…"
+    },
+    "billed": true
+  }
+}

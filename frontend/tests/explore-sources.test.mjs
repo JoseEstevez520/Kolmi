@@ -9,6 +9,7 @@ import {
   sourceDate,
   sourceDomain,
   sourceProvider,
+  sourceReceipt,
   sourceViaLabel,
 } from '../src/lib/explore-sources.js'
 
@@ -72,4 +73,15 @@ test('source popover links are https only, with a domain and date for each row',
   assert.equal(sourceDate({ date: '2024-03-12T10:00:00Z' }), '2024-03-12')
   assert.equal(sourceDate({ published_at: '2017-02-01' }), '2017-02-01')
   assert.equal(sourceDate({}), '')
+})
+
+test('a source with a receipt shows its tool, time and cost on one line', () => {
+  const receipt = { tool: 'exa /search', seconds: 2.54, cost: 0.004 }
+  assert.equal(sourceReceipt({ receipt }), 'exa /search · 2.5 s · $0.004')
+  assert.equal(sourceViaLabel({ provider: 'exa', receipt }), 'Monid · exa /search · 2.5 s · $0.004')
+  assert.equal(sourceReceipt({ receipt: { tool: 'sft /free/x', seconds: 1, cost: 0 } }), 'sft /free/x · 1.0 s')
+  assert.equal(sourceReceipt({ receipt: { seconds: 1 } }), '')
+  assert.equal(sourceReceipt({ provider: 'exa' }), '')
+  // Without a receipt the line is what it always was.
+  assert.equal(sourceViaLabel({ provider: 'exa' }), 'via Monid · exa')
 })

@@ -1,0 +1,91 @@
+{
+  "id": "arxiv",
+  "provider": "crawl4ai",
+  "endpoint": "/arxiv/search",
+  "shape_word": "pages",
+  "input": {
+    "body": {
+      "query": "sparse autoencoders interpretability",
+      "limit": 5
+    }
+  },
+  "seconds": 2.9,
+  "cost": 0.00013,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "rows": [
+      {
+        "abstract": "str",
+        "authors": "str",
+        "category": "str",
+        "pdf": "str",
+        "published": "str",
+        "title": "str",
+        "url": "str"
+      },
+      "x5"
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": "number",
+        "llm_calls": "number",
+        "pages_fetched": "number",
+        "partial": "bool",
+        "warnings": [
+          "str",
+          "x1"
+        ]
+      },
+      "recipe": "str",
+      "version": "number"
+    }
+  },
+  "sample": {
+    "rows": [
+      {
+        "abstract": "Sparse dictionary learning (and, in particular, sparse autoencoders) attempts to learn a set of human-understandable concepts that can explain variation on an abstract space. A basic limitation of this approach is that it neither exploits nor represents the semantic relationships between the learned concepts. In this paper, we introduce a modified SAE archit…",
+        "authors": "Mark Muchane, Sean Richardson, Kiho Park, Victor Veitch",
+        "category": "cs.CL",
+        "pdf": "https://arxiv.org/pdf/2506.01197v1",
+        "published": "2025-06-01T22:20:07Z",
+        "title": "Incorporating Hierarchical Semantics in Sparse Autoencoder Architectures",
+        "url": "http://arxiv.org/abs/2506.01197v1"
+      },
+      {
+        "abstract": "Machine learning (ML) models achieve remarkable performance but remain hard to interpret due to their scale and complexity. In particular, their activations entangle many concepts into fewer dimensions, a phenomenon known as superposition. Mechanistic interpretability methods such as sparse autoencoders (SAEs) can disentangle these dense activations into spa…",
+        "authors": "Ege Erdogan, Ana Lucic",
+        "category": "cs.LG",
+        "pdf": "https://arxiv.org/pdf/2511.09432v2",
+        "published": "2025-11-12T15:48:38Z",
+        "title": "Equivariant Sparse Autoencoders: Mechanistic Interpretability of Neural Networks on Symmetric Data",
+        "url": "http://arxiv.org/abs/2511.09432v2"
+      },
+      {
+        "abstract": "While sparse autoencoders (SAEs) successfully extract interpretable features from language models, applying them to audio generation faces unique challenges: audio's dense nature requires compression that obscures semantic meaning, and automatic feature characterization remains limited. We propose a framework for interpreting audio generative models by mappi…",
+        "authors": "Nathan Paek, Yongyi Zang, Qihui Yang, Randal Leistikow",
+        "category": "cs.LG",
+        "pdf": "https://arxiv.org/pdf/2510.23802v1",
+        "published": "2025-10-27T19:35:39Z",
+        "title": "Learning Interpretable Features in Audio Latent Spaces via Sparse Autoencoders",
+        "url": "http://arxiv.org/abs/2510.23802v1"
+      }
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": 0,
+        "llm_calls": 0,
+        "pages_fetched": 0,
+        "partial": false,
+        "warnings": [
+          "module: arxiv-search: 'sparse autoencoders interpretability' · start 0 · 5 papers so far of 6654"
+        ]
+      },
+      "recipe": "arxiv-search",
+      "version": 7
+    }
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "id": "stackoverflow",
+  "provider": "litescrape",
+  "endpoint": "/stackoverflow/search",
+  "shape_word": "voices",
+  "input": {
+    "queryParams": {
+      "q": "python asyncio gather exceptions",
+      "sort": "votes",
+      "limit": 5
+    }
+  },
+  "seconds": 5.2,
+  "cost": 0.00015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "search_parameters": {
+      "page": "number",
+      "limit": "number",
+      "q": "str",
+      "tagged": "null",
+      "sort": "str"
+    },
+    "questions": [
+      {
+        "question_id": "number",
+        "title": "str",
+        "link": "str",
+        "body": "str",
+        "tags": [
+          "str",
+          "x2"
+        ],
+        "score": "number",
+        "view_count": "number",
+        "answer_count": "number",
+        "is_answered": "bool",
+        "creation_date": "number",
+        "last_activity_date": "number",
+        "owner": {
+          "user_id": "number",
+          "display_name": "str",
+          "reputation": "number",
+          "link": "str"
+        }
+      },
+      "x3"
+    ],
+    "pagination": {
+      "has_more": "bool",
+      "next_page": "null",
+      "next_page_token": "null"
+    },
+    "billed": "bool"
+  },
+  "sample": {
+    "search_parameters": {
+      "page": 1,
+      "limit": 5,
+      "q": "python asyncio gather exceptions",
+      "tagged": null,
+      "sort": "votes"
+    },
+    "questions": [
+      {
+        "question_id": 54987361,
+        "title": "Python asyncio: handling exceptions in gather() - documentation unclear?",
+        "link": "https://stackoverflow.com/questions/54987361/python-asyncio-handling-exceptions-in-gather-documentation-unclear",
+        "body": "<p>The <a href=\"https://docs.python.org/3/library/asyncio-task.html#asyncio.gather\" rel=\"noreferrer\">documentation for asyncio.gather</a> says that</p>\n\n<blockquote>\n  <p>If return_exceptions is <code>False</code> (default), the first raised exception is\n  immediately propagated to the task that awaits on <code>gather()</code>. Other\n  awaitables in the aws …",
+        "tags": [
+          "python",
+          "python-3.x"
+        ],
+        "score": 53,
+        "view_count": 54155,
+        "answer_count": 2,
+        "is_answered": true,
+        "creation_date": 1551716513,
+        "last_activity_date": 1684630998,
+        "owner": {
+          "user_id": 9452641,
+          "display_name": "amitr",
+          "reputation": 940,
+          "link": "https://stackoverflow.com/users/9452641/amitr"
+        }
+      },
+      {
+        "question_id": 41769622,
+        "title": "Using asyncio nested_future() and gather() with nested loops",
+        "link": "https://stackoverflow.com/questions/41769622/using-asyncio-nested-future-and-gather-with-nested-loops",
+        "body": "<p>While trying to execute some async functions in parallel, I am always getting an error, which I would like to understand.</p>\n\n<p>Running asyncio on Python 3.5.1, I'm combining <em>aiohttp</em> through the ClientSession and <em>aiopg</em> (asynchronous psycopg2) calls.</p>\n\n<p>The main idea is that I have a loop to read rows from one table, to loop on the…",
+        "tags": [
+          "python",
+          "psycopg2",
+          "python-asyncio"
+        ],
+        "score": 4,
+        "view_count": 5320,
+        "answer_count": 2,
+        "is_answered": true,
+        "creation_date": 1484934713,
+        "last_activity_date": 1677599511,
+        "owner": {
+          "user_id": 1504046,
+          "display_name": "Rmatt",
+          "reputation": 1347,
+          "link": "https://stackoverflow.com/users/1504046/rmatt"
+        }
+      },
+      {
+        "question_id": 73122521,
+        "title": "asyncio : with gather, a custom exception seems to trigger exceptions from other coroutines, with a strange python trace printed in the console",
+        "link": "https://stackoverflow.com/questions/73122521/asyncio-with-gather-a-custom-exception-seems-to-trigger-exceptions-from-other",
+        "body": "<p>I have a Python <code>3.9</code> code like that :</p>\n<pre class=\"lang-py prettyprint-override\"><code>\n    # do async dask stuff\n    async def a(self):\n      client = Client(address=self.cluster, asynchronous=True)\n      ...\n\n    # do async other stuff (not dask related)\n    async def b(self):\n      ...\n      raise MyException(&quot;my custom exception&qu…",
+        "tags": [
+          "python",
+          "python-3.x",
+          "python-asyncio"
+        ],
+        "score": 0,
+        "view_count": 236,
+        "answer_count": 1,
+        "is_answered": true,
+        "creation_date": 1658834685,
+        "last_activity_date": 1658842287,
+        "owner": {
+          "user_id": 10098090,
+          "display_name": "Klun",
+          "reputation": 84,
+          "link": "https://stackoverflow.com/users/10098090/klun"
+        }
+      }
+    ],
+    "pagination": {
+      "has_more": false,
+      "next_page": null,
+      "next_page_token": null
+    },
+    "billed": true
+  }
+}

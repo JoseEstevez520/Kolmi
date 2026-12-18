@@ -3,6 +3,8 @@ import { Prose } from 'elastic-ui'
 import { buildLibrary, ROOT } from './openui/catalog.js'
 import { EXPLORE_BUSY, EXPLORE_PIECE_REF, EXPLORE_SELECTION } from './openui/context.js'
 import { createRenderers } from './openui/library.js'
+import ExploreNarration from '../components/explore/ExploreNarration.vue'
+import ExploreVoices from '../components/explore/ExploreVoices.vue'
 
 // Explore's view is an OpenUI Page drawn with the same catalogue as a page of notes, with one
 // difference: every top-level block is wrapped so the screen can treat it as a selectable piece.
@@ -75,8 +77,22 @@ const Page = {
   },
 }
 
+// The pieces the app builds after a view is written (backend/app/explore/generated.py): they are
+// in Explore's library only, so no other page or chat answer can draw them.
+const piece = (view) => ({
+  props: declared,
+  setup: (p) => () => h(view, { item: p.props ?? {} }),
+})
+const Voices = piece(ExploreVoices)
+const Narration = piece(ExploreNarration)
+// A quote is read as data by Voices, never drawn on its own.
+const Said = { props: declared, setup: () => () => null }
+
 // Untrusted model-written text: raw HTML in its Markdown shows as text, never as elements.
-export const exploreLibrary = buildLibrary({ ...createRenderers({ html: false }), Page })
+export const exploreLibrary = buildLibrary(
+  { ...createRenderers({ html: false }), Page, Voices, Narration, Said },
+  { explore: true },
+)
 
 let loading = null
 export function loadExploreRenderer() {

@@ -1,0 +1,141 @@
+{
+  "id": "github_repos",
+  "provider": "litescrape",
+  "endpoint": "/github/search",
+  "shape_word": "table",
+  "input": {
+    "queryParams": {
+      "q": "vector database",
+      "sort": "stars",
+      "order": "desc",
+      "limit": 8
+    }
+  },
+  "seconds": 7.3,
+  "cost": 0.00015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "search_parameters": {
+      "q": "str",
+      "sort": "str",
+      "order": "str",
+      "page": "number",
+      "limit": "number"
+    },
+    "repositories": [
+      {
+        "id": "number",
+        "name": "str",
+        "full_name": "str",
+        "html_url": "str",
+        "description": "str",
+        "homepage": "str",
+        "language": "str",
+        "stargazers_count": "number",
+        "forks_count": "number",
+        "open_issues_count": "number",
+        "archived": "bool",
+        "topics": [
+          "str",
+          "x20"
+        ],
+        "created_at": "str",
+        "updated_at": "str",
+        "pushed_at": "str"
+      },
+      "x8"
+    ],
+    "total_results": "number",
+    "incomplete_results": "bool",
+    "pagination": {
+      "has_more": "bool",
+      "next_page": "number",
+      "next_page_token": "null"
+    },
+    "billed": "bool"
+  },
+  "sample": {
+    "search_parameters": {
+      "q": "vector database",
+      "sort": "stars",
+      "order": "desc",
+      "page": 1,
+      "limit": 8
+    },
+    "repositories": [
+      {
+        "id": 156018,
+        "name": "redis",
+        "full_name": "redis/redis",
+        "html_url": "https://github.com/redis/redis",
+        "description": "For developers, who are building real-time data-driven applications, Redis is the preferred, fastest, and most feature-rich cache, data structure server, and document and vector query engine.",
+        "homepage": "http://redis.io",
+        "language": "C",
+        "stargazers_count": 78053,
+        "forks_count": 24999,
+        "open_issues_count": 3215,
+        "archived": false,
+        "topics": [
+          "cache",
+          "caching",
+          "database"
+        ],
+        "created_at": "2009-03-21T22:32:25Z",
+        "updated_at": "2026-12-18T15:26:05Z",
+        "pushed_at": "2026-12-18T02:04:11Z"
+      },
+      {
+        "id": 668195240,
+        "name": "serviette",
+        "full_name": "pathwaycom/serviette",
+        "html_url": "https://github.com/pathwaycom/serviette",
+        "description": "A no-code RAG server that keeps answers in sync with your documents. Works with 8 vector databases. Built on Pathway.",
+        "homepage": "https://github.com/pathwaycom/serviette/blob/main/docs/README.md",
+        "language": "Python",
+        "stargazers_count": 58577,
+        "forks_count": 1534,
+        "open_issues_count": 9,
+        "archived": false,
+        "topics": [
+          "chromadb",
+          "document-qa",
+          "document-search"
+        ],
+        "created_at": "2023-07-19T08:43:37Z",
+        "updated_at": "2026-12-18T13:44:41Z",
+        "pushed_at": "2026-11-10T17:46:00Z"
+      },
+      {
+        "id": 208728772,
+        "name": "milvus",
+        "full_name": "milvus-io/milvus",
+        "html_url": "https://github.com/milvus-io/milvus",
+        "description": "Milvus is a high-performance, cloud-native vector database built for scalable vector ANN search",
+        "homepage": "https://milvus.io",
+        "language": "Go",
+        "stargazers_count": 46906,
+        "forks_count": 4377,
+        "open_issues_count": 1746,
+        "archived": false,
+        "topics": [
+          "anns",
+          "cloud-native",
+          "diskann"
+        ],
+        "created_at": "2019-09-16T06:43:43Z",
+        "updated_at": "2026-12-18T12:24:19Z",
+        "pushed_at": "2026-12-18T15:58:25Z"
+      }
+    ],
+    "total_results": 15738,
+    "incomplete_results": false,
+    "pagination": {
+      "has_more": true,
+      "next_page": 2,
+      "next_page_token": null
+    },
+    "billed": true
+  }
+}

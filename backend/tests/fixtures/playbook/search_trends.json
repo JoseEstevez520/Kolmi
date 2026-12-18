@@ -1,0 +1,79 @@
+{
+  "id": "search_trends",
+  "provider": "everyinfra",
+  "endpoint": "/google_trends/interest_over_time",
+  "shape_word": "series",
+  "input": {
+    "body": {
+      "keywords": [
+        "rust language",
+        "golang"
+      ],
+      "time_window": "five_years"
+    }
+  },
+  "seconds": 11.8,
+  "cost": 0.008806,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "results": [
+      {
+        "time": "str",
+        "date_from": "str",
+        "date_to": "str",
+        "values": {
+          "rust language": "number",
+          "golang": "number"
+        },
+        "period_averages": "null",
+        "partial": "bool",
+        "platform": "str"
+      },
+      "x262"
+    ],
+    "count": "number"
+  },
+  "sample": {
+    "results": [
+      {
+        "time": "2021-12-12T00:00:00Z",
+        "date_from": "2021-12-12",
+        "date_to": "2021-12-18",
+        "values": {
+          "rust language": 2,
+          "golang": 51
+        },
+        "period_averages": null,
+        "partial": false,
+        "platform": "google_trends"
+      },
+      {
+        "time": "2021-12-19T00:00:00Z",
+        "date_from": "2021-12-19",
+        "date_to": "2021-12-25",
+        "values": {
+          "rust language": 2,
+          "golang": 50
+        },
+        "period_averages": null,
+        "partial": false,
+        "platform": "google_trends"
+      },
+      {
+        "time": "2021-12-26T00:00:00Z",
+        "date_from": "2021-12-26",
+        "date_to": "2022-01-01",
+        "values": {
+          "rust language": 2,
+          "golang": 42
+        },
+        "period_averages": null,
+        "partial": false,
+        "platform": "google_trends"
+      }
+    ],
+    "count": 262
+  }
+}

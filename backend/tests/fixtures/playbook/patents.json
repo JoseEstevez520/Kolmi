@@ -1,0 +1,112 @@
+{
+  "id": "patents",
+  "provider": "litescrape",
+  "endpoint": "/google/patents",
+  "shape_word": "pages",
+  "input": {
+    "queryParams": {
+      "q": "solid state battery electrolyte",
+      "sort": "newest"
+    }
+  },
+  "seconds": 12.0,
+  "cost": 0.00015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "search_parameters": {
+      "q": "str",
+      "country": "null",
+      "status": "str",
+      "sort": "str",
+      "page": "number",
+      "limit": "number"
+    },
+    "patents": [
+      {
+        "position": "number",
+        "publication_number": "str",
+        "title": "str",
+        "link": "str",
+        "snippet": "str",
+        "inventor": "str",
+        "assignee": "str",
+        "priority_date": "str",
+        "filing_date": "str",
+        "publication_date": "str",
+        "grant_date": "str",
+        "pdf_url": "null"
+      },
+      "x10"
+    ],
+    "total_results": "number",
+    "pagination": {
+      "has_more": "bool",
+      "next_page": "number",
+      "next_page_token": "null"
+    },
+    "billed": "bool"
+  },
+  "sample": {
+    "search_parameters": {
+      "q": "solid state battery electrolyte",
+      "country": null,
+      "status": "all",
+      "sort": "newest",
+      "page": 1,
+      "limit": 10
+    },
+    "patents": [
+      {
+        "position": 1,
+        "publication_number": "JP7958481B1",
+        "title": "liquid crystal display device",
+        "link": "https://patents.google.com/patent/JP7958481B1/en",
+        "snippet": "[Problem] To provide a display device with improved viewing angle characteristics. To provide a display device in which color mixing between adjacent pixels is suppressed. [Solution] The display device has a configuration comprising a first colored layer and a second colored layer provided at a …",
+        "inventor": "智哉 青山",
+        "assignee": "株式会社半導体エネルギー研究所",
+        "priority_date": "2015-08-28",
+        "filing_date": "2026-10-29",
+        "publication_date": "2026-12-01",
+        "grant_date": "2026-12-01",
+        "pdf_url": null
+      },
+      {
+        "position": 2,
+        "publication_number": "CN123183495A",
+        "title": "A polymer electrolyte membrane and its preparation method, a lithium-ion solid- …",
+        "link": "https://patents.google.com/patent/CN123183495A/en",
+        "snippet": "The invention discloses a polymer electrolyte membrane and a preparation method thereof, a lithium ion solid-state battery and electric equipment, and belongs to the technical field of batteries. The polymer electrolyte membrane provided by the invention comprises fluorine-containing polyacrylate, …",
+        "inventor": "刘安龙",
+        "assignee": "浙江吉利控股集团有限公司",
+        "priority_date": null,
+        "filing_date": "2026-10-28",
+        "publication_date": "2026-11-27",
+        "grant_date": null,
+        "pdf_url": null
+      },
+      {
+        "position": 3,
+        "publication_number": "JP7960830B1",
+        "title": "display device",
+        "link": "https://patents.google.com/patent/JP7960830B1/en",
+        "snippet": "[Problem] To provide a touch panel that can improve detection accuracy, or a touch panel that can improve detection sensitivity. [Solution] A touch panel having a first conductive layer, a second conductive layer, a plurality of display elements, and scan lines. The first conductive layer has a …",
+        "inventor": "博之 三宅",
+        "assignee": "株式会社半導体エネルギー研究所",
+        "priority_date": "2014-10-17",
+        "filing_date": "2026-09-25",
+        "publication_date": "2026-12-03",
+        "grant_date": "2026-12-03",
+        "pdf_url": null
+      }
+    ],
+    "total_results": 18446,
+    "pagination": {
+      "has_more": true,
+      "next_page": 2,
+      "next_page_token": null
+    },
+    "billed": true
+  }
+}

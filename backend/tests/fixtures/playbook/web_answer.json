@@ -1,0 +1,53 @@
+{
+  "id": "web_answer",
+  "provider": "exa",
+  "endpoint": "/answer",
+  "shape_word": "text",
+  "input": {
+    "body": {
+      "query": "When did the Sagrada Família's construction begin, and who designed it?",
+      "model": "exa-fast"
+    }
+  },
+  "seconds": 3.4,
+  "cost": 0.005,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "requestId": "str",
+    "answer": "str",
+    "citations": [
+      {
+        "id": "str",
+        "title": "str",
+        "url": "str"
+      },
+      "x8"
+    ]
+  },
+  "sample": {
+    "requestId": "eac2660286dd58e2c9f3f5216d3d446b",
+    "answer": "Construction of the Sagrada Família began on March 19, 1882 [1][2][3]. The project was originally designed by the architect Francisco de Paula del Villar, who oversaw the initial construction of the crypt [1][2][3]. Antoni Gaudí took over the project in 1883 following del Villar's resignation and subsequently transformed the design into his own vision [1][3]…",
+    "citations": [
+      {
+        "id": "https://sagradafamilia.org/en/history-of-the-temple?hl=es-US",
+        "title": "History of the Temple - Sagrada Família - Sagrada Familia",
+        "url": "https://sagradafamilia.org/en/history-of-the-temple?hl=es-US"
+      },
+      {
+        "id": "https://consellantonigaudi.cat/en/buildings/temple-expiatori-de-la-sagrada-familia/",
+        "title": "Temple Expiatori de la Sagrada Família – Obra d'Antoni Gaudí",
+        "url": "https://consellantonigaudi.cat/en/buildings/temple-expiatori-de-la-sagrada-familia/",
+        "publishedDate": "2025-07-06T04:52:13.000Z",
+        "image": "https://consellantonigaudi.cat/wp-content/uploads/2025/07/20260417_TEMPLE_EXTERIOR_004-scaled.jpg"
+      },
+      {
+        "id": "https://en.wikipedia.org/wiki/Sagrada_Fam%C3%ADlia",
+        "title": "Sagrada Família",
+        "url": "https://en.wikipedia.org/wiki/Sagrada_Fam%C3%ADlia",
+        "publishedDate": "2026-12-17T07:56:09.000Z"
+      }
+    ]
+  }
+}

@@ -157,6 +157,11 @@ class MonidClient:
     def close(self) -> None:
         self._client.close()
 
+    def be_patient(self, *, request: float = 40.0, poll: float = 45.0) -> None:
+        """Wait longer for one call: making a picture or a voice takes 7 to 25 seconds."""
+        self._client.timeout = httpx.Timeout(request)
+        self.poll_timeout = poll
+
     # -- HTTP -------------------------------------------------------------------------------
 
     def _error(self, response: httpx.Response, max_cost: float | None = None) -> MonidError:

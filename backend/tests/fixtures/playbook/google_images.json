@@ -1,0 +1,126 @@
+{
+  "id": "google_images",
+  "provider": "litescrape",
+  "endpoint": "/google/images",
+  "shape_word": "images",
+  "input": {
+    "queryParams": {
+      "q": "Pont du Gard",
+      "num": 5,
+      "license": "creative_commons"
+    }
+  },
+  "seconds": 6.7,
+  "cost": 0.00015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "search_metadata": {
+      "id": "str",
+      "status": "str",
+      "created_at": "str",
+      "processed_at": "str",
+      "total_time_taken": "number",
+      "google_images_url": "str"
+    },
+    "search_parameters": {
+      "q": "str",
+      "hl": "str",
+      "license": "str",
+      "start": "str",
+      "num": "str",
+      "device": "str"
+    },
+    "images_results": [
+      {
+        "position": "number",
+        "title": "str",
+        "link": "str",
+        "source": "str",
+        "thumbnail": "str",
+        "original": "str",
+        "original_width": "number",
+        "original_height": "number",
+        "thumbnail_width": "number",
+        "thumbnail_height": "number",
+        "license_url": "str",
+        "creator": "str",
+        "copyright": "str"
+      },
+      "x5"
+    ],
+    "pagination": {
+      "next_start": "number"
+    },
+    "billed": "bool"
+  },
+  "sample": {
+    "search_metadata": {
+      "id": "a12a1cb89e454142a3fa9eebeb23f6ea",
+      "status": "Success",
+      "created_at": "2026-12-18T15:59:45.814236+00:00",
+      "processed_at": "2026-12-18T15:59:48.442138+00:00",
+      "total_time_taken": 2.6279072761535645,
+      "google_images_url": "https://www.google.com/search?q=Pont%20du%20Gard&udm=2&hl=en&tbs=sur%3Acl"
+    },
+    "search_parameters": {
+      "q": "Pont du Gard",
+      "hl": "en",
+      "license": "creative_commons",
+      "start": "0",
+      "num": "5",
+      "device": "desktop"
+    },
+    "images_results": [
+      {
+        "position": 1,
+        "title": "File:Pont du Gard BLS.jpg - Wikimedia Commons",
+        "link": "https://commons.wikimedia.org/wiki/File:Pont_du_Gard_BLS.jpg",
+        "source": "Wikimedia Commons - Wikimedia.org",
+        "thumbnail": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSDYmBGedUZtJUtRaJi3L_9VhgCw-wNdCb1APtevNGCLA&s=10",
+        "original": "https://upload.wikimedia.org/wikipedia/commons/4/42/Pont_du_Gard_BLS.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original",
+        "original_width": 12648,
+        "original_height": 4882,
+        "thumbnail_width": 719,
+        "thumbnail_height": 278,
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "creator": "Benh LIEU SONG",
+        "copyright": "CC-by-SA 3.0 unported"
+      },
+      {
+        "position": 2,
+        "title": "File:Pont du Gard (30).jpg - Wikimedia Commons",
+        "link": "https://commons.wikimedia.org/wiki/File:Pont_du_Gard_(30).jpg",
+        "source": "Wikimedia Commons - Wikimedia.org",
+        "thumbnail": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRbxlXDzO7YTMRG6RCpPgR4wYGq-E00MMm2kJG5wkxYXA&s=10",
+        "original": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Pont_du_Gard_%2830%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original",
+        "original_width": 4485,
+        "original_height": 2726,
+        "thumbnail_width": 572,
+        "thumbnail_height": 349,
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0"
+      },
+      {
+        "position": 3,
+        "title": "The Roman Aqueduct of Pont du Gard - World History Encyclopedia",
+        "link": "https://www.worldhistory.org/image/125/the-roman-aqueduct-of-pont-du-gard/",
+        "source": "World History Encyclopedia",
+        "thumbnail": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSw83hlfxgheMgnxFYVFLJHN6vxP4S6ZYEd0giwYuNWJA&s=10",
+        "original": "https://www.worldhistory.org/uploads/images/125.jpg",
+        "original_width": 1024,
+        "original_height": 685,
+        "thumbnail_width": 675,
+        "thumbnail_height": 453,
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "creator": "Michael Gwyther-Jones",
+        "credit": "Michael Gwyther-Jones / Flickr",
+        "copyright": "Michael Gwyther-Jones - CC BY - This license lets others distribute, remix, tweak, and build upon your work, even commercially, as long as they credit you for the original creation. When republishing on the web a hyperlink back to the original content source URL must be included."
+      }
+    ],
+    "pagination": {
+      "next_start": 10
+    },
+    "billed": true
+  }
+}

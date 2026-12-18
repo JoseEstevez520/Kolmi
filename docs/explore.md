@@ -508,6 +508,100 @@ past its budget. A failure without billing adjusts back to zero; a client-side o
 keeps the reservation (Monid may have billed it), and failure statuses carry any reported billing
 so the reservation is reconciled to it when present.
 
+### Capabilities, the playbook and generated pieces
+
+**Design rule: Explore thinks in capabilities; Monid is an adapter.** A class deploys Kolmi with
+its own keys, so nothing here may need Monid. The rest of Explore talks about what a tool gives
+(facts and pages, pictures, papers, numbers, what people say, a checked claim, a generated picture,
+a spoken voice); only `backend/app/explore/playbook.py` and `monid.py` name a provider. Without
+`MONID_API_KEY` every one of these capabilities is simply absent: Explore works as it did, and no
+error or "missing configuration" message appears anywhere. A class could give the same
+capabilities through another adapter by replacing the playbook, not the app.
+
+**The playbook** (`playbook.py`) is the main path to tools: a curated list the model picks from by
+topic, with its own judgment (no keyword or threshold chooses a tool). Discovery (`find_tools`) stays
+as the way out for what the list lacks, because measured on 120 topic/need pairs it found the right
+tool for a topic's words 3 % of the time (#43, #44). `PLAYBOOK` (9 entries) is what the first
+research pass sees, unchanged; `PIECES` (20 more) is only offered to the generated-piece pass below.
+Every entry was run for real with its exact input; `scripts/bench_playbook.py` repeats it and keeps,
+in `backend/tests/fixtures/playbook/<id>.json`, the input, time, price, shape of the output and a
+real sample. A run that completes with no output counts as a failure. Measured on 2026-12-18
+(2 runs at a time, Monid's 429 waited out):
+
+| id | capability | tool | time | price | fills |
+|---|---|---|---|---|---|
+| `web_search` | web | `exa /search` | 2.5 s | $0.004 | — |
+| `image_search` | images | `parallel /image-search` | 2.7 s | $0.001 | — |
+| `wikipedia_article` | reference | `litescrape /wikipedia/article` | 4.4 s | $0.00015 | — |
+| `wikipedia_search` | reference | `litescrape /wikipedia/search` | 4.2 s | $0.00015 | — |
+| `arxiv` | papers | `crawl4ai /arxiv/search` | 2.9 s | $0.00013 | — |
+| `scholar` | papers | `litescrape /google/scholar` | 8.3 s | $0.00015 | — |
+| `youtube_search` | video | `litescrape /youtube/search` | 4.3 s | $0.00015 | — |
+| `google_images` | images | `litescrape /google/images` | 6.7 s | $0.00015 | — |
+| `price_history` | data | `litescrape /yahoo/finance-history` | 4.9 s | $0.00015 | chart |
+| `web_answer` | facts | `exa /answer` | 3.4 s | $0.005 | — |
+| `news` | news | `litescrape /google/news` | 10.7 s | $0.00015 | — |
+| `patents` | papers | `litescrape /google/patents` | 12 s | $0.00015 | — |
+| `hn_search` | voices | `anyapi /hackernews.search` | 3.2 s | $0.0015 | voices |
+| `hn_comments` | voices | `anyapi /hackernews.story_comments` | 16.4 s | $0.0015 | voices |
+| `hn_stories` | voices | `litescrape /hackernews/stories` | 8.4 s | $0.00015 | — |
+| `reddit_search` | voices | `scrapecreators /reddit/search` | 2.8 s | $0.00188 | voices |
+| `reddit_comments` | voices | `scrapecreators /reddit/post-comments` | 10.4 s | $0.00188 | voices |
+| `youtube_comments` | voices | `crawl4ai /youtube/comments` | 8.2 s | $0.0001 | voices |
+| `stackoverflow` | voices | `litescrape /stackoverflow/search` | 5.2 s | $0.00015 | — |
+| `github_repos` | data | `litescrape /github/search` | 7.3 s | $0.00015 | chart |
+| `github_repo` | data | `crawl4ai /github/repo` | 3.9 s | $0.00014 | — |
+| `census` | data | `censusdata.xyz /query` | 11.6 s | $0.01 | chart |
+| `weather` | data | `crawl4ai /open-meteo/forecast` | 6.1 s | $0.00095 | chart |
+| `search_trends` | data | `everyinfra /google_trends/interest_over_time` | 11.8 s | $0.008806 | chart |
+| `earthquakes` | data | `api.kadec0.xyz /v1/usgs-quakes` | 5.7 s | $0.01 | chart |
+| `tech_growth` | data | `velabreakout /breakouts` | 4.4 s | $0.02 | chart |
+| `verify` | checking | `parallel /decisions` | 4.6 s | $0.001 | — |
+| `illustration` | image_generation | `alibaba /v1/image/wan2.7-image` | 20 s | $0.03 | narration |
+| `voice_timed` | speech | `fishaudio /text-to-speech/timestamps` | 6.6 s | $0.00108 | narration |
+
+Of 33 candidates run, 31 worked. First attempts that failed: Google Patents (`limit` is not an
+input) and Google Trends (`time_window` is a word such as `five_years`, not `5y`); both work now.
+Left out as duplicates: `sft /free/reddit/comments`, `litescrape /reddit/search`,
+`scrapecreators /youtube/video-comments` and the untimed `fishaudio /text-to-speech`. The
+`illustration` record was written by hand from the first run (a later one was refused for lack of wallet balance).
+
+**Generated pieces** (`generated.py`, off unless `EXPLORE_GENERATED_PIECES=true` and Monid is
+configured). After the view is saved (it never delays the first piece), a model reads the saved view
+and the playbook, runs the tools it chooses (`run_tool` only, only those on the list, at most five
+runs) and writes one piece for what came back: tool, then result, then piece. The server checks it
+before it reaches the screen, as `pieces.py` does for drawings, and drops it if a check fails:
+
+- `Chart`: every y value is a number a tool returned as a number (never one read out of prose);
+- `Voices`/`Said`: each quote is, word for word, text from one item of a tool output, the link is
+  one that item carries and the author is the one it names; two to six quotes, rebuilt from the
+  output so the stored text is exactly what was returned;
+- `Narration`: the picture and voice are the ones the runs produced, the spoken text is the text sent
+  to the voice and the word timings come from `fishaudio /text-to-speech/timestamps`; the model writes
+  `@image`/`@audio` and the app writes the links.
+
+The piece arrives as an `update` and its sources (with the picture as an image source) are added.
+`Voices` and `Narration` exist only in Explore's library (`explore.spec.json`, written by
+`npm run page-prompt`); the page prompt and spec are byte-for-byte what they were, so the view writer
+never learns of them. Picture and audio links are signed and short-lived (the voice link lasts about
+an hour, the picture a day): a piece generated live plays; one revisited later needs the media kept
+in storage, which means a bucket and a migration, not done here.
+
+**Receipts.** With the same flag on, each source from a run carries `receipt: {tool, seconds, cost}`
+and the sources popover shows it on one line (`Monid · exa /search · 2.5 s · $0.004`) instead of
+`via Monid · provider`. A source the plan wrote gets the receipt of the run it came from.
+
+![Generated pieces on a dev fixture, with real recorded quotes and weather data](screenshots/explore-generated-pieces.png)
+
+*(`/dev/explore` with the recorded Hacker News comments and Madrid forecast; the picture is a stand-in.)*
+
+`scripts/eval_pieces.py` runs the whole stream per topic with the real models and Monid and keeps
+what was chosen, built, took and cost. Run once the Monid wallet allowed it: on "Nvidia and the AI
+chip boom" the view was done at 5.5 s, the piece pass ran the price history and added nothing
+because the data pass had already drawn the chart; on "The Roman aqueducts" the pass built a chart
+by counting aqueducts out of a Wikipedia article (a count the model made), which is why a chart now
+accepts only returned numbers. The 15-topic evaluation was not completed: the wallet ran out.
+
 ### Prediction, prefetch and its cost checkpoint
 
 Explore predicts the next click in the background without ever blocking the view writer.

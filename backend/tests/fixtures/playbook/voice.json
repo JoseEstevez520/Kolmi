@@ -1,0 +1,40 @@
+{
+  "id": "voice",
+  "provider": "fishaudio",
+  "endpoint": "/text-to-speech",
+  "shape_word": "audio",
+  "input": {
+    "body": {
+      "text": "The aqueducts of Rome carried water for miles using nothing but gravity."
+    }
+  },
+  "seconds": 6.8,
+  "cost": 0.00108,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "content_type": "str",
+    "model": "str",
+    "output_format": "str",
+    "billed_bytes": "number",
+    "audio": {
+      "download_link": "str",
+      "content_type": "str",
+      "link_expires_at": "str",
+      "file_expires_at": "str"
+    }
+  },
+  "sample": {
+    "content_type": "audio/mpeg",
+    "model": "s3-pro",
+    "output_format": "mp3",
+    "billed_bytes": 72,
+    "audio": {
+      "download_link": "https://sfs.monid.ai/rFU3x7iS8gbcRdnYwHU7UTV13fIOITx1bQiZEMr…(signed link, cut)",
+      "content_type": "audio/mpeg",
+      "link_expires_at": "2026-12-18T17:00:52.000Z",
+      "file_expires_at": "2026-12-25T16:00:49.875Z"
+    }
+  }
+}

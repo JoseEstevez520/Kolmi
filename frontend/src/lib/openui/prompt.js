@@ -12,4 +12,7 @@ export const library = buildLibrary(
 // The course catalogue, for the course writer's prompt (scripts/page-prompt.mjs).
 export const courseLibrary = buildLibrary(new Proxy({}, { get: () => stub }), { course: true })
 
+// Explore's library, for the spec the backend checks its generated pieces against.
+export const exploreLibrary = buildLibrary(new Proxy({}, { get: () => stub }), { explore: true })
+
 export { promptOptions }

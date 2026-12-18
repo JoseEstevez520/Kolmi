@@ -1,0 +1,127 @@
+{
+  "id": "youtube_comments",
+  "provider": "crawl4ai",
+  "endpoint": "/youtube/comments",
+  "shape_word": "voices",
+  "input": {
+    "body": {
+      "video": "https://www.youtube.com/watch?v=bF66fGcG2zk",
+      "limit": 12
+    }
+  },
+  "seconds": 8.2,
+  "cost": 0.0001,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "rows": [
+      {
+        "author": {
+          "channel_id": "str",
+          "handle": "str",
+          "name": "str",
+          "url": "str"
+        },
+        "comment_id": "str",
+        "hearted_by_creator": "bool",
+        "likes": "number",
+        "pinned": "bool",
+        "published": "str",
+        "published_date": "null",
+        "replies": "number",
+        "text": "str",
+        "url": "str",
+        "video_id": "str"
+      },
+      "x12"
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": "number",
+        "llm_calls": "number",
+        "pages_fetched": "number",
+        "partial": "bool",
+        "warnings": [
+          "str",
+          "x1"
+        ]
+      },
+      "recipe": "str",
+      "version": "number"
+    }
+  },
+  "sample": {
+    "rows": [
+      {
+        "author": {
+          "channel_id": "UCdq8B5Ei1WKsqCXrHUCQ8mQ",
+          "handle": "@DRourkey",
+          "name": "@DRourkey",
+          "url": "https://www.youtube.com/channel/UCdq8B5Ei1WKsqCXrHUCQ8mQ"
+        },
+        "comment_id": "UgxHywdVld3sOatlepB4AaABAg",
+        "hearted_by_creator": false,
+        "likes": 63,
+        "pinned": false,
+        "published": "1 year ago",
+        "published_date": null,
+        "replies": 0,
+        "text": "Some roman aquaducts are in use to this day but my landlord can't fix potholes",
+        "url": "https://www.youtube.com/watch?v=bF66fGcG2zk&lc=UgxHywdVld3sOatlepB4AaABAg",
+        "video_id": "bF66fGcG2zk"
+      },
+      {
+        "author": {
+          "channel_id": "UCk914n6DSsO-_4PtI_ztlzQ",
+          "handle": "@swainscheps",
+          "name": "@swainscheps",
+          "url": "https://www.youtube.com/channel/UCk914n6DSsO-_4PtI_ztlzQ"
+        },
+        "comment_id": "UgygMxjRO0-sgjkrPEJ4AaABAg",
+        "hearted_by_creator": true,
+        "likes": 128,
+        "pinned": false,
+        "published": "2 years ago",
+        "published_date": null,
+        "replies": 5,
+        "text": "More like this. Please.",
+        "url": "https://www.youtube.com/watch?v=bF66fGcG2zk&lc=UgygMxjRO0-sgjkrPEJ4AaABAg",
+        "video_id": "bF66fGcG2zk"
+      },
+      {
+        "author": {
+          "channel_id": "UC4jD911bxaOyafh66GGrmag",
+          "handle": "@John-p6c5g",
+          "name": "@John-p6c5g",
+          "url": "https://www.youtube.com/channel/UC4jD911bxaOyafh66GGrmag"
+        },
+        "comment_id": "UgzQfqwFGZuzY1oBd0p4AaABAg",
+        "hearted_by_creator": false,
+        "likes": 13,
+        "pinned": false,
+        "published": "1 year ago",
+        "published_date": null,
+        "replies": 1,
+        "text": "I could happily watch a full 30 minute show like this.",
+        "url": "https://www.youtube.com/watch?v=bF66fGcG2zk&lc=UgzQfqwFGZuzY1oBd0p4AaABAg",
+        "video_id": "bF66fGcG2zk"
+      }
+    ],
+    "data": {
+      "meta": {
+        "blocked": [],
+        "elapsed_ms": 1204,
+        "llm_calls": 0,
+        "pages_fetched": 2,
+        "partial": false,
+        "warnings": [
+          "module: youtube-comments: bF66fGcG2zk: 20 comments"
+        ]
+      },
+      "recipe": "youtube-comments",
+      "version": 4
+    }
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "id": "reddit_search_lite",
+  "provider": "litescrape",
+  "endpoint": "/reddit/search",
+  "shape_word": "voices",
+  "input": {
+    "queryParams": {
+      "q": "learning piano as an adult",
+      "sort": "relevance",
+      "time": "year",
+      "limit": 8
+    }
+  },
+  "seconds": 12.5,
+  "cost": 0.00015,
+  "status": "COMPLETED",
+  "http_status": 200,
+  "ok": true,
+  "shape": {
+    "search_parameters": {
+      "limit": "number",
+      "after": "null",
+      "q": "str",
+      "sort": "str",
+      "time": "str",
+      "type": "str"
+    },
+    "posts": [
+      {
+        "id": "str",
+        "title": "str",
+        "link": "str",
+        "author": "str",
+        "published_at": "str",
+        "updated_at": "null",
+        "content_html": "null",
+        "subreddit": "str",
+        "subreddit_id": "str",
+        "author_id": "str",
+        "score": "number",
+        "num_comments": "number",
+        "nsfw": "bool",
+        "spoiler": "bool"
+      },
+      "x7"
+    ],
+    "pagination": {
+      "has_more": "bool",
+      "next_page": "null",
+      "next_page_token": "str"
+    },
+    "billed": "bool"
+  },
+  "sample": {
+    "search_parameters": {
+      "limit": 8,
+      "after": null,
+      "q": "learning piano as an adult",
+      "sort": "relevance",
+      "time": "year",
+      "type": "posts"
+    },
+    "posts": [
+      {
+        "id": "t3_1vrz9zi",
+        "title": "People who have learned piano as an adult, how did you do it?",
+        "link": "https://www.reddit.com/r/pianolearning/comments/1vrz9zi/people_who_have_learned_piano_as_an_adult_how_did/",
+        "author": "/u/chili7",
+        "published_at": "2026-08-18T19:25:58.424000+00:00",
+        "updated_at": null,
+        "content_html": null,
+        "subreddit": "pianolearning",
+        "subreddit_id": "t5_39v5s",
+        "author_id": "t2_rvtzn",
+        "score": 83,
+        "num_comments": 69,
+        "nsfw": false,
+        "spoiler": false
+      },
+      {
+        "id": "t3_1wfif7a",
+        "title": "Studying Piano privately as an adult is fucking lonely",
+        "link": "https://www.reddit.com/r/piano/comments/1wfif7a/studying_piano_privately_as_an_adult_is_fucking/",
+        "author": "/u/Murky_Panda_1568",
+        "published_at": "2026-09-13T20:15:16.212000+00:00",
+        "updated_at": null,
+        "content_html": null,
+        "subreddit": "piano",
+        "subreddit_id": "t5_2qnw8",
+        "author_id": "t2_po83fzsv",
+        "score": 221,
+        "num_comments": 85,
+        "nsfw": false,
+        "spoiler": false
+      },
+      {
+        "id": "t3_1yj9lch",
+        "title": "Adult beginner",
+        "link": "https://www.reddit.com/r/pianolearning/comments/1yj9lch/adult_beginner/",
+        "author": "/u/obg14u",
+        "published_at": "2026-12-12T17:55:04.409000+00:00",
+        "updated_at": null,
+        "content_html": null,
+        "subreddit": "pianolearning",
+        "subreddit_id": "t5_39v5s",
+        "author_id": "t2_1cwkwkm4nl",
+        "score": 29,
+        "num_comments": 34,
+        "nsfw": false,
+        "spoiler": false
+      }
+    ],
+    "pagination": {
+      "has_more": true,
+      "next_page": null,
+      "next_page_token": "ct2_gAAAAABrJViDcYMoVZqj50lFZdstvPviAUIKtbbP56DMSMm-DOojI6nZ9U7p4T8xN2R0IvBslaTthBeMw8P-2JmkC9A7zuRldHzduJR2vLs-yR9YmT_oznSiLSZXfJ_DF_lqTZ4p5Yza1xJcU9MgEZxIy3OLyyw98GVYA_xtPH4gV3o-SHxFrUtFaw4w6kV71rXAeOWDatvl9rpQNCUXwpe9Su_6JsPLx2akfuK_ZVoECkFUpvxHH6jxCBSADXeQLPzDLyED5_q6CcuU9byUDzmn80ft7Im7gFCzxHyLzsjvDTnOtFvnxtXZwfoR_-63xisOlWlDnLGh7gWFh0BJQ9ew773unWZf2sYw…"
+    },
+    "billed": true
+  }
+}

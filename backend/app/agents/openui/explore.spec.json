@@ -1,0 +1,123 @@
+{
+  "components": {
+    "Voices": {
+      "signature": "Voices(label: string, said: Said[], caption?: string)",
+      "description": "What people said about the subject: their own words, with the link to each original, from a forum, a comment thread or a video. Never reworded."
+    },
+    "Said": {
+      "signature": "Said(text: string, who: string, href: string, where?: string, score?: number)",
+      "description": "One thing a person wrote, exactly as they wrote it, with who, where and the link to the original."
+    },
+    "Narration": {
+      "signature": "Narration(label: string, image: string, audio: string, text: string, words?: {t: string, s: number, e: number}[], credit?: string)",
+      "description": "A generated illustration with a spoken narration over it: the picture, an audio file and the text it speaks, which lights up word by word as it plays."
+    }
+  },
+  "defs": {
+    "Voices": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "said": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Said"
+          }
+        },
+        "caption": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "said"
+      ],
+      "additionalProperties": false,
+      "description": "What people said about the subject: their own words, with the link to each original, from a forum, a comment thread or a video. Never reworded."
+    },
+    "Said": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "who": {
+          "type": "string"
+        },
+        "href": {
+          "type": "string"
+        },
+        "where": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "text",
+        "who",
+        "href"
+      ],
+      "additionalProperties": false,
+      "description": "One thing a person wrote, exactly as they wrote it, with who, where and the link to the original."
+    },
+    "Narration": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "audio": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "words": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "string"
+              },
+              "s": {
+                "type": "number"
+              },
+              "e": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "t",
+              "s",
+              "e"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "credit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "image",
+        "audio",
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "A generated illustration with a spoken narration over it: the picture, an audio file and the text it speaks, which lights up word by word as it plays."
+    }
+  },
+  "blocks": [
+    "Voices",
+    "Narration"
+  ]
+}
