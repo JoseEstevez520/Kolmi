@@ -26,7 +26,7 @@ try {
   const page = await browser.newPage()
   await page.setViewport({ width: 1280, height: 720 })
   const problems = []
-  page.on('pageerror', (e) => problems.push(String(e.message ?? e)))
+  page.on('pageerror', (e) => problems.push(String(e.message ?? e) + (e.stack ? ' @ ' + String(e.stack).split('\n').slice(1, 3).join(' ').replace(/\s+/g, ' ') : '')))
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html`, { waitUntil: 'load' })
   await page.waitForSelector('html[data-ready]', { timeout: 15000 }).catch(() => problems.push('the page never finished drawing the plan'))
   const report = (await page.evaluate(() => window.__VIDEO_REPORT__)) ?? { errors: [], overflow: [], duration: 0 }

@@ -43,9 +43,10 @@ MAX_PIXELS = 40_000_000  # ~40 MP; enough for any photo we would show, not a dec
 COURSE_IMAGE_URL_SECONDS = 3600  # the vision pass reads it within the planning call
 
 SEARCH_LIMIT = 5  # per query, per source
-DOWNLOAD_TRIES = 4  # a 429 or 503 is retried, waiting as the server says
+DOWNLOAD_TRIES = 5  # a 429 or 503 is retried, waiting as the server says
 CANDIDATE_CAP = 14  # the most candidates handed to the vision pass and then the model
 RATE_LIMIT_PAUSE = 0.1  # seconds between requests to the public APIs
+DOWNLOAD_PAUSE = 1.0  # between downloads of images (Wikimedia answers a burst with 429)
 
 _TAGS = re.compile(r"<[^>]+>")
 _VERSION = re.compile(r"(\d\.\d(?:\.\d)?)")
@@ -160,7 +161,7 @@ def search_commons(query: str, limit: int, client: httpx.Client | None = None) -
         "gsrlimit": limit,
         "prop": "imageinfo",
         "iiprop": "url|size|mime|extmetadata",
-        "iiurlwidth": 1600,
+        "iiurlwidth": 1280,  # a rendering the frame can use; Wikimedia asks for thumbnails, not originals
     }
     own = client is None
     client = client or http_client()

@@ -140,6 +140,7 @@ def find_images(llm, vision, client, node_id: int, title: str, content: str, *, 
         return candidates[:limit]
     kept: list[Any] = []
     for candidate in candidates:
+        time.sleep(images.DOWNLOAD_PAUSE)  # each look downloads the image: not in a burst
         verdict = vision(topic, candidate, language) if language else vision(topic, candidate)
         if verdict.get("ok"):
             kept.append(candidate)

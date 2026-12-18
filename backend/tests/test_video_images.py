@@ -301,6 +301,7 @@ def test_find_images_queries_sources_and_the_vision_pass_rejects_one(monkeypatch
         return {"ok": candidate.id != "commons:bad", "note": ""}
 
     monkeypatch.setattr(images, "RATE_LIMIT_PAUSE", 0)
+    monkeypatch.setattr(images, "DOWNLOAD_PAUSE", 0)
     monkeypatch.setattr(images, "descendant_ids", lambda client, nid: [nid])
     monkeypatch.setattr(images, "course_images", lambda client, node_ids: [])
     monkeypatch.setattr(images, "search_commons", lambda q, lim, c=None: [_candidate("commons:a"), _candidate("commons:bad"), _candidate("commons:c")])
@@ -564,6 +565,7 @@ def test_a_diagram_labelled_in_another_language_is_left_out(monkeypatch):
         return {"ok": candidate.id != "commons:english", "note": "labels are in en"}
 
     monkeypatch.setattr(images, "RATE_LIMIT_PAUSE", 0)
+    monkeypatch.setattr(images, "DOWNLOAD_PAUSE", 0)
     monkeypatch.setattr(images, "descendant_ids", lambda client, nid: [nid])
     monkeypatch.setattr(images, "course_images", lambda client, node_ids: [])
     monkeypatch.setattr(images, "search_commons", lambda q, lim, c=None: [_candidate("commons:english"), _candidate("commons:photo")])

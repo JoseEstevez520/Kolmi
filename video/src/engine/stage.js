@@ -135,13 +135,16 @@ export function buildStage(root, beats, starts, total, lead = 0) {
   const content = (p) => p.html ?? p.t
 
   // A plot's svg exists from the start so its path can be traced when it enters.
-  for (const b of beats) for (const p of b.prims) if (/\bdraw\b/.test(p.c) && p.html) els.get(p.k).innerHTML = p.html
+  // (its first drawing, not the last: a piece that changes between screens is switched by the timeline.)
+  const traced = new Set()
+  for (const b of beats) for (const p of b.prims) if (/\bdraw\b/.test(p.c) && p.html && !traced.has(p.k)) { traced.add(p.k); make(p).innerHTML = p.html }
   const prev = (i) => new Map((i ? beats[i - 1].prims : []).map((p) => [p.k, p]))
   const first = new Set()
   // Elements exist for every key that ever appears; all start hidden.
   for (const b of beats) for (const p of b.prims) { make(p); }
   // An image's <img> exists from the start, so the Ken Burns zoom can target it when it is scheduled.
-  for (const b of beats) for (const p of b.prims) if (/\bzoom\b/.test(p.c) && p.html) els.get(p.k).innerHTML = p.html
+  const shown = new Set()
+  for (const b of beats) for (const p of b.prims) if (/\bzoom\b/.test(p.c) && p.html && !shown.has(p.k)) { shown.add(p.k); els.get(p.k).innerHTML = p.html }
   for (const [k, el] of els) gsap.set(el, { opacity: 0 })
 
   titleEl.textContent = beats[0].title
