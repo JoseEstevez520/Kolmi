@@ -93,3 +93,22 @@ nginx (`deploy/landing.nginx.conf`). Where yours runs
 Visits are counted by the script in `src/layouts/LandingPage.astro`, which points at a self-hosted Umami: no cookies,
 no personal data. Its explanation lives here, not in a comment there: the built page ships its
 comments, and to a crawler that runs no JavaScript they are most of what the page says.
+
+## Explore article demo
+
+The article at `/explore/` embeds the static app at `/explore-demo/index.html`.
+The same app renders the article's gesture, word explanation and source examples.
+It runs Explore's Vue components against prepared Hypertext responses. Read-only
+source links still go to their original publications.
+
+The checked-in static build comes from Kolmi's `explore/demo-mode` branch at
+`e6cb77e9d615ee6178015a9fb0baf350df2dede9`. Landing builds copy it from `public/explore-demo/`, so they do
+not require the demo branch or an app server. To update the snapshot, run
+`npm ci` and `npm run build:explore-demo` from that branch's `frontend/`, then
+run the following from the article branch's `landing/`:
+
+```bash
+node scripts/install-explore-demo.mjs /path/to/demo/frontend/dist/explore-demo
+```
+
+Update the recorded commit and commit the regenerated assets with the article.
