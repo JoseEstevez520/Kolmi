@@ -16,7 +16,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from ..agents import openui
-from ..agents.client import LLM, get_explore_llm, get_explore_web_llm
+from ..agents.client import LLM, get_explore_llm, get_explore_web_llm, get_what_if_llm
 from ..class_settings import FALLBACK_LANGUAGE, language_name
 from ..config import get_settings
 from . import ml, monid
@@ -66,6 +66,42 @@ _ASK_VALUE_SYNONYMS = {
     },
 }
 _ASK_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+WHAT_IF_LIMIT = 3
+WHAT_IF_LABEL_LIMIT = 32
+WHAT_IF_VALUE_LIMIT = 32
+
+
+def _short_text(value: Any, limit: int) -> str:
+    text = " ".join(value.split()) if isinstance(value, str) else ""
+    return text if len(text) <= limit else ""
+
+
+def normalize_what_ifs(raw: Any, *, refs: set[str] | None = None) -> list[dict[str, Any]]:
+    """Keep up to three distinct, usable controls, optionally checking the rendered refs."""
+    if not isinstance(raw, list):
+        return []
+    controls = []
+    seen = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        ref = item.get("ref")
+        label = _short_text(item.get("label"), WHAT_IF_LABEL_LIMIT)
+        values = item.get("values")
+        if (
+            not isinstance(ref, str) or not _ASK_NAME.fullmatch(ref) or ref == "root"
+            or ref in seen or (refs is not None and ref not in refs)
+            or not label or not isinstance(values, list) or not 2 <= len(values) <= 3
+        ):
+            continue
+        values = [_short_text(value, WHAT_IF_VALUE_LIMIT) for value in values]
+        if not all(values) or len({value.casefold() for value in values}) != len(values):
+            continue
+        controls.append({"ref": ref, "label": label, "values": values})
+        seen.add(ref)
+        if len(controls) == WHAT_IF_LIMIT:
+            break
+    return controls
 
 
 def _ask_counts(session: dict[str, Any] | None) -> tuple[int, int]:
@@ -153,11 +189,29 @@ def _top_level_pieces(source: str) -> set[str]:
     blocks = root.args[0] if root.args else None
     if not isinstance(blocks, list):
         return set()
+    names = {name for name, *_ in statements}
     return {
         block.name
         for block in blocks
-        if isinstance(block, openui.Ref) and block.name != "root"
+        if isinstance(block, openui.Ref) and block.name != "root" and block.name in names
     }
+
+
+WHAT_IF_SYSTEM = """\
+Suggest one meaningful hypothetical change to the selected block. Use its language. Return JSON
+{"ref":"block name","label":"short variable","values":["current value","alternative"]}.
+Give 2 or 3 distinct values of one variable, current first. Labels and values: max 32 characters.
+Return {} if the current value is unclear or no useful variation exists."""
+
+
+def suggest_what_if(run: "Run") -> dict[str, Any] | None:
+    current = run.current_view or {}
+    source = current.get("source") or ""
+    ref = (run.piece or {}).get("ref") or ""
+    statement = statement_text(source, ref)
+    user = f"View: {str(current.get('title') or '')[:120]}\nSelected block {ref}:\n{statement[:1000]}"
+    raw = get_what_if_llm().complete_json(WHAT_IF_SYSTEM, user)
+    return next(iter(normalize_what_ifs([raw], refs={ref})), None)
 
 
 def _session_signals(session: dict[str, Any], views: list[dict[str, Any]]) -> dict[str, Any]:
@@ -1079,6 +1133,11 @@ Answer only with a JSON object in this shape:
 }
 Omit "from" on ghosts: the server anchors each ghost to the new view.
 
+For a full view, optionally add "what_ifs": [{"ref":"s3","label":"Links","values":["One-way","Two-way"]}].
+Give at most three meaningful controls on distinct named top-level blocks. Use the view's language,
+one variable per block, 2–3 distinct values with the current one first, and max 32 characters per
+label or value. Name those blocks in the brief and make their current values clear in the content.
+
 You may include one optional "ask" on a view: a quiet, low-assertiveness question attached to one top-level piece, only when the trail or the person's behaviour suggests a preference is unclear (for example they skipped text-heavy views, compared a lot, or their preferences are unset on that axis). Never include an ask when two or more asks were already ignored in this session (shown minus answered is 2 or more), and never on a single-statement replacement (what_if, rewrite, or asked on a piece). Omit "ask" when not asking. Its shape is:
 "ask": {"piece": "statement name of a top-level block in this view", "axis": "visual|depth|density|pace", "prompt": "short proposition, at most 6 words, like Less text here?", "options": [{"label": "Less", "value": "concise"}, {"label": "More", "value": "rich"}]}
 Exactly two options, each label at most 2 words. Allowed option values per axis: visual true or false; depth overview, balanced or deep; density concise, balanced or rich; pace calm, steady or fast. The ask never blocks the piece and disappears when the view is left.
@@ -1381,6 +1440,15 @@ def _view_user(run: "Run", plan: "Plan", *, add_to_current: bool = False) -> str
         parts.append(f"\nSelected piece: {json.dumps(run.piece, ensure_ascii=False)}")
     if run.text.strip():
         parts.append(f"\nRequest from the person: {run.text.strip()}")
+    if plan.what_ifs:
+        current_values = [
+            {"ref": control["ref"], "label": control["label"], "value": control["values"][0]}
+            for control in plan.what_ifs
+        ]
+        parts.append(
+            "\nUse these exact top-level statement names and illustrate their current values: "
+            + json.dumps(current_values, ensure_ascii=False)
+        )
     if run.ghost:
         parts.append(f"\nGhost topic: {json.dumps(run.ghost, ensure_ascii=False)}")
     if run.current_view and run.gesture != "start":
@@ -1511,6 +1579,7 @@ class Plan:
     regions: list[dict[str, Any]] = field(default_factory=list)
     in_place: bool = False
     ask: dict[str, Any] | None = None
+    what_ifs: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _slug(text: str) -> str:
@@ -1712,6 +1781,7 @@ def normalize_plan(
         regions=regions if gesture == "start" else [],
         in_place=bool(raw.get("in_place")) if isinstance(raw.get("in_place"), bool) else False,
         ask=normalize_ask(raw.get("ask"), session=session, gesture=gesture),
+        what_ifs=normalize_what_ifs(raw.get("what_ifs")),
     )
 
 
@@ -1740,6 +1810,7 @@ class Run:
     view_id: str = field(default_factory=lambda: str(uuid4()))
     plan: Plan | None = None
     target: "Target | None" = None
+    what_if: dict[str, Any] | None = None
 
 
 @dataclass
@@ -1759,6 +1830,7 @@ class Target:
     one_statement: str | None = None
     existing_view: dict[str, Any] | None = None
     ask: dict[str, Any] | None = None
+    what_ifs: list[dict[str, Any]] = field(default_factory=list)
 
     def plan_view(self, *, provisional: bool = False) -> dict[str, Any]:
         return {
@@ -1941,7 +2013,7 @@ def _apply_answer(
     return session, current, gesture, piece, text
 
 
-def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
+def prepare_step(ctx: Any, store: ExploreStore, params: Any, *, use_monid: bool = True) -> Run:
     gesture = str(params.gesture)
     session = store.get_session(str(params.session_id))
     if session is None:
@@ -1996,6 +2068,31 @@ def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
         ref = piece.get("ref") or ""
         if ref and (not current or not has_statement(current.get("source") or "", ref)):
             raise HTTPException(422, "The selected piece is not in the current view")
+    what_if = None
+    choice = getattr(params, "what_if", None)
+    if choice is not None:
+        source = (current or {}).get("source") or ""
+        ref = (piece or {}).get("ref") or ""
+        controls = normalize_what_ifs(
+            [{"ref": ref, "label": choice.label, "values": choice.values}],
+            refs=_top_level_pieces(source),
+        )
+        value = _short_text(choice.value, WHAT_IF_VALUE_LIMIT)
+        if (
+            gesture != "what_if"
+            or (piece or {}).get("kind") != "block"
+            or not controls
+            or value not in controls[0]["values"]
+        ):
+            raise HTTPException(422, "Choose a value for a what-if on a block in the current view")
+        what_if = controls[0]
+        what_if["values"] = [value, *(option for option in what_if["values"] if option != value)]
+        label = json.dumps(what_if["label"], ensure_ascii=False)
+        setting = json.dumps(value, ensure_ascii=False)
+        text = (
+            f"Set the hypothetical variable {label} to {setting}. Change only this variable and "
+            "illustrate its consequences. Make any departure from reality explicit."
+        )
     statuses: list[str] = []
     events: queue.Queue = queue.Queue()
     cancel = threading.Event()
@@ -2014,10 +2111,11 @@ def prepare_step(ctx: Any, store: ExploreStore, params: Any) -> Run:
         topic=str(session.get("topic") or ""),
         prefs=prefs,
         language=_language(ctx.client),
-        monid=make_monid_tools(store, session, statuses, events=events, cancel=cancel),
+        monid=make_monid_tools(store, session, statuses, events=events, cancel=cancel) if use_monid else None,
         statuses=statuses,
         events=events,
         cancel=cancel,
+        what_if=what_if,
     )
 
 
@@ -2202,6 +2300,7 @@ def build_target(run: Run, plan: Plan) -> Target:
             one_statement=None,
             existing_view=current,
             ask=plan.ask,
+            what_ifs=plan.what_ifs,
         )
         run.target = target
         return target
@@ -2262,6 +2361,7 @@ def build_target(run: Run, plan: Plan) -> Target:
         one_statement=None,
         existing_view=None,
         ask=plan.ask,
+        what_ifs=plan.what_ifs,
     )
     run.target = target
     return target
@@ -2269,10 +2369,11 @@ def build_target(run: Run, plan: Plan) -> Target:
 
 def save_full_view(run: Run, target: Target, source: str) -> tuple[dict[str, Any], bool]:
     ask = target.ask
+    refs = _top_level_pieces(source) if ask or target.what_ifs else set()
     if ask is not None:
         if not ask_allowed(run.session):
             ask = None
-        elif str(ask.get("piece") or "") not in _top_level_pieces(source):
+        elif str(ask.get("piece") or "") not in refs:
             log.warning(
                 "dropping the Explore ask: piece %r is not a top-level block of the view",
                 ask.get("piece"),
@@ -2281,6 +2382,7 @@ def save_full_view(run: Run, target: Target, source: str) -> tuple[dict[str, Any
         else:
             ask = {**ask, "answered": False}
     target.ask = ask
+    what_ifs = normalize_what_ifs(target.what_ifs, refs=refs)
     fields = {
         "title": target.title,
         "icon": target.icon,
@@ -2291,6 +2393,7 @@ def save_full_view(run: Run, target: Target, source: str) -> tuple[dict[str, Any
         "related": target.related,
         "ghosts": target.ghosts,
         "ask": ask,
+        "what_ifs": what_ifs,
     }
     if target.in_place and target.existing_view is not None:
         row = run.store.update_view(target.view_id, fields)
@@ -2311,6 +2414,7 @@ def save_full_view(run: Run, target: Target, source: str) -> tuple[dict[str, Any
             related=target.related,
             ghosts=target.ghosts,
             ask=ask,
+            what_ifs=what_ifs,
         )
         updated = run.store.append_trail(run.session["id"], row["id"])
         if updated:
@@ -2321,7 +2425,17 @@ def save_full_view(run: Run, target: Target, source: str) -> tuple[dict[str, Any
 
 
 def save_statement_view(run: Run, target: Target, source: str) -> dict[str, Any]:
-    row = run.store.update_view(target.view_id, {"source": source})
+    current = target.existing_view or {}
+    fields = {"source": source}
+    if source != current.get("source"):
+        controls = [
+            control for control in normalize_what_ifs(current.get("what_ifs"))
+            if control["ref"] != target.one_statement
+        ]
+        if run.what_if:
+            controls.insert(0, run.what_if)
+        fields["what_ifs"] = normalize_what_ifs(controls, refs=_top_level_pieces(source))
+    row = run.store.update_view(target.view_id, fields)
     if row is None:
         raise ValueError("the view to replace disappeared")
     if isinstance(row.get("ask"), dict):

@@ -80,7 +80,7 @@ class Settings(BaseSettings):
     # Cost control: maximum USD for one Monid run, and per Explore session.
     explore_max_cost_per_run: float = 0.05
     explore_session_budget: float = 1.0
-    # Whether hovering/focusing a related item or ghost warms its plan in the background.
+    # Whether Explore warms related item plans, ghost plans and what-if suggestions.
     explore_prefetch: bool = True
     # Cosine similarity at or above which a new view reuses an existing one instead of generating.
     explore_dedupe_threshold: float = 0.90

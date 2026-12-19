@@ -18,9 +18,14 @@ const DIAGRAM_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 22
 
 const DIAGRAM_BRIEF = "Draw an axon terminal on the left, an arrow labelled releases, neurotransmitter dots in the cleft and a postsynaptic membrane on the right."
 
+const synapseSignals = {
+  'One-way': 'The nervous system is a network of cells that carries signals through the body. A [synapse](concept:synapse) lets one neuron pass a signal to the next, and whole [circuits](concept:circuits) turn those signals into [behaviour](concept:behaviour).',
+  'Two-way': 'If the same link carried signals both ways, either neuron could change the activity of the other. The pair could form a feedback loop.',
+}
+
 const sourceNeuroscience = `root = Page([lead, cards, sketch, fig, scale, areas, closing])
 
-lead = Text("The nervous system is a network of cells that carries signals through the body. A [synapse](concept:synapse) lets one neuron pass a signal to the next, and whole [circuits](concept:circuits) turn those signals into [behaviour](concept:behaviour).")
+lead = Text(${json(synapseSignals['One-way'])})
 
 cards = Cards([neuronCard])
 neuronCard = Card("How a neuron works", "Dendrites receive signals, the cell body sums them and the axon carries the impulse on.", "https://commons.wikimedia.org/wiki/File:Blausen_0657_MultipolarNeuron.png", "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Blausen_0657_MultipolarNeuron.png/960px-Blausen_0657_MultipolarNeuron.png")
@@ -466,6 +471,7 @@ const BASE_VIEWS = [
     ghosts: GHOSTS['v-neuro'],
     known: false,
     position: null,
+    what_ifs: [{ ref: 'lead', label: 'Signal direction', values: Object.keys(synapseSignals) }],
     ask: {
       piece: 'lead',
       axis: 'density',
@@ -977,9 +983,15 @@ export function createFixtureTransport({ tick = 16, statusTick = 220, visualTick
             return
           }
         }
-        const replacement = replacementFor(from, piece, gesture, params.text)
+        const choice = params.what_if
+        const replacement = replacementFor(from, piece, gesture, choice ? synapseSignals[choice.value] : params.text)
         if (replacement) {
-          const updated = { ...clone(from), source: replacement.source }
+          const controls = (from.what_ifs || []).filter(({ ref }) => ref !== piece.ref)
+          if (choice) {
+            const { label, value, values } = choice
+            controls.unshift({ ref: piece.ref, label, values: [value, ...values.filter((item) => item !== value)] })
+          }
+          const updated = { ...clone(from), source: replacement.source, what_ifs: controls }
           await streamView(updated, onEvent, signal, {
             single: true,
             sourceText: replacement.statement,

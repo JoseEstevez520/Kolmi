@@ -9,13 +9,15 @@ import { createRenderers } from './openui/library.js'
 // marked through a provided ref; the renderer never knows more than that.
 export const EXPLORE_SELECTION = Symbol('explore-selection')
 export const EXPLORE_ASK = Symbol('explore-ask')
+export const EXPLORE_WHAT_IF = Symbol('explore-what-if')
 
 const declared = ['props', 'renderNode']
 
-function blockWrapper(node, index, renderNode, selected, ask) {
+function blockWrapper(node, index, renderNode, selected, ask, whatIf) {
   const ref = node?.statementId || String(index)
   const isSelected = selected?.value === ref
   const attached = ask?.ask && !ask.ask.answered && ask.ask.piece === ref ? ask.render(ref) : null
+  const variation = whatIf?.ref === ref ? whatIf.render() : null
   const content = renderNode(node)
   return h(
     'div',
@@ -26,7 +28,7 @@ function blockWrapper(node, index, renderNode, selected, ask) {
       tabindex: 0,
       class: ['explore-block', isSelected && 'explore-block-selected'],
     },
-    attached ? [content, attached] : content,
+    [content, variation, attached],
   )
 }
 
@@ -36,11 +38,12 @@ const Page = {
   setup(props) {
     const selected = inject(EXPLORE_SELECTION, null)
     const ask = inject(EXPLORE_ASK, null)
+    const whatIf = inject(EXPLORE_WHAT_IF, null)
     return () =>
       h(Prose, null, () => {
         const blocks = Array.isArray(props.props?.blocks) ? props.props.blocks : []
         return blocks.map((node, index) =>
-          blockWrapper(node, index, props.renderNode, selected, ask?.value || null),
+          blockWrapper(node, index, props.renderNode, selected, ask?.value, whatIf?.value),
         )
       })
   },

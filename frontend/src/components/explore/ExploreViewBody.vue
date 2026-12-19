@@ -1,7 +1,7 @@
 <script setup>
 import { computed, h, provide, ref, shallowRef, watch } from 'vue'
-import { Markdown, SelectionMenu } from 'elastic-ui'
-import { EXPLORE_ASK, EXPLORE_SELECTION, loadExploreRenderer } from '../../lib/explore-openui.js'
+import { Markdown, SelectionMenu, ToggleGroup, ToggleGroupItem } from 'elastic-ui'
+import { EXPLORE_ASK, EXPLORE_SELECTION, EXPLORE_WHAT_IF, loadExploreRenderer } from '../../lib/explore-openui.js'
 import ExploreAsk from './ExploreAsk.vue'
 import { conceptFromHref, conceptLinkFromTarget, conceptParagraph } from '../../lib/explore-concepts.js'
 import { allowedSourceImages } from '../../lib/explore-sources.js'
@@ -20,9 +20,10 @@ const props = defineProps({
   viewId: { type: [String, Number], default: null },
   sources: { type: Array, default: () => [] },
   ask: { type: Object, default: null },
+  whatIfControl: { type: Object, default: null },
   disabled: { type: Boolean, default: false },
 })
-const emit = defineEmits(['select-block', 'select-span', 'concept', 'answer'])
+const emit = defineEmits(['select-block', 'select-span', 'concept', 'answer', 'what-if-value'])
 const { t } = useI18n()
 
 const openui = shallowRef(null)
@@ -45,6 +46,29 @@ provide(
           disabled: props.disabled,
           onAnswer: (option) => emit('answer', option),
         }),
+    }
+  }),
+)
+provide(
+  EXPLORE_WHAT_IF,
+  computed(() => {
+    const control = props.whatIfControl
+    if (!control) return null
+    return {
+      ref: control.ref,
+      render: () => h('div', { class: 'mt-3 flex flex-wrap items-center gap-2' }, [
+        h('span', { class: 'text-label text-fg-muted' }, control.label),
+        h(ToggleGroup, {
+          type: 'single',
+          size: 'sm',
+          modelValue: control.value,
+          disabled: props.disabled,
+          'aria-label': control.label,
+          'onUpdate:modelValue': (value) => emit('what-if-value', value),
+        }, () => control.values.map((value) =>
+          h(ToggleGroupItem, { key: value, value }, () => value),
+        )),
+      ]),
     }
   }),
 )

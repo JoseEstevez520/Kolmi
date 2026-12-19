@@ -73,6 +73,8 @@ const selectedPiece = ref(null)
 const selectedBlockRef = ref(null)
 const contextOpen = ref(false)
 const contextPiece = ref(null)
+const activeWhatIf = ref(null)
+let pendingWhatIf = null
 const curio = ref(null)
 const scroller = ref(null)
 const readerRunner = computed(() => props.readerStream || streamReader)
@@ -86,6 +88,12 @@ const showStart = computed(
     (!state.session || Object.keys(state.views).length === 0),
 )
 const view = computed(() => store.currentView)
+const whatIfControl = computed(() => {
+  const active = activeWhatIf.value
+  if (!active) return null
+  const saved = view.value?.what_ifs?.find(({ ref }) => ref === active.control.ref)
+  return { ...active.control, value: (saved || active.control).values[0] }
+})
 const source = computed(() => store.currentSource)
 const showSkeleton = computed(() => state.streaming && !source.value && !state.error)
 const showStatus = computed(() => Boolean(state.status) && !state.mapOpen)
@@ -290,6 +298,7 @@ async function onSetupSkip() {
 function clearSelection() {
   selectedPiece.value = null
   selectedBlockRef.value = null
+  activeWhatIf.value = null
 }
 
 function makeBlockPiece({ ref, element, text = '' }) {
@@ -369,7 +378,7 @@ function onContextMenu(event) {
     event.stopPropagation()
     return
   }
-  contextPiece.value = piece
+  prepareContextPiece(piece)
 }
 
 function onContextKeydown(event) {
@@ -379,7 +388,14 @@ function onContextKeydown(event) {
     event.stopPropagation()
     return
   }
+  prepareContextPiece(piece)
+}
+
+function prepareContextPiece(piece) {
   contextPiece.value = piece
+  pendingWhatIf = null
+  if (piece.kind !== 'block' || view.value?.what_ifs?.some(({ ref }) => ref === piece.ref)) return
+  pendingWhatIf = store.prefetch({ gesture: 'what_if', piece: { kind: 'block', ref: piece.ref } })
 }
 
 function stripPiece(piece) {
@@ -397,7 +413,39 @@ async function onMenuGesture(gesture) {
     return
   }
   clearSelection()
+  if (gesture === 'what_if' && piece.kind === 'block') {
+    const from = state.viewId
+    const before = source.value
+    let control = view.value?.what_ifs?.find(({ ref }) => ref === piece.ref)
+    if (!control && pendingWhatIf) {
+      // The request is already in flight from opening the menu. Leave it warming the cache
+      // if it takes longer than a short pause here.
+      const request = pendingWhatIf
+      let timeout
+      const result = await Promise.race([
+        request,
+        new Promise((resolve) => { timeout = setTimeout(resolve, 350) }),
+      ]).finally(() => clearTimeout(timeout))
+      if (request !== pendingWhatIf || state.viewId !== from || state.streaming || state.mapOpen || source.value !== before) return
+      control = result?.what_if
+    }
+    if (control) {
+      activeWhatIf.value = { piece, control }
+      return
+    }
+  }
   await store.step({ gesture, piece: stripPiece(piece) })
+}
+
+async function onWhatIfValue(value) {
+  const active = activeWhatIf.value
+  if (!active || state.streaming || !active.control.values.includes(value) || value === whatIfControl.value?.value) return
+  const { label, values } = active.control
+  await store.step({
+    gesture: 'what_if',
+    piece: stripPiece(active.piece),
+    what_if: { label, values, value },
+  })
 }
 
 async function onMenuCompare(view) {
@@ -817,11 +865,13 @@ onBeforeUnmount(() => {
                           :view-id="view.id"
                           :sources="store.currentSources"
                           :ask="store.currentAsk"
+                          :what-if-control="whatIfControl"
                           :disabled="state.streaming"
                           @select-block="selectBlock"
                           @select-span="selectSpan"
                           @concept="onConcept"
                           @answer="onAskAnswer"
+                          @what-if-value="onWhatIfValue"
                         />
                         <template #actions="{ selected, context }">
                           <Tooltip :content="t('explore.concept.seeMore')">

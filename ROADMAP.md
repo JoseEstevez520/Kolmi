@@ -13,6 +13,7 @@ editor or with `python -m app.migrate`):
 4. `supabase/migrations/20261216130000_explore_embeddings.sql`
 5. `supabase/migrations/20261216140000_explore_budget.sql`
 6. `supabase/migrations/20261216150000_route_videos.sql`
+7. `supabase/migrations/20261219120000_explore_what_ifs.sql`
 
 ## Done
 

@@ -23,6 +23,7 @@ VIEW_FIELDS = (
     "position",
     "embedding",
     "ask",
+    "what_ifs",
 )
 
 
@@ -77,6 +78,7 @@ def view_to_web(row: dict[str, Any]) -> dict[str, Any]:
         "known": bool(row.get("known")),
         "position": row.get("position"),
         "ask": row.get("ask") or None,
+        "what_ifs": row.get("what_ifs") or [],
     }
 
 
@@ -326,6 +328,7 @@ class ExploreStore:
         known: bool = False,
         position: dict[str, Any] | None = None,
         ask: dict[str, Any] | None = None,
+        what_ifs: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         if self.get_session(session_id) is None:
             raise ValueError("explore session not found")
@@ -345,6 +348,7 @@ class ExploreStore:
             "known": bool(known),
             "position": position,
             "ask": ask,
+            "what_ifs": list(what_ifs or []),
             "created_at": _now(),
         }
         return self.client.table("explore_views").insert(row).execute().data[0]

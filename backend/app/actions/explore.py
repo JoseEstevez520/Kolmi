@@ -6,7 +6,7 @@ uses the same action params so role and params are checked once before events st
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -43,6 +43,14 @@ class AskAnswer(BaseModel):
     value: str | bool = Field(..., description="The value of the chosen ask option.")
 
 
+class WhatIfChoice(BaseModel):
+    label: str = Field(..., min_length=1, max_length=agent.WHAT_IF_LABEL_LIMIT)
+    values: list[Annotated[str, Field(min_length=1, max_length=agent.WHAT_IF_VALUE_LIMIT)]] = Field(
+        ..., min_length=2, max_length=3
+    )
+    value: str = Field(..., min_length=1, max_length=agent.WHAT_IF_VALUE_LIMIT)
+
+
 class ExploreSessionParams(BaseModel):
     session_id: str = Field(..., description="An Explore session id.")
 
@@ -62,6 +70,7 @@ class ExploreStepParams(BaseModel):
     gesture: Gesture = Field(..., description="How the next view grows from the current one.")
     piece: Piece | None = Field(default=None, description="The selected piece, when a gesture acts on one.")
     text: str | None = Field(default=None, max_length=4000, description="What the person typed.")
+    what_if: WhatIfChoice | None = Field(default=None, description="The what-if control and chosen value.")
     compare_with: str | None = Field(default=None, description="The other view id to compare with.")
     ghost: GhostInput | None = Field(default=None, description="The ghost topic being opened.")
     answer: AskAnswer | None = Field(
@@ -80,7 +89,7 @@ class ExplorePrefetchParams(BaseModel):
     from_view_id: str | None = Field(
         default=None, description="The view in focus; left out, the latest one in the trail."
     )
-    gesture: Literal["deeper", "beside", "ghost"] = Field(
+    gesture: Literal["deeper", "beside", "ghost", "what_if"] = Field(
         ..., description="The likely next gesture to warm."
     )
     piece: Piece | None = Field(default=None, description="The selected piece, when one is involved.")
@@ -106,6 +115,7 @@ class ExploreStreamParams(BaseModel):
     gesture: Gesture = Field(..., description="How the next view grows from the current one.")
     piece: Piece | None = Field(default=None, description="The selected piece.")
     text: str | None = Field(default=None, max_length=4000, description="What the person typed.")
+    what_if: WhatIfChoice | None = Field(default=None, description="The what-if control and chosen value.")
     compare_with: str | None = Field(default=None, description="The other view id to compare with.")
     ghost: GhostInput | None = Field(default=None, description="The ghost topic being opened.")
     answer: AskAnswer | None = Field(
@@ -185,12 +195,14 @@ def explore_step(ctx: Context, params: ExploreStepParams):
 
 @action(
     name="explore_prefetch",
-    description="Warm the plan for a likely next Explore view (a hovered related item or ghost) in the background.",
+    description="Warm a hovered related item or ghost, or fetch a what-if suggestion for a block.",
     params=ExplorePrefetchParams,
 )
 def explore_prefetch(ctx: Context, params: ExplorePrefetchParams):
     store = ExploreStore(ctx.client, ctx.user_id)
-    run = agent.prepare_step(ctx, store, params)
+    run = agent.prepare_step(ctx, store, params, use_monid=params.gesture != "what_if")
+    if run.gesture == "what_if":
+        return prefetch.what_if(run)
     return prefetch.start(run)
 
 

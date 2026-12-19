@@ -6,8 +6,9 @@ in a small process cache keyed by (user, session, from view, gesture, normalized
 minutes. The real stream checks the same key and, on a hit, replays the statuses/sources and plan
 without calling the orchestrator again.
 
-Prefetch is a cost checkpoint: at most two orchestrations in flight per session and six per
-view, and any Monid spend is charged to the session budget whether or not the target is clicked.
+The same cache warms missing what-if controls when a block's menu opens. Prefetch is a cost
+checkpoint: at most two jobs in flight per session and six per view. Any Monid spend is charged
+to the session budget whether or not the target is clicked.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import queue
 import threading
 import time
 from dataclasses import dataclass, field
+from hashlib import sha256
 from typing import Any
 
 from ..config import get_settings
@@ -29,6 +31,7 @@ VIEW_COUNTS_TTL = 600.0
 MAX_CACHE_ENTRIES = 256
 MAX_VIEW_COUNTS = 256
 PREFETCH_WAIT_TIMEOUT = 10.0
+WHAT_IF_WAIT_TIMEOUT = 4.5
 MAX_IN_FLIGHT_PER_SESSION = 2
 MAX_PER_VIEW = 6
 PREFETCH_GESTURES = frozenset({"deeper", "beside", "ghost"})
@@ -46,6 +49,7 @@ class _Entry:
     created_at: float = field(default_factory=time.monotonic)
     stored_at: float = 0.0
     plan: agent.Plan | None = None
+    what_if: dict[str, Any] | None = None
     events: list[dict[str, Any]] = field(default_factory=list)
     error: BaseException | None = None
 
@@ -160,7 +164,10 @@ def _drain_events(run: Any) -> list[dict[str, Any]]:
 
 def _run_prefetch(entry: _Entry, run: Any) -> None:
     try:
-        plan = agent.run_plan(run)
+        if run.gesture == "what_if":
+            entry.what_if = agent.suggest_what_if(run)
+        else:
+            entry.plan = agent.run_plan(run)
         events = _drain_events(run)
     except BaseException as exc:  # recorded for the waiting stream; never escapes the thread
         log.warning("explore prefetch session_id=%s failed: %s", entry.session_id, exc)
@@ -170,7 +177,6 @@ def _run_prefetch(entry: _Entry, run: Any) -> None:
             entry.done.set()
         return
     with _lock:
-        entry.plan = plan
         entry.events = events
         entry.stored_at = time.monotonic()
         entry.done.set()
@@ -239,6 +245,29 @@ def start(run: Any, *, key: CacheKey | None = None) -> dict[str, Any]:
         name="explore-prefetch",
     ).start()
     return {"ok": True, "key": key_text(key)}
+
+
+def what_if(run: agent.Run) -> dict[str, Any]:
+    """Read or warm a block's control within the shared prefetch limits."""
+    current = run.current_view or {}
+    source = current.get("source") or ""
+    piece = run.piece or {}
+    ref = piece.get("ref") or ""
+    if piece.get("kind") != "block" or ref not in agent._top_level_pieces(source):
+        return {"ok": False}
+    for control in agent.normalize_what_ifs(current.get("what_ifs"), refs={ref}):
+        return {"ok": True, "what_if": control}
+
+    signature = sha256(agent.statement_text(source, ref).encode()).hexdigest()[:16]
+    key = (str(run.ctx.user_id), str(run.session["id"]), str(current["id"]), "what_if", f"{ref}:{signature}")
+    result = start(run, key=key)
+    if not result["ok"]:
+        return result
+    with _lock:
+        entry = _cache.get(key)
+    if entry is not None and entry.done.wait(WHAT_IF_WAIT_TIMEOUT):
+        return {**result, "what_if": entry.what_if}
+    return result
 
 
 def take(run: Any) -> tuple[agent.Plan, list[dict[str, Any]]] | None:

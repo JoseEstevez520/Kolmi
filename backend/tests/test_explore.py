@@ -750,6 +750,64 @@ def test_replace_one_statement_keeps_view_id_and_other_statements(monkeypatch, g
     assert 's = Text("Old idea.")' in ui.calls[0][2]
 
 
+def test_what_if_plan_reaches_writer_and_saves_only_rendered_controls(monkeypatch):
+    client = _Client()
+    control = {"ref": "s", "label": "Links", "values": ["One-way", "Two-way"]}
+    missing = {**control, "ref": "missing"}
+    orch = _orch({**START_PLAN, "what_ifs": [missing, control]})
+    ui = _ui(SOURCE)
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: orch)
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    monkeypatch.setattr(monid, "get_monid", lambda: None)
+
+    started = invoke(get_action("explore_start"), _ctx(client), {"topic": "Graph links"})
+
+    assert '"ref": "s", "label": "Links", "value": "One-way"' in ui.calls[0][2]
+    assert started["view"]["what_ifs"] == [control]
+    assert client.rows("explore_views")[0]["what_ifs"] == [control]
+
+
+def test_normalize_what_ifs_validates_shape_refs_and_count():
+    def control(ref, label="Links", values=None):
+        return {"ref": ref, "label": label, "values": ["One-way", "Two-way"] if values is None else values}
+
+    first = control("a", " List   order ")
+    second = control("b", values=["Low", "Medium", "High"])
+    third = control("c")
+    assert agent.normalize_what_ifs(
+        [
+            None, control("root"), control("missing"), control("a", "a" * 33),
+            control("a", values=["Only one"]), control("a", values=["Yes", " yes "]),
+            control("a", values=["Yes", 2]), control("a", values=["1", "2", "3", "4"]),
+            first, control("a"), second, third, control("d"),
+        ],
+        refs={"root", "a", "b", "c", "d"},
+    ) == [{**first, "label": "List order"}, second, third]
+
+
+def test_selected_what_if_streams_one_statement_and_saves_current_value(monkeypatch):
+    client = _Client()
+    started = _start(client, monkeypatch)
+    ui = _ui(tokens=['s = Text("With two-way links, each node can follow the link back.")'])
+    monkeypatch.setattr(agent, "get_explore_llm", lambda: _orch(REWRITE_PLAN))
+    monkeypatch.setattr(agent, "get_explore_web_llm", lambda: ui)
+    params = ExploreStreamParams(
+        session_id=started["session"]["id"],
+        from_view_id=started["view"]["id"],
+        gesture="what_if",
+        piece={"kind": "block", "ref": "s"},
+        what_if={"label": "Links", "values": ["One-way", "Two-way"], "value": "Two-way"},
+    )
+
+    events = _parse(list(stream_explore(_ctx(client), params)))
+
+    done = next(event["view"] for event in events if event["type"] == "done")
+    assert done["id"] == started["view"]["id"]
+    assert done["what_ifs"] == [{"ref": "s", "label": "Links", "values": ["Two-way", "One-way"]}]
+    assert done["source"].replace('s = Text("With two-way links, each node can follow the link back.")', 's = Text("Old idea.")') == SOURCE
+    assert 'Set the hypothetical variable "Links" to "Two-way"' in ui.calls[0][2]
+
+
 def test_replace_one_statement_streams_only_the_statement(monkeypatch):
     client = _Client()
     started = _start(client, monkeypatch)

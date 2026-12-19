@@ -65,6 +65,9 @@ def test_some_actions_are_never_tools():
         assert not registry[name].mcp
     for name in ("update_settings", "get_settings", "register_profile", "get_profile"):
         assert not registry[name].mcp
+    for name in ("explore_step", "explore_prefetch"):
+        assert not registry[name].tool
+        assert not registry[name].mcp
 
 
 def test_every_get_action_is_read_only():

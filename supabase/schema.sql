@@ -351,6 +351,7 @@ create table if not exists explore_views (
   embedding extensions.vector(1536),
   -- Optional elicitive ask {piece, axis, prompt, options, answered} attached to one piece.
   ask jsonb,
+  what_ifs jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
 

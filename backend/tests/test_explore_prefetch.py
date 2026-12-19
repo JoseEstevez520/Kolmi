@@ -114,6 +114,52 @@ def _started(monkeypatch) -> tuple[_Client, str, str]:
     return client, started["session"]["id"], started["view"]["id"]
 
 
+def test_what_if_fallback_uses_shared_cache_and_cost_checkpoint(monkeypatch):
+    client, session_id, view_id = _started(monkeypatch)
+    control = {"ref": "s", "label": "Links", "values": ["One-way", "Two-way"]}
+    model = _orch(control)
+    monkeypatch.setattr(agent, "get_what_if_llm", lambda: model)
+    params = {
+        "session_id": session_id, "from_view_id": view_id, "gesture": "what_if",
+        "piece": {"kind": "block", "ref": "s"},
+    }
+
+    first = invoke(get_action("explore_prefetch"), _ctx(client), params)
+    again = invoke(get_action("explore_prefetch"), _ctx(client), params)
+    assert first == again
+    assert first["what_if"] == control
+    assert len(model.calls) == 1
+    assert model.calls[0][0] == "json"
+    assert 's = Text("Old idea.")' in model.calls[0][2]
+    assert not client.rows("explore_views")[0]["what_ifs"]
+    assert not client.rows("explore_sessions")[0]["cost_usd"]
+
+    monkeypatch.setattr(prefetch, "MAX_PER_VIEW", 1)
+    other = invoke(get_action("explore_prefetch"), _ctx(client), {
+        **params, "piece": {"kind": "block", "ref": "t"},
+    })
+    assert other["ok"] is False
+    assert len(model.calls) == 1
+
+
+def test_what_if_fallback_caches_empty_and_retries_for_changed_statement(monkeypatch):
+    client, session_id, view_id = _started(monkeypatch)
+    model = _orch({"ref": "t", "label": "Links", "values": ["One-way", "Two-way"]})
+    monkeypatch.setattr(agent, "get_what_if_llm", lambda: model)
+    params = {
+        "session_id": session_id, "from_view_id": view_id, "gesture": "what_if",
+        "piece": {"kind": "block", "ref": "s"},
+    }
+
+    assert invoke(get_action("explore_prefetch"), _ctx(client), params)["what_if"] is None
+    assert invoke(get_action("explore_prefetch"), _ctx(client), params)["what_if"] is None
+    assert len(model.calls) == 1
+    ExploreStore(client, "u1").update_view(view_id, {"source": SOURCE.replace("Old idea.", "Changed block.")})
+    model.json_response = {**model.json_response, "ref": "s"}
+    assert invoke(get_action("explore_prefetch"), _ctx(client), params)["what_if"] == model.json_response
+    assert len(model.calls) == 2
+
+
 def test_prefetch_hit_replays_plan_statuses_sources_and_skips_orchestrator(monkeypatch, caplog):
     client, session_id, view_id = _started(monkeypatch)
     prefetch_orch = _orch(

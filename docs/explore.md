@@ -132,7 +132,8 @@ Two tables, private to the person who made them:
   preferences, the trail of visited view ids, revisit links `{from, to, kind}`, ask counters,
   implicit behaviour signals, the estimated tool spend and timestamps.
 - `explore_views` holds one generated view: title, icon, region, summary, OpenUI Lang source,
-  sources, related topics, ghosts, `known`, optional map position and an optional elicitive `ask`. `parent_id` and `edge`
+  sources, related topics, ghosts, `known`, optional map position, an optional elicitive `ask`
+  and up to three `what_ifs`. `parent_id` and `edge`
   record the gesture that first opened it; a revisit adds a session link and never rewrites
   them.
 
@@ -156,6 +157,12 @@ kept as given. A failed or cancelled `start` deletes its session when no view wa
   preferences are visual-first), and asks it to keep each source's `provider`, `image` (direct
   https URL) and `snippet` (at most 200 characters). Related blurbs are stripped of HTML,
   collapsed to one line, trimmed and capped at 90 characters, and related items are capped at 4.
+- **What-if controls** (`what_ifs`): the orchestrator can include up to three
+  `{ref, label, values}` suggestions in a full view's plan. Each names a different top-level
+  OpenUI statement and has two or three distinct values with the current one first. Labels and
+  values are one line and at most 32 characters. The writer uses the named blocks and current
+  values, and the server drops controls whose statement is missing from the finished view before
+  storing them. Views saved before the migration start with an empty list.
 - **UI agent** (`explore_web_model`, falling back to `web_model`, then `llm_model`): turns the
   brief and sources into OpenUI Lang over the existing page catalogue, streamed. On `what_if`,
   `rewrite` or a selected piece it writes only the replacement statement. Its prompt prefers
@@ -321,6 +328,19 @@ not the target is clicked. The prefetch cache and per-view counters are bounded 
 at most about 10 seconds for an in-flight prefetch and then falls back to a normal orchestrator
 run. `explore_prefetch` (env `EXPLORE_PREFETCH`, default true) turns the whole path off without
 changing the normal Explore flow.
+
+Opening a block's context menu also calls `explore_prefetch` with gesture `what_if` when the
+view has no planned control for that block. It uses the same process cache and shares the same
+in-flight and per-view limits. The cache key includes the owner, session, view, statement ref
+and a fingerprint of the statement, so an edited block can get a fresh suggestion. This request
+uses the fast chat model when configured (otherwise the Explore or main model) and uses no
+Monid tools. It has a 4-second model timeout and a 120-token output cap (384 on Gemini to
+leave room for its mandatory reasoning at low effort). Empty suggestions are cached too.
+
+When the person chooses **What if…**, a planned or prefetched control appears under the block.
+If the prefetch is still running, the menu gives it up to 350 ms before using the existing free
+variation. Choosing a different value requests a change to that variable through the existing
+single-statement replacement. A successful replacement saves the selected value as current.
 
 ### Streaming and cost control
 

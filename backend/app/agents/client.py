@@ -4,6 +4,7 @@ import json
 import logging
 from functools import lru_cache
 from typing import Any, Callable, Iterator, Protocol
+from urllib.parse import urlparse
 
 from ..config import get_settings
 
@@ -90,17 +91,22 @@ class OpenAILLM:
         gateway: bool = False,
         thinking: bool = True,
         reasoning_effort: str | None = None,
+        timeout: float | None = None,
+        max_retries: int = 2,
+        max_json_tokens: int | None = None,
     ) -> None:
         from openai import OpenAI
 
         self.model = model
         self.gateway = gateway
+        self._max_json_tokens = max_json_tokens
         self._no_thinking = (
             {"thinking": {"type": "disabled"}} if not thinking and "deepseek" in base_url else None
         )
         if reasoning_effort is not None:
             self._no_thinking = {"reasoning_effort": reasoning_effort}
-        self._client = OpenAI(api_key=api_key, base_url=base_url)
+        options = {"timeout": timeout} if timeout is not None else {}
+        self._client = OpenAI(api_key=api_key, base_url=base_url, max_retries=max_retries, **options)
 
     def complete_json(self, system: str, user: str) -> dict[str, Any]:
         response = self._client.chat.completions.create(
@@ -112,6 +118,7 @@ class OpenAILLM:
             response_format={"type": "json_object"},
             temperature=0.2,
             extra_body=self._no_thinking,
+            **({"max_tokens": self._max_json_tokens} if self._max_json_tokens else {}),
         )
         content = response.choices[0].message.content or "{}"
         return json.loads(content)
@@ -380,6 +387,24 @@ def get_explore_llm() -> LLM:
         base_url=settings.llm_base_url,
         model=settings.explore_model or settings.chat_model or settings.llm_model,
         thinking=settings.explore_thinking,
+    )
+
+
+@lru_cache
+def get_what_if_llm() -> LLM:
+    """Best-effort Explore suggestions use the fast chat model when configured."""
+    settings = get_settings()
+    gemini = urlparse(settings.llm_base_url).hostname == "generativelanguage.googleapis.com"
+    return OpenAILLM(
+        api_key=settings.llm_api_key,
+        base_url=settings.llm_base_url,
+        model=settings.chat_model or settings.explore_model or settings.llm_model,
+        thinking=False,
+        # Gemini 3+ still reasons at its lowest setting, using part of the output budget.
+        reasoning_effort="low" if gemini else None,
+        timeout=4.0,
+        max_retries=0,
+        max_json_tokens=384 if gemini else 120,
     )
 
 
