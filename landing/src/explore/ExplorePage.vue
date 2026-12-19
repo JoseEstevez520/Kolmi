@@ -1,16 +1,24 @@
 <script setup>
 import {
   BookOpen, ChevronLeft, ChevronRight, Expand, FileText, Map, MousePointer2,
-  Network, PanelLeft, Search,
+  Network, PanelLeft, Search, GitBranch, Layers, ListTree, MessageCircle, Pencil, EyeOff, SlidersHorizontal,
 } from '@lucide/vue'
 import { ref } from 'vue'
 import { Button, Diagram, DiagramChip, ScrollIndicator, StickyHeader } from 'elastic-ui'
 import copy from './copy.en.js'
+import ExploreClip from './ExploreClip.vue'
 
 const demoUrl = '/explore-demo/index.html'
 const curio = 'https://curio-landing-phi.vercel.app'
 const honey = '#a65b12'
 const demoFrame = ref(null)
+const gestures = [
+  { label: 'Deeper', outcome: 'A new page about this piece', icon: ListTree, color: '#426d68' },
+  { label: 'Beside', outcome: 'A new page on a related topic', icon: GitBranch, color: '#426d68' },
+  { label: 'What if…', outcome: 'Change one variable and rebuild the piece', icon: SlidersHorizontal, color: honey },
+  { label: 'Rewrite', outcome: 'Revise this piece in place', icon: Pencil, color: honey },
+  { label: 'I know this', outcome: 'Dim this part of the trail', icon: EyeOff, color: '#426d68' },
+]
 
 function openFullScreen(event) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !document.fullscreenEnabled) return
@@ -39,32 +47,26 @@ function openFullScreen(event) {
           <Network class="size-6 text-[#a65b12]" aria-hidden="true" />
           <h1 class="text-[1.75rem] font-semibold leading-tight tracking-tight">{{ copy.title }}</h1>
         </div>
-        <p class="question">{{ copy.question }}</p>
-        <p>{{ copy.lead }}</p>
-        <p class="text-fg-secondary">
-          We built Explore for OpenUI’s <a :href="copy.contest">Burn The Chat</a> contest.
-        </p>
-
-        <figure class="mt-7">
-          <Diagram label="From topic to page, then from a linked idea to the map">
-            <ol class="flex flex-wrap items-center gap-x-1 gap-y-2 sm:gap-x-2" aria-hidden="true">
-              <li><DiagramChip :icon="Search" :color="honey">Topic</DiagramChip></li>
-              <li class="flex items-center gap-1 sm:gap-2">
-                <ChevronRight class="size-3 text-[#a65b12] sm:size-4" />
-                <DiagramChip :icon="FileText" color="#426d68">Page</DiagramChip>
-              </li>
-              <li class="flex items-center gap-1 sm:gap-2">
-                <ChevronRight class="size-3 text-[#a65b12] sm:size-4" />
-                <DiagramChip :icon="MousePointer2" :color="honey">Idea</DiagramChip>
-              </li>
-              <li class="flex items-center gap-1 sm:gap-2">
-                <ChevronRight class="size-3 text-[#a65b12] sm:size-4" />
-                <DiagramChip :icon="Map" color="#426d68">Map</DiagramChip>
-              </li>
-            </ol>
-          </Diagram>
-        </figure>
+        <p>Explore is Kolmi’s entry for OpenUI’s <a :href="copy.contest">Burn The Chat</a>. What could exploring with AI look like outside a chat? Type a topic and Explore builds a page you can read, change and branch from.</p>
+        <ExploreClip class="wide-figure" name="topic" caption="Type Hypertext and watch the page take shape." />
       </header>
+
+      <section class="space-y-4" aria-labelledby="trail-title">
+        <h2 id="trail-title">From a thread to a trail</h2>
+        <p>A chat keeps questions and answers in order. In Explore, ideas on the page become links. The map shows where each link took you.</p>
+        <figure>
+          <div class="comparison">
+            <div class="space-y-3">
+              <h3 class="flex items-center gap-2 font-medium"><MessageCircle class="size-4 text-[#a65b12]" aria-hidden="true" /> Chat</h3>
+              <img src="/explore-media/chat-thread.svg" width="320" height="200" alt="One thread in sequence: Hypertext, answer, follow-up, next answer." />
+            </div>
+            <div class="space-y-3">
+              <h3 class="flex items-center gap-2 font-medium"><Network class="size-4 text-[#426d68]" aria-hidden="true" /> Explore</h3>
+              <img src="/explore-media/explore-trail.svg" width="320" height="200" alt="The Hypertext page branches into Memex and Xanadu. Memex opens a further page on associative trails." />
+            </div>
+          </div>
+        </figure>
+      </section>
 
       <section id="simulation" class="scroll-mt-20 space-y-4" aria-labelledby="simulation-title">
         <h2 id="simulation-title">{{ copy.demo.title }}</h2>
@@ -75,9 +77,10 @@ function openFullScreen(event) {
             :src="demoUrl"
             title="Interactive Kolmi Explore demo"
             class="h-[34rem] w-full rounded-2xl border border-border sm:h-[39rem]"
+            loading="lazy"
             allowfullscreen
           />
-          <figcaption class="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-fg-muted">
+          <figcaption class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-fg-muted">
             <span>{{ copy.demo.caption }}</span>
             <Button :href="demoUrl" target="_blank" rel="noopener" variant="ghost" size="sm" :icon="Expand" @click="openFullScreen">
               Open full screen
@@ -86,66 +89,97 @@ function openFullScreen(event) {
         </figure>
       </section>
 
-      <section class="space-y-7" aria-labelledby="how-title">
-        <div class="space-y-3">
-          <h2 id="how-title">How it works</h2>
-          <p>Kolmi uses OpenUI to assemble a page from its components. Left-click any word to look it up. Right-click to see what you can do with that piece of the page.</p>
-          <iframe :src="demoUrl + '?guide=gestures'" title="Explore’s gesture menu and What if selector" loading="lazy"
-            class="h-[18.5rem] w-full rounded-xl bg-bg-subtle sm:h-[15rem]" />
-        </div>
+      <section class="space-y-5" aria-labelledby="how-title">
+        <h2 id="how-title">How a page takes shape</h2>
+        <p>The orchestrator makes a brief from your topic, trail and latest gesture. The page can start streaming while research is still running.</p>
+        <Diagram label="How Explore builds a page">
+          <ol class="pipeline">
+            <li><Search aria-hidden="true" /><div><strong>Topic, trail and gesture</strong><span>What you’re exploring and where you are in it.</span></div></li>
+            <li>
+              <Network aria-hidden="true" />
+              <div>
+                <strong>Orchestrator</strong>
+                <div class="pipeline-branches">
+                  <div><strong>Quick plan</strong><span>Writes the brief.</span></div>
+                  <div><strong>Monid research, when available</strong><span>Finds and runs tools, then collects source receipts.</span></div>
+                </div>
+              </div>
+            </li>
+            <li><BookOpen aria-hidden="true" /><div><strong>Brief and sources</strong><span>Sources can arrive while the page is already taking shape.</span></div></li>
+            <li><Layers aria-hidden="true" /><div><strong>UI agent</strong><span>Writes OpenUI Lang using Kolmi’s page components.</span></div></li>
+            <li><FileText aria-hidden="true" /><div><strong>Streamed page</strong><span>Pieces appear as they’re ready.</span></div></li>
+          </ol>
+        </Diagram>
+        <p><a href="https://monid.ai">Monid</a> can bring in sources, pictures and real data for charts. Open the sources panel to see where the material came from.</p>
+        <ExploreClip class="wide-figure" name="sources" caption="Pictures arrive on the page. The sources panel lists the material behind it." />
+      </section>
 
-        <div class="space-y-2">
-          <h3 class="flex items-center gap-2 font-medium">
-            <Search class="size-4 text-[#a65b12]" aria-hidden="true" />
-            <span>Look up a word with <a :href="curio">Curio</a></span>
-          </h3>
-          <p>Click a word to read its explanation in place. Follow it into its own page when you want to go deeper.</p>
-          <iframe :src="demoUrl + '?guide=curio'" title="Look up the word memex" loading="lazy"
-            class="h-[11rem] w-full rounded-xl bg-bg-subtle" />
-        </div>
-        <div class="space-y-2">
-          <h3 class="flex items-center gap-2 font-medium">
-            <BookOpen class="size-4 text-[#426d68]" aria-hidden="true" /> Check where it came from
-          </h3>
-          <p>Explore uses <a href="https://monid.ai">Monid</a> to find sources, pictures and real data. Pictures can lead a page, and data can become a chart. Open the receipt to see where the picture came from.</p>
-          <iframe :src="demoUrl + '?guide=sources'" title="The first Web server and its source receipt" loading="lazy"
-            class="h-[17.5rem] w-full rounded-xl bg-bg-subtle" />
-        </div>
-        <div class="space-y-2">
-          <h3 class="flex items-center gap-2 font-medium">
-            <Map class="size-4 text-[#426d68]" aria-hidden="true" /> Find your way back
-          </h3>
-          <p>The mind map groups visited pages into branches. Open a branch to see its pages, then pick one to return to it.</p>
-          <picture class="block">
-            <source media="(max-width: 459px)" srcset="/explore-media/hypertext-map-mobile.webp" width="300" height="575" />
-            <img
-              src="/explore-media/hypertext-map.webp"
-              alt="Explore’s mind map connecting the seven pages in the Hypertext demo"
-              class="w-full rounded-xl border border-border"
-              loading="lazy"
-              width="1136"
-              height="235"
-            />
-          </picture>
+      <section class="space-y-5" aria-labelledby="gestures-title">
+        <h2 id="gestures-title">Change a piece of the page</h2>
+        <p>Right-click a piece to see which gestures are available for it.</p>
+        <Diagram label="From a piece through a gesture to its result">
+          <div class="flex flex-wrap items-center gap-2">
+            <DiagramChip :icon="FileText" color="#426d68">Page piece</DiagramChip>
+            <ChevronRight class="size-4 text-[#a65b12]" aria-hidden="true" />
+            <DiagramChip :icon="MousePointer2" :color="honey">Right-click</DiagramChip>
+          </div>
+          <ul class="gesture-list">
+            <li v-for="gesture in gestures" :key="gesture.label">
+              <component :is="gesture.icon" :style="{ color: gesture.color }" aria-hidden="true" />
+              <strong>{{ gesture.label }}</strong>
+              <ChevronRight class="text-[#a65b12]" aria-hidden="true" />
+              <span>{{ gesture.outcome }}</span>
+            </li>
+          </ul>
+        </Diagram>
+        <ExploreClip class="wide-figure" name="what-if" caption="What if… changes link direction and rebuilds just the diagram." />
+      </section>
+
+      <section class="space-y-5" aria-labelledby="ideas-title">
+        <h2 id="ideas-title">Follow an idea</h2>
+        <p>Open a linked idea to read about it on its own page. Click a word to look it up in place with <a :href="curio">Curio</a>.</p>
+        <div class="wide-figure clip-pair">
+          <ExploreClip name="idea" caption="Open Memex from the Hypertext page." />
+          <ExploreClip name="word" caption="Look up “trails” without leaving Memex." />
         </div>
       </section>
 
-      <section class="space-y-4" aria-labelledby="references-title">
+      <section class="space-y-5" aria-labelledby="map-title">
+        <h2 id="map-title">Find your way back</h2>
+        <p>The map groups the pages you’ve visited into branches. Open a branch to see its pages and pick one to return to it.</p>
+        <ExploreClip class="wide-figure" name="map-walk" caption="Follow the trail back from Associative trails to Hypertext." />
+      </section>
+
+      <section class="space-y-5" aria-labelledby="references-title">
         <h2 id="references-title">Where the idea comes from</h2>
-        <p>The idea predates the Web. Give readers choices about what to follow, and help them find their way back.</p>
-        <ul class="divide-y divide-border">
-          <li v-for="reference in copy.references" :key="reference.href" class="grid grid-cols-[2.4rem_minmax(0,1fr)] gap-x-3 py-3.5">
-            <span v-if="reference.year" class="pt-1 text-xs tabular-nums text-[#a65b12]" aria-hidden="true">{{ reference.year }}</span>
-            <BookOpen v-else class="mt-1 size-4 text-[#426d68]" aria-hidden="true" />
-            <div>
-              <a :href="reference.href" class="font-medium">{{ reference.title }}</a>
-              <p class="mt-1 text-fg-secondary">
-                {{ reference.text }}
-                <a v-if="reference.extra" :href="reference.extra.href">{{ reference.extra.title }}</a>
-              </p>
-            </div>
+        <p>Long before Explore, people were building ways to follow links and return to what they had read.</p>
+        <ol class="wide-figure timeline">
+          <li v-for="reference in copy.references" :key="reference.year">
+            <p class="year">{{ reference.year }}</p>
+            <figure>
+              <img :src="'/explore-media/history-' + reference.photo.name + '.webp'"
+                :alt="reference.photo.alt" :width="reference.photo.width" :height="reference.photo.height"
+                loading="lazy" decoding="async" />
+              <figcaption class="mt-2 text-xs text-fg-muted">
+                <a :href="reference.photo.source">{{ reference.photo.credit }}</a> ·
+                <a :href="reference.photo.licenseUrl || reference.photo.source">{{ reference.photo.license }}</a> · Resized and displayed cropped
+              </figcaption>
+            </figure>
+            <h3><a :href="reference.href">{{ reference.title }}</a></h3>
+            <p class="text-fg-secondary">{{ reference.text }}</p>
           </li>
-        </ul>
+        </ol>
+        <div class="space-y-3">
+          <p class="year">2023</p>
+          <h3 class="font-medium">Sensecape and Graphologue</h3>
+          <p><a href="https://arxiv.org/abs/2305.11483">Sensecape</a> lets readers move between levels of detail. <a href="https://arxiv.org/abs/2305.11473">Graphologue</a> turns an answer into a diagram you can ask questions about.</p>
+          <figure>
+            <img class="w-full" src="/explore-media/research.svg" width="640" height="230" loading="lazy"
+              alt="Sensecape moves between overview, concepts and detail. Graphologue connects concepts, with a follow-up attached to one concept." />
+            <figcaption class="mt-2 text-xs text-fg-muted">Two ways to choose where to look next.</figcaption>
+          </figure>
+          <p class="text-fg-secondary">See also <a href="https://ils.unc.edu/courses/2018_fall/inls509_001/Reading/Marchionini06.pdf">Exploratory Search</a> and Maggie Appleton’s <a href="https://maggieappleton.com/lm-sketchbook/">Language Model Sketchbook</a>.</p>
+        </div>
       </section>
 
       <section class="space-y-4" aria-labelledby="try-title">
@@ -160,7 +194,7 @@ function openFullScreen(event) {
             </li>
           </ol>
         </Diagram>
-        <Button href="https://github.com/JoseEstevez520/Kolmi/tree/explore/next" variant="ghost" size="sm" class="-ml-2">
+        <Button href="https://github.com/JoseEstevez520/Kolmi/tree/explore/try-local" variant="ghost" size="sm" class="-ml-2">
           Explore branch on GitHub <ChevronRight class="text-[#a65b12]" aria-hidden="true" />
         </Button>
       </section>
@@ -183,10 +217,132 @@ h2 {
   line-height: 1.3;
 }
 
-.question {
-  font-family: Georgia, ui-serif, serif;
-  font-style: italic;
+.comparison, .clip-pair, .timeline {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.comparison img {
+  display: block;
+  width: 100%;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.pipeline {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.pipeline li, .gesture-list li {
+  display: grid;
+  align-items: start;
+  gap: 0.625rem;
+}
+
+.pipeline li {
+  position: relative;
+  grid-template-columns: 1.25rem 1fr;
+}
+
+.pipeline li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 0.47rem;
+  top: 1.55rem;
+  bottom: -1rem;
+  border-left: 1px solid var(--color-border);
+}
+
+.pipeline-branches {
+  display: grid;
+  gap: 0.5rem 1rem;
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.pipeline-branches strong {
+  font-size: 0.875rem;
+  color: #426d68;
+}
+
+.pipeline li > svg, .gesture-list li > svg {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.25rem;
+}
+
+.pipeline li > svg {
+  color: #426d68;
+}
+
+.pipeline li:nth-child(even) > svg {
+  color: #a65b12;
+}
+
+.pipeline span {
+  display: block;
   color: var(--color-fg-secondary);
+}
+
+.gesture-list {
+  margin-top: 1rem;
+}
+
+.gesture-list li {
+  grid-template-columns: 1rem 6rem 0.8rem 1fr;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.timeline {
+  list-style: none;
+  padding: 0;
+}
+
+.timeline li {
+  min-width: 0;
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.5rem;
+}
+
+.year {
+  color: #a65b12;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: center 35%;
+  border-radius: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.timeline h3 {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+
+@media (min-width: 600px) {
+  .comparison, .clip-pair, .timeline, .pipeline-branches {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 950px) {
+  .wide-figure {
+    width: 54rem;
+    margin-inline: -6rem;
+  }
+
+  .timeline {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 a:not([class*="inline-flex"]) {

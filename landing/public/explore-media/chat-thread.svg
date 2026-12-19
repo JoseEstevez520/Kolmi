@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <g fill="#f3f2ef" stroke="#dedbd6">
+    <rect x="133" y="12" width="158" height="32" rx="8"/>
+    <rect x="29" y="57" width="158" height="32" rx="8"/>
+    <rect x="133" y="102" width="158" height="32" rx="8"/>
+    <rect x="29" y="147" width="158" height="32" rx="8"/>
+  </g>
+  <g fill="none" stroke="#a65b12" stroke-width="1.5">
+    <path d="M197 44v7h-80v6m0 32v7h80v6m0 32v7h-80v6"/>
+  </g>
+  <g fill="#302b25" font-family="system-ui,sans-serif" font-size="13" text-anchor="middle">
+    <text x="212" y="32">What is hypertext?</text>
+    <text x="108" y="77">Hypertext answer</text>
+    <text x="212" y="122">What is a memex?</text>
+    <text x="108" y="167">Memex answer</text>
+  </g>
+</svg>

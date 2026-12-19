@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 230">
+  <path d="M320 10v210" stroke="#dedbd6"/>
+  <g fill="#302b25" font-family="system-ui,sans-serif" font-size="22" text-anchor="middle">
+    <text x="160" y="30">Sensecape</text>
+    <text x="480" y="30">Graphologue</text>
+  </g>
+  <g fill="none" stroke="#426d68" stroke-width="2">
+    <path d="M160 85v83m270-80 90 40m-90-40-60 40m150 0v44"/>
+  </g>
+  <g fill="#edf3ee" stroke="#93a9a0">
+    <rect x="78" y="55" width="164" height="34" rx="7"/>
+    <rect x="52" y="103" width="216" height="34" rx="7"/>
+    <rect x="26" y="151" width="268" height="34" rx="7"/>
+    <rect x="373" y="55" width="114" height="34" rx="7"/>
+    <rect x="337" y="111" width="116" height="34" rx="7"/>
+    <rect x="469" y="111" width="146" height="34" rx="7"/>
+  </g>
+  <rect x="469" y="165" width="146" height="34" rx="7" fill="#f6eee0" stroke="#be8b49"/>
+  <g fill="#302b25" font-family="system-ui,sans-serif" font-size="22" text-anchor="middle">
+    <text x="160" y="80">Overview</text>
+    <text x="160" y="128">Concepts</text>
+    <text x="160" y="176">Details</text>
+    <text x="430" y="80">Answer</text>
+    <text x="395" y="136">Concept</text>
+    <text x="542" y="136">Concept</text>
+    <text x="542" y="190">Follow-up</text>
+  </g>
+</svg>
