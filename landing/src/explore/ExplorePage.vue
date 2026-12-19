@@ -174,7 +174,7 @@ function openFullScreen(event) {
           <h3 class="font-medium">Sensecape and Graphologue</h3>
           <p><a href="https://arxiv.org/abs/2305.11483">Sensecape</a> lets readers move between levels of detail. <a href="https://arxiv.org/abs/2305.11473">Graphologue</a> turns an answer into a diagram you can ask questions about.</p>
           <figure>
-            <img class="w-full" src="/explore-media/research.svg" width="640" height="230" loading="lazy"
+            <img class="mx-auto w-full max-w-[26rem]" src="/explore-media/research.svg" width="640" height="230" loading="lazy"
               alt="Sensecape moves between overview, concepts and detail. Graphologue connects concepts, with a follow-up attached to one concept." />
             <figcaption class="mt-2 text-xs text-fg-muted">Two ways to choose where to look next.</figcaption>
           </figure>
