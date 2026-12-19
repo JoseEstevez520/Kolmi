@@ -48,7 +48,16 @@ function openFullScreen(event) {
           <h1 class="text-[1.75rem] font-semibold leading-tight tracking-tight">{{ copy.title }}</h1>
         </div>
         <p>Explore is Kolmi’s entry for OpenUI’s <a :href="copy.contest">Burn The Chat</a>. What could exploring with AI look like outside a chat? Type a topic and Explore builds a page you can read, change and branch from.</p>
-        <ExploreClip class="wide-figure" name="topic" caption="Type Hypertext and watch the page take shape." />
+        <!-- The launch film, whole and with its sound: it plays only when the reader presses play.
+             The clips further down are cut from it and stay silent. -->
+        <figure class="wide-figure">
+          <video class="block aspect-video w-full rounded-xl border border-border bg-white"
+            width="1280" height="720" poster="/explore-media/film.webp" preload="none" controls playsinline
+            aria-label="Explore, the launch film for Burn The Chat">
+            <source src="/explore-media/film.mp4" type="video/mp4" />
+          </video>
+          <figcaption class="mt-1 text-xs text-fg-muted">The launch film, with sound.</figcaption>
+        </figure>
       </header>
 
       <section class="space-y-4" aria-labelledby="trail-title">
@@ -331,17 +340,6 @@ h2 {
 @media (min-width: 600px) {
   .comparison, .clip-pair, .timeline, .pipeline-branches {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 950px) {
-  .wide-figure {
-    width: 54rem;
-    margin-inline: -6rem;
-  }
-
-  .timeline {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
