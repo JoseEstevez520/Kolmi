@@ -1,0 +1,29 @@
+---
+// /explore/: the background to Explore, Kolmi's mode for wandering a topic, in English only.
+// The whole article is one island, as its simulation answers clicks; it is still rendered to HTML
+// at build time, so crawlers read the text without running JavaScript.
+import ExplorePage from '../../explore/ExplorePage.vue'
+import '../../style.css'
+
+const title = 'More about Explore · Kolmi'
+const description = 'What exploring with AI could look like outside a chat: how Explore works and where the idea comes from.'
+---
+
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href="https://kolmi.es/explore/" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content="https://kolmi.es/explore/" />
+  </head>
+  <body>
+    <ExplorePage client:load />
+  </body>
+</html>
