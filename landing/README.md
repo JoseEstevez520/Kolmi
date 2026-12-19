@@ -102,7 +102,7 @@ It runs Explore's Vue components against prepared Hypertext responses. Read-only
 source links still go to their original publications.
 
 The checked-in static build comes from Kolmi's `explore/demo-mode` branch at
-`e6cb77e9d615ee6178015a9fb0baf350df2dede9`. Landing builds copy it from `public/explore-demo/`, so they do
+`26d9c25`. Landing builds copy it from `public/explore-demo/`, so they do
 not require the demo branch or an app server. To update the snapshot, run
 `npm ci` and `npm run build:explore-demo` from that branch's `frontend/`, then
 run the following from the article branch's `landing/`:
